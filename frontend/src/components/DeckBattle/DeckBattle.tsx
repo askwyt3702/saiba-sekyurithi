@@ -1,6 +1,6 @@
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsTarget,
@@ -112,6 +112,7 @@ import { EnemyArtwork } from './EnemyArtwork';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
+import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
 import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
@@ -821,6 +822,9 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     } });
   }, [run, battle, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
   const [showDeckModal, setShowDeckModal] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [oracleCardReveal, setOracleCardReveal] = useState<CardInstance | null>(null);
   // 遊び方モーダルは「遊び方」ボタンからいつでも開ける。初回戦闘の1ターン目は軽いインタラクティブガイドで誘導する
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [turn1CoachActive, setTurn1CoachActive] = useState(() => !hasSeenHowToPlay());
@@ -1023,13 +1027,23 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setSelectedUid(null);
-        setNotice(null);
+        if (selectedUid) {
+          setSelectedUid(null);
+          setNotice(null);
+        } else if (showHowToPlay) {
+          closeHowToPlay();
+        } else if (showDeckModal) {
+          setShowDeckModal(false);
+        } else if (showMap) {
+          setShowMap(false);
+        } else {
+          setShowMenu((prev) => !prev);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [selectedUid, showHowToPlay, showDeckModal, showMap, closeHowToPlay]);
 
   const startRun = (loadoutId: LoadoutId = run.loadoutId, securityLevel: number = run.securityLevel, fastGrowth = run.fastGrowth) => {
     resultRecorded.current = false;
@@ -1090,6 +1104,45 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     setPlayback(null);
     setFx([]);
     setBanner(null);
+  };
+
+  const canSaveActiveRun = shouldKeepRunCheckpoint(phase, run);
+
+  const handleSaveNow = () => {
+    if (canSaveActiveRun) {
+      saveRunCheckpoint({
+        run,
+        battle,
+        view: {
+          phase,
+          postBattle,
+          evolveOrigin,
+          eventView,
+          mysteryView,
+          restSummary,
+          resultRecorded: resultRecorded.current,
+        },
+      });
+    }
+    const now = new Date();
+    const stamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    setLastSavedAt(stamp);
+    return stamp;
+  };
+
+  const handleSaveAndExit = () => {
+    if (canSaveActiveRun) {
+      handleSaveNow();
+    }
+    setShowMenu(false);
+    onBackToMissions();
+  };
+
+  const handleAbandonRun = () => {
+    saveRunCheckpoint(null);
+    setLastSavedAt(null);
+    setShowMenu(false);
+    openSetupScreen();
   };
 
   const toggleFastGrowth = () => {
@@ -1173,8 +1226,12 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     if (phase !== 'start_bonus' || startBonusClaimed.current || !run.startBonusChoices.includes(bonusId)) return;
     startBonusClaimed.current = true;
     const nextRun = applyStartBonus(run, bonusId, randomSeed());
-    const added = nextRun.deck.filter((c) => !run.deck.some((d) => d.uid === c.uid)).map((c) => c.defId);
-    if (added.length > 0) updateProfileForRun(run, (p) => recordDiscovery(p, added, []));
+    const addedCards = nextRun.deck.filter((c) => !run.deck.some((d) => d.uid === c.uid));
+    if (addedCards.length > 0) {
+      updateProfileForRun(run, (p) => recordDiscovery(p, addedCards.map((c) => c.defId), []));
+      playSound('extract');
+      setOracleCardReveal(addedCards[0]);
+    }
     setRun(nextRun);
     setPhase('map');
   };
@@ -1574,8 +1631,14 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
             <GameIcon name="hp" /> HP {phase === 'battle' ? shown.player.hp : run.hp}/{phase === 'battle' ? shown.player.maxHp : run.maxHp}
           </span>
           <span className="db-chip db-chip--buff"><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
-          <button type="button" className="db-btn db-btn--ghost" onClick={toggleAudio} title="BGM・効果音のON/OFF切替">
-            {audioOn ? '🔊 音:ON' : '🔇 音:OFF'}
+          <button
+            type="button"
+            className="db-btn db-btn--ghost db-topbar__audio-btn"
+            onClick={toggleAudio}
+            title={audioOn ? 'サウンド: ON（クリックで消音）' : 'サウンド: OFF（クリックで有効）'}
+            aria-label={audioOn ? 'サウンドをオフにする' : 'サウンドをオンにする'}
+          >
+            {audioOn ? '🔊' : '🔇'}
           </button>
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setShowDeckModal(true)}>
             デッキ ({run.deck.length})
@@ -1583,8 +1646,16 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setShowHowToPlay(true)} title="遊び方と用語の説明">
             <GameIcon name="help" /> 遊び方
           </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={onBackToMissions}>
-            ミッション選択へ
+          <button
+            type="button"
+            className="db-btn db-btn--ghost"
+            onClick={() => {
+              playSound('click');
+              setShowMenu(true);
+            }}
+            title="セーブ・中断・リタイア・設定（Escキー）"
+          >
+            <GameIcon name="settings" /> メニュー
           </button>
         </div>
       </header>
@@ -2062,8 +2133,17 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
               </div>
 
               <div className="db-hand" role="group" aria-label="手札">
-                <div className="db-hand__cards">
-                  {shown.hand.map((uid) => {
+                <div
+                  className={`db-hand__cards${shown.hand.length >= 6 ? ' db-hand__cards--crowded' : ''}`}
+                  style={{
+                    '--hand-count': shown.hand.length,
+                    '--hand-overlap':
+                      shown.hand.length <= 5
+                        ? '0px'
+                        : `${-Math.min(48, (shown.hand.length - 5) * 11 + 8)}px`,
+                  } as CSSProperties}
+                >
+                  {shown.hand.map((uid, handIndex) => {
                     const card = shown.cards[uid];
                     const def = getCardDefinition(card.defId);
                     const stats = getCardStats(card);
@@ -2074,11 +2154,20 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
                     const xpProg = getXpProgress(card);
                     const isCoachCard = turn1Coach?.highlightCardUid === uid;
                     const lockedByCoach = Boolean(turn1Coach) && !isCoachCard;
+                    const centerOffset = handIndex - (shown.hand.length - 1) / 2;
+                    const maxTilt = shown.hand.length <= 3 ? 1.4 : shown.hand.length <= 5 ? 1.8 : 1.5;
+                    const tiltDeg = Number((centerOffset * maxTilt).toFixed(2));
+                    const arcY = Number((Math.abs(centerOffset) * Math.abs(centerOffset) * 1.4).toFixed(1));
                     return (
                       <button
                         type="button"
                         key={uid}
                         data-growth-card={uid}
+                        style={{
+                          '--card-tilt': `${tiltDeg}deg`,
+                          '--card-arc': `${arcY}px`,
+                          '--card-z': handIndex + 1,
+                        } as CSSProperties}
                         className={[
                           'db-card',
                           `db-card--${def.kind}`,
@@ -2197,6 +2286,74 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       )}
       {showDeckModal && phase !== 'evolve' && <DeckModal deck={run.deck} onClose={() => setShowDeckModal(false)} />}
       {showHowToPlay && <HowToPlayModal onClose={closeHowToPlay} />}
+      {oracleCardReveal && (
+        <OracleCardRevealOverlay
+          card={oracleCardReveal}
+          onClose={() => {
+            playSound('click');
+            setOracleCardReveal(null);
+          }}
+        />
+      )}
+      {showMenu && (
+        <GameMenuModal
+          run={run}
+          currentHp={phase === 'battle' ? shown.player.hp : run.hp}
+          currentMaxHp={phase === 'battle' ? shown.player.maxHp : run.maxHp}
+          canSave={canSaveActiveRun}
+          lastSavedAt={lastSavedAt}
+          onResume={() => setShowMenu(false)}
+          onSaveNow={handleSaveNow}
+          onSaveAndExit={handleSaveAndExit}
+          onAbandonRun={handleAbandonRun}
+          onOpenHowToPlay={() => {
+            setShowMenu(false);
+            setShowHowToPlay(true);
+          }}
+          onAudioChanged={(anyEnabled) => setAudioOn(anyEnabled)}
+        />
+      )}
+    </div>
+  );
+}
+
+function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClose: () => void }) {
+  const def = getCardDefinition(card.defId);
+  const stats = getCardStats(card);
+  const telemetry = getCardTelemetry(def.id);
+  return (
+    <div className="db-overlay db-oracle-reveal-backdrop" role="dialog" aria-modal="true" aria-labelledby="oracle-reveal-title" onClick={onClose}>
+      <div className="db-oracle-reveal" onClick={(e) => e.stopPropagation()}>
+        <div className="db-oracle-reveal__halo" aria-hidden="true" />
+        <span className="db-oracle-reveal__kicker">✦ ORACLE BLESSING // RARE MODULE ACQUIRED</span>
+        <h2 id="oracle-reveal-title" className="db-oracle-reveal__title">レアカード獲得！</h2>
+        <p className="db-oracle-reveal__sub">新しい強力モジュールがデッキに追加されました</p>
+
+        <div className="db-oracle-reveal__stage">
+          <div className={`db-card db-card--${def.kind} db-card--${def.rarity} db-oracle-reveal__card`}>
+            <span className="db-card__cost">{stats.cost}</span>
+            <span className="db-card__band">{KIND_LABEL[def.kind]} · {def.rarity.toUpperCase()}</span>
+            <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
+            <span className="db-card__name">{stats.name}</span>
+            <span className="db-card__desc"><EffectText text={stats.text} /></span>
+          </div>
+
+          <div className="db-oracle-reveal__info">
+            <div className="db-oracle-reveal__cmd">
+              <span className="db-oracle-reveal__cmd-tag">{telemetry.tag}</span>
+              <code>$ {telemetry.command}</code>
+            </div>
+            <p className="db-oracle-reveal__lore">{def.lore}</p>
+            <div className="db-oracle-reveal__glossary">
+              <GlossaryList text={stats.text} />
+            </div>
+          </div>
+        </div>
+
+        <button type="button" className="db-oracle-reveal__cta" onClick={onClose}>
+          ▶ デッキに加えて作戦開始
+        </button>
+      </div>
     </div>
   );
 }

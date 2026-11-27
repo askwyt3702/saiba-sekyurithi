@@ -1,0 +1,269 @@
+import { useState } from 'react';
+import { getCurrentFloor } from '../../game/deckbattle/run';
+import { LOADOUT_DEFINITIONS } from '../../game/deckbattle/roguelike';
+import type { RunState } from '../../game/deckbattle/types';
+import { bgm, isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
+import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
+import { GameIcon } from '../GameIcon/GameIcon';
+import './GameMenuModal.css';
+
+interface GameMenuModalProps {
+  run: RunState;
+  currentHp: number;
+  currentMaxHp: number;
+  canSave: boolean;
+  lastSavedAt: string | null;
+  onResume: () => void;
+  onSaveNow: () => string;
+  onSaveAndExit: () => void;
+  onAbandonRun: () => void;
+  onOpenHowToPlay: () => void;
+  onAudioChanged: (anyEnabled: boolean) => void;
+}
+
+export function GameMenuModal({
+  run,
+  currentHp,
+  currentMaxHp,
+  canSave,
+  lastSavedAt,
+  onResume,
+  onSaveNow,
+  onSaveAndExit,
+  onAbandonRun,
+  onOpenHowToPlay,
+  onAudioChanged,
+}: GameMenuModalProps) {
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(lastSavedAt);
+  const [seOn, setSeOn] = useState(() => isSoundEnabled());
+  const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
+
+  const operatorName = LOADOUT_DEFINITIONS[run.loadoutId]?.name ?? '標準侵入者';
+  const floor = getCurrentFloor(run);
+
+  const handleManualSave = () => {
+    const time = onSaveNow();
+    playSound('extract');
+    setSavedNotice(time);
+  };
+
+  const handleToggleSe = () => {
+    const next = !seOn;
+    setSeOn(next);
+    setSoundEnabled(next);
+    if (next) playSound('scan');
+    onAudioChanged(next || bgmOn);
+  };
+
+  const handleToggleBgm = () => {
+    const next = !bgmOn;
+    setBgmOn(next);
+    setBgmEnabled(next);
+    playSound('click');
+    if (next) bgm.start();
+    else bgm.stop();
+    onAudioChanged(seOn || next);
+  };
+
+  return (
+    <div
+      className="gm-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gm-menu-title"
+      onClick={onResume}
+    >
+      <div className="gm-panel" onClick={(e) => e.stopPropagation()}>
+        <span className="gm-corner gm-corner--tl" aria-hidden="true" />
+        <span className="gm-corner gm-corner--tr" aria-hidden="true" />
+        <span className="gm-corner gm-corner--bl" aria-hidden="true" />
+        <span className="gm-corner gm-corner--br" aria-hidden="true" />
+
+        <header className="gm-header">
+          <div className="gm-title-wrap">
+            <span className="gm-kicker">// SYSTEM_PAUSE_TERMINAL</span>
+            <h2 id="gm-menu-title" className="gm-title">
+              <GameIcon name="settings" /> SYSTEM MENU
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="gm-close"
+            onClick={() => {
+              playSound('click');
+              onResume();
+            }}
+            aria-label="メニューを閉じる"
+          >
+            <GameIcon name="cross" />
+          </button>
+        </header>
+
+        {/* 現在の作戦ステータス */}
+        {canSave && (
+          <section className="gm-status-card" aria-label="現在の進行状況">
+            <div className="gm-status-top">
+              <span className="gm-status-op">{operatorName}</span>
+              <span className="gm-status-floor">
+                ACT {run.act ?? 1} / FLOOR {floor}/{run.map.floorCount}
+              </span>
+            </div>
+            <div className="gm-status-metrics">
+              <span><GameIcon name="hp" /> HP {currentHp}/{currentMaxHp}</span>
+              <span><GameIcon name="coin" /> コイン {run.reconCoins}枚</span>
+              <span><GameIcon name="layers" /> デッキ {run.deck.length}枚</span>
+            </div>
+            <div className="gm-save-status">
+              <span className="gm-save-dot" />
+              {savedNotice
+                ? `セーブ済み（最終保存 ${savedNotice}）`
+                : '自動セーブ有効（ブラウザに保存されます）'}
+            </div>
+          </section>
+        )}
+
+        {/* メインアクション */}
+        <div className="gm-actions">
+          <button
+            type="button"
+            className="gm-btn gm-btn--primary"
+            onClick={() => {
+              playSound('click');
+              onResume();
+            }}
+          >
+            <span className="gm-btn-main">▶ ゲームに戻る</span>
+            <span className="gm-btn-sub">RESUME</span>
+          </button>
+
+          {canSave && (
+            <>
+              <button
+                type="button"
+                className="gm-btn gm-btn--save"
+                onClick={handleManualSave}
+              >
+                <span className="gm-btn-main"><GameIcon name="cloud" /> 今すぐセーブする</span>
+                <span className="gm-btn-sub">SAVE NOW</span>
+              </button>
+
+              <button
+                type="button"
+                className="gm-btn gm-btn--exit"
+                onClick={() => {
+                  playSound('extract');
+                  onSaveAndExit();
+                }}
+              >
+                <span className="gm-btn-main">← セーブしてホームへ戻る</span>
+                <span className="gm-btn-sub">SAVE &amp; EXIT</span>
+              </button>
+            </>
+          )}
+
+          {!canSave && (
+            <button
+              type="button"
+              className="gm-btn gm-btn--exit"
+              onClick={() => {
+                playSound('click');
+                onSaveAndExit();
+              }}
+            >
+              <span className="gm-btn-main">← ホーム画面へ戻る</span>
+              <span className="gm-btn-sub">EXIT TO HOME</span>
+            </button>
+          )}
+        </div>
+
+        {/* 途中でやめる（2段階確認つき） */}
+        {canSave && (
+          <div className="gm-danger-zone">
+            {!confirmAbandon ? (
+              <button
+                type="button"
+                className="gm-btn gm-btn--danger"
+                onClick={() => {
+                  playSound('click');
+                  setConfirmAbandon(true);
+                }}
+              >
+                <span className="gm-btn-main"><GameIcon name="cancel" /> 途中でやめる（リタイア）</span>
+                <span className="gm-btn-sub">ABANDON RUN</span>
+              </button>
+            ) : (
+              <div className="gm-confirm-box" role="alert">
+                <p className="gm-confirm-text">
+                  本当にこの作戦を途中でやめますか？<br />
+                  現在のセーブデータは消去され、ビルド選択画面に戻ります。
+                </p>
+                <div className="gm-confirm-actions">
+                  <button
+                    type="button"
+                    className="gm-confirm-btn gm-confirm-btn--cancel"
+                    onClick={() => {
+                      playSound('click');
+                      setConfirmAbandon(false);
+                    }}
+                  >
+                    キャンセル
+                  </button>
+                  <button
+                    type="button"
+                    className="gm-confirm-btn gm-confirm-btn--yes"
+                    onClick={() => {
+                      playSound('alert');
+                      onAbandonRun();
+                    }}
+                  >
+                    リタイアしてやり直す
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* クイック設定 */}
+        <section className="gm-settings" aria-label="サウンド・ガイド設定">
+          <div className="gm-settings-head">// QUICK SETTINGS</div>
+          <div className="gm-settings-row">
+            <span>BGM</span>
+            <button
+              type="button"
+              className={`gm-toggle ${bgmOn ? 'is-on' : 'is-off'}`}
+              onClick={handleToggleBgm}
+            >
+              {bgmOn ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <div className="gm-settings-row">
+            <span>効果音 (SE)</span>
+            <button
+              type="button"
+              className={`gm-toggle ${seOn ? 'is-on' : 'is-off'}`}
+              onClick={handleToggleSe}
+            >
+              {seOn ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="gm-guide-link"
+            onClick={() => {
+              playSound('click');
+              onOpenHowToPlay();
+            }}
+          >
+            <GameIcon name="help" /> 遊び方・用語ガイドを見る
+          </button>
+        </section>
+
+        <footer className="gm-footer">
+          <span>ESCキーでメニューを開閉できます</span>
+        </footer>
+      </div>
+    </div>
+  );
+}

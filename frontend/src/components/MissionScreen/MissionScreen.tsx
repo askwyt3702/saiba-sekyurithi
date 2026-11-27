@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { REWARD_CARD_IDS } from '../../game/deckbattle/cards';
 import { MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
 import { ACHIEVEMENTS, loadDeckProfile } from '../../game/deckbattle/profile';
-import { STARTING_RECON_COINS } from '../../game/deckbattle/run';
+import { LOADOUT_DEFINITIONS } from '../../game/deckbattle/roguelike';
+import { getCurrentFloor, STARTING_RECON_COINS } from '../../game/deckbattle/run';
+import { readRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { playSound } from '../../game/sound/soundEffects';
 import { DeckHubModal } from '../DeckBattle/DeckHubModal';
 import { HowToPlayModal } from '../DeckBattle/HowToPlayModal';
@@ -29,6 +31,8 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
   const seenCount = profile.seenCardIds.length;
   const codexPct = Math.min(100, Math.round((seenCount / Math.max(1, TOTAL_CARDS)) * 100));
   const reviewCount = profile.wrongQuestionIds.length;
+  const savedCheckpoint = readRunCheckpoint<{ phase?: string }>();
+  const savedRun = savedCheckpoint && savedCheckpoint.run.status === 'playing' ? savedCheckpoint.run : null;
 
   const handleLaunch = () => {
     playSound('breach');
@@ -182,12 +186,25 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
                 <span className="ms-spec-pill">⚡ チュートリアル搭載</span>
                 <span className="ms-spec-pill">🛡 セキュリティLv 0–5</span>
               </div>
+
+              {savedRun && (
+                <div className="ms-save-banner">
+                  <span className="ms-save-banner-dot" />
+                  <span>
+                    セーブデータあり：ACT {savedRun.act ?? 1} / FLOOR {getCurrentFloor(savedRun)} · {LOADOUT_DEFINITIONS[savedRun.loadoutId]?.name ?? '標準侵入者'}（HP {savedRun.hp}/{savedRun.maxHp}）
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="ms-op-foot">
               <div className="ms-op-cta-text">
-                <span className="ms-op-cta-main">▶ START DECK BREACH</span>
-                <span className="ms-op-cta-sub">クリックして作戦準備へ</span>
+                <span className="ms-op-cta-main">
+                  {savedRun ? '▶ CONTINUE DECK BREACH' : '▶ START DECK BREACH'}
+                </span>
+                <span className="ms-op-cta-sub">
+                  {savedRun ? 'セーブデータの続きから再開する' : 'クリックして作戦準備へ'}
+                </span>
               </div>
               <span className="ms-action-arrow">→</span>
             </div>
