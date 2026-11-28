@@ -10,6 +10,8 @@ import {
   getCardDefinition,
   getCardStats,
   getEnemyIntent,
+  predictConditionalMove,
+  type ConditionalPrediction,
   getPlayCost,
   hasReachedCardTurnLimit,
   livingEnemies,
@@ -126,13 +128,13 @@ import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
 import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
-import operatorBalancedImg from '../../assets/operator-balanced.jpg';
-import operatorRedImg from '../../assets/operator-red.jpg';
-import operatorBlueImg from '../../assets/operator-blue.jpg';
-import operatorVirusImg from '../../assets/operator-virus.jpg';
-import operatorBalancedSprite from '../../assets/operator-balanced-sprite.jpg';
-import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
-import operatorVirusSprite from '../../assets/operator-virus-sprite.jpg';
+import operatorBalancedImg from '../../assets/operator-balanced.webp';
+import operatorRedImg from '../../assets/operator-red.webp';
+import operatorBlueImg from '../../assets/operator-blue.webp';
+import operatorVirusImg from '../../assets/operator-virus.webp';
+import operatorBalancedSprite from '../../assets/operator-balanced-sprite.webp';
+import operatorBalancedAttack from '../../assets/operator-balanced-attack.webp';
+import operatorVirusSprite from '../../assets/operator-virus-sprite.webp';
 
 const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
   balanced: operatorBalancedImg,
@@ -327,7 +329,23 @@ interface DeckBattleProps {
   onBackToTitle?: () => void;
 }
 
-function describeIntent(move: EnemyMove): { icon: GameIconName[]; text: string; title: string; tone: 'attack' | 'defend' | 'debuff' } {
+function describeIntent(
+  move: EnemyMove,
+  live: ConditionalPrediction | null = null,
+): { icon: GameIconName[]; text: string; title: string; tone: 'attack' | 'defend' | 'debuff' } {
+  // 条件で変わる行動は、今ターンをここで終えたときの結果を出す(カードを使うたびに変わる)
+  if (move.type === 'watch' && live?.kind === 'watch') {
+    return { icon: ['attack'], text: live.triggers ? `${move.amount}+${move.extra}` : `${move.amount}`,
+      title: `攻撃${move.amount}。今ターン${move.threshold}枚以上カードを使うと追加攻撃${move.extra}(今 ${live.played}/${move.threshold}枚${live.triggers ? '・追加攻撃あり' : ''})`,
+      tone: 'attack' };
+  }
+  if (move.type === 'mirror' && live?.kind === 'mirror') {
+    return live.enemyBlocks
+      ? { icon: ['shield'], text: `FW${move.block}`, tone: 'defend',
+        title: `使った攻撃カードが防御カードより多いので、FW${move.block}を張る(今 攻撃${live.attacks}・防御${live.defenses}枚)` }
+      : { icon: ['attack'], text: `${move.amount}`, tone: 'attack',
+        title: `攻撃カードが防御カードより多くないので、${move.amount}ダメージの攻撃(今 攻撃${live.attacks}・防御${live.defenses}枚)` };
+  }
   switch (move.type) {
     case 'regenerate':
       return { icon: ['heal'], text: `HP+${move.amount}`, title: `自己修復でHPを最大${move.amount}回復`, tone: 'defend' };
@@ -1073,14 +1091,17 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           setShowDeckModal(false);
         } else if (showMap) {
           setShowMap(false);
-        } else {
-          setShowMenu((prev) => !prev);
+        } else if (showMenu) {
+          setShowMenu(false);
+        } else if (!document.querySelector('[role="dialog"][aria-modal="true"]')) {
+          // 進化の選択・カード獲得演出などの画面が開いているときは、メニューを上に重ねない
+          setShowMenu(true);
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedUid, showHowToPlay, showDeckModal, showMap, closeHowToPlay]);
+  }, [selectedUid, showHowToPlay, showDeckModal, showMap, showMenu, closeHowToPlay]);
 
   const startRun = (loadoutId: LoadoutId = run.loadoutId, securityLevel: number = run.securityLevel, fastGrowth = run.fastGrowth) => {
     resultRecorded.current = false;
@@ -1664,7 +1685,9 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     getCurrentFloor(run) <= 2 &&
     shown.turn === 1 &&
     shown.status === 'playing' &&
-    !busy
+    !busy &&
+    // マップ・メニュー・遊び方を開いている間は、案内を上に重ねない
+    !showMap && !showMenu && !showHowToPlay
       ? computeTurn1Coach(shown, playsThisBattle)
       : null;
 
@@ -2064,7 +2087,8 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
               <div className="db-enemies">
                 {shown.enemies.map((enemy) => {
                   const dead = enemy.hp <= 0;
-                  const intent = describeIntent(getEnemyIntent(enemy));
+                  const intentMove = getEnemyIntent(enemy);
+                  const intent = describeIntent(intentMove, predictConditionalMove(shown, intentMove));
                   const enemyFx = fxAt(enemy.uid);
                   const hpImpact = enemyFx.filter((f) => f.damaging).at(-1);
                   const impact = hpImpact ?? enemyFx.filter((f) => f.impact).at(-1);

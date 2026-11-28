@@ -6,7 +6,7 @@ import { INJECTIONS, type InjectionId } from './injections';
 import { emptyCombat } from './operationReport';
 import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import { SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
- import { shuffled } from './rng';
+import { shuffled } from './rng';
 import { TOOL_DEFINITIONS } from './tools';
 import type {
   BattleLogActor,
@@ -134,6 +134,25 @@ export function getEnemyIntent(enemy: EnemyState): EnemyMove {
     return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   return move;
+}
+
+/** 条件で行動が変わる敵(WATCHER・MIRROR 系)が、今ターンを終えたらどう動くか。画面の予告と実際の行動で同じ判定を使う */
+export type ConditionalPrediction =
+  | { kind: 'watch'; played: number; threshold: number; triggers: boolean }
+  | { kind: 'mirror'; attacks: number; defenses: number; enemyBlocks: boolean };
+
+export function predictConditionalMove(state: BattleState, move: EnemyMove): ConditionalPrediction | null {
+  if (move.type === 'watch') {
+    const played = state.playedThisTurn?.length ?? 0;
+    return { kind: 'watch', played, threshold: move.threshold, triggers: played >= move.threshold };
+  }
+  if (move.type === 'mirror') {
+    const attacks = state.attacksThisTurn ?? 0;
+    const defenses = state.playedThisTurn?.filter((uid) => CARD_DEFINITIONS[state.cards[uid]?.defId]?.kind === 'defense').length ?? 0;
+    // 攻撃カードが防御カードより多いと FW、それ以外は攻撃
+    return { kind: 'mirror', attacks, defenses, enemyBlocks: attacks > defenses };
+  }
+  return null;
 }
 
 export function livingEnemies(state: BattleState): EnemyState[] {
@@ -813,15 +832,17 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
       addLog(state, `${enemy.name} がHPを${recovered}回復した。`, 'bad', 'enemy', 'heal');
       break;
     }
-    case 'watch':
+    case 'watch': {
       enemyAttack(state, enemy, move.amount, 1);
-      if (enemy.hp > 0 && state.player.hp > 0 && (state.playedThisTurn?.length ?? 0) >= move.threshold) {
+      const prediction = predictConditionalMove(state, move);
+      if (enemy.hp > 0 && state.player.hp > 0 && prediction?.kind === 'watch' && prediction.triggers) {
         enemyAttack(state, enemy, move.extra, 1);
       }
       break;
+    }
     case 'mirror': {
-      const defenses = state.playedThisTurn?.filter((uid) => CARD_DEFINITIONS[state.cards[uid]?.defId]?.kind === 'defense').length ?? 0;
-      if ((state.attacksThisTurn ?? 0) <= defenses) enemyAttack(state, enemy, move.amount, 1);
+      const prediction = predictConditionalMove(state, move);
+      if (prediction?.kind === 'mirror' && !prediction.enemyBlocks) enemyAttack(state, enemy, move.amount, 1);
       else runEnemyMove(state, enemy, { type: 'block', amount: move.block });
       break;
     }
