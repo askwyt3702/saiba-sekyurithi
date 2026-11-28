@@ -1618,7 +1618,25 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
   const playerMotion = playerAttacking ? launch : playerHit ?? shield;
   const { player, modifiers } = shown;
   const hpRatio = Math.max(0, player.hp / player.maxHp);
-  const isBoss = getCurrentNode(run).kind === 'boss';
+  const currentNode = getCurrentNode(run);
+  const isBoss = currentNode.kind === 'boss';
+  const isElite = Boolean(run.currentBattleElite || currentNode.kind === 'elite');
+  const currentFloor = getCurrentFloor(run);
+  const bgVariant = isBoss
+    ? 'boss'
+    : isElite
+      ? 'elite'
+      : currentFloor <= 3
+        ? (currentFloor + currentNode.col) % 2 === 0
+          ? 'early-1'
+          : 'early-2'
+        : currentFloor <= 6
+          ? (currentFloor + currentNode.col) % 2 === 0
+            ? 'mid-1'
+            : 'mid-2'
+          : (currentFloor + currentNode.col) % 2 === 0
+            ? 'late-1'
+            : 'late-2';
 
   useEffect(() => {
     if (!audioOn || !isBgmEnabled()) {
@@ -1789,7 +1807,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           onContinue={onFinishEvent}
         />
       ) : phase !== 'shop' && (
-        <div className={`db-main db-motion-field ${isBoss ? 'db-main--boss' : ''}`}
+        <div className={`db-main db-motion-field db-main--bg-${bgVariant} ${isBoss ? 'db-main--boss' : ''}`}
           data-boss={isBoss ? getRunBoss(run).id : undefined}>
           <div ref={motionLayer} className="db-motion-layer" aria-hidden="true" />
           <section className={`db-left${turn1Coach ? ' db-left--tutorial' : ''}`}>
