@@ -221,7 +221,11 @@
 .rm-node--event { --k: #90efea; }
 .rm-node--mystery { --k: #d3b8ff; }
 .rm-node--shop { --k: #ffe092; }
+.rm-node--cache { --k: #a0f2fa; }
 .rm-node--rest { --k: #97e4ac; }
+.rm-boss-brief { color: #b9deff; padding: 4px 10px; }
+.rm-boss-brief summary { cursor: pointer; }
+.rm-boss-brief p { margin: 5px 0; }
 .rm-node--boss { --k: #ff9ea4; }
 
 .rm-node {

@@ -1,11 +1,12 @@
 // 分岐マップの表示。ノード間の接続と進行条件は run.ts のルールを参照する。
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { describeEnemyGroup } from '../../game/deckbattle/enemies';
+import { BOSS_BRIEFINGS, describeEnemyGroup } from '../../game/deckbattle/enemies';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
-import { getCurrentNode, getNextNodes, START_BONUS_CHOICES } from '../../game/deckbattle/run';
+import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '../../game/deckbattle/run';
 import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { BossCore } from './BossCore';
 import './RunMap.css';
 
 const NODE_INFO: Record<RunNodeKind, { icon: GameIconName; label: string; detail: string; reward: string }> = {
@@ -15,12 +16,13 @@ const NODE_INFO: Record<RunNodeKind, { icon: GameIconName; label: string; detail
   event: { icon: 'quiz', label: 'クイズ', detail: 'セキュリティに関する3択問題に答える。', reward: 'カードの経験値など。正解を重ねるほど報酬が増える。' },
   mystery: { icon: 'mystery', label: 'ハプニング', detail: '予期せぬ出来事が起こる。内容を見て行動を選ぶ。', reward: 'カードやコインなど、出来事と選択によって変わる。' },
   shop: { icon: 'shop', label: '闇市', detail: '解析コインを使って補給する。', reward: 'HP回復、ツール、カード削除、常駐ツールなどと交換できる。' },
+  cache: { icon: 'cache', label: 'データキャッシュ', detail: '機密データ保管領域。', reward: 'レリックと、まれに追加報酬を回収できる。' },
   rest: { icon: 'rest', label: '休憩', detail: '戦闘を休んで、回線やデッキを整える。', reward: 'HP回復・カード強化・カード削除から1つ選ぶ。' },
   boss: { icon: 'boss', label: 'ボス', detail: '最上階のボスに挑む。ボスはランごとに3体から選ばれ、弱点がそれぞれ違う。', reward: '撃破するとランをクリア。' },
 };
 
 const FLOOR_LABELS: Record<string, string> = {
-  BOOT: '起動', EARLY: '序盤', MID: '中盤', SUPPLY: '補給',
+  BOOT: '起動', EARLY: '序盤', MID: '中盤', SUPPLY: '補給', CACHE: '保管',
   LATE: '終盤', REST: '休憩', BOSS: '最終戦',
 };
 const FLOORS = Array.from({ length: MAP_TOTAL_FLOORS }, (_, floor) => floor);
@@ -61,6 +63,7 @@ interface RunMapViewProps {
 export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const { map } = run;
   const current = getCurrentNode(run);
+  const boss = getRunBoss(run);
   const canChoose = Boolean(onChoose) && run.status === 'playing' &&
     run.startBonusChoices.length === 0 && run.pendingEvolutions.length === 0;
   const reachable = new Set(canChoose ? getNextNodes(run).map(({ id }) => id) : []);
@@ -200,6 +203,10 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           )}
           {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={onClose}>閉じる</button>}
         </header>
+        <details className="rm-boss-brief">
+          <summary><GameIcon name={boss.icon} /> {boss.name}</summary>
+          <p><BossCore id={boss.id} />{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</p>
+        </details>
         <div className="rm-overview">
           <ol className="rm-progress" aria-label="全階層の進捗">
             {FLOORS.map((floor) => (

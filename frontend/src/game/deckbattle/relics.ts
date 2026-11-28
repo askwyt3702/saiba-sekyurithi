@@ -1,5 +1,6 @@
 // パッシブ装備(常駐ツール / レリック)。イベント3問正解や報酬で獲得し、戦闘中ずっと自動で発動する。
 import type { RelicDefinition, RelicId } from './types';
+import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 
 export const ADAPTIVE_FILTER_FW = 3;
 export const FORENSICS_LAB_XP = 1;
@@ -11,6 +12,8 @@ export const ECHO_HP_COST = 8;
 export const ECHO_OVERCLOCK_HP = 4;
 
 export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
+  ...Object.fromEntries(Object.entries(CACHE_RELICS).map(([id, [name, description, , icon]]) =>
+    [id, { id, name, description, icon }])) as Record<CacheRelicId, RelicDefinition>,
   echo_bandwidth: { id: 'echo_bandwidth', name: '帯域拡張コア', icon: 'bus', description: '最大帯域+1。初回ドロー−1。' },
   echo_repair: { id: 'echo_repair', name: '自動修復モジュール', icon: 'siphon', description: '戦闘勝利時に最大HPの16%を追加回復。獲得時に最大HP−8。' },
   echo_analysis: { id: 'echo_analysis', name: '深層解析エンジン', icon: 'forensics', description: '毎ターン最初のカード−1EN。初手にノイズ1枚が入る。' },

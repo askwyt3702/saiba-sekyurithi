@@ -7,6 +7,7 @@ import './TitleScreen.css';
 
 interface TitleScreenProps {
   onStart: () => void;
+  onHistory?: () => void;
 }
 
 const LEFT_STREAM_LINES = [
@@ -31,7 +32,7 @@ const RIGHT_STREAM_LINES = [
   'STATUS   AWAIT_EXEC  LIVE',
 ];
 
-export function TitleScreen({ onStart }: TitleScreenProps) {
+export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const [bgMotion, setBgMotion] = useState(true);
   const [seEnabled, setSeEnabled] = useState(() => isSoundEnabled());
@@ -169,6 +170,7 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
             >
               <GameIcon name="settings" />&nbsp;&nbsp;SYSTEM SETTING &amp; CREDITS
             </button>
+            {onHistory && <button type="button" className="ts-btn-setting" onClick={onHistory}>ラン履歴</button>}
           </div>
         </div>
       </div>
@@ -177,7 +179,7 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
       <footer className="ts-hud-bottom">
         <span>CVE-SCANNER: READY</span>
         <span className="ts-hud-sep">//</span>
-        <span>FINAL TARGET: NEXUS</span>
+        <span>DEEP NETWORK</span>
         <span className="ts-hud-sep">//</span>
         <span>v1.0.0 CYBER_LABYRINTH_SYS</span>
       </footer>

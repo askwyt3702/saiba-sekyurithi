@@ -100,10 +100,12 @@ export interface CardInstance {
   xp: number;
   /** Lv.3 で選んだ進化先 */
   branchId?: string;
+  injection?: import('./injections').InjectionId;
 }
 
 /** 敵の行動(予告と実行) */
 export type EnemyMove =
+  | { type: 'regenerate'; amount: number }
   | { type: 'attack'; amount: number; hits?: number }
   | { type: 'block'; amount: number }
   | { type: 'blockAttack'; block: number; amount: number }
@@ -164,6 +166,7 @@ export interface EnemyState {
 }
 
 export type RelicId =
+  | import('./cacheRelics').CacheRelicId
   | 'encrypted_vpn'
   | 'auto_scraper'
   | 'packet_cache'
@@ -184,7 +187,7 @@ export type MysteryEventId =
   | 'dark_zero_day'
   | 'overclock_terminal'
   | 'corrupted_forge'
-  | 'abandoned_cache' | 'echo_quarantine' | 'echo_archive' | 'echo_exchange';
+  | 'abandoned_cache' | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
 
 export interface RelicDefinition {
   id: RelicId;
@@ -266,6 +269,11 @@ export interface BattleState {
   turn: number;
   playedThisTurn?: string[];
   attacksThisTurn?: number;
+  injectedEnergyNextTurn?: number;
+  metrics?: import('./operationReport').CombatMetrics;
+  turnDamage?: number;
+  relicActivations?: Partial<Record<RelicId, number>>;
+  damageTaken?: number;
   player: PlayerState;
   enemies: EnemyState[];
   /** この戦闘で使うカード(デッキの写し + 戦闘中に入ったノイズ) */
@@ -291,7 +299,7 @@ export interface BattleState {
 export type RunEventId = 'vuln_check' | 'patch';
 
 /** マップのマスの種類(start は1段目の起動ノード、elite は強敵) */
-export type RunNodeKind = 'start' | 'battle' | 'elite' | 'event' | 'mystery' | 'rest' | 'shop' | 'boss';
+export type RunNodeKind = 'start' | 'battle' | 'elite' | 'event' | 'mystery' | 'rest' | 'shop' | 'cache' | 'boss';
 
 /** 分岐マップのマス(map.ts が作る) */
 export interface RunNode {
@@ -332,6 +340,10 @@ export interface XpGainEntry {
 }
 
 export interface RunState {
+  report?: import('./operationReport').RunReportData;
+  lastResolvedBattleKey?: string;
+  backupUsed?: boolean;
+  claimedExpansionRewards?: Record<string, string>;
   act?: 1 | 2;
   intermission?: { step: 'cleared' | 'echo' | 'accepted'; previousHp?: number; choices?: RelicId[]; relicId?: RelicId };
   status: 'playing' | 'won' | 'lost';

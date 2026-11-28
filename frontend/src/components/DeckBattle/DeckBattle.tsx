@@ -45,6 +45,11 @@ import {
   REST_HEAL_RATIO,
   applyBattleResult,
   arriveAtEcho,
+  claimInjection,
+  expansionRewardKey,
+  injectionOffer,
+  openDataCache,
+  getToolLimit,
   enterDeepNetwork,
   selectEchoRelic,
   applyPatchBonus,
@@ -58,7 +63,6 @@ import {
   createTutorialTrialRun,
   getCurrentFloor,
   getRunBoss,
-  bossShortName,
   getCurrentNode,
   getFilteredOutQuizChoiceId,
   getQuizXpReward,
@@ -82,7 +86,7 @@ import {
   SHOP_CARD_COST,
   spendReconCoin,
 } from '../../game/deckbattle/run';
-import { MAX_TOOLS, TOOL_DEFINITIONS } from '../../game/deckbattle/tools';
+import { TOOL_DEFINITIONS } from '../../game/deckbattle/tools';
 import type {
   BattleLog,
   BattleState,
@@ -108,8 +112,13 @@ import { CardArtwork } from './CardArtwork';
 import { RunMapView } from './RunMapView';
 import { OracleEncounter } from './OracleEncounter';
 import { EchoEncounter } from './EchoEncounter';
+import { InjectionDialog } from './InjectionDialog';
+import { OperationReport, RunHistory } from './OperationReport';
+import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../../game/deckbattle/operationReport';
+import { INJECTIONS, SHOP_INJECTION_COST, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { EnemyArtwork } from './EnemyArtwork';
+import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
@@ -272,6 +281,7 @@ type StagePhase =
   | 'shop'
   | 'act_clear'
   | 'echo'
+  | 'cache'
   | 'run_result';
 
 interface MysteryViewState {
@@ -314,10 +324,13 @@ interface SavedRunView {
 
 interface DeckBattleProps {
   onBackToMissions: () => void;
+  onBackToTitle?: () => void;
 }
 
 function describeIntent(move: EnemyMove): { icon: GameIconName[]; text: string; title: string; tone: 'attack' | 'defend' | 'debuff' } {
   switch (move.type) {
+    case 'regenerate':
+      return { icon: ['heal'], text: `HP+${move.amount}`, title: `自己修復でHPを最大${move.amount}回復`, tone: 'defend' };
     case 'watch':
       return { icon: ['attack'], text: `${move.amount} / ${move.threshold}枚で+${move.extra}`,
         title: `攻撃${move.amount}。今ターン${move.threshold}枚以上カードを使うと追加攻撃${move.extra}`, tone: 'attack' };
@@ -645,7 +658,7 @@ function createRunWithProfileCoins(
   securityLevel = 0,
 ): RunState {
   // マップは毎回ランダムな種で作る(種を省くとテスト用の決まったマップになる)
-  const fresh = createRun({ fastGrowth, loadoutId, securityLevel, mapSeed: randomSeed() });
+  const fresh = createRun({ fastGrowth, loadoutId, securityLevel, mapSeed: randomSeed(), startedAt: Date.now() });
   const { profile, coins } = consumeBonusStartCoins(loadDeckProfile());
   if (coins > 0) saveDeckProfile(profile);
   return coins > 0 ? { ...fresh, reconCoins: fresh.reconCoins + coins } : fresh;
@@ -792,7 +805,7 @@ function computeTurn1Coach(state: BattleState, playsThisTurn: number): Turn1Coac
   };
 }
 
-export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
+export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
   const [checkpoint] = useState(() => readRunCheckpoint<SavedRunView>());
   const { hoverProps, previewNode, hoveredUid } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
@@ -816,6 +829,14 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   const battleResultToRestore = useRef(checkpoint?.view.phase === 'battle' &&
     checkpoint.run.status === 'playing' && checkpoint.battle.status !== 'playing');
   const [showDeckModal, setShowDeckModal] = useState(false);
+  const [showRunHistory, setShowRunHistory] = useState(false);
+  const [endedAt, setEndedAt] = useState<number>();
+  const [selectedInjection, setSelectedInjection] = useState<{ id: InjectionId; source: string }>();
+  const injectionSource = phase === 'shop' || phase === 'cache' ? phase
+    : phase === 'mystery' && mysteryView?.eventId === 'injection_lab' && mysteryView.summary ? 'mystery'
+    : phase === 'reward' && getCurrentNode(run).kind === 'elite' ? 'elite' : undefined;
+  const availableInjection = injectionSource && (injectionSource !== 'cache' ||
+    run.claimedExpansionRewards?.[expansionRewardKey(run, 'loot')]) ? injectionOffer(run, injectionSource) : undefined;
   const [showMenu, setShowMenu] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [oracleCardReveal, setOracleCardReveal] = useState<CardInstance | null>(null);
@@ -839,6 +860,9 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   const battleToSave = playback?.final ?? battle;
   useLayoutEffect(() => {
     if (phase !== 'setup' && run.status !== 'playing' && !resultRecorded.current) {
+      const finishedAt = Date.now();
+      archiveRun(run, finishedAt);
+      setEndedAt(finishedAt);
       updateProfileForRun(run, (profile) => recordRunResult(profile, run));
       resultRecorded.current = true;
     }
@@ -865,6 +889,8 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     const sub =
       awakened.defId === 'nexus'
         ? awakened.phase === 3 ? 'PHASE 3 // 最終防衛：大出力攻撃と防御を交互に使用' : 'PHASE 2 // 修復プロセス召喚・行動切替'
+        : ['cerberus', 'phantom', 'leviathan', 'mirage'].includes(awakened.defId)
+        ? 'PHASE 2 // 行動パターン変化'
         : awakened.defId === 'aegis_omega'
         ? '行動パターン変化：重装甲FW34 ＆ 攻撃強化＋連撃'
         : awakened.defId === 'hydra_net'
@@ -1150,16 +1176,15 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   };
 
   const handleAbandonRun = () => {
-    // 進行中のランなら、負けとして戦績に記録してから消す(チュートリアルは記録しない)
-    if (canSaveActiveRun && !resultRecorded.current) {
-      const abandoned = abandonRun(run);
-      updateProfileForRun(abandoned, (profile) => recordRunResult(profile, abandoned));
-      resultRecorded.current = true;
-    }
-    saveRunCheckpoint(null);
+    if (!canSaveActiveRun) return;
+    const abandoned = abandonRun(run);
+    setRun(phase === 'battle' ? { ...abandoned, hp: battleToSave.player.hp,
+      report: recordReportBattle(run, battleToSave) } : abandoned);
+    setPlayback(null);
+    actionLocked.current = false;
     setLastSavedAt(null);
     setShowMenu(false);
-    openSetupScreen();
+    setPhase('run_result');
   };
 
   const toggleFastGrowth = () => {
@@ -1209,6 +1234,10 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       setPhase('rest');
       return;
     }
+    if (node.kind === 'cache') {
+      setPhase('cache');
+      return;
+    }
     if (node.kind === 'shop') {
       setPhase('shop');
       return;
@@ -1249,7 +1278,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       playSound('extract');
       setOracleCardReveal(addedCards[0]);
     }
-    setRun(nextRun);
+    setRun(recordResources(run, nextRun));
     setPhase('map');
   };
 
@@ -1262,7 +1291,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       const cardId = res.discoveredCardId;
       updateProfileForRun(run, (p) => recordDiscovery(p, [cardId], []));
     }
-    setRun(res.run);
+    setRun(recordResources(run, res.run));
     setMysteryView({ ...mysteryView, summary: res.summary });
     if (res.run.pendingEvolutions.length > 0) {
       setEvolveOrigin('mystery');
@@ -1281,7 +1310,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     playSound('recover');
     const res = applyRestAction(run, action);
     showLevelUps(res.run);
-    setRun(res.run);
+    setRun(recordResources(run, res.run));
     setRestSummary(res.summary);
     if (res.run.pendingEvolutions.length > 0) {
       setEvolveOrigin('rest');
@@ -1417,7 +1446,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       if (added.length > 0) updateProfileForRun(run, (p) => recordDiscovery(p, added.map((card) => card.defId), []));
       playSound('extract');
       setNotice(null);
-      setRun(next);
+      setRun(recordResources(run, next));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : '交換できませんでした。');
       playSound('alert');
@@ -1478,7 +1507,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     playSound('click');
     if (defId) updateProfileForRun(run, (p) => recordDiscovery(p, [defId], []));
     setPostBattle(null);
-    goToMap(withReward);
+    goToMap(recordResources(run, withReward));
   };
 
   const onRemoveInReward = (cardUid: string) => {
@@ -1491,7 +1520,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   const onUseEventRecon = () => {
     if (!eventView || eventView.reconUsed || eventView.selectedChoiceId || run.reconCoins <= 0) return;
     playSound('scan');
-    setRun((prev) => spendReconCoin(prev));
+    setRun((prev) => recordResources(prev, spendReconCoin(prev)));
     setEventView({ ...eventView, reconUsed: true });
   };
 
@@ -1504,7 +1533,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     const resolved = resolveEventQuiz(run, eventView.eventId, eventView.question.id, choice.isCorrect);
     playSound(choice.isCorrect ? 'extract' : 'alert');
     updateProfileForRun(run, (p) => recordQuizOutcome(p, eventView.question.id, choice.isCorrect, eventView.step));
-    setRun(resolved.run);
+    setRun(recordQuiz(recordResources(run, resolved.run), eventView.question, choice.isCorrect));
     setEventView({
       ...eventView,
       selectedChoiceId: choiceId,
@@ -1539,7 +1568,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     if (action.type === 'card' && !eventView.rewardCards.includes(action.defId)) return;
     playSound('recover');
     if (action.type === 'heal') {
-      setRun((prev) => applyPatchBonus(prev, { type: 'heal', amount: 10 }));
+      setRun((prev) => recordResources(prev, applyPatchBonus(prev, { type: 'heal', amount: 10 })));
     } else if (action.type === 'card') {
       const next = pickRewardCard(run, action.defId);
       updateProfileForRun(run, (p) => recordDiscovery(p, [action.defId], []));
@@ -1684,7 +1713,9 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
             {run.relics.map((id) => {
               const r = RELIC_DEFINITIONS[id];
               return (
-                <span key={id} className="db-chip db-chip--buff" title={r.description}>
+                <span key={id} className="db-chip db-chip--buff"
+                  data-activated={phase === 'battle' && Boolean(battle.relicActivations?.[id])}
+                  title={`${r.description}${phase === 'battle' ? ` · 発動 ${battle.relicActivations?.[id] ?? 0}回` : ''}`}>
                   <GameIcon name={r.icon} /> {r.name}
                 </span>
               );
@@ -1728,8 +1759,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
           setRun((previous) => previous.intermission?.step === 'echo' ? selectEchoRelic(previous, id) : previous);
           playSound('extract');
         }} onContinue={() => {
-          const seed = randomSeed();
-          setRun((previous) => previous.act === 2 ? previous : enterDeepNetwork(previous, seed));
+          setRun((previous) => previous.act === 2 ? previous : enterDeepNetwork(previous));
           setPhase('map');
         }} />
       ) : phase === 'mystery' && mysteryView ? (
@@ -1759,7 +1789,8 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
           onContinue={onFinishEvent}
         />
       ) : phase !== 'shop' && (
-        <div className={`db-main db-motion-field ${isBoss ? 'db-main--boss' : ''}`}>
+        <div className={`db-main db-motion-field ${isBoss ? 'db-main--boss' : ''}`}
+          data-boss={isBoss ? getRunBoss(run).id : undefined}>
           <div ref={motionLayer} className="db-motion-layer" aria-hidden="true" />
           <section className={`db-left${turn1Coach ? ' db-left--tutorial' : ''}`}>
             {turn1Coach && <div className="db-tutorial-dim" aria-hidden="true" />}
@@ -2058,7 +2089,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
                           className={[
                             'db-enemy__model',
                             'db-enemy__model--art',
-                            `db-enemy__model--${def.phase2 ? 'argus' : enemy.defId}`,
+                            `db-enemy__model--${enemy.defId === 'nexus' ? 'nexus' : def.phase2 ? 'argus' : enemy.defId}`,
                             enemy.phase >= 2 ? 'db-enemy__model--phase2' : '',
                             attacking ? 'db-enemy__model--attack' : '',
                             hpImpact && !attacking ? `db-enemy__model--hit${powerClass(hpImpact, 'db-enemy__model--hit')}` : '',
@@ -2066,8 +2097,10 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
                             .filter(Boolean)
                             .join(' ')}
                         >
-                          {enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
-                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 3 ? 2 : enemy.phase} dead={dead} />}
+                          <BossCore id={enemy.defId} fallback={
+                            enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
+                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 3 ? 2 : enemy.phase} dead={dead} />
+                          } />
                         </span>
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}
                         {dead && <span className="db-enemy-defeat" />}
@@ -2218,7 +2251,9 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
                           <span className="db-card__coach-tag">▼ {turn1Coach.cardBadge}</span>
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
-                        <span className="db-card__band">{unplayable ? 'NOISE' : KIND_LABEL[def.kind]}</span>
+                        <span className="db-card__band">{unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
+                          {card.injection && <span className="db-card__injection" title={INJECTIONS[card.injection][1]}> · ◆ {INJECTIONS[card.injection][0]}</span>}
+                        </span>
                         <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
                         <span className="db-card__name">{stats.name}</span>
                         <span className="db-card__desc"><EffectText text={stats.text} /></span>
@@ -2282,7 +2317,20 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       )}
 
       {phase === 'run_result' && (
-        <RunResultOverlay run={run} onRetry={openSetupScreen} onBack={onBackToMissions} />
+        <div className="db-overlay"><OperationReport run={run} endedAt={endedAt}
+          onRetry={openSetupScreen} onBack={onBackToTitle} onHistory={() => setShowRunHistory(true)} /></div>
+      )}
+      {phase === 'cache' && (
+        <div className="db-overlay">
+          <section className="db-expansion db-data-cache">
+            <h2><GameIcon name="cache" /> DATA CACHE // データキャッシュ</h2>
+            <span className="db-data-cache__device" aria-hidden="true"><GameIcon name="cache" /></span>
+            {run.claimedExpansionRewards?.[expansionRewardKey(run, 'loot')] ? <>
+              <p className="db-injection__complete" role="status">{run.claimedExpansionRewards[expansionRewardKey(run, 'loot')]}</p>
+              <button type="button" className="db-btn" onClick={() => goToMap(run)}>マップへ戻る</button>
+            </> : <button type="button" className="db-btn" onClick={() => setRun((previous) => recordResources(previous, openDataCache(previous)))}>ロックを解除</button>}
+          </section>
+        </div>
       )}
 
       {phase === 'shop' && (
@@ -2296,12 +2344,24 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
           }}
         />
       )}
+      {showRunHistory && <RunHistory onClose={() => setShowRunHistory(false)} />}
       {showMap && (
         <div className="rm-overlay" role="dialog" aria-modal="true" aria-label="マップ">
           <RunMapView run={run} onClose={() => setShowMap(false)} />
         </div>
       )}
       {showDeckModal && phase !== 'evolve' && <DeckModal deck={run.deck} onClose={() => setShowDeckModal(false)} />}
+      {availableInjection && injectionSource && !selectedInjection && (
+        <button className="db-btn db-injection-entry" type="button"
+          disabled={injectionSource === 'shop' && run.reconCoins < SHOP_INJECTION_COST}
+          onClick={() => setSelectedInjection({ id: availableInjection, source: injectionSource })}>
+          ◆ {INJECTIONS[availableInjection][0]}{injectionSource === 'shop' && ` · コイン${SHOP_INJECTION_COST}枚`}
+        </button>
+      )}
+      {selectedInjection && (
+        <InjectionDialog run={run} offer={selectedInjection.id} onClose={() => setSelectedInjection(undefined)}
+          onConfirm={(uid) => setRun((previous) => recordResources(previous, claimInjection(previous, selectedInjection.source, uid)))} />
+      )}
       {showHowToPlay && <HowToPlayModal onClose={closeHowToPlay} />}
       {oracleCardReveal && (
         <OracleCardRevealOverlay
@@ -2978,62 +3038,6 @@ function EventScreen({
   );
 }
 
-function RunResultOverlay({ run, onRetry, onBack }: { run: RunState; onRetry: () => void; onBack: () => void }) {
-  const won = run.status === 'won';
-  const boss = getRunBoss(run);
-  const { hoverProps, previewNode } = useCardHoverPreview(run.deck.length);
-  const title = won ? `${run.tutorial ? 'TRAINING COMPLETE' : 'RUN COMPLETE'} // ${bossShortName(boss)} 撃破` : 'CONNECTION LOST';
-  const sub = !won
-    ? '回線耐久が尽きた…。'
-    : run.tutorial
-      ? `チュートリアル完了！${boss.name}を倒した。(練習なので、戦績・実績・図鑑には記録されない)`
-      : `ACT ${run.act ?? 1}の最深部に到達し、${boss.name}を攻略した！`;
-  return (
-    <div className="db-overlay" role="dialog" aria-modal="true">
-      <div className={`db-result db-result--wide ${won ? 'db-result--won' : 'db-result--lost'}`}>
-        <div className="db-result__title">{title}</div>
-        <p className="db-result__sub">{sub}</p>
-        <div className="db-result__stats">
-          <span>
-            到達した段 {getCurrentFloor(run)} / {run.map.floorCount}
-          </span>
-          <span>
-            残りHP {run.hp} / {run.maxHp}
-          </span>
-          <span>デッキ {run.deck.length} 枚</span>
-        </div>
-        <div className="db-result__used">
-          <div className="db-result__used-title">育てたカード一覧（カーソルを合わせるとカード詳細を表示）</div>
-          <div className="db-deck-grid">
-            {run.deck.map((card) => {
-              const stats = getCardStats(card);
-              return (
-                <div key={card.uid} className="db-deck-pill" tabIndex={0} {...hoverProps(card)}>
-                  <span>
-                    <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> {stats.name}
-                  </span>
-                  <span className="db-muted">
-                    Lv.{card.level} (EXP {card.xp})
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <div className="db-result__actions">
-          <button type="button" className="db-btn db-btn--end" onClick={onRetry}>
-            もう一度遊ぶ
-          </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={onBack}>
-            ミッション選択へ
-          </button>
-        </div>
-      </div>
-      {previewNode}
-    </div>
-  );
-}
-
 function DeckModal({ deck, onClose }: { deck: CardInstance[]; onClose: () => void }) {
   const [hoveredCard, setHoveredCard] = useState<CardInstance | null>(null);
   return (
@@ -3159,7 +3163,7 @@ function CoinShopScreen({
                 key={toolId}
                 type="button"
                 className="db-evo-card"
-                disabled={run.reconCoins < 1 || run.tools.length >= MAX_TOOLS}
+                disabled={run.reconCoins < 1 || run.tools.length >= getToolLimit(run)}
                 onClick={() => onBuy({ type: 'tool', toolId })}
               >
                 <div className="db-evo-card__head">
@@ -3168,7 +3172,7 @@ function CoinShopScreen({
                 </div>
                 <div className="db-evo-card__name">{t.name}（常備ツール）</div>
                 <div className="db-evo-card__text">
-                  {t.description}（所持 {run.tools.length}/{MAX_TOOLS}）
+                  {t.description}（所持 {run.tools.length}/{getToolLimit(run)}）
                 </div>
               </button>
             );
@@ -3240,7 +3244,7 @@ function CoinShopScreen({
                 <span>
                   <GameIcon name={transforming ? 'evolve' : 'trash'} /> {stats.name} ({card.uid}) · Lv.{card.level}
                 </span>
-                <span className="db-muted"><GameIcon name="coin" /> {transforming ? `${SHOP_CARD_COST}枚で変換` : '2枚で削除'} / {stats.cost}EN · <EffectText text={stats.text} /></span>
+                <span className="db-muted"><GameIcon name="coin" /> {transforming ? `${SHOP_CARD_COST}枚で変換` : '2枚で削除'} / {stats.cost}EN · <EffectText text={stats.text} />{transforming && card.injection && ' · 変換で改造は失われます'}</span>
               </button>
             );
           })}
@@ -3491,7 +3495,7 @@ function RestScreen({
 }) {
   const [mode, setMode] = useState<'menu' | 'upgrade' | 'remove'>('menu');
   const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(`${mode}-${Boolean(summary)}`);
-  const healAmt = Math.floor(run.maxHp * REST_HEAL_RATIO);
+  const healAmt = Math.floor(run.maxHp * REST_HEAL_RATIO) + (run.relics.includes('rebuild') ? 5 : 0);
   const upgradable = run.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
 
   return (

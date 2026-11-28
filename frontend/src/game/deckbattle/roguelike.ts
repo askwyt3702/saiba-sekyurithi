@@ -119,6 +119,11 @@ export interface MysteryEventDefinition {
 }
 
 export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
+  injection_lab: {
+    id: 'injection_lab', icon: 'forensics', title: '隔離コンパイラー',
+    lead: '保守端末に未使用のプログラムが残っている。デッキのカード1枚に組み込める。',
+    choices: [{ id: 'access', label: '端末を調べる', riskTag: '改造', tone: 'safe', description: '改造プログラムを確認する。' }],
+  },
   echo_quarantine: { id: 'echo_quarantine', icon: 'shield', title: '隔離区画の分岐',
     lead: '隔離された保守区画に電力が残っている。回線を修復するか、区画を封鎖して報酬を得るか。',
     choices: [

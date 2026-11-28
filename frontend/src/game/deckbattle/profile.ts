@@ -19,7 +19,7 @@ export interface AchievementDef {
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_clear', icon: 'trophy', title: 'ボス撃破', description: 'ランを最後まで進め、最上階のボスを倒す。' },
-  { id: 'act2_clear', icon: 'trophy', title: '深層ネットワーク突破', description: 'ACT 2の統合防衛中枢NEXUSを倒す。' },
+  { id: 'act2_clear', icon: 'trophy', title: '深層ネットワーク突破', description: 'ACT 2のボスを倒す。' },
    { id: 'elite_slayer', icon: 'zeroTrustGate', title: '強敵突破', description: 'エリート敵「ゼロトラストゲート」を撃破する。' },
   { id: 'quiz_streak_3', icon: 'brain', title: '連続診断パーフェクト', description: 'イベントマスの連続クイズで3問連続正解を達成する。' },
   { id: 'evo_collector', icon: 'evolve', title: '進化の探求者', description: 'Lv.3 進化先を累計5種類以上解放する。' },

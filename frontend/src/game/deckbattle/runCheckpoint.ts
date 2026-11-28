@@ -1,12 +1,13 @@
 import { CARD_DEFINITIONS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import { RELIC_DEFINITIONS } from './relics';
+import { INJECTIONS } from './injections';
 import type { BattleState, RunState } from './types';
 
 const KEY = 'deck-breach:active-run';
 const VERSION = 1;
 const PHASES = new Set(['start_bonus', 'map', 'battle', 'post_battle', 'reward', 'evolve', 'event',
-  'mystery', 'rest', 'shop', 'act_clear', 'echo', 'run_result']);
+  'mystery', 'rest', 'shop', 'cache', 'act_clear', 'echo', 'run_result']);
 
 export interface RunCheckpoint<View> {
   run: RunState;
@@ -23,13 +24,15 @@ export function readRunCheckpoint<View>(storage?: Pick<Storage, 'getItem'>): Run
     if (raw?.version !== VERSION || !PHASES.has(data?.view?.phase) || !run || !battle ||
       ![1, 2].includes(run.act ?? 1) || !['playing', 'won', 'lost'].includes(run.status) ||
       !run.map?.nodes?.[run.currentNodeId] || !Number.isFinite(run.hp) || !Number.isFinite(run.maxHp) ||
-      !Array.isArray(run.deck) || run.deck.length === 0 || !run.deck.every((card) => CARD_DEFINITIONS[card.defId]) ||
+      !Array.isArray(run.deck) || run.deck.length === 0 || !run.deck.every((card) =>
+        CARD_DEFINITIONS[card.defId] && (!card.injection || Object.hasOwn(INJECTIONS, card.injection))) ||
       !Array.isArray(run.relics) || !run.relics.every((id) => RELIC_DEFINITIONS[id]) ||
       !Array.isArray(run.pendingEvolutions) || !Array.isArray(run.tools) || !Array.isArray(run.askedQuestionIds) ||
       !Array.isArray(run.startBonusChoices) || !Array.isArray(run.seenMysteryIds) ||
       !Array.isArray(run.visitedNodeIds) || !Array.isArray(battle.enemies) ||
       !battle.enemies.every((enemy) => ENEMY_DEFINITIONS[enemy.defId]) ||
       !battle.player || !battle.cards || !Array.isArray(battle.hand) ||
+      (data.view.phase === 'cache' && run.map.nodes[run.currentNodeId].kind !== 'cache') ||
       (data.view.phase === 'act_clear' && (run.act === 2 || run.intermission?.step !== 'cleared')) ||
       (data.view.phase === 'echo' && run.act === 2) ||
       (data.view.phase === 'echo' && !['echo', 'accepted'].includes(run.intermission?.step ?? '')) ||

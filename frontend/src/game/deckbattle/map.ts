@@ -36,7 +36,7 @@ export const FLOOR_PLAN: FloorPlan[] = [
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
   { name: 'SUPPLY', fixed: 'shop' },
-  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
+  { name: 'CACHE', fixed: 'cache' },
   { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
   { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
   { name: 'LATE', weights: { battle: 46, event: 16, mystery: 16, elite: 18 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
@@ -51,7 +51,8 @@ export const MAP_PATHS = 5;
 const CENTER = Math.floor(MAP_COLUMNS / 2);
 /** この段より上では、道が中央に寄りやすくなる(最後にボスへ集まるように) */
 const FUNNEL_FROM_FLOOR = 7;
-export const BOSS_ENEMY_IDS = ['argus', 'aegis_omega', 'hydra_net'];
+export const BOSS_ENEMY_IDS = ['argus', 'cerberus', 'phantom'];
+export const DEEP_BOSS_ENEMY_IDS = ['nexus', 'leviathan', 'mirage'];
 
 const nodeId = (floor: number, col: number) => `${floor}-${col}`;
 
@@ -124,8 +125,9 @@ export function generateRunMap(seed: number, act: 1 | 2 = 1): RunMap {
   }
 
   // 最後の段から、ランダム選出された1体のボスへ全部つなぐ
-  const pickedBossId = act === 2 ? 'nexus' : pick(BOSS_ENEMY_IDS);
-  const boss: RunNode & { prev: string[] } = { id: 'boss', floor: MAP_FLOORS, col: CENTER, kind: 'boss', next: [], prev: [], enemyIds: [pickedBossId] };
+  const pickedBossId = pick(act === 2 ? DEEP_BOSS_ENEMY_IDS : BOSS_ENEMY_IDS);
+  const enemyIds = pickedBossId === 'cerberus' ? [pickedBossId, 'cerberus_guard', 'cerberus_relay'] : [pickedBossId];
+  const boss: RunNode & { prev: string[] } = { id: 'boss', floor: MAP_FLOORS, col: CENTER, kind: 'boss', next: [], prev: [], enemyIds };
   nodes[boss.id] = boss;
   for (const n of Object.values(nodes)) {
     if (n.floor === MAP_FLOORS - 1) {

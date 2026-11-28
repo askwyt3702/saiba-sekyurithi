@@ -17,6 +17,24 @@ export function describeEnemyGroup(enemyIds: string[]): string {
 }
 
 export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
+  cerberus: { id: 'cerberus', name: 'CERBERUS // 三重防衛・攻撃', icon: 'argus', maxHp: 112, weakness: 'all',
+    pattern: [{ type: 'attack', amount: 14 }, { type: 'blockAttack', block: 9, amount: 11 }],
+    phase2: { hpRatio: .45, pattern: [{ type: 'attack', amount: 9, hits: 2 }, { type: 'attack', amount: 17 }] } },
+  cerberus_guard: { id: 'cerberus_guard', name: 'CERBERUS // 防御モジュール', icon: 'firewallAi', maxHp: 48, weakness: 'pierce',
+    pattern: [{ type: 'support', heal: 0, block: 9, buff: 0 }, { type: 'blockAttack', block: 9, amount: 6 }] },
+  cerberus_relay: { id: 'cerberus_relay', name: 'CERBERUS // 支援モジュール', icon: 'idsSensor', maxHp: 37, weakness: 'all',
+    pattern: [{ type: 'support', heal: 5, block: 0, buff: 1 }, { type: 'attack', amount: 6 }] },
+  phantom: { id: 'phantom', name: 'PHANTOM // 潜伏型侵入監視AI', icon: 'zeroTrustGate', maxHp: 191, weakness: 'burn',
+    pattern: [{ type: 'block', amount: 24 }, { type: 'attack', amount: 25 }, { type: 'interfere', count: 2 }],
+    phase2: { hpRatio: .5, pattern: [{ type: 'attack', amount: 15, hits: 2 }, { type: 'block', amount: 23 }, { type: 'interfere', count: 2 }] } },
+  leviathan: { id: 'leviathan', name: 'LEVIATHAN // 自己進化型防衛AI', icon: 'argus', maxHp: 284, weakness: 'burn',
+    pattern: [{ type: 'attack', amount: 21 }, { type: 'regenerate', amount: 11 }, { type: 'buff', amount: 3 }],
+    phase2: { hpRatio: .54, pattern: [{ type: 'attack', amount: 14, hits: 2 }, { type: 'regenerate', amount: 13 },
+      { type: 'buff', amount: 3 }, { type: 'attack', amount: 28 }] } },
+  mirage: { id: 'mirage', name: 'MIRAGE // 模倣演算システム', icon: 'zeroTrustGate', maxHp: 273, weakness: 'pierce',
+    pattern: [{ type: 'mirror', amount: 25, block: 22 }, { type: 'attack', amount: 11, hits: 2 }, { type: 'interfere', count: 1 }],
+    phase2: { hpRatio: .47, pattern: [{ type: 'mirror', amount: 30, block: 26 }, { type: 'blockAttack', block: 14, amount: 19 },
+      { type: 'attack', amount: 14, hits: 2 }] } },
   watcher: { id: 'watcher', name: 'WATCHER // 監視ドローン', icon: 'scannerBot', maxHp: 48, weakness: 'burn',
     pattern: [{ type: 'watch', amount: 9, extra: 6, threshold: 4 }, { type: 'attack', amount: 12 }] },
   bulwark: { id: 'bulwark', name: 'BULWARK // 防衛ユニット', icon: 'firewallAi', maxHp: 68, weakness: 'pierce',
@@ -161,4 +179,13 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
       { type: 'attack', amount: 21 },
     ],
   },
+};
+
+export const BOSS_BRIEFINGS: Record<string, string> = {
+  argus: 'HP低下で連撃と高出力攻撃に切り替わる。',
+  cerberus: '防御・支援モジュールの破壊順で本体の強さが変わる。',
+  phantom: '防御態勢、強攻撃、ノイズを切り替える。',
+  nexus: '中盤に支援ユニットを召喚し、終盤に高出力攻撃を使う。',
+  leviathan: '自己修復と攻撃強化で、長期戦ほど手強くなる。',
+  mirage: 'そのターンの攻撃と防御の使用枚数を比較し、攻撃かFWを選ぶ。',
 };

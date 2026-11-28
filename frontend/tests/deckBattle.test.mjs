@@ -1140,7 +1140,7 @@ test('ACT 1戦利品と進化からECHOへ進み、全回復・権限・ACT 2を
   assert.throws(() => run.enterDeepNetwork(deep, 10), /権限/);
   assert.equal(deep.act, 2);
   assert.equal(deep.map.floorCount, start.map.floorCount);
-  assert.equal(deep.map.nodes[deep.map.bossId].enemyIds[0], 'nexus');
+  assert.ok(['nexus', 'leviathan', 'mirage'].includes(deep.map.nodes[deep.map.bossId].enemyIds[0]));
   assert.equal(deep.deck, accepted.deck);
   assert.equal(deep.deck.find((card) => card.uid === evolving.uid).branchId, 'ssh_rapid');
   assert.equal(deep.deck.at(-1).defId, reward);
@@ -1265,8 +1265,142 @@ test('ACT 2のチェックポイントは選択済み権限を復元し、破損
   const resumed = run.enterDeepNetwork(restored.run, 1);
   checkpoint.saveRunCheckpoint({ ...restored, run: resumed, view: { phase: 'map' } }, storage);
   assert.equal(checkpoint.readRunCheckpoint(storage).run.act, 2);
+  const seeded = run.enterDeepNetwork(restored.run);
+  const repeated = run.enterDeepNetwork(JSON.parse(JSON.stringify(restored.run)));
+  assert.equal(run.getRunBoss(seeded).id, run.getRunBoss(repeated).id);
+  assert.equal(JSON.stringify(seeded.map), JSON.stringify(repeated.map));
   data = '{bad';
   assert.equal(checkpoint.readRunCheckpoint(storage), null);
+});
+
+test('Injection offers modify one card instance, survive growth, and cannot be claimed twice', () => {
+  const { injectCard } = load(new URL('../src/game/deckbattle/injections.ts', import.meta.url));
+  const initial = atNode(run.createRun(), isKind('shop'));
+  const [first, second] = initial.deck;
+  assert.equal(first.defId, second.defId);
+  const modified = injectCard(initial, first.uid, 'fast');
+  assert.equal(modified.deck[0].injection, 'fast');
+  assert.equal(modified.deck[1].injection, undefined);
+  assert.equal(injectCard(modified, first.uid, 'recurse'), modified);
+  const ready = { ...modified, deck: [{ ...modified.deck[0], xp: run.XP_TO_LV3, level: 3 }, ...modified.deck.slice(1)],
+    pendingEvolutions: [first.uid] };
+  assert.equal(run.chooseEvolution(ready, first.uid, 'ssh_rapid').deck[0].injection, 'fast');
+  const offer = run.injectionOffer(initial, 'shop');
+  const card = initial.deck.find((item) => injectCard(initial, item.uid, offer) !== initial);
+  const purchased = run.claimInjection(initial, 'shop', card.uid);
+  assert.equal(purchased.deck.find((item) => item.uid === card.uid).injection, offer);
+  assert.ok(purchased.reconCoins < initial.reconCoins);
+  assert.equal(run.claimInjection(purchased, 'shop', second.uid), purchased);
+});
+
+test('Injected effects resolve with one-time triggers, a zero cost floor and battle-local discard rules', () => {
+  const build = (injection) => setup([{ defId: 'ssh_brute', injection }], ['scanner_bot']);
+  const damage = (id) => {
+    const before = build(id);
+    return play(before, 'c1').metrics.damage;
+  };
+  const baseDamage = damage(undefined);
+  assert.equal(damage('amplify'), Math.ceil(baseDamage * 1.25));
+  assert.equal(damage('recurse'), baseDamage * 2);
+  const once = play(build('recurse'), 'c1');
+  assert.equal(play(battle.endTurn(once), 'c1').metrics.damage, baseDamage * 3);
+  const overload = play(build('overload'), 'c1');
+  assert.equal(overload.metrics.damage, Math.ceil(baseDamage * 1.5));
+  assert.ok(!battle.endTurn(overload).hand.includes('c1'));
+  const discounted = build('fast');
+  discounted.modifiers.nextCardDiscount = battle.getCardStats(discounted.cards.c1).cost + 1;
+  assert.equal(battle.getPlayCost(discounted, 'c1'), 0);
+  assert.equal(play(build('defend'), 'c1').player.block, 3);
+  assert.ok(battle.endTurn(build('retain')).hand.includes('c1'));
+  assert.equal(battle.endTurn(build('residual')).metrics.fw, 2);
+  assert.equal(play(build('expose'), 'c1').enemies[0].vulnerable, 1);
+  assert.equal(battle.endTurn(play(build('delay'), 'c1')).player.energy, battle.ENERGY_PER_TURN + 1);
+  const injured = build('repair');
+  injured.player.hp -= 8;
+  assert.equal(play(injured, 'c1').metrics.healed, 2);
+  const draw = setup([{ defId: 'ssh_brute', injection: 'retrieve' }, { defId: 'ssh_brute' }], ['scanner_bot'], ['c1']);
+  assert.ok(play(draw, 'c1').hand.includes('c2'));
+  const deck = Array.from({ length: battle.DRAW_PER_TURN + 1 }, (_, index) => ({
+    uid: String(index), defId: 'ssh_brute', level: 1, xp: 0, injection: index === 0 ? 'force' : undefined,
+  }));
+  const forced = battle.createBattle({ deck, playerHp: 65, playerMaxHp: 65, seed: 3, enemyIds: ['scanner_bot'] });
+  assert.ok(forced.hand.includes('0'));
+});
+
+test('Both acts award a single data cache, and owned relics are excluded from the weighted pool', () => {
+  const relics = load(new URL('../src/game/deckbattle/relics.ts', import.meta.url));
+  const { CACHE_RELICS } = load(new URL('../src/game/deckbattle/cacheRelics.ts', import.meta.url));
+  assert.equal(Object.keys(CACHE_RELICS).length, 20);
+  const base = run.createRun();
+  const deep = run.enterDeepNetwork({ ...base, intermission: { step: 'accepted' } }, 22);
+  for (const current of [base, deep]) {
+    const cached = atNode(current, isKind('cache'));
+    assert.equal(new Set(Object.values(cached.map.nodes).filter(isKind('cache')).map((node) => node.floor)).size, 1);
+    const open = run.openDataCache(cached);
+    assert.equal(open.relics.length, cached.relics.length + 1);
+    assert.equal(run.openDataCache(JSON.parse(JSON.stringify(open))).relics.length, open.relics.length);
+    assert.ok(!open.relics.includes(run.pickAvailableRelic(open, 18)));
+    assert.equal(run.pickAvailableRelic({ ...open, relics: relics.ALL_RELIC_IDS }, 18), null);
+  }
+});
+
+test('Relic triggers and backup usage persist across battle checkpoint reload and the next fight', () => {
+  const initial = { ...atNode(run.createRun(), isScannerBattle), hp: 1,
+    relics: ['boot_shield', 'reserve_cell', 'fast_cache', 'backup_core'] };
+  const start = run.createBattleForCurrentNode(initial, 42);
+  assert.equal(start.player.block, 6);
+  assert.equal(start.player.energy, battle.ENERGY_PER_TURN + 1);
+  assert.equal(start.hand.length, battle.DRAW_PER_TURN + 1);
+  const saved = JSON.parse(JSON.stringify(battle.endTurn(start)));
+  assert.equal(saved.relicActivations.backup_core, 1);
+  assert.equal(saved.relicActivations.boot_shield, 1);
+  assert.ok(saved.player.hp > 0);
+  const result = run.applyBattleResult(initial, { ...saved, status: 'won' }, 14).run;
+  assert.equal(result.backupUsed, true);
+  assert.ok(!run.createBattleForCurrentNode(result, 43).relics.includes('backup_core'));
+  assert.throws(() => run.applyBattleResult(result, { ...saved, status: 'won' }, 14), /処理済み/);
+});
+
+test('LEVIATHAN regenerates, and MIRAGE changes its response with the turn card mix', () => {
+  const leviathan = setup([{ defId: 'ssh_brute' }], ['leviathan']);
+  const definition = ENEMY_DEFINITIONS.leviathan;
+  leviathan.enemies[0].moveIndex = definition.pattern.findIndex((entry) => entry.type === 'regenerate');
+  const healing = battle.getEnemyIntent(leviathan.enemies[0]).amount;
+  leviathan.enemies[0].hp -= healing * 2;
+  assert.equal(battle.endTurn(leviathan).enemies[0].hp, leviathan.enemies[0].hp + healing);
+  const mirage = setup([{ defId: 'ssh_brute' }], ['mirage']);
+  const intent = battle.getEnemyIntent(mirage.enemies[0]);
+  assert.equal(battle.endTurn(mirage).metrics.received, intent.amount);
+  const adapted = battle.endTurn({ ...mirage, attacksThisTurn: 1 });
+  assert.equal(adapted.enemies[0].block, intent.block);
+  assert.equal(adapted.metrics.received, 0);
+});
+
+test('Operation reports archive both outcomes, preserve modified cards, and calculate answered categories', () => {
+  const report = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
+  const questions = load(new URL('../src/game/deckbattle/deepQuestions.ts', import.meta.url)).DEEP_QUESTIONS;
+  const first = questions[0];
+  const runState = atNode(run.createRun({ mapSeed: 14, startedAt: 15 }), isScannerBattle);
+  runState.deck[0].injection = 'amplify';
+  const answered = report.recordQuiz(report.recordQuiz(runState, first, true), first, false);
+  const summary = report.quizSummary(answered.report.quizzes);
+  assert.equal(summary.correct, 1);
+  assert.equal(summary.total, 2);
+  assert.equal(summary.byCategory.size, 1);
+  const state = play(setup([{ defId: 'ssh_brute' }], ['scanner_bot']), 'c1');
+  const finished = run.applyBattleResult(answered, { ...state, status: 'lost' }, 7).run;
+  assert.equal(finished.report.battles[0].metrics.damage, state.metrics.damage);
+  assert.equal(finished.report.battles[0].metrics.cards.c1.plays, 1);
+  let serialized;
+  const storage = { setItem: (_, value) => { serialized = value; }, getItem: () => serialized };
+  report.archiveRun(finished, 16, storage);
+  report.archiveRun(finished, 16, storage);
+  report.archiveRun({ ...finished, status: 'won', report: { ...finished.report, startedAt: 17 } }, 18, storage);
+  const history = report.readRunHistory(storage);
+  assert.equal(history.length, 2);
+  assert.equal(history[0].run.status, 'won');
+  assert.equal(history[1].run.status, 'lost');
+  assert.equal(history[1].run.deck[0].injection, 'amplify');
 });
 
 test('終わったラン(勝ち・負け)と準備画面では、自動保存を残さない', () => {
