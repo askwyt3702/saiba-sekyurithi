@@ -515,6 +515,25 @@
   gap: 8px;
 }
 
+.ms-boss-chips--compact {
+  /* ボス6体(ACT 1・ACT 2 の各3体)を1行に並べる。2行にすると画面の下のボタンが見切れる */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ms-boss-chips--compact .ms-boss-chip {
+  padding: 6px 7px;
+  min-width: 0;
+}
+
+.ms-boss-chips--compact .ms-boss-name {
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ms-boss-chip {
   display: flex;
   align-items: center;

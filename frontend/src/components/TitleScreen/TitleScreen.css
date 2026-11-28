@@ -24,7 +24,7 @@
   z-index: 0;
   background-image:
     radial-gradient(circle at 50% 48%, rgba(2, 18, 12, 0.35) 0%, rgba(1, 9, 6, 0.78) 65%, rgba(1, 5, 4, 0.96) 100%),
-    url('/title-bg.jpg');
+    url('/title-bg.webp');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

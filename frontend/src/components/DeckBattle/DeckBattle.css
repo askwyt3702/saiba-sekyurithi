@@ -135,7 +135,7 @@
   box-shadow: 0 0 14px rgba(0, 255, 100, 0.45);
 }
 
-/* ---------- 本体 ---------- */
+/* ---------- 本体（階層・ルートごとに戦闘背景が切り替わる全8バリエーション） ---------- */
 .db-main {
   --battle-background: url('../../assets/battle-background.webp');
   position: relative;
@@ -148,7 +148,36 @@
     var(--battle-background) center bottom / cover no-repeat;
 }
 
-.db-main--boss {
+.db-main--bg-early-1 {
+  --battle-background: url('../../assets/battle-background.webp');
+}
+
+.db-main--bg-early-2 {
+  --battle-background: url('../../assets/battle-bg-early-2.webp');
+}
+
+.db-main--bg-mid-1 {
+  --battle-background: url('../../assets/battle-bg-mid-1.webp');
+}
+
+.db-main--bg-mid-2 {
+  --battle-background: url('../../assets/battle-bg-mid-2.webp');
+}
+
+.db-main--bg-late-1 {
+  --battle-background: url('../../assets/battle-bg-late-1.webp');
+}
+
+.db-main--bg-late-2 {
+  --battle-background: url('../../assets/battle-bg-late-2.webp');
+}
+
+.db-main--bg-elite {
+  --battle-background: url('../../assets/battle-bg-elite.webp');
+}
+
+.db-main--boss,
+.db-main--bg-boss {
   --battle-background: url('../../assets/boss-background.webp');
 }
 

@@ -1,6 +1,7 @@
 // 敵・ボス専用のフルカラーサイバーベクターイラストコンポーネント。
 // 待機浮遊・リング回転・監視AI ARGUS の第2形態(本気)ビジュアル変化まで備える。
 import type { ReactNode } from 'react';
+import { ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
 
 interface EnemyArtworkProps {
   defId: string;
@@ -401,7 +402,8 @@ function renderHydraNet(gradId: string, phase: 1 | 2): ReactNode {
 
 export function EnemyArtwork({ defId, phase = 1, dead = false, compact = false }: EnemyArtworkProps) {
   const gradId = `ea-${defId}-${phase}-${compact ? 'sm' : 'lg'}`;
-  const isBoss = defId === 'argus' || defId === 'argus_tutorial' || defId === 'aegis_omega' || defId === 'hydra_net';
+  // 第2形態を持つ敵をボスとして扱う(ボスを足しても、ここを書き足さなくてよいように)
+  const isBoss = Boolean(ENEMY_DEFINITIONS[defId]?.phase2);
   const enraged = isBoss && phase === 2 && !dead;
 
   const renderBody = () => {

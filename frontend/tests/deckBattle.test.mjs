@@ -1648,3 +1648,37 @@ test('メニューのリタイアは負けとして戦績に記録される(チ�
   const tutorial = run.abandonRun(run.createTutorialTrialRun());
   assert.equal(profileMod.recordRunResult(empty, tutorial).stats.runsPlayed, 0);
 });
+
+test('条件で変わる敵の予告(WATCHER・MIRROR)は、実際の行動と一致する', () => {
+  const cards = [{ defId: 'ssh_brute' }, { defId: 'ssh_brute' }, { defId: 'firewall' }, { defId: 'firewall' }, { defId: 'port_scan' }];
+  const attacksBy = (state, uid) => state.lastEnemyActions.filter((a) => a.kind === 'attack' && a.enemyUid === uid).length;
+
+  // WATCHER:使った枚数がしきい値に届くと追加攻撃
+  const watchMove = move('watcher', 0);
+  assert.equal(watchMove.type, 'watch');
+  for (const played of [watchMove.threshold - 1, watchMove.threshold]) {
+    const s = setup(cards, ['watcher'], []);
+    s.playedThisTurn = ['c1', 'c2', 'c3', 'c4', 'c5'].slice(0, played);
+    const prediction = battle.predictConditionalMove(s, battle.getEnemyIntent(s.enemies[0]));
+    assert.equal(prediction.triggers, played >= watchMove.threshold);
+    const after = battle.endTurn(s);
+    assert.equal(attacksBy(after, s.enemies[0].uid), prediction.triggers ? 2 : 1, `${played}枚`);
+  }
+
+  // MIRROR:攻撃カードが防御カードより多いと FW、それ以外は攻撃
+  const mirrorMove = move('mirror_daemon', 0);
+  assert.equal(mirrorMove.type, 'mirror');
+  for (const [attacks, defenses] of [[2, 1], [1, 1], [0, 2]]) {
+    const s = setup(cards, ['mirror_daemon'], []);
+    s.attacksThisTurn = attacks;
+    s.playedThisTurn = [...['c1', 'c2'].slice(0, attacks), ...['c3', 'c4'].slice(0, defenses)];
+    const prediction = battle.predictConditionalMove(s, battle.getEnemyIntent(s.enemies[0]));
+    assert.equal(prediction.enemyBlocks, attacks > defenses);
+    const after = battle.endTurn(s);
+    assert.equal(attacksBy(after, s.enemies[0].uid), prediction.enemyBlocks ? 0 : 1, `攻撃${attacks}・防御${defenses}`);
+  }
+
+  // 条件のない行動は予告をそのまま使う
+  const plain = setup(cards, ['scanner_bot'], []);
+  assert.equal(battle.predictConditionalMove(plain, battle.getEnemyIntent(plain.enemies[0])), null);
+});

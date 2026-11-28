@@ -48,8 +48,8 @@
 .echo-accepted { font-size: 24px; color: #c3fbff; animation: echo-accept 850ms ease-out both; }
 .db-shell--deep .rm-wrap { background: #170d22; }
 .db-shell--deep .rm-graph { background-color: #141124; }
-.db-shell--deep .db-arena { background-image: linear-gradient(140deg, #2d12466b, #3b0c1ee8), url('/game-bg.jpg'); }
-.db-shell--deep .db-main--boss .db-arena { background-image: radial-gradient(ellipse at 68% 35%, #c218545c, #290728da), url('/game-bg.jpg'); }
+.db-shell--deep .db-arena { background-image: linear-gradient(140deg, rgba(45, 18, 70, 0.36), rgba(59, 12, 30, 0.58)); }
+.db-shell--deep .db-main--boss .db-arena { background-image: radial-gradient(ellipse at 68% 35%, rgba(194, 24, 84, 0.32), rgba(41, 7, 40, 0.62)); }
 .db-nexus-core { width: 150px; height: 150px; display: grid; place-items: center; margin: auto;
   clip-path: polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%);
   background: radial-gradient(circle, #fff 0 6%, #e94d9a 9% 24%, #35144d 27% 45%, #c05cff 46% 48%, #180c26 51%);
