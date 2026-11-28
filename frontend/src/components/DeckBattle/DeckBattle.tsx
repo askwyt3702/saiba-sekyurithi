@@ -813,15 +813,8 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   const [mysteryView, setMysteryView] = useState<MysteryViewState | null>(checkpoint?.view.mysteryView ?? null);
   const [restSummary, setRestSummary] = useState<string | null>(checkpoint?.view.restSummary ?? null);
   const resultRecorded = useRef(checkpoint?.view.resultRecorded ?? false);
-  useLayoutEffect(() => {
-    if (phase !== 'setup' && run.status !== 'playing' && !resultRecorded.current) {
-      updateProfileForRun(run, (profile) => recordRunResult(profile, run));
-      resultRecorded.current = true;
-    }
-    saveRunCheckpoint(!shouldKeepRunCheckpoint(phase, run) ? null : { run, battle, view: {
-      phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, resultRecorded: resultRecorded.current,
-    } });
-  }, [run, battle, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
+  const battleResultToRestore = useRef(checkpoint?.view.phase === 'battle' &&
+    checkpoint.run.status === 'playing' && checkpoint.battle.status !== 'playing');
   const [showDeckModal, setShowDeckModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -842,6 +835,17 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   const [audioOn, setAudioOn] = useState(() => isSoundEnabled() || isBgmEnabled());
   const [notice, setNotice] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
+  // 演出が終わる前に更新しても、確定したターンの結果から再開できるようにする。
+  const battleToSave = playback?.final ?? battle;
+  useLayoutEffect(() => {
+    if (phase !== 'setup' && run.status !== 'playing' && !resultRecorded.current) {
+      updateProfileForRun(run, (profile) => recordRunResult(profile, run));
+      resultRecorded.current = true;
+    }
+    saveRunCheckpoint(!shouldKeepRunCheckpoint(phase, run) ? null : { run, battle: battleToSave, view: {
+      phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, resultRecorded: resultRecorded.current,
+    } });
+  }, [run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
@@ -943,6 +947,12 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     },
     [run, showLevelUps],
   );
+
+  useLayoutEffect(() => {
+    if (!battleResultToRestore.current) return;
+    battleResultToRestore.current = false;
+    handleBattleFinished(battle);
+  }, [battle, handleBattleFinished]);
 
   const completePlayback = useCallback((current: Playback, skipped = false) => {
     if (!actionLocked.current) return;
@@ -1113,7 +1123,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     if (canSaveActiveRun) {
       saveRunCheckpoint({
         run,
-        battle,
+        battle: battleToSave,
         view: {
           phase,
           postBattle,

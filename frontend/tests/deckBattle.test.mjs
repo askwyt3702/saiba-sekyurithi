@@ -1107,12 +1107,27 @@ test('バッファ復元は捨て札のノイズを残し、最後の使用可�
 test('ACT 1戦利品と進化からECHOへ進み、全回復・権限・ACT 2を一度だけ確定する', () => {
   const profile = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
   const base = profile.loadDeckProfile();
-  const start = { ...atNode(run.createRun({ loadoutId: 'red_team', securityLevel: 2 }), isKind('boss')), hp: 12 };
+  const start = { ...atNode(run.createRun({ securityLevel: 2 }), isKind('boss')), hp: 12 };
+  const evolving = start.deck[0];
+  start.deck[0] = { ...evolving, level: 2, xp: run.XP_TO_LV3 - 1 };
   const b = run.createBattleForCurrentNode(start, 11);
-  let mid = run.applyBattleResult(start, { ...b, status: 'won' }, 12).run;
+  const won = { ...b, status: 'won', enemies: b.enemies.map((enemy) => ({ ...enemy, hp: 0 })),
+    usesThisBattle: { [evolving.uid]: 1 } };
+  const checkpoint = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  let saved;
+  const storage = { setItem: (_, value) => { saved = value; }, getItem: () => saved };
+  checkpoint.saveRunCheckpoint({ run: start, battle: won, view: { phase: 'battle' } }, storage);
+  const restored = checkpoint.readRunCheckpoint(storage);
+  assert.equal(restored.view.phase, 'battle');
+  const result = run.applyBattleResult(restored.run, restored.battle, 12);
+  let mid = result.run;
   assert.equal(profile.recordRunResult(base, mid), base);
+  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/);
+  mid = run.chooseEvolution(mid, evolving.uid, 'ssh_rapid');
   assert.throws(() => run.moveToNode(mid, 'boss'), /ECHO/);
-  assert.throws(() => run.applyBattleResult(mid, { ...b, status: 'won' }, 12), /処理済み/);
+  assert.throws(() => run.applyBattleResult(mid, won, 12), /処理済み/);
+  const reward = result.rewardChoices[0];
+  mid = run.pickRewardCard(mid, reward);
   mid = run.arriveAtEcho(mid, 22);
   assert.equal(mid.hp, start.maxHp);
   assert.equal(mid.intermission.previousHp, start.hp);
@@ -1127,6 +1142,8 @@ test('ACT 1戦利品と進化からECHOへ進み、全回復・権限・ACT 2を
   assert.equal(deep.map.floorCount, start.map.floorCount);
   assert.equal(deep.map.nodes[deep.map.bossId].enemyIds[0], 'nexus');
   assert.equal(deep.deck, accepted.deck);
+  assert.equal(deep.deck.find((card) => card.uid === evolving.uid).branchId, 'ssh_rapid');
+  assert.equal(deep.deck.at(-1).defId, reward);
   assert.equal(deep.tools, accepted.tools);
   assert.equal(deep.reconCoins, accepted.reconCoins);
   assert.equal(deep.securityLevel, accepted.securityLevel);
@@ -1241,6 +1258,10 @@ test('ACT 2のチェックポイントは選択済み権限を復元し、破損
   assert.equal(restored.run.intermission.step, 'accepted');
   assert.equal(restored.run.hp, committed.hp);
   assert.throws(() => run.selectEchoRelic(restored.run, committed.intermission.relicId), /1回/);
+  checkpoint.saveRunCheckpoint({ ...restored, run: { ...committed, intermission: {
+    ...committed.intermission, relicId: undefined,
+  } } }, storage);
+  assert.equal(checkpoint.readRunCheckpoint(storage), null);
   const resumed = run.enterDeepNetwork(restored.run, 1);
   checkpoint.saveRunCheckpoint({ ...restored, run: resumed, view: { phase: 'map' } }, storage);
   assert.equal(checkpoint.readRunCheckpoint(storage).run.act, 2);

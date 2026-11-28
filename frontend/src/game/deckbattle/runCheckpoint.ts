@@ -30,10 +30,15 @@ export function readRunCheckpoint<View>(storage?: Pick<Storage, 'getItem'>): Run
       !Array.isArray(run.visitedNodeIds) || !Array.isArray(battle.enemies) ||
       !battle.enemies.every((enemy) => ENEMY_DEFINITIONS[enemy.defId]) ||
       !battle.player || !battle.cards || !Array.isArray(battle.hand) ||
+      (data.view.phase === 'act_clear' && (run.act === 2 || run.intermission?.step !== 'cleared')) ||
+      (data.view.phase === 'echo' && run.act === 2) ||
       (data.view.phase === 'echo' && !['echo', 'accepted'].includes(run.intermission?.step ?? '')) ||
       (data.view.phase === 'echo' && (!Array.isArray(run.intermission?.choices) ||
         run.intermission.choices.length !== 3 || new Set(run.intermission.choices).size !== 3 ||
         !run.intermission.choices.every((id) => id.startsWith('echo_') && RELIC_DEFINITIONS[id]))) ||
+      (data.view.phase === 'echo' && run.intermission?.step === 'accepted' &&
+        (!run.intermission.relicId || !run.intermission.choices?.includes(run.intermission.relicId) ||
+          !run.relics.includes(run.intermission.relicId))) ||
       (data.view.phase === 'event' && !data.view.eventView) ||
       (data.view.phase === 'mystery' && !data.view.mysteryView) ||
       (['post_battle', 'reward'].includes(data.view.phase) && !data.view.postBattle)) return null;
