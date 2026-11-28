@@ -3,6 +3,7 @@
 import type { GameIconName } from './icons';
 import { getQuizQuestionsByType, type DeckQuizQuestion } from '../data/securityLearningData';
 import { DEEP_QUESTIONS } from './deepQuestions';
+import { ZERO_QUESTIONS } from './zeroQuestions';
 import { CARD_DEFINITIONS, REWARD_CARD_IDS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import type { RunState } from './types';
@@ -213,13 +214,13 @@ export function recordRunResult(profile: DeckProfile, run: RunState): DeckProfil
   // チュートリアルは練習なので、挑戦回数・クリア回数・実績に数えない
   if (run.tutorial) return profile;
   if (run.status === 'playing') return profile;
-  const cardIds = run.deck.map((c) => c.defId);
+  const cardIds = run.deck.filter((card) => !CARD_DEFINITIONS[card.defId]?.unplayable).map((card) => card.defId);
   const branches = run.deck.map((c) => c.branchId).filter((b): b is string => Boolean(b));
   return evaluateAchievements({
     ...profile,
     seenCardIds: uniqueAdd(profile.seenCardIds, cardIds),
     unlockedBranches: uniqueAdd(profile.unlockedBranches, branches),
-    achievements: run.status === 'won' && run.act === 2
+    achievements: run.act === 3 || (run.act === 2 && (run.status === 'won' || run.intermission?.fromAct === 2))
       ? unlockAchievement(profile.achievements, 'act2_clear') : profile.achievements,
     stats: {
       ...profile.stats,
@@ -256,7 +257,7 @@ export function consumeBonusStartCoins(profile: DeckProfile): { profile: DeckPro
 /** 問題ID一覧から弱点ノートの問題データを取得する */
 export function getWeaknessQuestions(wrongQuestionIds: string[]): DeckQuizQuestion[] {
   if (wrongQuestionIds.length === 0) return [];
-  const all = [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B'), ...DEEP_QUESTIONS];
+  const all = [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B'), ...DEEP_QUESTIONS, ...ZERO_QUESTIONS];
   const byId = new Map(all.map((q) => [q.id, q]));
   return wrongQuestionIds.map((id) => byId.get(id)).filter((q): q is DeckQuizQuestion => Boolean(q));
 }

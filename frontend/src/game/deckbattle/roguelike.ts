@@ -2,6 +2,7 @@
 import type { GameIconName } from './icons';
 import { STARTER_DECK_IDS } from './cards';
 import type { LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
+import { ZERO_EVENTS } from './zeroEvents';
 
 export interface LoadoutDefinition {
   id: LoadoutId;
@@ -119,6 +120,7 @@ export interface MysteryEventDefinition {
 }
 
 export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
+  ...ZERO_EVENTS,
   injection_lab: {
     id: 'injection_lab', icon: 'forensics', title: '隔離コンパイラー',
     lead: '保守端末に未使用のプログラムが残っている。デッキのカード1枚に組み込める。',

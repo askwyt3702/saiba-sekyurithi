@@ -3,6 +3,7 @@
 import { CARD_DEFINITIONS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import { INJECTIONS, type InjectionId } from './injections';
+import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
 import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import { SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
@@ -93,7 +94,8 @@ export function hasReachedCardTurnLimit(state: BattleState, card: CardInstance):
 export function getPlayCost(state: BattleState, uid: string): number {
   const card = state.cards[uid];
   const firstCardDiscount = state.relics.includes('echo_analysis') && !state.playedThisTurn?.length ? 1 : 0;
-  return Math.max(0, getCardStats(card).cost - state.modifiers.nextCardDiscount - firstCardDiscount);
+  return Math.max(0, getCardStats(card).cost - state.modifiers.nextCardDiscount - firstCardDiscount) +
+    (state.player.conditions?.lockout?.amount ?? 0);
 }
 
 // ---------- 敵 ----------
@@ -130,6 +132,12 @@ export function getEnemyIntent(enemy: EnemyState): EnemyMove {
     const security = Math.ceil(enemy.securityBonus / (move.type === 'attack' ? move.hits ?? 1 : 1));
     return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + security) * factor) };
   }
+  if (move.type === 'status' && move.damage) {
+    return { ...move, damage: Math.floor((move.damage + enemy.attackBonus + enemy.securityBonus) * factor) };
+  }
+  if (move.type === 'swarm' || move.type === 'pollutionStrike') {
+    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + enemy.securityBonus) * factor) };
+  }
   if (move.type === 'blockAttack') {
     return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
@@ -152,6 +160,7 @@ export interface CreateBattleOptions {
   tools?: ToolId[];
   securityLevel?: number;
   backupUsed?: boolean;
+  genesisBackupUsed?: boolean;
 }
 
 export function createBattle({
@@ -164,6 +173,7 @@ export function createBattle({
   tools = [],
   securityLevel = 0,
   backupUsed = false,
+  genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
   const seen: Record<string, number> = {};
   const total = (id: string) => enemyIds.filter((x) => x === id).length;
@@ -210,7 +220,8 @@ export function createBattle({
     cards[uid] = { uid, defId: 'noise', level: 1, xp: 0 };
     drawPile.unshift(uid);
   }
-  drawPile.sort((a, b) => Number(cards[b].injection === 'force') - Number(cards[a].injection === 'force'));
+  const openingPriority = (uid: string) => cards[uid].defId === 'encryption_fault' ? 2 : Number(cards[uid].injection === 'force');
+  drawPile.sort((a, b) => openingPriority(b) - openingPriority(a));
 
   const state: BattleState = {
     status: 'playing',
@@ -224,8 +235,9 @@ export function createBattle({
       retaliate: 0,
       energyPenalty: 0,
       turnBlockBonus: (relics.includes('encrypted_vpn') ? 3 : 0) + (relics.includes('echo_defense') ? 6 : 0),
-      turnDrawBonus: Number(relics.includes('packet_cache')) + (relics.includes('echo_compression') ? 2 : 0),
-      turnEnergyBonus: relics.includes('zero_trust_key') ? 1 : 0,
+      turnDrawBonus: Number(relics.includes('packet_cache')) + (relics.includes('echo_compression') ? 2 : 0) +
+        Number(relics.includes('genesis_compute')),
+      turnEnergyBonus: Number(relics.includes('zero_trust_key')) + Number(relics.includes('genesis_bandwidth')),
       turnAttackBonus: relics.includes('auto_scraper') ? 3 : 0,
     },
     enemies,
@@ -235,13 +247,14 @@ export function createBattle({
     discard,
     modifiers: { nextAttackBonus: 0, repeatNextAttack: false, nextCardDiscount: 0, reconCombo: 'none' },
     usesThisBattle: {},
-    relics: relics.filter((id) => id !== 'backup_core' || !backupUsed),
+    relics: relics.filter((id) => (id !== 'backup_core' || !backupUsed) && (id !== 'genesis_backup' || !genesisBackupUsed)),
     tools: [...tools],
     log: [],
     lastEnemyActions: [],
     nextUid,
     rngState,
   };
+  if (activateRelic(state, 'genesis_bandwidth')) pollute(state, 2, 'discard');
   startPlayerTurn(state);
   addLog(state, `戦闘開始:${enemies.map((e) => e.name).join('・')}`, 'info');
   if (relics.includes('weak_scanner')) {
@@ -281,7 +294,11 @@ function drawCards(state: BattleState, count: number): void {
       state.discard = [];
     }
     const uid = state.drawPile.shift();
-    if (uid) state.hand.push(uid);
+    if (uid) {
+      state.hand.push(uid);
+      if (state.cards[uid].defId === 'runaway_process') damagePlayerDirect(state, 2, 'curseDamage');
+      if (state.status !== 'playing') return;
+    }
   }
 }
 
@@ -290,6 +307,105 @@ function activateRelic(state: BattleState, id: RelicId): boolean {
   const counts = state.relicActivations ??= {};
   counts[id] = (counts[id] ?? 0) + 1;
   return true;
+}
+
+function revivePlayer(state: BattleState): boolean {
+  const relic = (['backup_core', 'genesis_backup'] as const).find((id) =>
+    state.relics.includes(id) && !state.relicActivations?.[id]);
+  if (!relic) return false;
+  activateRelic(state, relic);
+  state.player.hp = Math.max(1, Math.floor(state.player.maxHp * .25));
+  (state.metrics ??= emptyCombat()).healed += state.player.hp;
+  addLog(state, `${RELIC_DEFINITIONS[relic].name}で復帰した。`, 'good');
+  return true;
+}
+
+function damagePlayerDirect(state: BattleState, amount: number, source: 'curseDamage' | 'statusDamage'): void {
+  if (state.status !== 'playing' || amount <= 0) return;
+  const damage = Math.min(state.player.hp, amount);
+  state.player.hp -= damage;
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.received += damage;
+  metrics[source] = (metrics[source] ?? 0) + damage;
+  addLog(state, `${source === 'curseDamage' ? '呪い' : '状態異常'}でHP−${damage}。`, 'bad', 'system', 'status');
+  if (!state.player.hp && !revivePlayer(state)) state.status = 'lost';
+}
+
+function hasInHand(state: BattleState, id: string): boolean {
+  return state.hand.some((uid) => state.cards[uid].defId === id);
+}
+
+function gainBlock(state: BattleState, amount: number): void {
+  const collapse = state.player.conditions?.collapse ? .65 : 1;
+  const curse = hasInHand(state, 'lost_privilege') ? .75 : 1;
+  state.player.block += Math.floor(Math.max(0, amount) * collapse * curse);
+}
+
+function healPlayer(state: BattleState, amount: number): void {
+  const multiplier = state.player.conditions?.inhibit ? .5 : 1;
+  state.player.hp = Math.min(state.player.maxHp, state.player.hp + Math.floor(amount * multiplier));
+}
+
+function inflictStatus(state: BattleState, id: StatusId, amount: number, turns: number): void {
+  const relic = id === 'erosion' ? 'infection_isolation' : id === 'lockout' ? 'permission_core' : undefined;
+  if (relic && !state.relicActivations?.[relic] && activateRelic(state, relic)) {
+    addLog(state, `${RELIC_DEFINITIONS[relic].name}が${STATUSES[id].name}を防いだ。`, 'good');
+    return;
+  }
+  if (state.player.statusGuard) {
+    state.player.statusGuard -= 1;
+    addLog(state, `セキュリティパッチが${STATUSES[id].name}を防いだ。`, 'good');
+    return;
+  }
+  state.player.conditions = addStatus(state.player.conditions ?? {}, id, amount, turns);
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.statusesApplied = (metrics.statusesApplied ?? 0) + 1;
+  addLog(state, `${STATUSES[id].name} +${amount}（${turns}T）。`, 'bad', 'enemy', 'status');
+}
+
+function cleanse(state: BattleState, count: number): void {
+  const conditions = state.player.conditions ?? {};
+  const removed = (Object.keys(conditions) as StatusId[]).slice(0, count);
+  for (const id of removed) delete conditions[id];
+  if (!removed.length) return;
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.statusesCleansed = (metrics.statusesCleansed ?? 0) + removed.length;
+  if (activateRelic(state, 'reverse_cpu')) gainBlock(state, 3);
+  addLog(state, `${removed.map((id) => STATUSES[id].name).join('・')}を浄化した。`, 'good', 'player', 'status');
+}
+
+function pollute(state: BattleState, count: number, destination: 'hand' | 'discard'): void {
+  const allowed = Math.min(count, 8 - (state.generatedPollution ?? 0));
+  for (let i = 0; i < allowed; i++) {
+    const uid = `pollution-${state.nextUid++}`;
+    state.cards[uid] = { uid, defId: 'noise', level: 1, xp: 0 };
+    const canEnterHand = state.hand.length < MAX_HAND_SIZE - 2;
+    state[destination === 'hand' && canEnterHand ? 'hand' : 'discard'].push(uid);
+    state.generatedPollution = (state.generatedPollution ?? 0) + 1;
+  }
+  if (allowed > 0) addLog(state, `戦闘限定ノイズが${allowed}枚混入した。`, 'bad', 'enemy', 'status');
+}
+
+function resolveTurnHazards(state: BattleState): void {
+  for (const uid of state.hand) {
+    if (state.status !== 'playing') break;
+    const id = state.cards[uid].defId;
+    if (id === 'curse_backdoor') damagePlayerDirect(state, 2, 'curseDamage');
+    if (id === 'data_destruction') damagePlayerDirect(state, 4, 'curseDamage');
+    if (id === 'memory_leak') state.player.energyPenalty = Math.min(2, state.player.energyPenalty + 1);
+    if (id === 'infected_file') pollute(state, 1, 'discard');
+    if (id === 'zero_day_infection') inflictStatus(state, 'erosion', 2, 4);
+  }
+  const erosion = state.player.conditions?.erosion;
+  if (erosion) {
+    damagePlayerDirect(state, erosion.amount, 'statusDamage');
+    erosion.amount -= 2;
+  }
+  const conditions = state.player.conditions ?? {};
+  for (const id of Object.keys(conditions) as StatusId[]) {
+    const condition = conditions[id];
+    if (condition && (--condition.turns <= 0 || condition.amount <= 0)) delete conditions[id];
+  }
 }
 
 function recordInjection(state: BattleState, id: InjectionId, count = 1): void {
@@ -303,17 +419,26 @@ function startPlayerTurn(state: BattleState): void {
   state.turnDamage = 0;
   state.playedThisTurn = [];
   state.attacksThisTurn = 0;
-  state.player.block = state.player.turnBlockBonus;
-  if (state.turn === 1 && activateRelic(state, 'boot_shield')) state.player.block += 6;
+  state.player.block = 0;
+  gainBlock(state, state.player.turnBlockBonus);
+  if (state.turn === 1 && activateRelic(state, 'boot_shield')) gainBlock(state, 6);
+  if (state.turn === 1 && activateRelic(state, 'genesis_guard')) gainBlock(state, 18);
   const metrics = state.metrics ??= emptyCombat();
   metrics.fw += state.player.block;
   const firstTurnBonusEnergy = state.turn === 1 ? 2 * (Number(state.relics.includes('overclock_bus')) +
     Number(state.relics.includes('echo_overclock'))) + Number(activateRelic(state, 'reserve_cell')) : 0;
   const firstTurnBonusDraw = state.turn === 1 ? Number(state.relics.includes('overclock_bus')) -
-    Number(state.relics.includes('echo_bandwidth')) + Number(activateRelic(state, 'fast_cache')) : 0;
+    Number(state.relics.includes('echo_bandwidth')) + Number(activateRelic(state, 'fast_cache')) -
+    2 * Number(state.relics.includes('genesis_compute')) : 0;
+  const delay = state.player.conditions?.delay?.amount ?? 0;
+  const disruption = state.player.conditions?.disruption?.amount ?? 0;
+  if (state.player.conditions) {
+    delete state.player.conditions.delay;
+    delete state.player.conditions.disruption;
+  }
   state.player.energy = Math.max(
-    0,
-    state.player.maxEnergy + state.player.turnEnergyBonus + firstTurnBonusEnergy +
+    delay ? 1 : 0,
+    Math.max(1, state.player.maxEnergy - delay) + state.player.turnEnergyBonus + firstTurnBonusEnergy +
       (state.injectedEnergyNextTurn ?? 0) - state.player.energyPenalty,
   );
   state.injectedEnergyNextTurn = 0;
@@ -336,8 +461,8 @@ function startPlayerTurn(state: BattleState): void {
     }
   }
   const periodicDraw = state.turn % 3 === 0 && activateRelic(state, 'auto_analysis') ? 1 : 0;
-  const forcedCount = state.turn === 1 ? state.drawPile.filter((uid) => state.cards[uid].injection === 'force').length : 0;
-  drawCards(state, Math.max(forcedCount, DRAW_PER_TURN + state.player.turnDrawBonus + firstTurnBonusDraw + periodicDraw));
+  const forcedCount = state.turn === 1 ? state.drawPile.filter((uid) => (state.cards[uid].injection === 'force' || state.cards[uid].defId === 'encryption_fault')).length : 0;
+  drawCards(state, Math.max(forcedCount, Math.max(3, DRAW_PER_TURN - disruption) + state.player.turnDrawBonus + firstTurnBonusDraw + periodicDraw));
   if (state.turn === 1) {
     for (const uid of state.hand) if (state.cards[uid].injection === 'force') recordInjection(state, 'force');
   }
@@ -364,9 +489,18 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
 function updatePhases(state: BattleState): void {
   for (const enemy of state.enemies) {
     const def = ENEMY_DEFINITIONS[enemy.defId];
-    if (enemy.hp > 0 && enemy.phase === 1 && def.phase2 && enemy.hp <= enemy.maxHp * def.phase2.hpRatio) {
+    const paired = enemy.defId === 'paradox_alpha' || enemy.defId === 'paradox_beta';
+    const partnerDefId = enemy.defId === 'paradox_alpha' ? 'paradox_beta' : 'paradox_alpha';
+    const partnerLost = paired && state.enemies.some((ally) => ally.defId === partnerDefId && ally.hp <= 0);
+    const archiveAlone = enemy.defId === 'archive_guardian' && livingEnemies(state).length === 1;
+    if (enemy.hp > 0 && enemy.phase === 1 && def.phase2 &&
+      (partnerLost || archiveAlone || enemy.hp <= enemy.maxHp * def.phase2.hpRatio)) {
       enemy.phase = 2;
       enemy.moveIndex = 0;
+      if (partnerLost) {
+        enemy.attackBonus += 2;
+        enemy.block += 10;
+      }
       if (def.summon) {
         const support = ENEMY_DEFINITIONS[def.summon];
         state.enemies.push({
@@ -402,6 +536,12 @@ function applyEffect(
   attackFrames: BattleSnapshot[],
 ): void {
   switch (effect.type) {
+    case 'cleanse':
+      cleanse(state, effect.amount);
+      break;
+    case 'statusGuard':
+      state.player.statusGuard = Math.min(2, (state.player.statusGuard ?? 0) + effect.amount);
+      break;
     case 'recoverDiscard': {
       let remaining = Math.min(effect.amount, MAX_HAND_SIZE - state.hand.length);
       for (let index = state.discard.length - 1; index >= 0 && remaining > 0; index--) {
@@ -430,7 +570,7 @@ function applyEffect(
         enemy.burn.amount -= consumed;
         if (enemy.burn.amount === 0) delete enemy.burn;
         const converted = consumed * effect.multiplier;
-        if (effect.result === 'block') state.player.block += converted;
+        if (effect.result === 'block') gainBlock(state, converted);
         else dealt += damageEnemy(state, enemy, converted, true);
       }
       if (dealt > 0) attackFrames.push({ ...battleSnapshot(state), damageKind: 'burn' });
@@ -456,7 +596,7 @@ function applyEffect(
       break;
     }
     case 'block':
-      state.player.block += effect.amount;
+      gainBlock(state, effect.amount);
       break;
     case 'draw':
       drawCards(state, effect.amount);
@@ -474,7 +614,7 @@ function applyEffect(
       state.modifiers.nextCardDiscount += effect.amount;
       break;
     case 'heal':
-      state.player.hp = Math.min(state.player.maxHp, state.player.hp + effect.amount);
+      healPlayer(state, effect.amount);
       break;
     case 'burn':
       if (target && target.hp > 0) {
@@ -523,7 +663,7 @@ function applyEffect(
         const stolen = enemy.block;
         enemy.block = 0;
         if (effect.steal && stolen > 0) {
-          state.player.block += stolen;
+          gainBlock(state, stolen);
         }
       }
       break;
@@ -573,7 +713,7 @@ function applyEffect(
         delete state.cards[uid];
       }
       if (totalPurged > 0) {
-        if (effect.blockPerNoise) state.player.block += totalPurged * effect.blockPerNoise;
+        if (effect.blockPerNoise) gainBlock(state, totalPurged * effect.blockPerNoise);
         if (effect.damagePerNoise) {
           const targets = livingEnemies(state);
           for (const enemy of targets) damageEnemy(state, enemy, totalPurged * effect.damagePerNoise, true);
@@ -591,7 +731,7 @@ function applyEffect(
       break;
     }
     case 'doubleBlock':
-      state.player.block *= 2;
+      gainBlock(state, state.player.block);
       break;
   }
 }
@@ -629,6 +769,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   const state = clone(prev);
   if (target) target = state.enemies.find((e) => e.uid === target!.uid);
   state.player.energy -= cost;
+  if (state.player.conditions) delete state.player.conditions.lockout;
   // 「次のカード−1EN」は、どのカードを使っても1回で消える
   state.modifiers.nextCardDiscount = 0;
   state.hand = state.hand.filter((h) => h !== uid);
@@ -637,7 +778,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
 
   const isAttack = def.kind === 'attack';
   const strikeChip = isAttack && !state.relicActivations?.strike_chip && activateRelic(state, 'strike_chip');
-  const bonus = isAttack ? state.modifiers.nextAttackBonus + (strikeChip ? 3 : 0) : 0;
+  const genesisBoost = isAttack && !state.attacksThisTurn && activateRelic(state, 'genesis_forbidden') ? 5 : 0;
+  const bonus = isAttack ? state.modifiers.nextAttackBonus + (strikeChip ? 3 : 0) + genesisBoost : 0;
   const doubleDefense = def.kind === 'defense' && !state.relicActivations?.dual_exec && activateRelic(state, 'dual_exec');
   const times = 1 + Number(isAttack && state.modifiers.repeatNextAttack) +
     Number(doubleDefense || (card.injection === 'recurse' && firstUse));
@@ -653,11 +795,15 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   const attackFrames: BattleSnapshot[] = [];
   for (let t = 0; t < times; t++) {
     for (const effect of stats.effects) {
+      if (state.status !== 'playing') break;
       const { hp, block } = state.player;
-      applyEffect(state, effect, target, bonus, stats.effects, attackFrames);
+      const adjusted = isAttack && effect.type === 'damage' && hasInHand(state, 'surveillance_tag')
+        ? { ...effect, amount: Math.max(0, effect.amount - 2) } : effect;
+      const curseDamageBefore = metrics.curseDamage ?? 0;
+      applyEffect(state, adjusted, target, bonus, stats.effects, attackFrames);
       metrics.fw += Math.max(0, state.player.block - block);
       metrics.healed += Math.max(0, state.player.hp - hp);
-      metrics.received += Math.max(0, hp - state.player.hp);
+      metrics.received += Math.max(0, hp - state.player.hp - ((metrics.curseDamage ?? 0) - curseDamageBefore));
     }
   }
   const { hp: hpAfterEffects, block: blockAfterEffects } = state.player;
@@ -666,12 +812,12 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   if (isAttack && state.attacksThisTurn === 3 && chainTarget && activateRelic(state, 'chain_cpu')) damageEnemy(state, chainTarget, 4);
   if (def.kind === 'defense' && state.playedThisTurn.filter((used) =>
     CARD_DEFINITIONS[state.cards[used].defId].kind === 'defense').length === 3 && activateRelic(state, 'defense_chip')) {
-    state.player.block += 6;
+    gainBlock(state, 6);
   }
   if (card.injection !== 'overload') state.discard.push(uid);
-  if (card.injection === 'defend') state.player.block += 3;
+  if (card.injection === 'defend') gainBlock(state, 3);
   if (card.injection === 'retrieve' && !prev.playedThisTurn?.includes(uid)) drawCards(state, 1);
-  if (card.injection === 'repair' && firstUse) state.player.hp = Math.min(state.player.maxHp, state.player.hp + 2);
+  if (card.injection === 'repair' && firstUse) healPlayer(state, 2);
   if (card.injection === 'delay' && firstUse) state.injectedEnergyNextTurn = (state.injectedEnergyNextTurn ?? 0) + 1;
   if (card.injection === 'expose') {
     for (const enemy of target ? [target] : livingEnemies(state)) enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 1);
@@ -691,7 +837,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     state.player.energy += 1;
     addLog(state, '解析コンボ発動! 帯域 +1', 'good', 'player');
     if (state.relics.includes('adaptive_filter')) {
-      state.player.block += ADAPTIVE_FILTER_FW;
+      gainBlock(state, ADAPTIVE_FILTER_FW);
       addLog(state, `[${RELIC_DEFINITIONS.adaptive_filter.name}] FW+${ADAPTIVE_FILTER_FW}`, 'good', 'player');
     }
   }
@@ -719,6 +865,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     ['burn', 'vulnerable', 'jam', 'consumeHeat', 'targetJam', 'targetVulnerable'].includes(effect.type));
   const detail = hits.length ? hits.join(' ／ ') : `あなた：${stats.text}`;
   addLog(state, `${detail}［${stats.name}${times === 2 ? '×2' : ''}］`, 'info', 'player', recovered > 0 ? 'heal' : statusEffect ? 'status' : undefined);
+  const overload = state.player.conditions?.overload;
+  if (overload && state.playedThisTurn.length === overload.amount) damagePlayerDirect(state, 4, 'statusDamage');
   updatePhases(state);
   checkVictory(state);
   return { state, accepted: true, attackFrames };
@@ -730,14 +878,18 @@ export function endTurn(prev: BattleState): BattleState {
   const state = clone(prev);
   const metrics = state.metrics ??= emptyCombat();
   if (state.hand.some((uid) => state.cards[uid].injection === 'residual')) {
-    state.player.block += 2;
-    metrics.fw += 2;
+    const previous = state.player.block;
+    gainBlock(state, 2);
+    metrics.fw += state.player.block - previous;
     recordInjection(state, 'residual');
   }
+  state.lastEnemyActions = [];
+  const beforeHazards = state.player.hp;
+  resolveTurnHazards(state);
+  if (state.player.hp < beforeHazards) recordAction(state, { kind: 'hazard', enemyUid: '', damage: beforeHazards - state.player.hp });
   state.discard.push(...state.hand.filter((uid) => state.cards[uid].injection !== 'retain'));
   state.hand = state.hand.filter((uid) => state.cards[uid].injection === 'retain');
   if (state.hand.length) recordInjection(state, 'retain', state.hand.length);
-  state.lastEnemyActions = [];
   if (state.turn === 1 && state.relics.includes('echo_overclock')) {
     const damage = Math.min(Math.max(0, state.player.hp - 1), ECHO_OVERCLOCK_HP);
     state.player.hp -= damage;
@@ -748,7 +900,7 @@ export function endTurn(prev: BattleState): BattleState {
     }
   }
 
-  for (const enemy of state.enemies) {
+  for (const enemy of [...state.enemies]) {
     if (enemy.hp <= 0 || state.status !== 'playing') continue;
     // 敵のファイアウォールは、その敵の次の行動の前に消える
     enemy.block = 0;
@@ -807,6 +959,19 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
 function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): void {
   const push = (event: EnemyActionKind) => recordAction(state, event);
   switch (move.type) {
+    case 'status':
+      inflictStatus(state, move.id, move.amount, move.turns);
+      if (move.damage) enemyAttack(state, enemy, move.damage, 1);
+      break;
+    case 'swarm':
+      enemyAttack(state, enemy, move.amount + 2 * (livingEnemies(state).length - 1), 1);
+      break;
+    case 'pollutionStrike':
+      enemyAttack(state, enemy, move.amount + (state.generatedPollution ?? 0), 1);
+      break;
+    case 'pollute':
+      pollute(state, move.count, move.destination);
+      break;
     case 'regenerate': {
       const recovered = Math.min(enemy.maxHp - enemy.hp, move.amount);
       enemy.hp += recovered;
@@ -816,6 +981,10 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
     case 'watch':
       enemyAttack(state, enemy, move.amount, 1);
       if (enemy.hp > 0 && state.player.hp > 0 && (state.playedThisTurn?.length ?? 0) >= move.threshold) {
+        if (move.boost) {
+          enemy.attackBonus += move.boost;
+          push({ kind: 'buff', enemyUid: enemy.uid, amount: move.boost });
+        }
         enemyAttack(state, enemy, move.extra, 1);
       }
       break;
@@ -880,11 +1049,14 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
 /** 敵の攻撃。amount は攻撃力の上乗せを含んだ値 */
 function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits: number): void {
   const metrics = state.metrics ??= emptyCombat();
+  const tracking = state.player.conditions?.tracking?.amount ?? 0;
   let damage = 0;
   let blocked = 0;
   for (let i = 0; i < hits; i++) {
-    const absorbed = Math.min(state.player.block, amount);
-    const landed = Math.min(state.player.hp, amount - absorbed);
+    const absorbed = Math.min(state.player.block, amount + tracking);
+    const landed = Math.min(state.player.hp, amount + tracking - absorbed);
+    const trackedDamage = landed - Math.min(state.player.hp, Math.max(0, amount - state.player.block));
+    if (trackedDamage > 0) metrics.statusDamage = (metrics.statusDamage ?? 0) + trackedDamage;
     state.player.block -= absorbed;
     state.player.hp -= landed;
     state.damageTaken = (state.damageTaken ?? 0) + landed;
@@ -896,19 +1068,18 @@ function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits
     if (state.player.hp <= 0) break;
     if (landed > 0 && state.player.hp <= state.player.maxHp * .3 &&
       !state.relicActivations?.panic_shield && activateRelic(state, 'panic_shield')) {
-      state.player.block += 8;
-      metrics.fw += 8;
+      const previous = state.player.block;
+      gainBlock(state, 8);
+      metrics.fw += state.player.block - previous;
     }
     if (state.damageTaken >= 15 && !state.relicActivations?.adaptive_ai &&
       activateRelic(state, 'adaptive_ai')) {
-      state.player.block += 10;
-      metrics.fw += 10;
+      const previous = state.player.block;
+      gainBlock(state, 10);
+      metrics.fw += state.player.block - previous;
     }
   }
-  if (state.player.hp <= 0 && !state.relicActivations?.backup_core && activateRelic(state, 'backup_core')) {
-    state.player.hp = Math.max(1, Math.floor(state.player.maxHp * .25));
-    metrics.healed += state.player.hp;
-  }
+  if (state.player.hp <= 0 && !revivePlayer(state)) state.status = 'lost';
   addLog(state, `${enemy.name} → あなた：${damage}ダメージ${blocked ? `（FWで${blocked}防御）` : ''}`, damage > 0 ? 'bad' : 'info', 'enemy');
 
   // 反撃:次に受ける攻撃1回で、攻撃してきた敵にダメージ(FW で全部防いでも発動する)
@@ -934,8 +1105,18 @@ export function activateBattleTool(prev: BattleState, toolIndex: number): PlayRe
   metrics.tools += 1;
 
   switch (toolId) {
+    case 'cleanse_patch': {
+      const previous = state.player.block;
+      cleanse(state, 2);
+      metrics.fw += state.player.block - previous;
+      break;
+    }
+    case 'status_shield':
+      state.player.statusGuard = Math.min(2, (state.player.statusGuard ?? 0) + 1);
+      addLog(state, '次のデバフを防ぐ。', 'good', 'player', 'status');
+      break;
     case 'hotfix':
-      state.player.hp = Math.min(state.player.maxHp, state.player.hp + 12);
+      healPlayer(state, 12);
       metrics.healed += state.player.hp - prev.player.hp;
       addLog(state, `あなた：HPを${state.player.hp - prev.player.hp}回復［${def.name}］`, 'good', 'player', 'heal');
       break;

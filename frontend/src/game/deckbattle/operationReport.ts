@@ -3,6 +3,10 @@ import type { BattleState, RunState } from './types';
 import type { InjectionId } from './injections';
 
 export interface CombatMetrics {
+  curseDamage?: number;
+  statusDamage?: number;
+  statusesApplied?: number;
+  statusesCleansed?: number;
   damage: number;
   received: number;
   fw: number;
@@ -28,12 +32,14 @@ export interface RouteEntry {
 }
 
 export interface RunReportData {
+  zeroCoreMetrics?: boolean;
+  zeroCorePartial?: boolean;
   startedAt?: number;
   seed?: number;
   route: RouteEntry[];
   battles: { kind: string; defeated: string[]; lostTo?: string; turns: number;
     metrics: CombatMetrics; relics: BattleState['relicActivations'] }[];
-  quizzes: { id: string; category: string; prompt: string; correct: boolean; answer: string; explanation: string }[];
+  quizzes: { id: string; act?: number; category: string; prompt: string; correct: boolean; answer: string; explanation: string }[];
   coinsIn: number;
   coinsOut: number;
   fieldHealed?: number;
@@ -49,7 +55,7 @@ export function routeEntry(run: RunState, label?: string): RouteEntry {
 export function recordQuiz(run: RunState, question: DeckQuizQuestion, correct: boolean): RunState {
   const report = run.report ?? emptyReport();
   return { ...run, report: { ...report, quizzes: [...report.quizzes, {
-    id: question.id, category: question.category, prompt: question.prompt, correct,
+    id: question.id, act: run.act ?? 1, category: question.category, prompt: question.prompt, correct,
     answer: question.choices.find((choice) => choice.isCorrect)?.title ?? '',
     explanation: question.whyDangerous + ' ' + question.defenseMeasure,
   }] } };

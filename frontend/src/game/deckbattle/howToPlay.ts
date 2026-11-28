@@ -69,7 +69,7 @@ export function buildHowToPlayPages(): HowToPlayPage[] {
     {
       title: 'このゲームの目的',
       icon: 'target',
-      lead: `分岐マップを下から上へ${MAP_TOTAL_FLOORS}段進み、ACT 1のボスを倒すとECHOに遭遇する。深層ネットワークのボスを倒せばランをクリア。HPが0になるとやり直し。`,
+      lead: `分岐マップは各ACT ${MAP_TOTAL_FLOORS}段。ACT 1突破後はECHO、深層ネットワークのボス撃破後はGENESISに遭遇する。ACT 3の最終ボスを倒すと作戦完了。`,
       items: [
         { term: 'マップ', text: `マスを終えるたびにマップが出て、線でつながった次のマスから行き先を選ぶ。マップは毎回ランダムに作られるが、段ごとの役割は決まっている(${describeFloorPlan()})。全部の道が最後は1体のボスに集まる。` },
         { term: '起動ノード', text: `スタート地点。出発前の強化を${START_BONUS_CHOICES}つから1つ選ぶ(${bonusNames}のどれかが出る)。` },

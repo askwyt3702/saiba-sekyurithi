@@ -1,4 +1,6 @@
 .db-expansion {
+  --text-h: #e7efff;
+  color-scheme: dark;
   width: min(940px, 90%);
   max-height: calc(var(--app-h) - 80px);
   overflow: auto;
@@ -40,23 +42,35 @@
 .db-boss-core--leviathan i { clip-path: polygon(15% 10%, 100% 15%, 65% 40%, 90% 65%, 0 95%, 35% 60%, 10% 40%); }
 .db-boss-core--mirage { --core-color: #63dcef; }
 .db-boss-core--mirage i { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 18%, 82% 50%, 50% 82%, 18% 50%); }
+.db-boss-core--omega { --core-color: #fa737e; }
+.db-boss-core--omega i { clip-path: polygon(0 20%, 25% 0, 75% 0, 100% 20%, 100% 80%, 75% 100%, 25% 100%, 0 80%, 24% 62%, 76% 62%, 76% 38%, 24% 38%); }
+.db-boss-core--abyss { --core-color: #b469ef; }
+.db-boss-core--abyss i { clip-path: polygon(50% 0, 85% 18%, 100% 50%, 80% 84%, 50% 100%, 17% 84%, 0 50%, 17% 17%, 50% 24%, 76% 50%, 50% 76%, 23% 50%); }
+.db-boss-core--paradox_alpha, .db-boss-core--paradox_beta { --core-color: #d66ee5; }
+.db-boss-core--paradox_alpha i { clip-path: polygon(50% 0, 100% 88%, 51% 72%, 0 88%); }
+.db-boss-core--paradox_beta i { clip-path: polygon(0 12%, 50% 29%, 100% 12%, 50% 100%); }
+.db-main[data-boss="omega"] .db-arena { box-shadow: inset 0 0 130px #a3203c7a; }
+.db-main[data-boss="abyss"] .db-arena { box-shadow: inset 0 0 130px #602cb088; }
+.db-main[data-boss="paradox_alpha"] .db-arena { box-shadow: inset 0 0 130px #9d419377; }
+.db-shell--zero .db-enemy__model--phase2 .db-boss-core { animation: boss-core-attack 550ms ease-out both; }
+.db-main[data-zero-entry="true"] .db-enemy__model:not(.db-enemy__model--attack) .db-boss-core { animation: zero-boss-entry 550ms ease-out both; }
+.db-shell--zero .db-enemy--dead .db-boss-core { animation: zero-boss-defeat 420ms ease-out both; }
+@keyframes zero-boss-entry {
+  from { transform: scale(.65); opacity: .2; }
+  65% { transform: scale(1.07); }
+  to { transform: none; opacity: 1; }
+}
+@keyframes zero-boss-defeat {
+  from { opacity: 1; }
+  to { transform: scale(.75); opacity: .22; }
+}
 .rm-boss-brief .db-boss-core { width: 39px; height: 31px; vertical-align: middle; }
 .db-enemy__model--attack .db-boss-core { animation: boss-core-attack 390ms ease-out both; }
 .db-enemy__model--phase2 .db-boss-core i { filter: brightness(1.27); }
 @keyframes boss-core-attack {
   40% { transform: scale(1.21); filter: drop-shadow(0 0 18px var(--core-color)); }
 }
-.db-operation { min-height: 470px; }
-.db-operation--won { border-color: #5ee0b9; }
-.db-operation--lost { border-color: #926975; }
-.db-operation__outcome { font-weight: 700; }
 .db-operation nav { display: flex; flex-wrap: wrap; gap: 7px; }
-.db-operation nav [aria-pressed="true"] { color: #8ff9e7; border-color: currentColor; }
-.db-operation__content { margin-top: 18px; }
-.db-operation__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.db-operation__stats div, .db-operation details { padding: 9px 12px; background: #1b2840; }
-.db-operation__stats dt { color: #aabbce; }
-.db-operation__stats dd { margin-left: 0; font-weight: 700; }
 .db-operation__cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 10px; }
 .db-operation summary { cursor: pointer; }
 .db-operation__chart { display: block; width: 100%; height: 185px; }
@@ -71,10 +85,33 @@
   width: 16px;
   border-top: 1px solid #73bbd2;
 }
-.db-injection__body { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; min-height: 220px; }
-.db-injection__deck { display: grid; align-content: start; gap: 5px; max-height: 300px; overflow: auto; }
-.db-injection__deck button { text-align: left; }
-.db-injection__deck button[aria-pressed="true"] { border-color: #65e2f5; }
+.echo-scene.echo-scene--genesis {
+  background: radial-gradient(ellipse at 50% 30%, #514228, #0a090b 67%);
+}
+.echo-scene--genesis .echo-core strong {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 18%, 82% 50%, 50% 82%, 18% 50%);
+  background: linear-gradient(60deg, #ac8129, #fffbe9 48%, #f3d787 60%, #32241a);
+}
+.echo-scene--genesis .echo-core span { border-color: #e2c477; border-radius: 15% !important; }
+.genesis-cards { max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.db-shell--zero .rm-wrap { background: radial-gradient(ellipse at 60% 10%, #361126, #090710 75%); }
+.db-shell--zero .db-main .db-arena { background-image: radial-gradient(ellipse at 64% 30%, #6c214272, #100411e8), url('/game-bg.jpg'); }
+.db-card--curse { border-color: #aa5cb9; background: linear-gradient(160deg, #2d143a, #0b0712); }
+.db-card--curse .db-card__band { color: #ff8c9e; }
+.db-curse-warning { color: #ffa0b7; margin-bottom: 8px; }
+.db-curse-warning[role="status"], .db-curse-cleansed { animation: injection-confirm 480ms ease-out both; }
+.db-curse-cleansed { border-color: #6cdbd0; }
+.db-zero-status { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.db-zero-status .db-chip { color: #ffb0c9; border-color: #a75278; animation: injection-confirm 230ms ease-out both; }
+.db-zero-ending { text-align: center; min-height: 420px; }
+.db-zero-ending p, .db-zero-ending strong { animation: zero-ending-line 460ms ease-out both; }
+.db-zero-ending p:nth-of-type(2) { animation-delay: 280ms; }
+.db-zero-ending p:nth-of-type(3) { animation-delay: 550ms; }
+.db-zero-ending strong { animation-delay: 760ms; }
+@keyframes zero-ending-line {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
 .db-injection__complete { padding: 32px; border: 1px solid #66e9e9; animation: injection-confirm 650ms ease-out both; }
 .db-injection__stream { display: block; color: #7de2d9; font: 14px monospace; letter-spacing: .35em; animation: injection-stream 650ms ease-out both; }
 .db-card__injection { color: #a3fff2; }
@@ -89,5 +126,8 @@
 @media (prefers-reduced-motion: reduce) {
   .db-injection__complete, .db-data-cache:has([role="status"]) .db-data-cache__device { animation: none; }
   .db-injection__stream { animation: none; }
-  .db-enemy__model--attack .db-boss-core { animation: none; }
+  .db-enemy__model--attack .db-boss-core, .db-shell--zero .db-enemy__model--phase2 .db-boss-core,
+  .db-main[data-zero-entry="true"] .db-enemy__model:not(.db-enemy__model--attack) .db-boss-core, .db-shell--zero .db-enemy--dead .db-boss-core,
+  .db-curse-warning[role="status"], .db-curse-cleansed, .db-zero-status .db-chip,
+  .db-zero-ending p, .db-zero-ending strong { animation: none; }
 }

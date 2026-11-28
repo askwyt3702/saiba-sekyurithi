@@ -1,6 +1,7 @@
 // 敵(docs/deckbattle-plan-v0.3.md の8章)。行動は pattern の順にくり返す(ランダムにしない)。
 // 数値は 2026-11-19 のシミュレーション(1条件400ラン)で調整:上手いプレイで勝率9割前後、適当なプレイで5割前後。
 import type { EnemyDefinition, EnemyWeakness } from './types';
+import { ZERO_ENEMIES } from './zeroEnemies';
 
 export const WEAKNESS_LABEL: Record<EnemyWeakness, string> = {
   multi: '連撃',
@@ -16,7 +17,12 @@ export function describeEnemyGroup(enemyIds: string[]): string {
     : names.join('・');
 }
 
+export function bossDisplayName(id: string): string {
+  return id === 'paradox_alpha' ? 'PARADOX // 双極演算機構' : ENEMY_DEFINITIONS[id]?.name ?? id;
+}
+
 export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
+  ...ZERO_ENEMIES,
   cerberus: { id: 'cerberus', name: 'CERBERUS // 三重防衛・攻撃', icon: 'argus', maxHp: 112, weakness: 'all',
     pattern: [{ type: 'attack', amount: 14 }, { type: 'blockAttack', block: 9, amount: 11 }],
     phase2: { hpRatio: .45, pattern: [{ type: 'attack', amount: 9, hits: 2 }, { type: 'attack', amount: 17 }] } },
@@ -182,6 +188,9 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
 };
 
 export const BOSS_BRIEFINGS: Record<string, string> = {
+  omega: '二度フェーズが変化し、連撃とFW崩壊を使う。',
+  abyss: '侵食と一時ノイズを重ね、汚染の蓄積に応じて攻撃が強くなる。',
+  paradox_alpha: '攻撃型と支援型の双体。片方を倒すと残りの行動が強化される。',
   argus: 'HP低下で連撃と高出力攻撃に切り替わる。',
   cerberus: '防御・支援モジュールの破壊順で本体の強さが変わる。',
   phantom: '防御態勢、強攻撃、ノイズを切り替える。',

@@ -718,14 +718,16 @@ test('対象のないカードのジャミングは敵全体に付く', () => {
 });
 
 
-test('64種類のカードと既存の複合効果が正しく動く', () => {
+test('通常報酬のカードと既存の複合効果が正しく動く', () => {
   const cardsMod = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
-  assert.equal(cardsMod.REWARD_CARD_IDS.length, 64);
+  const { COUNTER_CARDS } = load(new URL('../src/game/deckbattle/counterCards.ts', import.meta.url));
+  const newCards = Object.keys(COUNTER_CARDS).length;
+  assert.equal(cardsMod.REWARD_CARD_IDS.length, 64 + newCards);
   const commons = cardsMod.REWARD_CARD_IDS.filter((id) => cardsMod.CARD_DEFINITIONS[id].rarity === 'common');
   const uncommons = cardsMod.REWARD_CARD_IDS.filter((id) => cardsMod.CARD_DEFINITIONS[id].rarity === 'uncommon');
   const rares = cardsMod.REWARD_CARD_IDS.filter((id) => cardsMod.CARD_DEFINITIONS[id].rarity === 'rare');
   assert.equal(commons.length, 32);
-  assert.equal(uncommons.length, 20);
+  assert.equal(uncommons.length, 20 + newCards);
   assert.equal(rares.length, 12);
 
   // 1. doubleBlock + shieldBash (fortress_double + shield_slam)
@@ -942,11 +944,12 @@ test('最終ボスでは進化を待たず、第1層ボスと通常戦では進�
     };
     return run.applyBattleResult(r, won, 1).run;
   };
-  const afterBoss = finish(isKind('boss'), 2);
+  const afterBoss = finish(isKind('boss'), run.FINAL_ACT);
   assert.equal(afterBoss.status, 'won');
   assert.equal(afterBoss.deck[0].level, 3);
   assert.equal(afterBoss.pendingEvolutions.length, 0);
   assert.equal(finish(isKind('boss')).pendingEvolutions.length, 1);
+  assert.equal(finish(isKind('boss'), 2).pendingEvolutions.length, 1);
 
   const afterNormal = finish(isScannerBattle);
   assert.equal(afterNormal.status, 'playing');
@@ -1150,9 +1153,10 @@ test('ACT 1戦利品と進化からECHOへ進み、全回復・権限・ACT 2を
   assert.equal(deep.loadoutId, accepted.loadoutId);
   assert.ok(deep.relics.includes(choice));
   const boss = { ...deep, currentNodeId: deep.map.bossId };
-  const final = run.applyBattleResult(boss, { ...run.createBattleForCurrentNode(boss, 7), status: 'won' }, 8).run;
-  assert.equal(final.status, 'won');
-  assert.ok(profile.recordRunResult(base, final).achievements.includes('act2_clear'));
+  const cleared = run.applyBattleResult(boss, { ...run.createBattleForCurrentNode(boss, 7), status: 'won' }, 8).run;
+  assert.equal(cleared.status, 'playing');
+  assert.equal(cleared.intermission.fromAct, 2);
+  assert.equal(profile.recordRunResult(base, cleared), base);
 });
 
 test('ECHOの権限6種類はメリットと負荷を戦闘に反映し、通常報酬からは出ない', () => {
@@ -1186,6 +1190,222 @@ test('ECHOの権限6種類はメリットと負荷を戦闘に反映し、通常
   const win = { ...normal, status: 'won', player: { ...normal.player, hp: 1 } };
   assert.equal(run.applyBattleResult({ ...repair, act: 2 }, win, 8).healed,
     Math.floor(repair.maxHp * run.BATTLE_WIN_HEAL_RATIO) + Math.floor(repair.maxHp * relic.ECHO_REPAIR_RATIO));
+});
+
+test('呪いは成長・変換・改造の対象外で、ノイズと違いデッキに残る', () => {
+  const curses = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const injections = load(new URL('../src/game/deckbattle/injections.ts', import.meta.url));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const base = atNode(run.createRun(), isKind('shop'));
+  assert.equal(Object.keys(curses.CURSES).length, 10);
+  for (const id of Object.keys(curses.CURSES)) {
+    const cursed = curses.acquireCurse(base, id);
+    const instance = cursed.deck.at(-1);
+    assert.equal(cards.canAcquireCard(id, base.loadoutId), false);
+    assert.equal(injections.injectCard(cursed, instance.uid, 'fast'), cursed);
+    assert.equal(run.applyRestAction(cursed, { type: 'upgrade', cardUid: instance.uid }).run, cursed);
+    assert.throws(() => run.spendCoinShop(cursed, { type: 'transform', cardUid: instance.uid }), /呪い/);
+    const state = setup([{ defId: id }, { defId: 'noise' }], ['scanner_bot']);
+    assert.deepEqual(Array.from(battle.deckAfterBattle(state), (card) => card.defId), [id]);
+    assert.equal(run.removeCardFromDeck(cursed, instance.uid).cursesRemoved, 1);
+  }
+});
+
+test('呪いの手札・ターン終了・初期ドロー効果と封印取引を処理する', () => {
+  const card = (defId) => ({ defId });
+  const withCurses = setup([card('curse_backdoor'), card('memory_leak'), card('infected_file'),
+    card('zero_day_infection')], ['scanner_bot']);
+  const settled = battle.endTurn(withCurses);
+  assert.equal(settled.metrics.curseDamage, 2);
+  assert.equal(settled.metrics.statusDamage, 2);
+  assert.equal(settled.player.energy, battle.ENERGY_PER_TURN - 1);
+  assert.equal(settled.generatedPollution, 1);
+  const attack = setup([card('ssh_brute'), card('surveillance_tag')], ['scanner_bot']);
+  assert.equal(play(attack, 'c1').metrics.damage, battle.getCardStats(attack.cards.c1).effects[0].amount - 2);
+  const guard = setup([card('firewall'), card('lost_privilege')], ['scanner_bot']);
+  assert.equal(play(guard, 'c1').player.block, Math.floor(battle.getCardStats(guard.cards.c1).effects[0].amount * .75));
+  const deck = [card('encryption_fault'), card('runaway_process')].map((item, index) =>
+    ({ ...item, uid: String(index), level: 1, xp: 0 }));
+  const opening = battle.createBattle({ deck, enemyIds: ['scanner_bot'], playerHp: 65, playerMaxHp: 65, seed: 2 });
+  assert.equal(opening.hand[0], '0');
+  assert.equal(opening.metrics.curseDamage, 2);
+  const shop = atNode(run.createRun(), isKind('shop'));
+  const offer = run.claimCursedOffer(shop);
+  assert.equal(offer.cursesGained, 1);
+  assert.equal(run.claimCursedOffer(JSON.parse(JSON.stringify(offer))).cursesGained, 1);
+});
+
+test('特殊状態異常の上限、持続、消費、浄化を処理する', () => {
+  const { addStatus, STATUSES } = load(new URL('../src/game/deckbattle/statuses.ts', import.meta.url));
+  assert.equal(Object.keys(STATUSES).length, 8);
+  const conditions = addStatus(addStatus({}, 'erosion', 6, 3), 'erosion', 6, 1);
+  assert.equal(conditions.erosion.amount, STATUSES.erosion.max);
+  assert.equal(conditions.erosion.turns, 3);
+  const state = setup([{ defId: 'purge_protocol' }, { defId: 'firewall' }, { defId: 'ssh_brute' }], ['scanner_bot']);
+  state.player.conditions = { ...conditions, lockout: { amount: 1, turns: 1 }, collapse: { amount: 1, turns: 2 },
+    inhibit: { amount: 1, turns: 2 }, tracking: { amount: 2, turns: 2 },
+    delay: { amount: 2, turns: 2 }, disruption: { amount: 2, turns: 2 } };
+  assert.equal(battle.getPlayCost(state, 'c1'), battle.getCardStats(state.cards.c1).cost + 1);
+  const cleansed = play(state, 'c1');
+  assert.equal(cleansed.player.conditions.erosion, undefined);
+  assert.equal(cleansed.player.conditions.lockout, undefined);
+  assert.equal(cleansed.metrics.statusesCleansed, 1);
+  const blocked = play(state, 'c2');
+  assert.equal(blocked.player.block, Math.floor(battle.getCardStats(state.cards.c2).effects[0].amount * .65));
+  const settled = battle.endTurn(blocked);
+  assert.equal(settled.metrics.statusDamage, STATUSES.erosion.max + state.player.conditions.tracking.amount);
+  assert.equal(settled.player.conditions.erosion.amount, STATUSES.erosion.max - 2);
+  assert.equal(settled.player.conditions.collapse.turns, 1);
+  assert.equal(settled.player.conditions.disruption, undefined);
+  assert.ok(settled.player.energy >= 1);
+});
+
+test('状態異常の致死ダメージでは通常バックアップ、GENESISの順で1回ずつ復帰する', () => {
+  let state = setup([{ defId: 'ssh_brute' }], ['zero_watcher']);
+  state.player.hp = 1;
+  state.player.conditions = { erosion: { amount: 8, turns: 4 } };
+  assert.equal(battle.endTurn(state).status, 'lost');
+  state.relics = ['genesis_backup', 'backup_core'];
+  let recovered = battle.endTurn(state);
+  assert.equal(recovered.relicActivations.backup_core, 1);
+  assert.equal(recovered.relicActivations.genesis_backup, undefined);
+  recovered.player.hp = 1;
+  recovered.enemies[0].moveIndex = 0;
+  recovered = battle.endTurn(recovered);
+  assert.equal(recovered.relicActivations.genesis_backup, 1);
+});
+
+test('GENESISは全回復と3択を一度だけ確定し、保存後もデッキを零域へ引き継ぐ', () => {
+  const { acquireCurse } = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const checkpoint = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  const genesis = load(new URL('../src/game/deckbattle/genesis.ts', import.meta.url));
+  const base = run.createRun({ mapSeed: 82 });
+  const deep = run.enterDeepNetwork({ ...base, intermission: { step: 'accepted' } });
+  const act2Boss = atNode(acquireCurse(deep, 'corrupt_code'), isKind('boss'));
+  act2Boss.deck[0] = { ...act2Boss.deck[0], injection: 'fast' };
+  const prior = run.createBattleForCurrentNode(act2Boss, 7);
+  const clear = run.applyBattleResult(act2Boss, { ...prior, status: 'won', player: { ...prior.player, hp: 11 } }, 8).run;
+  assert.equal(clear.status, 'playing');
+  const encounter = run.arriveAtGenesis(clear, 12);
+  assert.equal(encounter.hp, clear.maxHp);
+  assert.equal(new Set(encounter.intermission.choices).size, 3);
+  assert.equal(genesis.GENESIS_IDS.length, 8);
+  assert.throws(() => run.arriveAtGenesis(encounter, 12), /報酬/);
+  let saved;
+  const storage = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
+  const proposed = { ...encounter, intermission: { ...encounter.intermission,
+    choices: ['genesis_rebuild', 'genesis_purge', 'genesis_guard'] } };
+  const accepted = run.chooseGenesisRight(proposed, 'genesis_rebuild');
+  const modified = run.applyGenesisCard(accepted, accepted.deck[1].uid);
+  assert.equal(run.applyGenesisCard(modified, modified.deck[1].uid), modified);
+  checkpoint.saveRunCheckpoint({ run: modified, battle: prior, view: { phase: 'echo' } }, storage);
+  const restored = checkpoint.readRunCheckpoint(storage).run;
+  assert.equal(restored.intermission.remaining, 1);
+  assert.equal(run.chooseGenesisRight(restored, 'genesis_purge'), restored);
+  const zero = run.enterZeroCore(restored);
+  assert.equal(zero.act, 3);
+  assert.equal(zero.map.floorCount, 13);
+  assert.equal(zero.deck[0].injection, 'fast');
+  assert.equal(zero.deck[1].injection, 'defend');
+  assert.equal(zero.deck.at(-1).defId, 'corrupt_code');
+  assert.ok(zero.report.route.some((entry) => entry.kind === 'genesis' && entry.hp === zero.maxHp));
+  assert.equal(run.getRunBoss(zero).id, run.getRunBoss(run.enterZeroCore(JSON.parse(JSON.stringify(restored)))).id);
+  assert.ok(run.openDataCache(atNode(zero, isKind('cache'))).relics.length > zero.relics.length);
+});
+
+test('最終ボスのフェーズ・双体の勝利条件・汚染上限を処理する', () => {
+  const boss = setup([{ defId: 'ssh_brute' }], ['omega']);
+  const omega = ENEMY_DEFINITIONS.omega;
+  boss.enemies[0].hp = Math.floor(omega.maxHp * omega.phase3.hpRatio) + 1;
+  assert.equal(play(boss, 'c1').enemies[0].phase, 3);
+  const twin = setup([{ defId: 'ssh_brute' }], ['paradox_alpha', 'paradox_beta']);
+  twin.enemies[0].hp = 1;
+  const survivor = play(twin, 'c1', twin.enemies[0].uid);
+  assert.equal(survivor.status, 'playing');
+  assert.equal(survivor.enemies[1].phase, 2);
+  const abyss = setup([{ defId: 'ssh_brute' }], ['abyss']);
+  abyss.generatedPollution = 7;
+  abyss.enemies[0].moveIndex = ENEMY_DEFINITIONS.abyss.pattern.findIndex((move) => move.type === 'pollute');
+  assert.equal(battle.endTurn(abyss).generatedPollution, 8);
+});
+
+test('過負荷はカードの追加発動を数えず、修復阻害は回復量に反映する', () => {
+  const state = setup(Array.from({ length: 4 }, () => ({ defId: 'ssh_brute', injection: 'recurse' })), ['omega']);
+  state.player.conditions = { overload: { amount: 4, turns: 2 }, inhibit: { amount: 1, turns: 2 } };
+  state.player.energy = 20;
+  const first = play(state, 'c1');
+  assert.equal(first.metrics.statusDamage, undefined);
+  assert.equal(first.playedThisTurn.length, 1);
+  const final = play(play(play(first, 'c2'), 'c3'), 'c4');
+  assert.equal(final.metrics.statusDamage, 4);
+  final.tools = ['hotfix'];
+  final.player.hp -= 15;
+  assert.equal(battle.activateBattleTool(final, 0).state.player.hp - final.player.hp, 6);
+});
+
+test('GENESISの浄化・最大HPの代償・選択進化を独立して処理する', () => {
+  const { acquireCurse } = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const base = run.createRun();
+  const eligible = acquireCurse({ ...base, act: 2, intermission: { fromAct: 2, step: 'echo',
+    choices: ['genesis_guard', 'genesis_purge', 'genesis_evolve'] } }, 'memory_leak');
+  const purged = run.chooseGenesisRight(eligible, 'genesis_purge');
+  assert.equal(purged.deck.length, base.deck.length);
+  assert.equal(purged.cursesRemoved, 1);
+  assert.equal(purged.maxHp, base.maxHp + 7);
+  const guard = run.chooseGenesisRight(eligible, 'genesis_guard');
+  assert.equal(guard.hp, base.maxHp - 9);
+  const choosing = run.chooseGenesisRight(eligible, 'genesis_evolve');
+  const first = run.applyGenesisCard(choosing, choosing.deck[0].uid);
+  const second = run.applyGenesisCard(first, first.deck[1].uid);
+  assert.equal(second.pendingEvolutions.length, 2);
+  assert.equal(second.intermission.remaining, 0);
+  assert.throws(() => run.enterZeroCore(second), /進化/);
+});
+
+test('零域中枢は新規の20問を重複せずに出題する', () => {
+  let current = { ...run.createRun(), act: 3 };
+  const { ZERO_QUESTIONS } = load(new URL('../src/game/deckbattle/zeroQuestions.ts', import.meta.url));
+  for (let index = 0; index < ZERO_QUESTIONS.length; index++) {
+    const question = run.pickEventQuestion(current, 'patch', index);
+    assert.ok(question.id.startsWith('zero-core-'));
+    assert.equal(question.choices.filter((choice) => choice.isCorrect).length, 1);
+    current = run.resolveEventQuiz(current, 'patch', question.id, true).run;
+  }
+  assert.equal(new Set(current.askedQuestionIds).size, 20);
+});
+
+test('隔離領域での除去と呪い検疫は保存後も一度だけ適用される', () => {
+  const { acquireCurse } = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const base = atNode(run.createRun(), isKind('mystery'));
+  assert.ok(run.mysteryRestriction(base, 'quarantine_sector', 'hp'));
+  const cursed = acquireCurse(base, 'data_destruction');
+  const purged = run.resolveMysteryChoice(cursed, 'quarantine_sector', 'hp', 3).run;
+  assert.equal(purged.cursesRemoved, 1);
+  assert.equal(run.resolveMysteryChoice(JSON.parse(JSON.stringify(purged)), 'quarantine_sector', 'hp', 3).run.hp, purged.hp);
+  const protectedRun = acquireCurse({ ...base, relics: ['curse_quarantine'] }, 'corrupt_code');
+  assert.equal(protectedRun.deck.length, base.deck.length);
+  assert.equal(acquireCurse(protectedRun, 'corrupt_code').cursesGained, 1);
+});
+
+test('最終クリア後の演出を復元でき、履歴へ一度だけ記録される', () => {
+  const checkpoint = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  const report = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
+  const initial = run.createRun({ startedAt: 100 });
+  const zero = atNode(run.enterZeroCore({ ...initial, act: 2, intermission: { fromAct: 2, step: 'accepted' } }), isKind('boss'));
+  const state = run.createBattleForCurrentNode(zero, 2);
+  const won = { ...state, status: 'won', enemies: state.enemies.map((enemy) => ({ ...enemy, hp: 0 })) };
+  const finished = run.applyBattleResult(zero, won, 3).run;
+  assert.equal(finished.status, 'won');
+  assert.ok(checkpoint.shouldKeepRunCheckpoint('ending', finished));
+  let saved;
+  const storage = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
+  checkpoint.saveRunCheckpoint({ run: finished, battle: won, view: { phase: 'ending' } }, storage);
+  const restored = checkpoint.readRunCheckpoint(storage);
+  assert.equal(run.getRunBoss(restored.run).id, run.getRunBoss(zero).id);
+  const history = { getItem: () => history.data, setItem: (_, value) => { history.data = value; } };
+  report.archiveRun(restored.run, 102, history);
+  report.archiveRun(restored.run, 103, history);
+  assert.equal(report.readRunHistory(history).length, 1);
 });
 
 test('深層の監視・支援・妨害・模倣が予告どおりに動作する', () => {

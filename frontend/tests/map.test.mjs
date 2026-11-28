@@ -199,7 +199,7 @@ test('起動ノードの強化:それぞれの効果が入り、候補にない�
 
 
 test('Seeded ACT boss pools each cover three formations', () => {
-  for (const [act, pool] of [[1, mapMod.BOSS_ENEMY_IDS], [2, mapMod.DEEP_BOSS_ENEMY_IDS]]) {
+  for (const [act, pool] of [[1, mapMod.BOSS_ENEMY_IDS], [2, mapMod.DEEP_BOSS_ENEMY_IDS], [3, mapMod.ZERO_BOSS_ENEMY_IDS]]) {
     const seen = new Set();
     for (const seed of SEEDS.slice(0, 60)) {
       const map = generateRunMap(seed, act);
@@ -207,7 +207,7 @@ test('Seeded ACT boss pools each cover three formations', () => {
       assert.equal(JSON.stringify(boss), JSON.stringify(generateRunMap(seed, act).nodes[map.bossId]));
       assert.ok(ENEMY_DEFINITIONS[boss.enemyIds[0]].phase2);
       assert.ok(boss.enemyIds.every((id) => ENEMY_DEFINITIONS[id]));
-      assert.equal(boss.enemyIds.length, boss.enemyIds[0] === 'cerberus' ? 3 : 1);
+      assert.equal(boss.enemyIds.length, boss.enemyIds[0] === 'cerberus' ? 3 : boss.enemyIds[0] === 'paradox_alpha' ? 2 : 1);
       seen.add(boss.enemyIds[0]);
     }
     assert.equal(seen.size, 3);

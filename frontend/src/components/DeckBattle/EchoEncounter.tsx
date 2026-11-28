@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
+import { getCardStats } from '../../game/deckbattle/battle';
+import { injectionIssue } from '../../game/deckbattle/injections';
+import { getEvolutionBranches } from '../../game/deckbattle/cards';
 import type { RelicId, RunState } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
 import './EchoEncounter.css';
@@ -11,18 +14,29 @@ const LINES = [
   '新たな権限をひとつ選択せよ。',
 ];
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GENESIS_LINES = [
+  'ここまで到達した侵入者は、君が初めてではない。',
+  'だが、最深部から帰還した者は存在しない。',
+  '損傷したシステムを修復する。',
+  '最後の権限を授けよう。',
+  '選択するのは君だ。',
+];
 
-export function EchoEncounter({ run, onChoose, onContinue }: {
-  run: RunState; onChoose: (id: RelicId) => void; onContinue: () => void;
+export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
+  run: RunState; onChoose: (id: RelicId) => void; onContinue: () => void; onSelectCard?: (uid: string) => void;
 }) {
   const mid = run.intermission;
   const accepted = mid?.step === 'accepted';
+  const genesis = mid?.fromAct === 2;
+  const cards = mid?.remaining && run.deck.filter((card) => mid.relicId === 'genesis_rebuild'
+    ? !injectionIssue(card, 'defend')
+    : card.level < 3 && getEvolutionBranches(card.defId, run.loadoutId).length > 0);
   const [ready, setReady] = useState(() => reduced() || accepted);
   const locked = useRef(false);
   const continueRef = useRef(onContinue);
   useEffect(() => { continueRef.current = onContinue; }, [onContinue]);
   useEffect(() => {
-    if (accepted) {
+    if (accepted && !genesis) {
       const timer = window.setTimeout(() => continueRef.current(), reduced() ? 350 : 850);
       return () => window.clearTimeout(timer);
     }
@@ -30,16 +44,16 @@ export function EchoEncounter({ run, onChoose, onContinue }: {
       const timer = window.setTimeout(() => setReady(true), 2150);
       return () => window.clearTimeout(timer);
     }
-  }, [accepted, ready]);
+  }, [accepted, genesis, ready]);
 
   return (
-    <main className={`echo-scene${accepted ? ' echo-scene--accepted' : ''}${ready ? ' echo-scene--ready' : ''}`} aria-labelledby="echo-label">
+    <main className={`echo-scene${genesis ? ' echo-scene--genesis' : ''}${accepted ? ' echo-scene--accepted' : ''}${ready ? ' echo-scene--ready' : ''}`} aria-labelledby="echo-label">
       <button type="button" className="db-btn db-btn--ghost echo-skip" onClick={() => accepted ? onContinue() : setReady(true)}
-        hidden={ready && !accepted}>演出をスキップ</button>
+        hidden={ready && (!accepted || genesis)}>演出をスキップ</button>
       <div className="echo-core" aria-hidden="true"><span /><span /><strong /><i /><i /><i /></div>
-      <h1 id="echo-label">ECHO <small>// 残響する管理AI</small></h1>
+      <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理者' : '残響する管理AI'}</small></h1>
       <div className="echo-dialogue">
-        {LINES.map((line, index) => <p key={line} style={{ '--echo-line-delay': `${index * 370}ms` } as CSSProperties}>「{line}」</p>)}
+        {(genesis ? GENESIS_LINES : LINES).map((line, index) => <p key={line} style={{ '--echo-line-delay': `${index * 370}ms` } as CSSProperties}>「{line}」</p>)}
       </div>
       <div className="echo-recovery">
         <strong>SYSTEM RESTORED</strong><span>HP FULL RECOVERY</span>
@@ -49,9 +63,19 @@ export function EchoEncounter({ run, onChoose, onContinue }: {
         </div>
       </div>
       {accepted && mid.relicId ? (
-        <p className="echo-accepted" role="status"><GameIcon name="check" /> 権限獲得 · {RELIC_DEFINITIONS[mid.relicId].name}</p>
+        <>
+          <p className="echo-accepted" role="status"><GameIcon name="check" /> 権限獲得 · {RELIC_DEFINITIONS[mid.relicId].name}</p>
+          {Boolean(cards && cards.length) && <div className="genesis-cards" aria-label={`残り${mid.remaining}枚選択可能`}>
+            {cards && cards.map((card) => <button type="button" className="db-btn" key={card.uid} onClick={() => onSelectCard?.(card.uid)}>
+              {getCardStats(card).name} ({card.uid}) · Lv.{card.level}
+            </button>)}
+          </div>}
+          {genesis && <button type="button" className="db-btn" onClick={onContinue}>
+            {run.pendingEvolutions.length ? '分岐進化を選ぶ' : '零域中枢へ進む'}
+          </button>}
+        </>
       ) : ready && (
-        <div className="echo-options" aria-label="ECHOの権限をひとつ選ぶ">
+        <div className="echo-options" aria-label={`${genesis ? 'GENESIS' : 'ECHO'}の権限をひとつ選ぶ`}>
           {mid?.choices?.map((id) => {
             const def = RELIC_DEFINITIONS[id];
             return <button type="button" key={id} className="db-btn echo-option" onClick={() => {

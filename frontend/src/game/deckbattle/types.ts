@@ -2,12 +2,14 @@
 // ルールは画面に依存しない純粋な関数で扱い、この型だけを受け渡しする。
 import type { GameIconName } from './icons';
 
-export type CardKind = 'attack' | 'defense' | 'utility';
+export type CardKind = 'attack' | 'defense' | 'utility' | 'curse';
+export type Act = 1 | 2 | 3;
 export type CardRarity = 'common' | 'uncommon' | 'rare';
 export type CardLevel = 1 | 2 | 3;
 
 /** カードの効果1つ。1枚のカードは効果を順番に並べたもの */
 export type CardEffect =
+  | { type: 'cleanse' | 'statusGuard'; amount: number }
   /** ダメージ。hits 回くり返す。target が all なら敵全体。pierce が true なら敵 FW を無視 */
   | { type: 'damage'; amount: number; hits?: number; target: 'single' | 'all'; pierce?: boolean }
   /** ファイアウォール(ブロック)を得る */
@@ -105,6 +107,9 @@ export interface CardInstance {
 
 /** 敵の行動(予告と実行) */
 export type EnemyMove =
+  | { type: 'status'; id: import('./statuses').StatusId; amount: number; turns: number; damage?: number }
+  | { type: 'swarm' | 'pollutionStrike'; amount: number }
+  | { type: 'pollute'; count: number; destination: 'hand' | 'discard' }
   | { type: 'regenerate'; amount: number }
   | { type: 'attack'; amount: number; hits?: number }
   | { type: 'block'; amount: number }
@@ -115,7 +120,7 @@ export type EnemyMove =
   | { type: 'detect'; amount: number }
   /** ノイズのカードをプレイヤーの捨て札に入れる */
   | { type: 'noise'; count: number }
-  | { type: 'watch'; amount: number; extra: number; threshold: number }
+  | { type: 'watch'; amount: number; extra: number; threshold: number; boost?: number }
   | { type: 'support'; heal: number; block: number; buff: number }
   | { type: 'interfere'; count: number }
   | { type: 'mirror'; amount: number; block: number };
@@ -166,6 +171,8 @@ export interface EnemyState {
 }
 
 export type RelicId =
+  | import('./genesis').GenesisId
+  | 'curse_quarantine' | 'infection_isolation' | 'permission_core' | 'reverse_cpu'
   | import('./cacheRelics').CacheRelicId
   | 'encrypted_vpn'
   | 'auto_scraper'
@@ -184,6 +191,7 @@ export type RelicId =
 export type LoadoutId = 'balanced' | 'red_team' | 'blue_team' | 'thermal_ops';
 
 export type MysteryEventId =
+  | import('./zeroEvents').ZeroEventId
   | 'dark_zero_day'
   | 'overclock_terminal'
   | 'corrupted_forge'
@@ -196,7 +204,7 @@ export interface RelicDefinition {
   description: string;
 }
 
-export type ToolId = 'hotfix' | 'overclock' | 'packet_purge' | 'jammer_pulse';
+export type ToolId = 'hotfix' | 'overclock' | 'packet_purge' | 'jammer_pulse' | 'cleanse_patch' | 'status_shield';
 
 export interface ToolDefinition {
   id: ToolId;
@@ -206,6 +214,8 @@ export interface ToolDefinition {
 }
 
 export interface PlayerState {
+  conditions?: import('./statuses').PlayerStatuses;
+  statusGuard?: number;
   hp: number;
   maxHp: number;
   block: number;
@@ -265,6 +275,7 @@ export interface BattleSnapshot {
 export type EnemyActionEvent = EnemyActionKind & { after: BattleSnapshot };
 
 export interface BattleState {
+  generatedPollution?: number;
   status: 'playing' | 'won' | 'lost';
   turn: number;
   playedThisTurn?: string[];
@@ -340,12 +351,18 @@ export interface XpGainEntry {
 }
 
 export interface RunState {
+  resultReason?: 'retired';
+  genesisBackupUsed?: boolean;
+  cursesGained?: number;
+  cursesRemoved?: number;
+  curseQuarantined?: boolean;
   report?: import('./operationReport').RunReportData;
   lastResolvedBattleKey?: string;
   backupUsed?: boolean;
   claimedExpansionRewards?: Record<string, string>;
-  act?: 1 | 2;
-  intermission?: { step: 'cleared' | 'echo' | 'accepted'; previousHp?: number; choices?: RelicId[]; relicId?: RelicId };
+  act?: Act;
+  intermission?: { step: 'cleared' | 'echo' | 'accepted'; fromAct?: 1 | 2; previousHp?: number;
+    choices?: RelicId[]; relicId?: RelicId; remaining?: number };
   status: 'playing' | 'won' | 'lost';
   /** チュートリアルのラン。図鑑・実績・戦績には記録しない */
   tutorial?: boolean;

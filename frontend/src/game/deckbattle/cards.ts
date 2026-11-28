@@ -1,9 +1,13 @@
 // カード12種類(docs/deckbattle-plan-v0.3.md の6章)と、敵が入れてくるノイズ。
 // 数値は試作用の仮の値。
 import { OPERATOR_CARDS } from './operatorCards';
+import { CURSE_DEFINITIONS } from './curses';
+import { COUNTER_CARDS } from './counterCards';
 import type { CardAffiliation, CardDefinition, LoadoutId } from './types';
 
 export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
+  ...CURSE_DEFINITIONS,
+  ...COUNTER_CARDS,
   ssh_brute: {
     id: 'ssh_brute',
     affiliation: 'common',

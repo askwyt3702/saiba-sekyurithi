@@ -5,7 +5,11 @@ import { createBattle, getCardDefinition } from './battle';
 import { canAcquireCard, getEvolutionBranches, RARE_CARD_IDS, REWARD_CARD_IDS } from './cards';
 import { ALL_RELIC_IDS, ECHO_HP_COST, ECHO_REPAIR_RATIO, ECHO_RELIC_IDS, FORENSICS_LAB_XP, RELIC_DEFINITIONS, SIPHON_MODULE_HEAL } from './relics';
 import { DEEP_QUESTIONS } from './deepQuestions';
+import { ZERO_QUESTIONS } from './zeroQuestions';
 import { ENEMY_DEFINITIONS } from './enemies';
+import { acquireCurse, CURSES, isCurse, type CurseId } from './curses';
+import { GENESIS_IDS } from './genesis';
+import { ZERO_EVENT_CURSES, ZERO_EVENTS, ZERO_EVENT_IDS, type ZeroEventId } from './zeroEvents';
 import { injectCard, pickInjection, SHOP_INJECTION_COST } from './injections';
 import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { emptyReport, recordReportBattle, recordResources, routeEntry } from './operationReport';
@@ -34,6 +38,11 @@ import type {
 } from './types';
 
 export const PLAYER_MAX_HP = 65;
+export const FINAL_ACT = 3;
+
+export function awaitingIntermission(run: RunState): boolean {
+  return Boolean(run.intermission && (run.intermission.fromAct ?? 1) === (run.act ?? 1));
+}
 
 export function expansionRewardKey(run: RunState, source: string): string {
   return `${run.act ?? 1}:${run.currentNodeId}:${source}`;
@@ -49,6 +58,10 @@ export function injectionOffer(run: RunState, source: string) {
     !run.claimedExpansionRewards?.[expansionRewardKey(run, 'loot')])) return undefined;
   if (run.claimedExpansionRewards?.[expansionRewardKey(run, source)]) return undefined;
   const seed = expansionSeed(run);
+  const compiler = run.claimedExpansionRewards?.[expansionRewardKey(run, 'compiler')];
+  if (source === 'mystery' && compiler) {
+    return run.deck.some((card) => !getCardDefinition(card.defId).unplayable && !card.injection) ? 'fast' : undefined;
+  }
   if ((source === 'cache' || source === 'elite') &&
     nextRandom(seed + 31).value >= (source === 'cache' ? .13 : .25)) return undefined;
   return pickInjection(run, seed + 917);
@@ -90,6 +103,27 @@ export function openDataCache(run: RunState): RunState {
     }
   }
   return { ...next, claimedExpansionRewards: { ...run.claimedExpansionRewards, [key]: reward.join(' ／ ') } };
+}
+
+const SEALED_CURSES: CurseId[] = ['corrupt_code', 'lost_privilege', 'runaway_process', 'data_destruction'];
+
+export function cursedOffer(run: RunState): CurseId | undefined {
+  const kind = getCurrentNode(run).kind;
+  if (run.status !== 'playing' || run.claimedExpansionRewards?.[expansionRewardKey(run, 'cursed')]) return undefined;
+  if (kind === 'shop') return 'encryption_fault';
+  if (kind !== 'cache' || !run.claimedExpansionRewards?.[expansionRewardKey(run, 'loot')]) return undefined;
+  const value = nextRandom(expansionSeed(run) + 1903).value;
+  return value < .35 ? SEALED_CURSES[Math.floor(value / .35 * SEALED_CURSES.length)] : undefined;
+}
+
+export function claimCursedOffer(run: RunState): RunState {
+  const curse = cursedOffer(run);
+  if (!curse) return run;
+  const next = acquireCurse(run, curse);
+  return recordResources(run, { ...next, reconCoins: next.reconCoins + 3, claimedExpansionRewards: {
+    ...next.claimedExpansionRewards, [expansionRewardKey(run, 'cursed')]: next.deck === run.deck
+      ? '呪い検疫装置が呪いを防いだ。解析コイン+3。' : `呪いを獲得 · ${CURSES[curse][0]}。解析コイン+3。`,
+  } });
 }
 export const XP_TO_LV2 = 2;
 export const XP_TO_LV3 = 5;
@@ -185,7 +219,7 @@ export function createRun(
   return {
     status: 'playing',
     act: 1,
-    report: { ...emptyReport(), startedAt: options.startedAt, seed: mapSeed },
+    report: { ...emptyReport(), startedAt: options.startedAt, seed: mapSeed, zeroCoreMetrics: true },
     deck,
     hp: maxHp,
     maxHp,
@@ -260,7 +294,7 @@ export function bossShortName(boss: EnemyDefinition): string {
 
 /** 次のマスへ進む(線でつながったマスだけ選べる) */
 export function moveToNode(run: RunState, nodeId: string): RunState {
-  if (run.intermission && run.act !== 2) throw new Error('ECHOの権限を選んでください');
+  if (awaitingIntermission(run)) throw new Error('ECHO / GENESISの権限を選んでください');
   if (run.pendingEvolutions.length > 0) {
     throw new Error('進化先の選択が終わるまで次のマスに進めません');
   }
@@ -325,6 +359,7 @@ export function createBattleForCurrentNode(run: RunState, seed: number): BattleS
     tools: run.tools,
     securityLevel: run.securityLevel,
     backupUsed: run.backupUsed,
+    genesisBackupUsed: run.genesisBackupUsed,
   });
 }
 
@@ -375,7 +410,7 @@ export interface BattleResolutionResult {
 
 /** 戦闘終了時(勝利/敗北)に HP・経験値・進化待ち・報酬3択・解析コインドロップを反映する */
 export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed: number): BattleResolutionResult {
-  if (run.status !== 'playing' || (run.intermission && run.act !== 2)) throw new Error('戦闘結果は処理済みです');
+  if (run.status !== 'playing' || awaitingIntermission(run)) throw new Error('戦闘結果は処理済みです');
   const battleKey = expansionRewardKey(run, 'battle');
   if (run.lastResolvedBattleKey === battleKey) throw new Error('戦闘結果は処理済みです');
   if (battle.status === 'lost') {
@@ -392,8 +427,10 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
   }
 
   const isBoss = getCurrentNode(run).kind === 'boss';
-  const actCleared = isBoss && !run.tutorial && run.act !== 2;
+  const act = run.act ?? 1;
+  const actCleared = isBoss && !run.tutorial && act < FINAL_ACT;
   const finalBoss = isBoss && !actCleared;
+  const eliteRelic = run.act === 3 && run.currentBattleElite ? pickAvailableRelic(run, rewardSeed + 733) : null;
   const baseHp = Math.max(1, Math.min(run.maxHp, battle.player.hp));
   const siphonBonus = run.relics.includes('siphon_module') ? SIPHON_MODULE_HEAL : 0;
   const repairBonus = run.relics.includes('echo_repair') ? Math.floor(run.maxHp * ECHO_REPAIR_RATIO) : 0;
@@ -466,8 +503,10 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
       report,
       lastResolvedBattleKey: battleKey,
       status: finalBoss ? 'won' : run.status,
+      relics: eliteRelic ? [...run.relics, eliteRelic] : run.relics,
       backupUsed: run.backupUsed || Boolean(battle.relicActivations?.backup_core),
-      intermission: actCleared ? { step: 'cleared' } : run.intermission,
+      genesisBackupUsed: run.genesisBackupUsed || Boolean(battle.relicActivations?.genesis_backup),
+      intermission: actCleared ? { step: 'cleared', fromAct: act === 2 ? 2 : 1 } : run.intermission,
       hp: nextHp,
       deck,
       tools: [...battle.tools],
@@ -490,6 +529,7 @@ export function abandonRun(run: RunState): RunState {
 }
 
 export function arriveAtEcho(run: RunState, seed: number): RunState {
+  if ((run.act ?? 1) !== 1) throw new Error('ECHOは第1層突破後に遭遇します');
   if (run.intermission?.step !== 'cleared' || run.pendingEvolutions.length) throw new Error('第1層の報酬処理を完了してください');
   const choices = shuffled(ECHO_RELIC_IDS.filter((id) => !run.relics.includes(id)), seed).items.slice(0, 3);
   const report = run.report ?? emptyReport();
@@ -497,8 +537,59 @@ export function arriveAtEcho(run: RunState, seed: number): RunState {
     report: { ...report, route: [...report.route, routeEntry(run)] } });
 }
 
+export function arriveAtGenesis(run: RunState, seed: number): RunState {
+  if (run.act !== 2 || run.intermission?.fromAct !== 2 || run.intermission.step !== 'cleared' ||
+    run.pendingEvolutions.length) throw new Error('第2層の報酬処理を完了してください');
+  const choices = shuffled(GENESIS_IDS, seed).items.slice(0, 3);
+  const report = run.report ?? emptyReport();
+  const healed = { ...run, hp: run.maxHp };
+  return recordResources(run, { ...healed, intermission: { step: 'echo', fromAct: 2, choices, previousHp: run.hp },
+    report: { ...report, route: [...report.route, routeEntry(run), routeEntry(healed, 'genesis')] } });
+}
+
+export function chooseGenesisRight(run: RunState, id: RelicId): RunState {
+  const mid = run.intermission;
+  if (run.act !== 2 || mid?.fromAct !== 2 || mid.step !== 'echo' || !mid.choices?.includes(id) ||
+    !id.startsWith('genesis_')) return run;
+  let next = grantRelic(run, id);
+  if (id === 'genesis_purge') {
+    const deck = next.deck.filter((card) => !isCurse(card.defId));
+    next = { ...next, deck, cursesRemoved: (next.cursesRemoved ?? 0) + next.deck.length - deck.length,
+      maxHp: next.maxHp + 7, hp: next.hp + 7 };
+  }
+  if (id === 'genesis_guard') {
+    const maxHp = Math.max(1, next.maxHp - 9);
+    next = { ...next, maxHp, hp: Math.min(next.hp, maxHp) };
+  }
+  if (id === 'genesis_forbidden') next = acquireCurse(next, 'zero_day_infection');
+  return { ...next, intermission: { ...mid, step: 'accepted', relicId: id,
+    remaining: id === 'genesis_rebuild' || id === 'genesis_evolve' ? 2 : 0 } };
+}
+
+export function applyGenesisCard(run: RunState, uid: string): RunState {
+  const mid = run.intermission;
+  if (run.act !== 2 || mid?.fromAct !== 2 || mid.step !== 'accepted' || !mid.remaining) return run;
+  let next: RunState;
+  if (mid.relicId === 'genesis_rebuild') next = injectCard(run, uid, 'defend');
+  else if (mid.relicId === 'genesis_evolve') {
+    const card = run.deck.find((item) => item.uid === uid);
+    if (!card || card.level === 3 || !getEvolutionBranches(card.defId, run.loadoutId).length) return run;
+    const result = addXp(run.deck, run.pendingEvolutions, uid, Math.max(1, XP_TO_LV3 - card.xp));
+    next = { ...run, deck: result.deck, pendingEvolutions: result.pendingEvolutions };
+  } else return run;
+  return next === run ? run : { ...next, intermission: { ...mid, remaining: mid.remaining - 1 } };
+}
+
+export function enterZeroCore(run: RunState, seed = nextRandom((run.mapSeed ?? DEFAULT_MAP_SEED) + 3863).state): RunState {
+  if (run.act !== 2 || run.intermission?.fromAct !== 2 || run.intermission.step !== 'accepted' ||
+    run.pendingEvolutions.length) throw new Error('GENESISの選択と進化を完了してください');
+  const map = generateRunMap(seed, 3);
+  return { ...run, act: 3, map, mapSeed: seed, currentNodeId: map.startId,
+    visitedNodeIds: [map.startId], shopCardActionNodeIds: [], startBonusChoices: [] };
+}
+
 export function selectEchoRelic(run: RunState, relicId: RelicId): RunState {
-  if (run.intermission?.step !== 'echo' || !run.intermission.choices?.includes(relicId)) {
+  if ((run.act ?? 1) !== 1 || run.intermission?.step !== 'echo' || !run.intermission.choices?.includes(relicId)) {
     throw new Error('ECHOの権限はこのイベントで1回だけ選べます');
   }
   const selected = grantRelic(run, relicId);
@@ -507,7 +598,7 @@ export function selectEchoRelic(run: RunState, relicId: RelicId): RunState {
 }
 
 export function enterDeepNetwork(run: RunState, seed = nextRandom((run.mapSeed ?? DEFAULT_MAP_SEED) + 1627).state): RunState {
-  if (run.act === 2 || run.intermission?.step !== 'accepted') throw new Error('ECHOの権限を選んでください');
+  if ((run.act ?? 1) !== 1 || run.intermission?.step !== 'accepted') throw new Error('ECHOの権限を選んでください');
   const map = generateRunMap(seed, 2);
   const report = run.report ?? emptyReport();
   return { ...run, act: 2, map, mapSeed: seed, currentNodeId: map.startId,
@@ -561,6 +652,7 @@ export function spendCoinShop(run: RunState, action: CoinShopAction): RunState {
       } else {
         const target = run.deck.find((card) => card.uid === action.cardUid);
         if (!target) throw new Error('変換するカードが見つかりません');
+        if (isCurse(target.defId)) throw new Error('呪いは変換できません。カード除去を使用してください');
         const rarity = getCardDefinition(target.defId).rarity;
         const pool = REWARD_CARD_IDS.filter((id) => id !== target.defId && canAcquireCard(id, run.loadoutId) &&
           getCardDefinition(id).rarity === rarity);
@@ -591,13 +683,13 @@ export function spendCoinShop(run: RunState, action: CoinShopAction): RunState {
       };
     case 'remove':
       if (run.reconCoins < 2) throw new Error('解析コインが足りません');
-      if (run.deck.length <= 1) throw new Error('これ以上カードを削除できません');
+      if (!canRemoveCard(run, action.cardUid)) throw new Error('最後に残る使用可能カードは削除できません');
       return {
         ...removeCardFromDeck(run, action.cardUid),
         reconCoins: run.reconCoins - 2,
       };
     case 'relic':
-      if (ECHO_RELIC_IDS.includes(action.relicId)) throw new Error('ECHO専用の権限です');
+      if (!ALL_RELIC_IDS.includes(action.relicId)) throw new Error('ACT移行専用の権限です');
       if (run.reconCoins < 3) throw new Error('解析コインが足りません');
       if (run.relics.includes(action.relicId)) throw new Error('すでに所持しています');
       return {
@@ -641,6 +733,10 @@ export function pickRewardCard(run: RunState, defId: string | null): RunState {
 /** イベントマスの問題を1問選ぶ(同じランで同じ問題は出さない) */
 export function pickEventQuestion(run: RunState, eventId: RunEventId, seed: number): DeckQuizQuestion {
   const prefix = eventId === 'vuln_check' ? 'TYPE A' : 'TYPE B';
+  if (run.act === 3) {
+    const candidates = ZERO_QUESTIONS.filter((question) => !run.askedQuestionIds.includes(question.id));
+    if (candidates.length) return shuffled(candidates, seed).items[0];
+  }
   if (run.act === 2) {
     const unused = DEEP_QUESTIONS.filter((question) => !run.askedQuestionIds.includes(question.id));
     const advanced = unused.filter((question) => DEEP_QUESTIONS.indexOf(question) >= 5);
@@ -675,13 +771,16 @@ export function resolveEventQuiz(
   }
 
   const damageHp = Math.max(0, run.hp - VULN_EVENT_FAIL_DAMAGE);
-  const restored = damageHp === 0 && !run.backupUsed && run.relics.includes('backup_core');
+  const backup = damageHp === 0 && !run.backupUsed && run.relics.includes('backup_core');
+  const genesis = damageHp === 0 && !backup && !run.genesisBackupUsed && run.relics.includes('genesis_backup');
+  const restored = backup || genesis;
   const nextHp = restored ? Math.max(1, Math.floor(run.maxHp * .25)) : damageHp;
   return {
     run: {
       ...run,
       hp: nextHp,
-      backupUsed: run.backupUsed || restored,
+      backupUsed: run.backupUsed || backup,
+      genesisBackupUsed: run.genesisBackupUsed || genesis,
       status: nextHp <= 0 ? 'lost' : run.status,
       askedQuestionIds,
     },
@@ -715,12 +814,12 @@ export function previewQuizXpReward(run: RunState, cardUid: string): QuizXpPrevi
   const card = run.deck.find((c) => c.uid === cardUid);
   if (!card) throw new Error(`card not found: ${cardUid}`);
   const xpDelta = getQuizXpReward(run);
-  const isMaxed = card.level === 3 && Boolean(card.branchId);
+  const isMaxed = getCardDefinition(card.defId).unplayable || (card.level === 3 && Boolean(card.branchId));
   if (isMaxed) {
     return {
       isMaxed: true,
-      currentLevel: 3,
-      nextLevel: 3,
+      currentLevel: card.level,
+      nextLevel: card.level,
       currentXp: card.xp,
       nextXp: card.xp,
       xpDelta: 0,
@@ -746,7 +845,9 @@ export function previewQuizXpReward(run: RunState, cardUid: string): QuizXpPrevi
 export function applyQuizXpReward(run: RunState, cardUid: string): { run: RunState; gain: XpGainEntry | null } {
   const target = run.deck.find((c) => c.uid === cardUid);
   if (!target) throw new Error(`card not found: ${cardUid}`);
-  const hasNonMaxedCard = run.deck.some((c) => !(c.level === 3 && Boolean(c.branchId)));
+  if (getCardDefinition(target.defId).unplayable) return { run, gain: null };
+  const hasNonMaxedCard = run.deck.some((c) => !getCardDefinition(c.defId).unplayable &&
+    !(c.level === 3 && Boolean(c.branchId)));
   if (target.level === 3 && Boolean(target.branchId) && hasNonMaxedCard) {
     throw new Error('すでに最終進化(Lv.3 MAX)済みのカードには経験値を付与できません');
   }
@@ -774,10 +875,17 @@ export function applyPatchBonus(
 }
 
 /** デッキから不要なカードを1枚削除する(圧縮用) */
+export function canRemoveCard(run: RunState, cardUid: string): boolean {
+  return run.deck.some((card) => card.uid === cardUid) &&
+    run.deck.some((card) => card.uid !== cardUid && !getCardDefinition(card.defId).unplayable);
+}
+
 export function removeCardFromDeck(run: RunState, cardUid: string): RunState {
-  if (run.deck.length <= 1) return run;
+  const card = run.deck.find((item) => item.uid === cardUid);
+  if (!card || !canRemoveCard(run, cardUid)) return run;
   return {
     ...run,
+    cursesRemoved: isCurse(card.defId) ? (run.cursesRemoved ?? 0) + 1 : run.cursesRemoved,
     deck: run.deck.filter((c) => c.uid !== cardUid),
     pendingEvolutions: run.pendingEvolutions.filter((id) => id !== cardUid),
   };
@@ -832,7 +940,7 @@ export function applyRestAction(run: RunState, action: RestAction): { run: RunSt
   }
   if (action.type === 'remove') {
     const target = run.deck.find((c) => c.uid === action.cardUid);
-    if (!target || run.deck.length <= 1) return { run, summary: '削除できるカードがありません。' };
+    if (!target || !canRemoveCard(run, target.uid)) return { run, summary: 'このカードは削除できません。' };
     const def = getCardDefinition(target.defId);
     return {
       run: removeCardFromDeck(run, action.cardUid),
@@ -842,6 +950,7 @@ export function applyRestAction(run: RunState, action: RestAction): { run: RunSt
   const card = run.deck.find((c) => c.uid === action.cardUid);
   if (!card) return { run, summary: '強化対象が見つかりません。' };
   const def = getCardDefinition(card.defId);
+  if (def.unplayable) return { run, summary: '呪いと妨害カードは強化できません。' };
   const delta = card.level === 1 ? Math.max(1, XP_TO_LV2 - card.xp) : card.level === 2 ? Math.max(1, XP_TO_LV3 - card.xp) : 0;
   if (delta <= 0) return { run, summary: `${def.name} はすでに最大レベルです。` };
   const res = addXp(run.deck, run.pendingEvolutions, card.uid, delta);
@@ -859,10 +968,86 @@ export function applyRestAction(run: RunState, action: RestAction): { run: RunSt
 export function pickMysteryEvent(run: RunState, seed: number): MysteryEventId {
   if (!run.seenMysteryIds.includes('injection_lab') && nextRandom(seed + 71).value < .25 &&
     injectionOffer(run, 'mystery')) return 'injection_lab';
+  const act = run.act ?? 1;
+  const additions = ZERO_EVENT_IDS.slice(act === 1 ? 0 : act === 2 ? 2 : 4, act === 1 ? 4 : act === 2 ? 7 : 8);
+  const unusedAdditions = additions.filter((id) => !run.seenMysteryIds.includes(id));
+  if (getCurrentNode(run).kind === 'mystery' && unusedAdditions.length &&
+    (act === 3 || nextRandom(seed + 59).value < .45)) return shuffled(unusedAdditions, seed).items[0];
   const events: readonly MysteryEventId[] = run.act === 2 ? DEEP_MYSTERIES : ALL_MYSTERY_EVENT_IDS;
   const unseen = events.filter((id) => !run.seenMysteryIds.includes(id));
   const pool = unseen.length > 0 ? unseen : [...events];
   return shuffled(pool, seed).items[0];
+}
+
+function rareRelics(run: RunState): RelicId[] {
+  return ALL_RELIC_IDS.filter((id) => CACHE_RELICS[id as CacheRelicId]?.[2] === 'rare' && !run.relics.includes(id));
+}
+
+export function mysteryRestriction(run: RunState, event: MysteryEventId, choice: string): string | undefined {
+  if (event === 'echo_exchange' && choice === 'exchange' && run.reconCoins < 1) return '解析コインが1枚必要です';
+  if (!Object.hasOwn(ZERO_EVENTS, event)) return;
+  if (choice === 'leave') return;
+  if ((choice === 'pay' || choice === 'safe') && run.reconCoins < 2) return '解析コインが2枚必要です';
+  if (['remove', 'pay', 'hp'].includes(choice) && !run.deck.some((card) => isCurse(card.defId))) return '除去できる呪いがありません';
+  if (choice === 'hp' && run.hp <= 6) return '支払いにはHPが7以上必要です';
+  if (choice === 'relic' && run.maxHp <= 6) return '最大HPが7以上必要です';
+  if ((choice === 'relic' || (event === 'forbidden_vault' && choice === 'risk')) &&
+    !rareRelics(run).length) return '未所持の希少レリックがありません';
+  if (choice === 'tool' && run.tools.length >= getToolLimit(run)) return 'ツール枠がいっぱいです';
+  if (choice === 'xp' && !run.deck.some((card) => card.level < 3 && !getCardDefinition(card.defId).unplayable)) {
+    return '育成可能なカードがありません';
+  }
+  if (event === 'tainted_compiler' && !run.deck.some((card) => !card.injection && !getCardDefinition(card.defId).unplayable)) {
+    return '改造可能なカードがありません';
+  }
+}
+
+function resolveZeroEvent(run: RunState, event: ZeroEventId, choice: string, seed: number) {
+  const reason = mysteryRestriction(run, event, choice);
+  if (reason) return { run, summary: reason };
+  if (choice === 'leave') return { run, summary: '何も変更せず立ち去った。' };
+  if (choice === 'coin') return { run: { ...run, reconCoins: run.reconCoins + 1 }, summary: '解析コインを1枚回収した。' };
+  if (choice === 'heal') return { run: { ...run, hp: Math.min(run.maxHp, run.hp + 18) }, summary: 'HPを最大18回復した。' };
+  if (choice === 'tool') return { run: { ...run, tools: [...run.tools, 'cleanse_patch' as const] }, summary: '浄化パッチを回収した。' };
+  if (['remove', 'pay', 'hp'].includes(choice)) {
+    const curse = run.deck.find((card) => isCurse(card.defId));
+    if (!curse) return { run, summary: '除去できる呪いがありません。' };
+    return { run: removeCardFromDeck({ ...run, hp: run.hp - (choice === 'hp' ? 6 : 0),
+      reconCoins: run.reconCoins - (choice === 'pay' ? 2 : 0) }, curse.uid),
+      summary: `浄化完了 · ${getCardDefinition(curse.defId).name}を除去した。` };
+  }
+  if (choice === 'xp') {
+    const card = run.deck.find((item) => item.level < 3 && !getCardDefinition(item.defId).unplayable);
+    if (!card) return { run, summary: '育成可能なカードがありません。' };
+    const growth = addXp(run.deck, run.pendingEvolutions, card.uid, 2);
+    return { run: { ...run, deck: growth.deck, pendingEvolutions: growth.pendingEvolutions },
+      summary: `${getCardDefinition(card.defId).name}に経験値+2。` };
+  }
+  if (choice === 'relic') {
+    const [relic] = shuffled(rareRelics(run), seed).items;
+    const maxHp = run.maxHp - 6;
+    return { run: grantRelic({ ...run, maxHp, hp: Math.min(run.hp, maxHp) }, relic),
+      summary: `${RELIC_DEFINITIONS[relic].name}を獲得。最大HP−6。` };
+  }
+  if (choice === 'safe' && event === 'tainted_compiler') {
+    return { run: { ...run, reconCoins: run.reconCoins - 2, claimedExpansionRewards: { ...run.claimedExpansionRewards,
+      [expansionRewardKey(run, 'compiler')]: 'fast' } }, summary: '高速処理を適用できる。' };
+  }
+  const curse = ZERO_EVENT_CURSES[event];
+  if (!curse || choice !== 'risk') return { run, summary: '利用できる報酬がありません。' };
+  let next = acquireCurse(run, curse);
+  const summary = next.deck === run.deck ? '呪い検疫装置が呪いを防いだ。' : `呪いを獲得 · ${CURSES[curse][0]}。`;
+  if (event === 'tainted_compiler') return { run: { ...next, claimedExpansionRewards: { ...next.claimedExpansionRewards,
+    [expansionRewardKey(next, 'compiler')]: 'fast' } }, summary: summary + '高速処理を適用できる。' };
+  if (event === 'forbidden_vault') {
+    const [relic] = shuffled(rareRelics(run), seed).items;
+    return { run: grantRelic(next, relic), summary: summary + `${RELIC_DEFINITIONS[relic].name}を獲得。` };
+  }
+  if (event === 'malicious_deal') return { run: { ...next, reconCoins: next.reconCoins + 4 }, summary: summary + '解析コイン+4。' };
+  const [card] = pickRarePool(run, seed);
+  next = pickRewardCard(next, card);
+  if (event === 'zero_resonance') next = { ...next, reconCoins: next.reconCoins + 2 };
+  return { run: next, summary: summary + `${getCardDefinition(card).name}を獲得。`, discoveredCardId: card };
 }
 
 /** ハプニングマスの選択肢を解決する */
@@ -872,10 +1057,25 @@ export function resolveMysteryChoice(
   choiceId: string,
   seed: number,
 ): { run: RunState; summary: string; discoveredCardId?: string } {
+  const key = expansionRewardKey(run, `event:${eventId}`);
+  const oneShot = Object.hasOwn(ZERO_EVENTS, eventId);
+  const previous = run.claimedExpansionRewards?.[key];
+  if (oneShot && previous) return { run, summary: previous };
+  if (oneShot && !ZERO_EVENTS[eventId as ZeroEventId].choices.some((choice) => choice.id === choiceId)) {
+    return { run, summary: '選択肢が無効です。' };
+  }
+  const restriction = oneShot ? mysteryRestriction(run, eventId, choiceId) : undefined;
+  if (restriction) return { run, summary: restriction };
   const baseRun: RunState = {
     ...run,
     seenMysteryIds: run.seenMysteryIds.includes(eventId) ? run.seenMysteryIds : [...run.seenMysteryIds, eventId],
   };
+  if (oneShot) {
+    const result = resolveZeroEvent(baseRun, eventId as ZeroEventId, choiceId, seed);
+    return { ...result, run: { ...result.run, claimedExpansionRewards: {
+      ...result.run.claimedExpansionRewards, [key]: result.summary,
+    } } };
+  }
   if (eventId === 'injection_lab') return { run: baseRun, summary: '隔離コンパイラーで改造プログラムを確認できる。' };
   if (eventId === 'echo_quarantine') return choiceId === 'repair'
     ? { run: { ...baseRun, hp: Math.min(run.maxHp, run.hp + 12) }, summary: '隔離区画で回線耐久を最大12修復した。' }

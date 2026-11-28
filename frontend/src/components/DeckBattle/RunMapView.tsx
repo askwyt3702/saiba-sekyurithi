@@ -1,6 +1,6 @@
 // 分岐マップの表示。ノード間の接続と進行条件は run.ts のルールを参照する。
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { BOSS_BRIEFINGS, describeEnemyGroup } from '../../game/deckbattle/enemies';
+import { BOSS_BRIEFINGS, bossDisplayName, describeEnemyGroup } from '../../game/deckbattle/enemies';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
 import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '../../game/deckbattle/run';
@@ -182,7 +182,8 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
       ))}
       <section className="rm-panel rm-map-panel">
         <header className="rm-head">
-          <h2 className="rm-label">{run.act === 2 ? 'ACT 02 // DEEP NETWORK · 深層ネットワーク' : 'ACT 01 // ルートマップ'}</h2>
+          <h2 className="rm-label">{run.act === 3 ? 'ACT 03 // ZERO CORE · 零域中枢'
+            : run.act === 2 ? 'ACT 02 // DEEP NETWORK · 深層ネットワーク' : 'ACT 01 // ルートマップ'}</h2>
           <strong className="rm-floor">FLOOR {current.floor + 1} / {run.map.floorCount}</strong>
           <button type="button" className="db-btn db-btn--ghost" onClick={() => reveal(current.floor)}>
             <GameIcon name="target" /> 現在地へ戻る
@@ -204,7 +205,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={onClose}>閉じる</button>}
         </header>
         <details className="rm-boss-brief">
-          <summary><GameIcon name={boss.icon} /> {boss.name}</summary>
+          <summary><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
           <p><BossCore id={boss.id} />{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</p>
         </details>
         <div className="rm-overview">

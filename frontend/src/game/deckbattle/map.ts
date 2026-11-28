@@ -2,7 +2,7 @@
 // 下から上へ12段＋ボス。1段目は起動ノード(1つだけ)、最後は1体のボスに全部の道が集まる。
 // 段ごとに役割(序盤・中盤・補給・終盤・休憩)を決め、その中で種から同じ結果になるランダムで種類を選ぶ。
 import { nextRandom } from './rng';
-import type { RunEventId, RunMap, RunNode, RunNodeKind } from './types';
+import type { Act, RunEventId, RunMap, RunNode, RunNodeKind } from './types';
 
 type WeightedKind = Exclude<RunNodeKind, 'start' | 'boss' | 'shop'>;
 
@@ -53,6 +53,7 @@ const CENTER = Math.floor(MAP_COLUMNS / 2);
 const FUNNEL_FROM_FLOOR = 7;
 export const BOSS_ENEMY_IDS = ['argus', 'cerberus', 'phantom'];
 export const DEEP_BOSS_ENEMY_IDS = ['nexus', 'leviathan', 'mirage'];
+export const ZERO_BOSS_ENEMY_IDS = ['omega', 'abyss', 'paradox_alpha'];
 
 const nodeId = (floor: number, col: number) => `${floor}-${col}`;
 
@@ -65,8 +66,15 @@ const DEEP_PLAN = FLOOR_PLAN.map((floor, index): FloorPlan => floor.fixed ? floo
   weights: index >= 4 && index !== 7 ? { ...floor.weights, elite: 22, mystery: 19 } : floor.weights,
 }));
 
-export function generateRunMap(seed: number, act: 1 | 2 = 1): RunMap {
-  const floorPlan = act === 2 ? DEEP_PLAN : FLOOR_PLAN;
+const ZERO_PLAN = DEEP_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor : {
+  ...floor,
+  battles: index < 4 ? [['zero_watcher'], ['black_wall'], ['null_swarm', 'null_swarm'], ['corruptor', 'restore_daemon']]
+    : [['zero_watcher', 'corruptor'], ['black_wall', 'restore_daemon'], ['executioner', 'null_swarm'], ['null_swarm', 'null_swarm', 'null_swarm']],
+  elites: [['timekeeper'], ['archive_guardian', 'cerberus_guard', 'restore_daemon'], ['pandemic']],
+});
+
+export function generateRunMap(seed: number, act: Act = 1): RunMap {
+  const floorPlan = { 1: FLOOR_PLAN, 2: DEEP_PLAN, 3: ZERO_PLAN }[act];
   let state = seed;
   const rand = () => {
     const r = nextRandom(state);
@@ -125,8 +133,9 @@ export function generateRunMap(seed: number, act: 1 | 2 = 1): RunMap {
   }
 
   // 最後の段から、ランダム選出された1体のボスへ全部つなぐ
-  const pickedBossId = pick(act === 2 ? DEEP_BOSS_ENEMY_IDS : BOSS_ENEMY_IDS);
-  const enemyIds = pickedBossId === 'cerberus' ? [pickedBossId, 'cerberus_guard', 'cerberus_relay'] : [pickedBossId];
+  const pickedBossId = pick({ 1: BOSS_ENEMY_IDS, 2: DEEP_BOSS_ENEMY_IDS, 3: ZERO_BOSS_ENEMY_IDS }[act]);
+  const enemyIds = pickedBossId === 'cerberus' ? [pickedBossId, 'cerberus_guard', 'cerberus_relay']
+    : pickedBossId === 'paradox_alpha' ? [pickedBossId, 'paradox_beta'] : [pickedBossId];
   const boss: RunNode & { prev: string[] } = { id: 'boss', floor: MAP_FLOORS, col: CENTER, kind: 'boss', next: [], prev: [], enemyIds };
   nodes[boss.id] = boss;
   for (const n of Object.values(nodes)) {
