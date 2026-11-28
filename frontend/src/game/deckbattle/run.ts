@@ -402,6 +402,12 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
   };
 }
 
+/** メニューから途中でやめる(リタイア)。負けとして扱い、戦績に記録できる形にする(途中でやめて勝率を守れないように) */
+export function abandonRun(run: RunState): RunState {
+  if (run.status !== 'playing') return run;
+  return { ...run, status: 'lost' };
+}
+
 export function arriveAtEcho(run: RunState, seed: number): RunState {
   if (run.intermission?.step !== 'cleared' || run.pendingEvolutions.length) throw new Error('第1層の報酬処理を完了してください');
   const choices = shuffled(ECHO_RELIC_IDS.filter((id) => !run.relics.includes(id)), seed).items.slice(0, 3);

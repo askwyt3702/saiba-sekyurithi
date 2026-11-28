@@ -51,6 +51,7 @@ import {
   applyQuizXpReward,
   applyRestAction,
   applyStartBonus,
+  abandonRun,
   chooseEvolution,
   createBattleForCurrentNode,
   createRun,
@@ -1139,6 +1140,12 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
   };
 
   const handleAbandonRun = () => {
+    // 進行中のランなら、負けとして戦績に記録してから消す(チュートリアルは記録しない)
+    if (canSaveActiveRun && !resultRecorded.current) {
+      const abandoned = abandonRun(run);
+      updateProfileForRun(abandoned, (profile) => recordRunResult(profile, abandoned));
+      resultRecorded.current = true;
+    }
     saveRunCheckpoint(null);
     setLastSavedAt(null);
     setShowMenu(false);

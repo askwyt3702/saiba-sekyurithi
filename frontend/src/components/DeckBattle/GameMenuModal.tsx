@@ -196,7 +196,7 @@ export function GameMenuModal({
               <div className="gm-confirm-box" role="alert">
                 <p className="gm-confirm-text">
                   本当にこの作戦を途中でやめますか？<br />
-                  現在のセーブデータは消去され、ビルド選択画面に戻ります。
+                  現在のセーブデータは消去され、負けとして戦績に記録されます。ビルド選択画面に戻ります。
                 </p>
                 <div className="gm-confirm-actions">
                   <button

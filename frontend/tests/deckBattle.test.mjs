@@ -1257,3 +1257,19 @@ test('終わったラン(勝ち・負け)と準備画面では、自動保存を
   assert.equal(checkpoint.shouldKeepRunCheckpoint('run_result', { ...playing, status: 'won' }), false);
   assert.equal(checkpoint.shouldKeepRunCheckpoint('run_result', { ...playing, status: 'lost' }), false);
 });
+
+test('メニューのリタイアは負けとして戦績に記録される(チュートリアルは記録しない)', () => {
+  const profileMod = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
+  const empty = profileMod.loadDeckProfile({ getItem: () => null, setItem: () => {} });
+  const abandoned = run.abandonRun(run.createRun());
+  assert.equal(abandoned.status, 'lost');
+  const after = profileMod.recordRunResult(empty, abandoned);
+  assert.equal(after.stats.runsPlayed, 1);
+  assert.equal(after.stats.runsWon, 0);
+  // 終わったランはそのまま(勝ったランを負けにしない)
+  const won = { ...run.createRun(), status: 'won' };
+  assert.equal(run.abandonRun(won).status, 'won');
+  // チュートリアルは数えない
+  const tutorial = run.abandonRun(run.createTutorialTrialRun());
+  assert.equal(profileMod.recordRunResult(empty, tutorial).stats.runsPlayed, 0);
+});
