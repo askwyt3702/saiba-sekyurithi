@@ -160,6 +160,8 @@ export interface EnemyState {
   attackBonus: number;
   /** 高難度モードの攻撃力の上乗せ。1回の攻撃ぶんで、連撃では1発あたりに分ける。「強化解除」では消えない */
   securityBonus: number;
+  /** ACTによる攻撃の倍率(ACT_ENEMY_SCALE)。強化や高難度の上乗せより先に、行動の元の値にかける。古いセーブには無いので 1 とみなす */
+  attackScale?: number;
   /** pattern の何番目を次に行うか */
   moveIndex: number;
   phase: 1 | 2 | 3;

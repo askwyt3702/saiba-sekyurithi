@@ -6,10 +6,11 @@ import { INJECTIONS, type InjectionId } from './injections';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
 import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
-import { SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
+import { ACT_ENEMY_SCALE, SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
 import { shuffled } from './rng';
 import { TOOL_DEFINITIONS } from './tools';
 import type {
+  Act,
   BattleLogActor,
   BattleState,
   BattleSnapshot,
@@ -123,23 +124,25 @@ export function getEnemyIntent(enemy: EnemyState): EnemyMove {
   const pattern = currentPattern(enemy);
   const move = pattern[enemy.moveIndex % pattern.length];
   const factor = enemy.jammed && enemy.jammed > 0 ? 0.7 : 1;
+  // ACTによる倍率は行動の元の値にだけかける(強化・高難度の上乗せはそのまま足す)
+  const base = (amount: number) => Math.round(amount * (enemy.attackScale ?? 1));
   if (move.type === 'watch') {
-    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + enemy.securityBonus) * factor),
-      extra: Math.floor(move.extra * factor) };
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor),
+      extra: Math.floor(base(move.extra) * factor) };
   }
   if (move.type === 'attack' || move.type === 'mirror') {
     // 高難度の上乗せは連撃の各ヒットに分配する。
     const security = Math.ceil(enemy.securityBonus / (move.type === 'attack' ? move.hits ?? 1 : 1));
-    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + security) * factor) };
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + security) * factor) };
   }
   if (move.type === 'status' && move.damage) {
-    return { ...move, damage: Math.floor((move.damage + enemy.attackBonus + enemy.securityBonus) * factor) };
+    return { ...move, damage: Math.floor((base(move.damage) + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   if (move.type === 'swarm' || move.type === 'pollutionStrike') {
-    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + enemy.securityBonus) * factor) };
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   if (move.type === 'blockAttack') {
-    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus + enemy.securityBonus) * factor) };
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   return move;
 }
@@ -178,6 +181,8 @@ export interface CreateBattleOptions {
   relics?: RelicId[];
   tools?: ToolId[];
   securityLevel?: number;
+  /** 今のACT。ACT_ENEMY_SCALE で敵の最大HPと攻撃を強くする(省略時は ACT 1) */
+  act?: Act;
   backupUsed?: boolean;
   genesisBackupUsed?: boolean;
 }
@@ -191,6 +196,7 @@ export function createBattle({
   relics = [],
   tools = [],
   securityLevel = 0,
+  act = 1,
   backupUsed = false,
   genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
@@ -202,7 +208,9 @@ export function createBattle({
     // 同じ敵が2体いるときは、1ターンずつずらして動かす(8章)
     const offset = seen[id] ?? 0;
     seen[id] = offset + 1;
-    let maxHp = securityLevel >= 1 ? Math.round(def.maxHp * 1.15) : def.maxHp;
+    const scale = ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1];
+    let maxHp = Math.round(def.maxHp * scale.hp);
+    if (securityLevel >= 1) maxHp = Math.round(maxHp * 1.15);
     let securityBonus = securityLevel >= 2 ? SECURITY_ATTACK_BONUS : 0;
     if (securityLevel >= 5 && def.phase2) {
       maxHp = Math.round(maxHp * 1.2);
@@ -219,6 +227,7 @@ export function createBattle({
       weakness: def.weakness,
       attackBonus: 0,
       securityBonus,
+      attackScale: scale.attack === 1 ? undefined : scale.attack,
       moveIndex: offset % def.pattern.length,
       phase: 1,
       vulnerable: relics.includes('weak_scanner') ? 2 : undefined,
@@ -525,7 +534,8 @@ function updatePhases(state: BattleState): void {
         state.enemies.push({
           uid: `${enemy.uid}-support`, defId: support.id, name: support.name, icon: support.icon,
           hp: support.maxHp, maxHp: support.maxHp, block: 0, weakness: support.weakness,
-          attackBonus: 0, securityBonus: Math.min(enemy.securityBonus, SECURITY_ATTACK_BONUS), moveIndex: 0, phase: 1,
+          attackBonus: 0, securityBonus: Math.min(enemy.securityBonus, SECURITY_ATTACK_BONUS), attackScale: enemy.attackScale,
+          moveIndex: 0, phase: 1,
         });
         addLog(state, `${enemy.name} が ${support.name} を召喚した。`, 'bad', 'enemy');
       }

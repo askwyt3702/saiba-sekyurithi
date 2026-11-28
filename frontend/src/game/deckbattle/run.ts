@@ -358,6 +358,7 @@ export function createBattleForCurrentNode(run: RunState, seed: number): BattleS
     relics: run.relics,
     tools: run.tools,
     securityLevel: run.securityLevel,
+    act: run.act ?? 1,
     backupUsed: run.backupUsed,
     genesisBackupUsed: run.genesisBackupUsed,
   });

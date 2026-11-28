@@ -1682,3 +1682,38 @@ test('条件で変わる敵の予告(WATCHER・MIRROR)は、実際の行動と�
   const plain = setup(cards, ['scanner_bot'], []);
   assert.equal(battle.predictConditionalMove(plain, battle.getEnemyIntent(plain.enemies[0])), null);
 });
+
+test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が強くなる', () => {
+  const [id, attack] = Object.entries(ENEMY_DEFINITIONS)
+    .map(([key, def]) => [key, def.pattern[0]])
+    .find(([, first]) => first.type === 'attack' && !(first.hits > 1));
+  const deck = run.createRun({ mapSeed: 1 }).deck;
+  const make = (act, securityLevel = 0) =>
+    battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1, act, securityLevel }).enemies[0];
+
+  const act1 = make(1);
+  assert.equal(act1.maxHp, hp(id));
+  assert.equal(battle.getEnemyIntent(act1).amount, attack.amount);
+  for (const act of [2, 3]) {
+    const scale = rogue.ACT_ENEMY_SCALE[act];
+    const enemy = make(act);
+    assert.equal(enemy.maxHp, Math.round(hp(id) * scale.hp));
+    assert.equal(battle.getEnemyIntent(enemy).amount, Math.round(attack.amount * scale.attack));
+    // 高難度の倍率・上乗せは、ACTの倍率をかけたあとに重ねる
+    const hard = make(act, 2);
+    assert.equal(hard.maxHp, Math.round(Math.round(hp(id) * scale.hp) * 1.15));
+    assert.equal(battle.getEnemyIntent(hard).amount, Math.round(attack.amount * scale.attack) + rogue.SECURITY_ATTACK_BONUS);
+  }
+  // 省略時(古い呼び出し)は ACT 1 と同じ
+  const legacy = battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1 }).enemies[0];
+  assert.equal(legacy.maxHp, hp(id));
+});
+
+test('ランの戦闘は、今いるACTの強さで作られる', () => {
+  const base = run.createRun({ mapSeed: 3 });
+  const node = Object.values(base.map.nodes).find((item) => item.kind === 'battle' && item.enemyIds?.length);
+  const at = (act) => run.createBattleForCurrentNode({ ...base, act, currentNodeId: node.id }, 1).enemies[0];
+  const scale = rogue.ACT_ENEMY_SCALE[2];
+  assert.equal(at(1).maxHp, hp(node.enemyIds[0]));
+  assert.equal(at(2).maxHp, Math.round(hp(node.enemyIds[0]) * scale.hp));
+});

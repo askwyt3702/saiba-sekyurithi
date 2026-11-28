@@ -1,7 +1,7 @@
 // ローグライク拡張データ: 初期ビルド(ロードアウト)・セキュリティレベル(高難度)・ハプニングイベント。
 import type { GameIconName } from './icons';
 import { STARTER_DECK_IDS } from './cards';
-import type { LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
+import type { Act, LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
 import { ZERO_EVENTS } from './zeroEvents';
 
 export interface LoadoutDefinition {
@@ -93,6 +93,13 @@ export interface SecurityLevelInfo {
 export const SECURITY_ATTACK_BONUS = 2;
 /** 高難度 Lv.5 で、ボス(第2形態がある敵)にさらに足す攻撃力 */
 export const SECURITY_BOSS_ATTACK_BONUS = 2;
+
+/** ACTごとの敵の強さ。最大HPと攻撃の値にかける倍率(ACT 1 は 1)。ACT 1 を越えたあとも負ける可能性を残すため */
+export const ACT_ENEMY_SCALE: Record<Act, { hp: number; attack: number }> = {
+  1: { hp: 1, attack: 1 },
+  2: { hp: 1.15, attack: 1.15 },
+  3: { hp: 1.15, attack: 1.15 },
+};
 
 export const SECURITY_LEVELS: SecurityLevelInfo[] = [
   { level: 0, label: 'Lv.0 標準', summary: '通常の難易度。まずはここから。' },
