@@ -24,15 +24,16 @@
 
 /* ---- 背景 ---- */
 .db-event-wrap {
-  background-color: #010603;
+  --event-background: url('../../assets/battle-background.webp');
+  background-color: #02060d;
   background-image:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.22) 3px 4px),
-    linear-gradient(rgba(var(--term-green-rgb), 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--term-green-rgb), 0.03) 1px, transparent 1px),
-    radial-gradient(circle at 50% 45%, rgba(1, 10, 5, 0.45) 25%, rgba(0, 5, 3, 0.8) 82%, rgba(2, 8, 5, 0.92) 100%),
-    url('/mission-bg.jpg');
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.18) 3px 4px),
+    linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, rgba(4, 14, 28, 0.35) 25%, rgba(2, 8, 18, 0.72) 82%, rgba(2, 6, 14, 0.88) 100%),
+    var(--event-background);
   background-size: 100% 4px, 32px 32px, 32px 32px, cover, cover;
-  background-position: center;
+  background-position: center bottom;
   color: var(--term-text);
 }
 
@@ -380,10 +381,10 @@
   box-shadow: 0 0 0 1px var(--term-green), 0 0 12px rgba(var(--term-green-rgb), 0.45);
 }
 
-/* ---- 戦闘の場所の色味(背景の絵の上にかける暗いフィルターを、青から緑寄りに) ---- */
+/* ---- 戦闘の場所の色味(ダークネイビー＆薄青・シアンのネットワーク背景を活かす透過フィルター) ---- */
 .db-shell .db-main {
   background:
-    linear-gradient(180deg, rgba(1, 8, 4, 0.6) 0%, rgba(1, 8, 4, 0.3) 43%, rgba(1, 8, 4, 0.55) 61%, rgba(1, 6, 3, 0.93) 100%),
+    linear-gradient(180deg, rgba(3, 9, 20, 0.42) 0%, rgba(4, 13, 28, 0.16) 43%, rgba(3, 10, 22, 0.44) 64%, rgba(2, 6, 14, 0.88) 100%),
     var(--battle-background) center bottom / cover no-repeat;
 }
 

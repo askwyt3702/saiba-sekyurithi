@@ -6,8 +6,8 @@
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(244, 63, 94, 0.08), transparent 55%),
-    radial-gradient(circle at 50% 40%, #071923 0%, #02080e 85%);
+    radial-gradient(ellipse at 50% 25%, rgba(56, 189, 248, 0.08), transparent 58%),
+    radial-gradient(circle at 50% 42%, #071426 0%, #02060d 86%);
   color: #e2f5ee;
   font-family: var(--font-cyber);
   overflow: hidden;
@@ -138,7 +138,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   background:
-    linear-gradient(180deg, #030910a1 0%, #03091054 43%, #0309108c 61%, #030910ed 100%),
+    linear-gradient(180deg, rgba(3, 9, 20, 0.42) 0%, rgba(4, 13, 28, 0.16) 43%, rgba(3, 10, 22, 0.44) 64%, rgba(2, 6, 14, 0.88) 100%),
     var(--battle-background) center bottom / cover no-repeat;
 }
 
