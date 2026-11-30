@@ -138,6 +138,7 @@ import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
+import { cacheAct, showsBattleBackground } from './stageBackground';
 import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
@@ -242,24 +243,28 @@ interface ActionBanner {
   isAoe?: boolean;
   power?: FxPower;
   sound?: SoundEffectType;
+  hasHeal?: boolean;
 }
 
 function soundForCard(kind: CardKind, stats: CardStats): SoundEffectType {
   const effects = stats.effects;
-  const hasBurn = effects.some((e) => e.type === 'burn' || e.type === 'triggerBurn');
+  const hasHeal = effects.some((e) => e.type === 'heal' || e.type === 'drainDamage');
+  const hasPierce = effects.some((e) => 'pierce' in e && Boolean(e.pierce));
+  const hasBurn = effects.some((e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn');
   const hasDebuff = effects.some(
-    (e) => e.type === 'vulnerable' || e.type === 'jam' || e.type === 'clearEnemyBuff',
-  );
-  const hasArmorBreak = effects.some(
     (e) =>
-      e.type === 'stripBlock' ||
-      e.type === 'shieldBash' ||
-      (e.type === 'damage' && e.pierce && e.amount >= 12),
+      e.type === 'vulnerable' ||
+      e.type === 'targetVulnerable' ||
+      e.type === 'jam' ||
+      e.type === 'targetJam' ||
+      e.type === 'clearEnemyBuff',
   );
+  if (kind !== 'attack' && hasHeal) return 'healMedium';
+  if (hasPierce) return 'pierce';
   if (hasBurn) return 'burn';
   if (hasDebuff) return 'debuff';
   if (kind === 'attack') {
-    return hasArmorBreak ? 'breach' : 'strike';
+    return 'strike';
   }
   if (kind === 'defense') return 'recover';
   return 'scan';
@@ -1103,6 +1108,9 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
             ? 'burn'
             : (action.sound ?? (action.kind === 'attack' ? 'strike' : action.kind === 'defense' ? 'recover' : 'scan'));
         playSound(hitSound);
+        if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
+          playSound('healMedium', 0.14);
+        }
         const title = frame.damageKind === 'burn' ? 'ウイルスダメージ'
           : events.length > 1 ? `${action.title} · ${next + 1}/${events.length}` : action.title;
         showBanner({ ...action, title, power }, finalFrame && action.command ? 1850 : events.length > 1 ? HIT_STEP_MS : FX_MS);
@@ -1352,7 +1360,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
 
   const onResolveMystery = (choiceId: string) => {
     if (!mysteryView || mysteryView.summary) return;
-    playSound('extract');
+    playSound(choiceId === 'siphon_coolant' || choiceId === 'heal' ? 'healMedium' : 'extract');
     const res = resolveMysteryChoice(run, mysteryView.eventId, choiceId, randomSeed());
     showLevelUps(res.run);
     if (res.discoveredCardId) {
@@ -1375,7 +1383,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
 
   const onApplyRest = (action: RestAction) => {
     if (restSummary) return;
-    playSound('recover');
+    playSound(action.type === 'heal' ? 'healMedium' : 'recover');
     const res = applyRestAction(run, action);
     showLevelUps(res.run);
     setRun(recordResources(run, res.run));
@@ -1420,6 +1428,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       lore: def.lore,
       isAoe,
       sound: soundForCard(kind, stats),
+      hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
     };
     const enemy = targetUid ?? livingEnemies(battle)[0]?.uid;
     launchCard(uid, kind === 'attack' && enemy ? enemy : 'player');
@@ -1501,7 +1510,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
         icon: toolDef?.icon ?? 'heal',
         title: toolDef?.name ?? 'ツール',
         detail: toolDef?.description,
-        sound: usedToolId === 'jammer_pulse' ? 'debuff' : usedToolId === 'hotfix' ? 'recover' : 'scan',
+        sound: usedToolId === 'jammer_pulse' ? 'debuff' : usedToolId === 'hotfix' ? 'healMedium' : 'scan',
       },
     });
     setRun((prev) => ({ ...prev, tools: [...res.state.tools] }));
@@ -1512,7 +1521,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       const next = spendCoinShop(run, action);
       const added = next.deck.filter((card) => !run.deck.some((previous) => previous.uid === card.uid));
       if (added.length > 0) updateProfileForRun(run, (p) => recordDiscovery(p, added.map((card) => card.defId), []));
-      playSound('extract');
+      playSound(action.type === 'heal' ? 'healMedium' : 'extract');
       setNotice(action.type === 'remove' && (next.cursesRemoved ?? 0) > (run.cursesRemoved ?? 0) ? '浄化完了 · 呪いを除去した。' : null);
       setRun(recordResources(run, next));
     } catch (e) {
@@ -1641,7 +1650,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     if (!eventView || eventView.stepRewardDone) return;
     if (action.type === 'remove' && !canRemoveCard(run, action.cardUid)) return;
     if (action.type === 'card' && !eventView.rewardCards.includes(action.defId)) return;
-    playSound('recover');
+    playSound(action.type === 'heal' ? 'healMedium' : 'recover');
     if (action.type === 'heal') {
       setRun((prev) => recordResources(prev, applyPatchBonus(prev, { type: 'heal', amount: 10 })));
     } else if (action.type === 'card') {
@@ -1910,7 +1919,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           onNextQuestion={onChallengeNextQuestion}
           onContinue={onFinishEvent}
         />
-      ) : phase !== 'shop' && (
+      ) : showsBattleBackground(phase, evolveOrigin) && (
         <div className={`db-main db-motion-field db-main--bg-${bgVariant} ${isBoss ? 'db-main--boss' : ''}`}
           data-boss={isBoss ? getRunBoss(run).id : undefined}
           data-zero-entry={isBoss && run.act === FINAL_ACT && shown.turn === 1 && !shown.playedThisTurn?.length}>
@@ -2513,7 +2522,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
         </ReviewModal>
       )}
       {phase === 'cache' && (
-        <div className="db-overlay">
+        <div className="db-overlay db-cache-stage" data-cache-act={cacheAct(run.act)}>
           <section className="db-expansion db-data-cache">
             <h2><GameIcon name="cache" /> DATA CACHE // データキャッシュ</h2>
             <span className="db-data-cache__device" aria-hidden="true"><GameIcon name="cache" /></span>

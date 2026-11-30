@@ -48,7 +48,7 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
     chosen.current = id;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setSelection({ id, deadline: performance.now() + (reduced ? REDUCED_ACCEPTANCE_MS : ACCEPTANCE_MS) });
-    playSound('extract');
+    playSound(id === 'max_hp' ? 'healMedium' : 'extract');
   };
 
   const skip = () => {

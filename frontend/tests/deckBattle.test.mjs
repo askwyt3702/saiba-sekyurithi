@@ -1927,3 +1927,44 @@ test('戦闘報酬ピック(pickRewardPool)は各オペレーターで毎回1枚
     }
   }
 });
+
+const { cacheAct, showsBattleBackground } = load(new URL('../src/components/DeckBattle/stageBackground.ts', import.meta.url));
+
+test('only battle and its reward or evolution overlays use the combat background', () => {
+  for (const phase of ['battle', 'post_battle', 'reward', 'evolve']) {
+    assert.equal(showsBattleBackground(phase, 'post_battle'), true);
+  }
+  for (const phase of ['setup', 'map', 'start_bonus', 'act_clear', 'echo', 'ending', 'run_result',
+    'event', 'mystery', 'rest', 'shop', 'cache']) {
+    assert.equal(showsBattleBackground(phase, 'post_battle'), false);
+  }
+  for (const origin of ['event', 'rest', 'mystery', 'genesis']) {
+    assert.equal(showsBattleBackground('evolve', origin), false);
+  }
+});
+
+test('cache background and seeded rewards survive checkpoint restore with different previous enemies', () => {
+  const { readRunCheckpoint, saveRunCheckpoint } = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  let serialized;
+  const storage = { setItem: (_key, value) => { serialized = value; }, getItem: () => serialized };
+  for (const act of [1, 2, 3]) {
+    const initial = run.createTutorialTrialRun();
+    const currentNodeId = initial.currentNodeId;
+    const cacheRun = { ...initial, act, map: { ...initial.map, nodes: { ...initial.map.nodes,
+      [currentNodeId]: { ...initial.map.nodes[currentNodeId], kind: 'cache' } } } };
+    const opened = run.openDataCache(cacheRun);
+    assert.notEqual(opened, cacheRun);
+    assert.equal(run.openDataCache(opened), opened);
+    for (const enemyId of ['argus', 'nexus', 'omega']) {
+      const previous = battle.createBattle({ deck: cacheRun.deck, playerHp: cacheRun.hp,
+        playerMaxHp: cacheRun.maxHp, enemyIds: [enemyId], seed: 42 });
+      saveRunCheckpoint({ run: cacheRun, battle: previous, view: { phase: 'cache' } }, storage);
+      const loaded = readRunCheckpoint(storage);
+      assert.equal(loaded.battle.enemies[0].defId, enemyId);
+      assert.equal(showsBattleBackground(loaded.view.phase, 'post_battle'), false);
+      assert.equal(cacheAct(loaded.run.act), act);
+      assert.equal(JSON.stringify(run.openDataCache(loaded.run).claimedExpansionRewards),
+        JSON.stringify(opened.claimedExpansionRewards));
+    }
+  }
+});

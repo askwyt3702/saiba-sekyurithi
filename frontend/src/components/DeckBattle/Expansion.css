@@ -131,3 +131,39 @@
   .db-curse-warning[role="status"], .db-curse-cleansed, .db-zero-status .db-chip,
   .db-zero-ending p, .db-zero-ending strong { animation: none; }
 }
+
+.db-shell .db-cache-stage {
+  --cache-glow: 53 200 245;
+  --cache-dark: #071426;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 6%, rgb(2 6 12 / .78) 78%),
+    linear-gradient(90deg, transparent 17%, var(--cache-dark) 44% 56%, transparent 83%),
+    repeating-linear-gradient(90deg, #020711 0 18px, transparent 18px 89px, rgb(var(--cache-glow) / .23) 89px 91px, #020711 91px 103px),
+    repeating-linear-gradient(0deg, #101d29 0 3px, #080e18 3px 18px, rgb(var(--cache-glow) / .18) 18px 20px) var(--cache-dark);
+}
+.db-shell .db-cache-stage[data-cache-act="2"] {
+  --cache-glow: 161 117 255;
+  --cache-dark: #130e27;
+}
+.db-shell .db-cache-stage[data-cache-act="3"] {
+  --cache-glow: 241 207 134;
+  --cache-dark: #16140f;
+}
+.db-cache-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(var(--cache-glow) / .25), transparent 64%);
+}
+.db-cache-stage .db-data-cache {
+  border-color: rgb(var(--cache-glow) / .63);
+  box-shadow: 0 0 64px rgb(var(--cache-glow) / .18);
+}
+.db-cache-stage .db-data-cache__device {
+  color: rgb(var(--cache-glow));
+  border-color: rgb(var(--cache-glow) / .6);
+  box-shadow: inset 0 0 25px rgb(var(--cache-glow) / .16), 0 0 24px rgb(var(--cache-glow) / .24);
+}
