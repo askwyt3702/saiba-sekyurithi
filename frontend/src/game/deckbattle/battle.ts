@@ -7,7 +7,7 @@ import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
 import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import { BEAST_ARMOR, BEAST_ENRAGE_TURN, BEAST_ID, beastAction, beastState, learnBeast, nextBeastPhase, trackBeastCard } from './forbiddenRoot';
-import { ACT_ENEMY_SCALE, SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
+import { ACT_ENEMY_SCALE, getSecurityScale } from './roguelike';
 import { shuffled } from './rng';
 import { TOOL_DEFINITIONS } from './tools';
 import type {
@@ -223,6 +223,7 @@ export function createBattle({
 }: CreateBattleOptions): BattleState {
   const seen: Record<string, number> = {};
   const total = (id: string) => enemyIds.filter((x) => x === id).length;
+  const sec = getSecurityScale(securityLevel);
   const enemies: EnemyState[] = enemyIds.map((id, index) => {
     const def = ENEMY_DEFINITIONS[id];
     if (!def) throw new Error(`unknown enemy: ${id}`);
@@ -230,17 +231,19 @@ export function createBattle({
     const offset = seen[id] ?? 0;
     seen[id] = offset + 1;
     const scale = ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1];
-    let maxHp = Math.round(def.maxHp * scale.hp);
-    if (securityLevel >= 1) maxHp = Math.round(maxHp * 1.15);
-    let securityBonus = securityLevel >= 2 ? SECURITY_ATTACK_BONUS : 0;
-    if (securityLevel >= 5 && def.phase2) {
-      maxHp = Math.round(maxHp * 1.2);
-      securityBonus += SECURITY_BOSS_ATTACK_BONUS;
+    // ACTの倍率をかけたあとに、高難度の倍率を重ねる
+    let maxHp = Math.round(Math.round(def.maxHp * scale.hp) * sec.enemyHp);
+    let securityBonus = sec.attackBonus;
+    if (def.phase2) {
+      maxHp = Math.round(maxHp * sec.bossHp);
+      securityBonus += sec.bossAttackBonus;
     }
     if (id === BEAST_ID) {
       maxHp = def.maxHp + beastState(securityLevel).level * 80;
       securityBonus = 0;
     }
+    // BEAST は高難度の強さを beastState で決めるので、高難度の攻撃倍率はかけない
+    const attackScale = scale.attack * (id === BEAST_ID ? 1 : sec.enemyAttack);
     return {
       uid: `e${index + 1}`,
       defId: id,
@@ -253,7 +256,7 @@ export function createBattle({
       weakness: def.weakness,
       attackBonus: 0,
       securityBonus,
-      attackScale: scale.attack === 1 ? undefined : scale.attack,
+      attackScale: attackScale === 1 ? undefined : attackScale,
       moveIndex: offset % def.pattern.length,
       phase: 1,
       vulnerable: relics.includes('weak_scanner') ? 2 : undefined,
@@ -264,7 +267,7 @@ export function createBattle({
   const { items: drawPile, state: rngState } = shuffled(deck.map((c) => c.uid), seed);
   const discard: string[] = [];
   let nextUid = 1;
-  if (securityLevel >= 4) {
+  for (let i = 0; i < sec.noise; i++) {
     const noiseUid = `n${nextUid++}`;
     cards[noiseUid] = { uid: noiseUid, defId: 'noise', level: 1, xp: 0 };
     discard.push(noiseUid);
@@ -307,6 +310,7 @@ export function createBattle({
     lastEnemyActions: [],
     nextUid,
     rngState,
+    securityLevel: securityLevel || undefined,
   };
   if (activateRelic(state, 'genesis_bandwidth')) pollute(state, 2, 'discard');
   startPlayerTurn(state);
@@ -314,8 +318,8 @@ export function createBattle({
   if (relics.includes('weak_scanner')) {
     addLog(state, '脆弱スキャナー発動: 敵全体に脆弱(2T)!', 'good', 'player');
   }
-  if (securityLevel >= 4) {
-    addLog(state, 'セキュリティLv.4 攪乱: 捨て札にノイズ1枚が混入した。', 'bad', 'enemy');
+  if (sec.noise > 0) {
+    addLog(state, `セキュリティLv.${securityLevel}: 捨て札にノイズ${sec.noise}枚が混入した。`, 'bad', 'enemy');
   }
   return state;
 }
@@ -583,7 +587,7 @@ function updatePhases(state: BattleState): void {
         state.enemies.push({
           uid: `${enemy.uid}-support`, defId: support.id, name: support.name, icon: support.icon,
           hp: support.maxHp, maxHp: support.maxHp, block: 0, weakness: support.weakness,
-          attackBonus: 0, securityBonus: Math.min(enemy.securityBonus, SECURITY_ATTACK_BONUS), attackScale: enemy.attackScale,
+          attackBonus: 0, securityBonus: getSecurityScale(state.securityLevel).attackBonus, attackScale: enemy.attackScale,
           moveIndex: 0, phase: 1,
         });
         addLog(state, `${enemy.name} が ${support.name} を召喚した。`, 'bad', 'enemy');

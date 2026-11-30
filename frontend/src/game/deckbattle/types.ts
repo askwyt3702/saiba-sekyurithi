@@ -298,6 +298,8 @@ export interface BattleSnapshot {
 export type EnemyActionEvent = EnemyActionKind & { after: BattleSnapshot };
 
 export interface BattleState {
+  /** 高難度レベル(0 のときは省略)。戦闘中に呼び出される敵の強さを決めるのに使う */
+  securityLevel?: number;
   generatedPollution?: number;
   status: 'playing' | 'won' | 'lost';
   turn: number;

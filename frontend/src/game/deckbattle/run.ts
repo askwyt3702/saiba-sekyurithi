@@ -19,6 +19,7 @@ import { nextRandom, shuffled } from './rng';
 import {
   ALL_MYSTERY_EVENT_IDS,
   LOADOUT_DEFINITIONS,
+  getSecurityScale,
   MAX_SECURITY_LEVEL,
 } from './roguelike';
 import { ALL_TOOL_IDS, MAX_TOOLS, TOOL_DEFINITIONS } from './tools';
@@ -214,7 +215,7 @@ export function createRun(
   const loadout = LOADOUT_DEFINITIONS[options.loadoutId ?? 'balanced'] ?? LOADOUT_DEFINITIONS.balanced;
   const loadoutId = loadout.id;
   const securityLevel = Math.max(0, Math.min(MAX_SECURITY_LEVEL, Math.floor(options.securityLevel ?? 0)));
-  const maxHp = Math.max(25, loadout.maxHp - (securityLevel >= 3 ? 10 : 0));
+  const maxHp = Math.max(25, Math.round(loadout.maxHp * getSecurityScale(securityLevel).playerMaxHp));
   const deck = createStarterDeck(loadout.deckIds, loadoutId);
   const mapSeed = options.mapSeed ?? DEFAULT_MAP_SEED;
   const map = generateRunMap(mapSeed);

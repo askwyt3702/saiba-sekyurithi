@@ -76,7 +76,7 @@ export function buildHowToPlayPages(): HowToPlayPage[] {
         { term: '道の選び方', text: 'HPが少なければ休憩のある道、デッキが強ければ強敵のある道、など状況で選ぶ。上のバーの「マップを見る」でいつでも確認できる。' },
         { term: '初期ビルド', text: `ランを始める前に${loadouts.length}種類から選ぶ(${loadouts.map((l) => l.name).join('・')})。HP・デッキ・最初の常駐ツールが変わる。` },
         { term: 'HP(回線耐久)', text: `最大HPは初期ビルドで${Math.min(...hps)}〜${Math.max(...hps)}。次のマスにも引き継ぐ。通常の戦闘に勝つと最大HPの${healPercent}%回復する。` },
-        { term: '高難度モード', text: `セキュリティLv.0〜${MAX_SECURITY_LEVEL}を選べる。Lvが上がるほど敵が強くなる(Lv.3以上は最大HP−10)。まずはLv.0から。` },
+        { term: '高難度モード', text: `セキュリティLv.0〜${MAX_SECURITY_LEVEL}を選べる。Lvが上がるほど敵が強くなり、Lv.3以上は自分の最大HPも減る(内容は出撃画面に表示)。まずはLv.0から。` },
         { term: 'デッキ', text: '攻撃・防御・補助のカードの山。戦闘の報酬や闇市で、カードを足したり減らしたりできる。' },
         { term: '自動保存', text: '確定したランの進行はこのブラウザに保存され、読み込み直しても再開できる。' },
       ],

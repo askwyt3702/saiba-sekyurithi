@@ -791,14 +791,18 @@ test('戦闘ログに自分(player)・敵(enemy)・システム(system)の区別
 test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハプニング・新常駐装備が正しく動く', () => {
   // 1. 初期ビルド(red_team) + 高難度(securityLevel: 4)
   const r = run.createRun({ loadoutId: 'red_team', securityLevel: 4 });
+  const sec4 = rogue.SECURITY_SCALE[4];
   assert.equal(r.loadoutId, 'red_team');
-  assert.equal(r.maxHp, 50, 'red_team(60) - Lv.3ペナルティ(10) = 50');
+  assert.equal(r.maxHp, Math.max(25, Math.round(rogue.LOADOUT_DEFINITIONS.red_team.maxHp * sec4.playerMaxHp)), 'Lv.3以上は最大HPが減る');
+  assert.ok(r.maxHp < rogue.LOADOUT_DEFINITIONS.red_team.maxHp);
   assert.ok(r.relics.includes('auto_scraper'));
   const b = run.createBattleForCurrentNode(atNode(r, isScannerBattle), 1);
   assert.ok(b.enemies[0].maxHp > hp('scanner_bot'), 'Lv.1以上で敵HP増加');
-  assert.equal(b.enemies[0].securityBonus, rogue.SECURITY_ATTACK_BONUS, 'Lv.2以上で敵攻撃力が上がる');
+  assert.equal(b.enemies[0].securityBonus, sec4.attackBonus);
+  assert.equal(b.enemies[0].attackScale, sec4.enemyAttack, 'Lv.2以上で敵の攻撃が上がる');
   assert.equal(b.enemies[0].attackBonus, 0, '戦闘中の強化(buff)の分とは別に持つ');
-  assert.equal(b.discard.length, 1, 'Lv.4以上でノイズ1枚が捨て札に混入');
+  assert.equal(b.discard.length, sec4.noise, 'Lv.4以上でノイズが捨て札に混入');
+  assert.ok(sec4.noise >= 1);
 
   // 2. 新規常駐装備(thermal_core / thorn_daemon / overclock_bus / weak_scanner)
   const bRelic = battle.createBattle({
@@ -835,36 +839,61 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
 });
 
 test('高難度の攻撃力の上乗せは1回の攻撃ぶんで、連撃では1発あたりに分けられ、強化解除では消えない', () => {
-  const create = (enemyIds, securityLevel) =>
-    battle.createBattle({ deck: [{ uid: 'c1', defId: 'privilege_reset', level: 1, xp: 0 }], playerHp: 65, playerMaxHp: 65, enemyIds, seed: 1, securityLevel });
-  const bonus = rogue.SECURITY_ATTACK_BONUS;
+  // 表の数値を調整しても仕組みを確かめられるよう、この間だけ上乗せのある表にする
+  const saved = rogue.SECURITY_SCALE.map((row) => ({ ...row }));
+  const plain = { enemyHp: 1, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 };
+  rogue.SECURITY_SCALE[2] = { ...plain, attackBonus: 2 };
+  rogue.SECURITY_SCALE[5] = { ...plain, attackBonus: 2, bossAttackBonus: 2 };
+  try {
+    const create = (enemyIds, securityLevel) =>
+      battle.createBattle({ deck: [{ uid: 'c1', defId: 'privilege_reset', level: 1, xp: 0 }], playerHp: 65, playerMaxHp: 65, enemyIds, seed: 1, securityLevel });
+    const bonus = rogue.SECURITY_SCALE[2].attackBonus;
 
-  // 1発の攻撃:上乗せがそのまま乗る
-  const single = move('scanner_bot', 0);
-  assert.equal((single.hits ?? 1), 1);
-  assert.equal(battle.getEnemyIntent(create(['scanner_bot'], 2).enemies[0]).amount, single.amount + bonus);
+    // 1発の攻撃:上乗せがそのまま乗る
+    const single = move('scanner_bot', 0);
+    assert.equal((single.hits ?? 1), 1);
+    assert.equal(battle.getEnemyIntent(create(['scanner_bot'], 2).enemies[0]).amount, single.amount + bonus);
 
-  // 連撃:1発あたりは 上乗せ÷発数(切り上げ)
-  const multi = move('hydra_net', 0);
-  assert.ok(multi.hits >= 2);
-  const hydra = create(['hydra_net'], 2).enemies[0];
-  assert.equal(battle.getEnemyIntent(hydra).amount, multi.amount + Math.ceil(bonus / multi.hits));
-  assert.equal(battle.getEnemyIntent(create(['hydra_net'], 0).enemies[0]).amount, multi.amount, 'Lv.0 では上乗せなし');
+    // 連撃:1発あたりは 上乗せ÷発数(切り上げ)
+    const multi = move('hydra_net', 0);
+    assert.ok(multi.hits >= 2);
+    const hydra = create(['hydra_net'], 2).enemies[0];
+    assert.equal(battle.getEnemyIntent(hydra).amount, multi.amount + Math.ceil(bonus / multi.hits));
+    assert.equal(battle.getEnemyIntent(create(['hydra_net'], 0).enemies[0]).amount, multi.amount, 'Lv.0 では上乗せなし');
 
-  // Lv.5 のボスはさらに上乗せ(連撃なら1発あたりに分ける)
-  const boss5 = create(['hydra_net'], 5).enemies[0];
-  const bossBonus = bonus + rogue.SECURITY_BOSS_ATTACK_BONUS;
-  assert.equal(boss5.securityBonus, bossBonus);
-  assert.equal(battle.getEnemyIntent(boss5).amount, multi.amount + Math.ceil(bossBonus / multi.hits));
+    // ボスはさらに上乗せ(連撃なら1発あたりに分ける)
+    const boss5 = create(['hydra_net'], 5).enemies[0];
+    const bossBonus = rogue.SECURITY_SCALE[5].attackBonus + rogue.SECURITY_SCALE[5].bossAttackBonus;
+    assert.equal(boss5.securityBonus, bossBonus);
+    assert.equal(battle.getEnemyIntent(boss5).amount, multi.amount + Math.ceil(bossBonus / multi.hits));
 
-  // 強化解除(privilege_reset)は戦闘中の強化だけを消し、高難度の上乗せは残る
-  let s = JSON.parse(JSON.stringify(create(['scanner_bot'], 2)));
-  s.hand = ['c1'];
-  s.drawPile = [];
-  s.enemies[0].attackBonus = 3;
-  s = play(s, 'c1', s.enemies[0].uid);
-  assert.equal(s.enemies[0].attackBonus, 0);
-  assert.equal(s.enemies[0].securityBonus, bonus);
+    // 強化解除(privilege_reset)は戦闘中の強化だけを消し、高難度の上乗せは残る
+    let s = JSON.parse(JSON.stringify(create(['scanner_bot'], 2)));
+    s.hand = ['c1'];
+    s.drawPile = [];
+    s.enemies[0].attackBonus = 3;
+    s = play(s, 'c1', s.enemies[0].uid);
+    assert.equal(s.enemies[0].attackBonus, 0);
+    assert.equal(s.enemies[0].securityBonus, bonus);
+  } finally {
+    saved.forEach((row, i) => { rogue.SECURITY_SCALE[i] = row; });
+  }
+});
+
+test('高難度の各レベルは前のレベルより易しくならず、画面の説明は表の数値から作られる', () => {
+  const table = rogue.SECURITY_SCALE;
+  assert.equal(table.length, rogue.MAX_SECURITY_LEVEL + 1);
+  assert.deepEqual(table[0], { enemyHp: 1, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 });
+  for (let lv = 1; lv < table.length; lv++) {
+    const now = table[lv], prev = table[lv - 1];
+    for (const key of ['enemyHp', 'enemyAttack', 'attackBonus', 'noise', 'bossHp', 'bossAttackBonus']) assert.ok(now[key] >= prev[key], `Lv.${lv} ${key}`);
+    assert.ok(now.playerMaxHp <= prev.playerMaxHp, `Lv.${lv} playerMaxHp`);
+    assert.ok(rogue.describeSecurityChanges(lv).length > 0, `Lv.${lv} は何かが強くなる`);
+    assert.equal(rogue.SECURITY_LEVELS[lv].summary.includes(rogue.describeSecurityChanges(lv)[0]), true);
+  }
+  // 範囲外のレベルは端に寄せる
+  assert.equal(rogue.getSecurityScale(-1), table[0]);
+  assert.equal(rogue.getSecurityScale(99), table[table.length - 1]);
 });
 
 test('チュートリアルのランは、戦績・実績に記録されない', () => {
@@ -1756,8 +1785,9 @@ test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が�
     assert.equal(battle.getEnemyIntent(enemy).amount, Math.round(attack.amount * scale.attack));
     // 高難度の倍率・上乗せは、ACTの倍率をかけたあとに重ねる
     const hard = make(act, 2);
-    assert.equal(hard.maxHp, Math.round(Math.round(hp(id) * scale.hp) * 1.15));
-    assert.equal(battle.getEnemyIntent(hard).amount, Math.round(attack.amount * scale.attack) + rogue.SECURITY_ATTACK_BONUS);
+    const sec = rogue.SECURITY_SCALE[2];
+    assert.equal(hard.maxHp, Math.round(Math.round(hp(id) * scale.hp) * sec.enemyHp));
+    assert.equal(battle.getEnemyIntent(hard).amount, Math.round(attack.amount * scale.attack * sec.enemyAttack) + sec.attackBonus);
   }
   // 省略時(古い呼び出し)は ACT 1 と同じ
   const legacy = battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1 }).enemies[0];
