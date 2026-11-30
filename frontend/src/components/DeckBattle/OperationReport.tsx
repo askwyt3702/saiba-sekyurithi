@@ -33,6 +33,12 @@ const reached = (run: RunState) => (run.act ?? 1) * 100 + routeEntry(run).floor;
 const bossName = (run: RunState) => bossDisplayName(run.map.nodes[run.map.bossId]?.enemyIds?.[0] ?? '');
 const lossName = (run: RunState) => run.report?.battles.at(-1)?.lostTo;
 
+function clearLabel(run: RunState): string {
+  if (run.forbiddenRoot?.outcome === 'won') return 'ACT 04 完全攻略';
+  if (run.forbiddenRoot?.outcome === 'lost') return 'ACT 03 クリア · ACT 04 挑戦失敗';
+  return run.act === 3 ? 'ACT 3 最終クリア' : `ACT ${run.act ?? 1} クリア`;
+}
+
 export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
   run: RunState; endedAt?: number; onRetry?: () => void; onBack: () => void; onHistory?: () => void;
 }) {
@@ -44,6 +50,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
     heading.current?.focus({ preventScroll: true });
   }, []);
   const report = run.report ?? emptyReport();
+  const forbiddenCombat = run.forbiddenRoot && report.battles.at(-1)?.metrics;
   const route = [...report.route, routeEntry(run)];
   const quizzes = quizSummary(report.quizzes);
   const cards: Record<string, { defId: string; plays: number; damage: number }> = {};
@@ -76,7 +83,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
       <header className="db-review-head">
         <h2 tabIndex={-1} ref={heading}>OPERATION REPORT // 作戦結果報告</h2>
         <p className={`db-review-result db-review-result--${outcome(run)}`}>
-          <GameIcon name={result.icon} /> {run.status === 'won' ? run.act === 3 ? 'ACT 3 最終クリア' : `ACT ${run.act ?? 1} クリア` : result.label}
+          <GameIcon name={result.icon} /> {run.status === 'won' ? clearLabel(run) : result.label}
           <span>ACT {run.act ?? 1} / FLOOR {floor}</span>
         </p>
         <nav aria-label="報告書の項目">{TABS.map((name) =>
@@ -190,6 +197,16 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
             .map(([name]) => name).join('、') || '—'}</p>
         </>}
       </div>
+      {run.forbiddenRoot && <section className="db-review-body" aria-label="禁忌領域の戦闘統計">
+        <h3>ACT 04 // 禁忌領域</h3>
+        <p>第3層クリア済み · 第4層挑戦済み · {run.forbiddenRoot.outcome === 'won' ? 'BEAST撃破' : 'BEAST未撃破'}</p>
+        <p>総ダメージ {run.forbiddenRoot.damage ?? 0} · 残りHP {run.forbiddenRoot.bossHp ?? 0}/{run.forbiddenRoot.bossMaxHp ?? 0}
+          {' · '}PHASE {run.forbiddenRoot.phase ?? 1} · {run.forbiddenRoot.turns ?? 0}ターン</p>
+        <p>絶対装甲で軽減 {run.forbiddenRoot.armorPrevented ?? 0} · 超速再生 {run.forbiddenRoot.regenerated ?? 0}
+          {' · '}最終審判 {run.forbiddenRoot.judgments ?? 0}回</p>
+        {forbiddenCombat && <p>被ダメージ {forbiddenCombat.received}
+          {' · '}FW吸収 {forbiddenCombat.blocked} · 自己回復 {forbiddenCombat.healed}</p>}
+      </section>}
       <footer className="db-review-footer">
         {onRetry && <button className="db-btn" type="button" onClick={onRetry}>もう一度挑戦</button>}
         {onHistory && <button className="db-btn" type="button" onClick={onHistory}>ラン履歴</button>}
@@ -309,12 +326,15 @@ export function RunHistory({ onClose }: { onClose: () => void }) {
             select(item);
           }}>
             <span className={`db-review-result db-review-result--${type}`}><GameIcon name={result.icon} />
-              {type === 'won' ? run.act === 3 ? 'ACT 3 最終クリア' : `ACT ${run.act ?? 1} クリア` : result.label}
+              {type === 'won' ? clearLabel(run) : result.label}
             </span>
             <strong>{LOADOUT_DEFINITIONS[run.loadoutId ?? 'balanced'].name} · Lv.{run.securityLevel ?? 0}</strong>
             <span>ACT {run.act ?? 1} / FLOOR {routeEntry(run).floor} · HP {run.hp}/{run.maxHp}</span>
             <span className="db-review-muted">{new Date(endedAt).toLocaleString('ja-JP')} · {formatTime(duration(run, endedAt))}</span>
             <span>{(type === 'won' ? bossName(run) : lossName(run)) || '敵の記録なし'}</span>
+            {run.forbiddenRoot && <span className="db-review-muted">
+              PHASE {run.forbiddenRoot.phase ?? 1} · {run.forbiddenRoot.turns ?? 0}ターン · BEAST残りHP {run.forbiddenRoot.bossHp ?? 0}
+            </span>}
             <span className="db-history-card__link">詳細リザルトを開く →</span>
           </button>;
         })}

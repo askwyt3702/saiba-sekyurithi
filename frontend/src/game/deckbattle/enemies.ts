@@ -1,6 +1,7 @@
 // 敵(docs/deckbattle-plan-v0.3.md の8章)。行動は pattern の順にくり返す(ランダムにしない)。
 // 数値は 2026-11-19 のシミュレーション(1条件400ラン)で調整:上手いプレイで勝率9割前後、適当なプレイで5割前後。
 import type { EnemyDefinition, EnemyWeakness } from './types';
+import { BEAST_DEFINITION, BEAST_ID } from './forbiddenRoot';
 import { ZERO_ENEMIES } from './zeroEnemies';
 
 export const WEAKNESS_LABEL: Record<EnemyWeakness, string> = {
@@ -23,6 +24,7 @@ export function bossDisplayName(id: string): string {
 
 export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
   ...ZERO_ENEMIES,
+  [BEAST_ID]: BEAST_DEFINITION,
   cerberus: { id: 'cerberus', name: 'CERBERUS // 三重防衛・攻撃', icon: 'argus', maxHp: 112, weakness: 'all',
     pattern: [{ type: 'attack', amount: 14 }, { type: 'blockAttack', block: 9, amount: 11 }],
     phase2: { hpRatio: .45, pattern: [{ type: 'attack', amount: 9, hits: 2 }, { type: 'attack', amount: 17 }] } },

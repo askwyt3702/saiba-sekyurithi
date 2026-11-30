@@ -11,6 +11,7 @@ import { acquireCurse, CURSES, isCurse, type CurseId } from './curses';
 import { GENESIS_IDS } from './genesis';
 import { ZERO_EVENT_CURSES, ZERO_EVENTS, ZERO_EVENT_IDS, type ZeroEventId } from './zeroEvents';
 import { injectCard, pickInjection, SHOP_INJECTION_COST } from './injections';
+import { BEAST_ID } from './forbiddenRoot';
 import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { emptyReport, recordReportBattle, recordResources, routeEntry } from './operationReport';
 import { BOSS_ENEMY_IDS, generateRunMap } from './map';
@@ -39,6 +40,7 @@ import type {
 
 export const PLAYER_MAX_HP = 65;
 export const FINAL_ACT = 3;
+export const FORBIDDEN_ROOT_ACT = 4;
 
 export function awaitingIntermission(run: RunState): boolean {
   return Boolean(run.intermission && (run.intermission.fromAct ?? 1) === (run.act ?? 1));
@@ -410,10 +412,43 @@ export interface BattleResolutionResult {
 }
 
 /** 戦闘終了時(勝利/敗北)に HP・経験値・進化待ち・報酬3択・解析コインドロップを反映する */
+export function canChallengeForbiddenRoot(run: RunState): boolean {
+  return run.act === FINAL_ACT && run.status === 'won' && !run.tutorial;
+}
+
+export function enterForbiddenRoot(run: RunState): RunState {
+  if (!canChallengeForbiddenRoot(run)) throw new Error('第3層のクリアが必要です');
+  const node: RunNode = { id: BEAST_ID, kind: 'boss', floor: 0, col: 0, next: [], enemyIds: [BEAST_ID] };
+  const report = run.report ?? emptyReport();
+  return recordResources(run, {
+    ...run, act: FORBIDDEN_ROOT_ACT, status: 'playing', hp: run.maxHp, intermission: undefined,
+    currentNodeId: node.id, currentBattleElite: false, visitedNodeIds: [node.id],
+    map: { nodes: { [node.id]: node }, startId: node.id, bossId: node.id, floorCount: 1 },
+    forbiddenRoot: { outcome: 'challenging' },
+    report: { ...report, route: [...report.route, routeEntry(run)] },
+  });
+}
+
+export function finishForbiddenRoot(run: RunState, battle: BattleState): RunState {
+  const enemy = battle.enemies.find((enemy) => enemy.defId === BEAST_ID);
+  if (!enemy?.beast || run.forbiddenRoot?.outcome !== 'challenging') throw new Error('第4層の戦闘がありません');
+  return { ...run, hp: battle.player.hp, status: 'won', tools: [...battle.tools],
+    report: recordReportBattle(run, battle),
+    forbiddenRoot: {
+      outcome: battle.status === 'won' ? 'won' : 'lost', bossHp: enemy.hp, bossMaxHp: enemy.maxHp,
+      phase: enemy.phase, turns: battle.turn, damage: battle.metrics?.damage ?? 0,
+      armorPrevented: enemy.beast.armorPrevented, regenerated: enemy.beast.regenerated, judgments: enemy.beast.judgments,
+    },
+  };
+}
+
 export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed: number): BattleResolutionResult {
   if (run.status !== 'playing' || awaitingIntermission(run)) throw new Error('戦闘結果は処理済みです');
   const battleKey = expansionRewardKey(run, 'battle');
   if (run.lastResolvedBattleKey === battleKey) throw new Error('戦闘結果は処理済みです');
+  if (run.act === FORBIDDEN_ROOT_ACT && battle.status !== 'playing') {
+    return { run: finishForbiddenRoot(run, battle), xpGains: [], rewardChoices: [], healed: 0, coinsDropped: 0 };
+  }
   if (battle.status === 'lost') {
     return {
       run: { ...run, hp: 0, status: 'lost', report: recordReportBattle(run, battle) },

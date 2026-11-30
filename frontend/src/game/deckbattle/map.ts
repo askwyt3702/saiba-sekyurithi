@@ -73,7 +73,7 @@ const ZERO_PLAN = DEEP_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor
   elites: [['timekeeper'], ['archive_guardian', 'cerberus_guard', 'restore_daemon'], ['pandemic']],
 });
 
-export function generateRunMap(seed: number, act: Act = 1): RunMap {
+export function generateRunMap(seed: number, act: Exclude<Act, 4> = 1): RunMap {
   const floorPlan = { 1: FLOOR_PLAN, 2: DEEP_PLAN, 3: ZERO_PLAN }[act];
   let state = seed;
   const rand = () => {

@@ -1968,3 +1968,120 @@ test('cache background and seeded rewards survive checkpoint restore with differ
     }
   }
 });
+
+const forbidden = load(new URL('../src/game/deckbattle/forbiddenRoot.ts', import.meta.url));
+
+function forbiddenChallenge(level = 0) {
+  const cleared = { ...run.createRun({ securityLevel: level }), act: 3, status: 'won' };
+  const challenge = run.enterForbiddenRoot(cleared);
+  return { cleared, challenge, state: run.createBattleForCurrentNode(challenge, 121) };
+}
+
+test('ACT 04 is optional and starts with a single fixed boss, full HP and the ACT 03 loadout', () => {
+  const { cleared, challenge, state } = forbiddenChallenge();
+  assert.equal(run.canChallengeForbiddenRoot(cleared), true);
+  assert.equal(cleared.status, 'won');
+  assert.equal(cleared.forbiddenRoot, undefined);
+  assert.equal(run.canChallengeForbiddenRoot({ ...cleared, act: 2 }), false);
+  assert.equal(challenge.hp, cleared.maxHp);
+  for (const field of ['deck', 'tools', 'relics', 'reconCoins', 'maxHp']) assert.equal(challenge[field], cleared[field]);
+  assert.equal(Object.keys(challenge.map.nodes).length, 1);
+  assert.equal(state.enemies.length, 1);
+  assert.equal(state.enemies[0].defId, forbidden.BEAST_ID);
+  assert.ok(forbiddenChallenge(5).state.enemies[0].maxHp > state.enemies[0].maxHp);
+  assert.ok(forbiddenChallenge(5).state.enemies[0].beast.level > state.enemies[0].beast.level);
+});
+
+test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
+  const { state } = forbiddenChallenge();
+  let next = state;
+  for (const ratio of [.75, .50, .25]) {
+    const enemy = next.enemies[0];
+    const nextPhase = enemy.phase + 1;
+    enemy.hp = Math.floor(enemy.maxHp * ratio) + 1;
+    next.player.block = enemy.maxHp;
+    enemy.burn = { amount: enemy.maxHp, turns: 1 };
+    const prevDamage = next.metrics.damage;
+    next = battle.endTurn(next);
+    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_ARMOR);
+    assert.ok(next.enemies[0].beast.armorPrevented > 0);
+    assert.equal(next.enemies[0].phase, nextPhase);
+    assert.ok(next.enemies[0].beast.regenerated > 0);
+    next.enemies[0].hp = next.enemies[0].maxHp;
+    next.player.block = next.enemies[0].maxHp;
+    next = battle.endTurn(next);
+    assert.equal(next.enemies[0].phase, nextPhase);
+    assert.equal(next.enemies[0].hp, next.enemies[0].maxHp);
+  }
+});
+
+test('BEAST judgment has a countdown and can be absorbed by FW', () => {
+  const { state } = forbiddenChallenge();
+  const enemy = state.enemies[0];
+  enemy.phase = 3;
+  enemy.beast.judgment = 2;
+  state.player.block = enemy.maxHp;
+  const warned = battle.endTurn(state);
+  const intent = forbidden.beastAction(warned.enemies[0]);
+  assert.equal(warned.enemies[0].beast.judgment, 1);
+  assert.equal(intent.name, '最終審判');
+  const hp = warned.player.hp;
+  warned.player.block = intent.amount + (warned.player.conditions?.tracking?.amount ?? 0);
+  const next = battle.endTurn(warned);
+  assert.equal(next.player.hp, hp);
+  assert.equal(next.enemies[0].beast.judgments, 1);
+  assert.ok(next.enemies[0].beast.judgment > 1);
+});
+
+test('BEAST learns from validated card plays and forced erosion respects relics', () => {
+  const { state } = forbiddenChallenge();
+  const enemy = state.enemies[0];
+  enemy.phase = 3;
+  enemy.moveIndex = 2;
+  enemy.beast.pressure = { defense: 4, attack: 2 };
+  const learned = battle.endTurn(state);
+  assert.equal(learned.enemies[0].beast.adaptation, 'defense');
+  assert.equal(Object.keys(learned.enemies[0].beast.pressure).length, 0);
+  for (const protectedByRelic of [false, true]) {
+    const { state } = forbiddenChallenge();
+    const uid = state.hand.find((id) => !battle.cardNeedsTarget(battle.getCardStats(state.cards[id])));
+    assert.ok(uid);
+    state.enemies[0].phase = 3;
+    state.playedThisTurn = Array(forbidden.BEAST_EROSION_INTERVAL - 1).fill(uid);
+    if (protectedByRelic) state.relics.push('infection_isolation');
+    const played = battle.playCard(state, uid, state.enemies[0].uid);
+    assert.equal(played.accepted, true);
+    assert.equal(Boolean(played.state.player.conditions?.erosion), !protectedByRelic);
+  }
+});
+
+test('ACT 04 checkpoint round-trips and either result keeps the ACT 03 win', () => {
+  const { readRunCheckpoint, saveRunCheckpoint } = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  const { challenge, state } = forbiddenChallenge();
+  let stored;
+  const storage = { setItem: (_key, value) => { stored = value; }, getItem: () => stored };
+  saveRunCheckpoint({ run: challenge, battle: state, view: { phase: 'forbidden_entry' } }, storage);
+  const restored = readRunCheckpoint(storage);
+  assert.equal(restored.run.forbiddenRoot.outcome, 'challenging');
+  assert.equal(restored.battle.enemies[0].defId, forbidden.BEAST_ID);
+  for (const status of ['won', 'lost']) {
+    const result = run.applyBattleResult(challenge, { ...state, status }, 1).run;
+    assert.equal(result.status, 'won');
+    assert.equal(result.forbiddenRoot.outcome, status);
+    saveRunCheckpoint({ run: result, battle: { ...state, status }, view: { phase: 'ending' } }, storage);
+    assert.equal(readRunCheckpoint(storage).run.forbiddenRoot.outcome, status);
+  }
+});
+
+test('BEAST advances through its announced moves in order', () => {
+  const { state } = forbiddenChallenge();
+  let next = state;
+  const names = new Set();
+  for (let turn = 0; turn < 4; turn++) {
+    names.add(forbidden.beastAction(next.enemies[0]).name);
+    next.player.block = next.enemies[0].maxHp;
+    next = battle.endTurn(next);
+  }
+  assert.ok(names.size > 1);
+  assert.equal(forbidden.beastAction(next.enemies[0]).name, forbidden.beastAction(state.enemies[0]).name);
+});

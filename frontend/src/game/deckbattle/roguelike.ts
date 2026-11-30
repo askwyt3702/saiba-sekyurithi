@@ -97,6 +97,7 @@ export const SECURITY_BOSS_ATTACK_BONUS = 2;
 
 /** ACTごとの敵の強さ。最大HPと攻撃の値にかける倍率(ACT 1 は 1)。ACT 1 を越えたあとも負ける可能性を残すため */
 export const ACT_ENEMY_SCALE: Record<Act, { hp: number; attack: number }> = {
+  4: { hp: 1, attack: 1 },
   1: { hp: 1, attack: 1 },
   2: { hp: 1.15, attack: 1.15 },
   3: { hp: 1.15, attack: 1.15 },
