@@ -416,6 +416,30 @@
   -webkit-mask: url(#db-mask-red-attack);
 }
 
+.db-fighter__human-img--mask-virus-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 90%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-14px) translateY(2px);
+  mask: url(#db-mask-virus-attack);
+  -webkit-mask: url(#db-mask-virus-attack);
+}
+
+.db-fighter__human-img--mask-blue-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 90%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-10px) translateY(2px);
+  mask: url(#db-mask-blue-attack);
+  -webkit-mask: url(#db-mask-blue-attack);
+}
+
 /* 攻撃時の斬撃・エネルギー波エフェクト（キャラのオーラ色に連動） */
 .db-fighter__avatar--launch::after {
   content: '';

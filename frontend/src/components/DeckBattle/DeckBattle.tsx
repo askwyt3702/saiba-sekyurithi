@@ -146,10 +146,12 @@ import operatorBalancedImg from '../../assets/operator-balanced.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
 import operatorBlueImg from '../../assets/operator-blue.webp';
+import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
 import operatorVirusImg from '../../assets/operator-virus.webp';
 import operatorBalancedSprite from '../../assets/operator-balanced-sprite.webp';
 import operatorBalancedAttack from '../../assets/operator-balanced-attack.webp';
 import operatorVirusSprite from '../../assets/operator-virus-sprite.webp';
+import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
 
 const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
   balanced: operatorBalancedImg,
@@ -166,7 +168,14 @@ const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
   thermal_ops: '0%',
 };
 
-type BattleSpriteMode = 'lighten' | 'mask-red' | 'mask-red-attack' | 'mask-blue' | 'mask-balanced-attack';
+type BattleSpriteMode =
+  | 'lighten'
+  | 'mask-red'
+  | 'mask-red-attack'
+  | 'mask-blue'
+  | 'mask-blue-attack'
+  | 'mask-balanced-attack'
+  | 'mask-virus-attack';
 interface LoadoutBattleSprites {
   idle: { src: string; mode: BattleSpriteMode };
   attack?: { src: string; mode: BattleSpriteMode };
@@ -185,9 +194,11 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'mask-blue' },
+    attack: { src: operatorBlueAttack, mode: 'mask-blue-attack' },
   },
   thermal_ops: {
     idle: { src: operatorVirusSprite, mode: 'lighten' },
+    attack: { src: operatorVirusAttack, mode: 'mask-virus-attack' },
   },
 };
 import './DeckBattle.css';
@@ -2075,6 +2086,22 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                         />
                         <path
                           d="M0.71 0.16 C0.86 0.17 0.98 0.28 0.99 0.46 C1.00 0.65 0.87 0.82 0.56 0.88 C0.33 0.91 0.12 0.89 0.00 0.84 C0.05 0.76 0.16 0.72 0.30 0.71 C0.50 0.70 0.69 0.65 0.81 0.54 C0.90 0.45 0.90 0.31 0.78 0.21 C0.75 0.19 0.72 0.18 0.71 0.16 Z"
+                          fill="white"
+                          filter="url(#db-soft-cut)"
+                        />
+                      </mask>
+                      <mask id="db-mask-virus-attack" maskContentUnits="objectBoundingBox">
+                        <rect width="1" height="1" fill="black" />
+                        <path
+                          d="M0.56 0.13 C0.59 0.03 0.72 0.02 0.78 0.10 C0.80 0.14 0.79 0.18 0.78 0.22 L0.88 0.18 C0.91 0.18 0.91 0.23 0.88 0.25 L0.74 0.28 C0.73 0.35 0.76 0.45 0.81 0.57 L0.91 0.84 C0.93 0.92 0.91 0.98 0.86 0.99 L0.66 0.99 C0.54 0.97 0.42 0.98 0.28 0.97 C0.12 0.92 0.04 0.78 0.06 0.58 C0.08 0.45 0.16 0.37 0.28 0.33 C0.33 0.28 0.38 0.30 0.41 0.34 L0.42 0.29 L0.34 0.23 L0.18 0.24 C0.15 0.21 0.18 0.17 0.26 0.17 L0.34 0.16 L0.38 0.04 C0.42 0.00 0.50 0.00 0.53 0.06 Z"
+                          fill="white"
+                          filter="url(#db-soft-cut)"
+                        />
+                      </mask>
+                      <mask id="db-mask-blue-attack" maskContentUnits="objectBoundingBox">
+                        <rect width="1" height="1" fill="black" />
+                        <path
+                          d="M0.03 0.49 C0.10 0.29 0.22 0.11 0.34 0.01 L0.78 0.00 L0.75 0.13 C0.78 0.17 0.79 0.23 0.76 0.27 C0.87 0.28 0.96 0.36 0.99 0.54 L0.99 0.96 L0.90 0.99 L0.15 0.99 L0.14 0.91 L0.01 0.93 C0.00 0.85 0.04 0.77 0.12 0.72 C0.05 0.69 0.04 0.63 0.06 0.57 C0.11 0.47 0.22 0.42 0.36 0.40 L0.40 0.40 C0.41 0.34 0.45 0.27 0.51 0.22 C0.39 0.29 0.22 0.39 0.05 0.50 Z"
                           fill="white"
                           filter="url(#db-soft-cut)"
                         />
