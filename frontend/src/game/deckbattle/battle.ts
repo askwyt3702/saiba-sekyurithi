@@ -120,12 +120,8 @@ export function doesCardHitWeakness(stats: Pick<CardStats, 'effects'>, enemy: Pi
   if (enemy.weakness === 'burn' && stats.effects.some((x) => x.type === 'burn' || x.type === 'burnAll')) {
     return stats.effects.some((e) => e.type === 'damage' || e.type === 'drainDamage');
   }
+  // 弱点の1.5倍は普通のダメージ(と吸収)だけにかかる。状態異常の数や失ったHPで増えるダメージにはかからないので、弱点の表示にも含めない
   return stats.effects.some((e) => {
-    if (e.type === 'debuffScaleDamage' || e.type === 'missingHpScaleDamage') {
-      if (enemy.weakness === 'pierce') return Boolean(e.pierce);
-      if (enemy.weakness === 'all') return e.target === 'all';
-      return false;
-    }
     if (e.type !== 'damage' && e.type !== 'drainDamage') return false;
     if (enemy.weakness === 'pierce') return Boolean(e.pierce);
     if (enemy.weakness === 'multi') return 'hits' in e && (e.hits ?? 1) >= 2;
@@ -492,19 +488,20 @@ function startPlayerTurn(state: BattleState): void {
   if (state.player.turnAttackBonus > 0) {
     state.modifiers.nextAttackBonus += state.player.turnAttackBonus;
   }
-  if ((state.player.turnRetaliateBonus ?? 0) > 0) {
-    state.player.retaliate += state.player.turnRetaliateBonus ?? 0;
-  }
   if ((state.player.turnBurnAllBonus ?? 0) > 0) {
+    // 過熱コアと同じく、量は足すが残りターンは延ばさない(延ばすとウイルスが消えずに増え続けるため)
     const bonusBurn = state.player.turnBurnAllBonus ?? 0;
     for (const enemy of livingEnemies(state)) {
-      enemy.burn = { amount: (enemy.burn?.amount ?? 0) + bonusBurn, turns: BURN_TURNS };
+      enemy.burn = enemy.burn
+        ? { amount: enemy.burn.amount + bonusBurn, turns: enemy.burn.turns }
+        : { amount: bonusBurn, turns: BURN_TURNS };
     }
   }
-  if (state.relics.includes('thorn_daemon')) {
-    // 足していくと、攻撃されないターンが続いたときに反撃がたまり続けるので、「4より少なければ4にする」
-    state.player.retaliate = Math.max(state.player.retaliate, THORN_DAEMON_RETALIATE);
-  }
+  // 毎ターンの反撃(常駐カード・反撃デーモン)は、足していくと攻撃されないターンが続いたときに
+  // 反撃がたまり続けるので、「合計の値より少なければその値にする」
+  const turnRetaliate = (state.player.turnRetaliateBonus ?? 0) +
+    (state.relics.includes('thorn_daemon') ? THORN_DAEMON_RETALIATE : 0);
+  if (turnRetaliate > 0) state.player.retaliate = Math.max(state.player.retaliate, turnRetaliate);
   if (state.relics.includes('thermal_core')) {
     // 量は足すが、残りターンは延ばさない(延ばすと過熱が消えずに増え続けるため)
     for (const enemy of livingEnemies(state)) {
