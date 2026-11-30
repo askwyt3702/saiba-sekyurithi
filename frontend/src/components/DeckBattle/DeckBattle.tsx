@@ -149,7 +149,7 @@ import operatorBlueImg from '../../assets/operator-blue.webp';
 import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
 import operatorVirusImg from '../../assets/operator-virus.webp';
 import operatorBalancedSprite from '../../assets/operator-balanced-sprite.webp';
-import operatorBalancedAttack from '../../assets/operator-balanced-attack.webp';
+import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
 import operatorVirusSprite from '../../assets/operator-virus-sprite.webp';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
 
@@ -2072,7 +2072,12 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                       <mask id="db-mask-balanced-attack" maskContentUnits="objectBoundingBox">
                         <rect width="1" height="1" fill="black" />
                         <path
-                          d="M0.22 0.08 C0.26 0.06 0.30 0.09 0.30 0.16 L0.29 0.23 L0.38 0.21 L0.65 0.20 L0.67 0.54 L0.44 0.51 L0.36 0.46 L0.33 0.55 L0.37 0.73 L0.37 0.86 L0.31 0.86 L0.29 0.73 L0.24 0.62 L0.18 0.76 L0.15 0.94 L0.10 0.94 L0.11 0.80 L0.16 0.58 L0.14 0.46 L0.17 0.27 L0.20 0.18 Z"
+                          d="M0.18 0.34 C0.15 0.19 0.22 0.04 0.33 0.04 C0.40 0.06 0.42 0.16 0.39 0.28 C0.38 0.34 0.36 0.39 0.37 0.44 L0.50 0.45 L0.62 0.54 L0.78 0.44 L0.86 0.27 L0.93 0.27 C0.94 0.35 0.89 0.44 0.84 0.52 C0.84 0.62 0.81 0.70 0.77 0.72 L0.84 0.79 L0.98 0.88 L0.99 0.99 L0.22 0.99 L0.01 0.78 L0.00 0.56 C0.05 0.48 0.13 0.43 0.20 0.41 Z"
+                          fill="white"
+                          filter="url(#db-soft-cut)"
+                        />
+                        <path
+                          d="M0.54 0.32 C0.55 0.19 0.69 0.08 0.84 0.08 C0.96 0.09 1.00 0.17 0.97 0.26 C0.92 0.38 0.77 0.46 0.64 0.43 C0.56 0.41 0.53 0.37 0.54 0.32 Z"
                           fill="white"
                           filter="url(#db-soft-cut)"
                         />
