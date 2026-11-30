@@ -144,6 +144,7 @@ import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './Ca
 import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
+import operatorRedAttack from '../../assets/operator-red-attack.jpg';
 import operatorBlueImg from '../../assets/operator-blue.webp';
 import operatorVirusImg from '../../assets/operator-virus.webp';
 import operatorBalancedSprite from '../../assets/operator-balanced-sprite.webp';
@@ -165,7 +166,7 @@ const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
   thermal_ops: '0%',
 };
 
-type BattleSpriteMode = 'lighten' | 'mask-red' | 'mask-blue' | 'mask-balanced-attack';
+type BattleSpriteMode = 'lighten' | 'mask-red' | 'mask-red-attack' | 'mask-blue' | 'mask-balanced-attack';
 interface LoadoutBattleSprites {
   idle: { src: string; mode: BattleSpriteMode };
   attack?: { src: string; mode: BattleSpriteMode };
@@ -180,6 +181,7 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   },
   red_team: {
     idle: { src: operatorRedImg, mode: 'mask-red' },
+    attack: { src: operatorRedAttack, mode: 'mask-red-attack' },
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'mask-blue' },
@@ -1718,6 +1720,14 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           : 0;
     bgm.setIntensity(intensity);
   }, [phase, isBoss, run.currentBattleElite, hpRatio]);
+
+  // 初回の攻撃タイミングで画像読み込み待ちの一瞬のチラつきが起きないよう先読みする
+  useEffect(() => {
+    const attackSrc = LOADOUT_BATTLE_SPRITE[run.loadoutId].attack?.src;
+    if (!attackSrc) return;
+    const img = new Image();
+    img.src = attackSrc;
+  }, [run.loadoutId]);
   const playsThisBattle = Object.values(shown.usesThisBattle).reduce((sum, n) => sum + n, 0);
   const turn1Coach =
     turn1CoachActive &&
@@ -2052,6 +2062,19 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                         <rect width="1" height="1" fill="black" />
                         <path
                           d="M0.22 0.08 C0.26 0.06 0.30 0.09 0.30 0.16 L0.29 0.23 L0.38 0.21 L0.65 0.20 L0.67 0.54 L0.44 0.51 L0.36 0.46 L0.33 0.55 L0.37 0.73 L0.37 0.86 L0.31 0.86 L0.29 0.73 L0.24 0.62 L0.18 0.76 L0.15 0.94 L0.10 0.94 L0.11 0.80 L0.16 0.58 L0.14 0.46 L0.17 0.27 L0.20 0.18 Z"
+                          fill="white"
+                          filter="url(#db-soft-cut)"
+                        />
+                      </mask>
+                      <mask id="db-mask-red-attack" maskContentUnits="objectBoundingBox">
+                        <rect width="1" height="1" fill="black" />
+                        <path
+                          d="M0.55 0.14 C0.57 0.06 0.64 0.05 0.68 0.11 C0.69 0.16 0.69 0.21 0.67 0.27 L0.74 0.33 L0.84 0.35 C0.86 0.38 0.85 0.42 0.81 0.41 L0.66 0.37 C0.65 0.43 0.68 0.46 0.73 0.48 C0.76 0.54 0.75 0.63 0.72 0.72 L0.66 0.85 L0.66 0.99 L0.59 0.99 L0.60 0.85 C0.54 0.82 0.46 0.81 0.35 0.84 L0.15 0.87 L0.01 0.84 C0.01 0.74 0.06 0.62 0.20 0.51 L0.23 0.47 L0.34 0.44 L0.41 0.31 C0.31 0.30 0.19 0.33 0.08 0.33 C0.07 0.28 0.14 0.20 0.26 0.15 C0.36 0.12 0.46 0.15 0.55 0.14 Z"
+                          fill="white"
+                          filter="url(#db-soft-cut)"
+                        />
+                        <path
+                          d="M0.71 0.16 C0.86 0.17 0.98 0.28 0.99 0.46 C1.00 0.65 0.87 0.82 0.56 0.88 C0.33 0.91 0.12 0.89 0.00 0.84 C0.05 0.76 0.16 0.72 0.30 0.71 C0.50 0.70 0.69 0.65 0.81 0.54 C0.90 0.45 0.90 0.31 0.78 0.21 C0.75 0.19 0.72 0.18 0.71 0.16 Z"
                           fill="white"
                           filter="url(#db-soft-cut)"
                         />

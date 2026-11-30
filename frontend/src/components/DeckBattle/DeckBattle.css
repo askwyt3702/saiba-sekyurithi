@@ -404,6 +404,18 @@
   -webkit-mask: url(#db-mask-balanced-attack);
 }
 
+.db-fighter__human-img--mask-red-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 94%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-16px) translateY(2px);
+  mask: url(#db-mask-red-attack);
+  -webkit-mask: url(#db-mask-red-attack);
+}
+
 /* 攻撃時の斬撃・エネルギー波エフェクト（キャラのオーラ色に連動） */
 .db-fighter__avatar--launch::after {
   content: '';
