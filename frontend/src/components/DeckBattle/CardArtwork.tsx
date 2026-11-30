@@ -154,18 +154,39 @@ function resolveMotif(defId: string): Motif {
     case 'log_tamper':
       return 'honeycomb';
     case 'zero_day':
+    case 'zero_day_pandemic':
       return 'nuke';
     case 'backdoor':
+    case 'cron_daemon':
+    case 'root_hypervisor':
       return 'portal';
     case 'overvolt':
     case 'shield_slam':
+    case 'blood_clock':
+    case 'counter_discharge':
+    case 'desperate_breach':
       return 'lightning';
     case 'kernel_panic':
+    case 'parasite_trojan':
       return 'skull';
     case 'quantum_decrypt':
+    case 'daemon_orchestrator':
+    case 'mutation_catalyst':
       return 'atom';
     case 'botnet_swarm':
+    case 'pipeline_loop':
+    case 'worm_broadcast':
       return 'swarm';
+    case 'railgun_exploit':
+      return 'keyblade';
+    case 'crimson_siphon':
+      return 'inject';
+    case 'active_honeypot':
+      return 'honeycomb';
+    case 'zero_trust_audit':
+      return 'radar';
+    case 'sentinel_protocol':
+      return 'hexshield';
     case 'noise':
       return 'noise';
     default:

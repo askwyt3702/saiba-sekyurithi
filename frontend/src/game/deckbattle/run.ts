@@ -914,8 +914,21 @@ export function grantRelic(run: RunState, relicId: RelicId): RunState {
 }
 
 /** イベント報酬用:3枚のカード候補を返す */
+/** 戦闘報酬用:使用可能なカードから指定枚数選ぶ。所属専用カードを最低1枚含めて戦略を広げやすくする */
 export function pickRewardPool(run: Pick<RunState, 'loadoutId'>, seed: number, count = 3): string[] {
-  return shuffled(REWARD_CARD_IDS.filter((id) => canAcquireCard(id, run.loadoutId)), seed).items.slice(0, count);
+  const eligible = REWARD_CARD_IDS.filter((id) => canAcquireCard(id, run.loadoutId));
+  if (count >= 2) {
+    const specialists = eligible.filter((id) => {
+      const aff = getCardDefinition(id).affiliation;
+      return aff !== 'common' && aff !== 'colorless';
+    });
+    if (specialists.length > 0) {
+      const pickedSpecial = shuffled(specialists, seed + 17).items[0];
+      const rest = shuffled(eligible.filter((id) => id !== pickedSpecial), seed).items.slice(0, count - 1);
+      return shuffled([pickedSpecial, ...rest], seed + 31).items;
+    }
+  }
+  return shuffled(eligible, seed).items.slice(0, count);
 }
 
 /** イベント3問目報酬用:レアカード候補を返す */

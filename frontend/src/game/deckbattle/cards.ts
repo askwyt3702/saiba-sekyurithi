@@ -1,5 +1,6 @@
 // カード12種類(docs/deckbattle-plan-v0.3.md の6章)と、敵が入れてくるノイズ。
 // 数値は試作用の仮の値。
+import { ARCHETYPE_CARDS } from './archetypeCards';
 import { OPERATOR_CARDS } from './operatorCards';
 import { CURSE_DEFINITIONS } from './curses';
 import { COUNTER_CARDS } from './counterCards';
@@ -679,6 +680,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     unplayable: true,
   },
   ...OPERATOR_CARDS,
+  ...ARCHETYPE_CARDS,
 };
 
 /** 標準侵入者の初期デッキ */

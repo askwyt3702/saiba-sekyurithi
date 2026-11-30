@@ -23,7 +23,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: '標準侵入者',
     tag: 'BALANCED',
     icon: 'balanced',
-    description: '攻守のバランスが良く、どんな進化ルートにも伸ばしやすい基本構成。',
+    description: '手札温存バースト・常駐デーモン蓄積・高速サイクル連打の3ルートへ柔軟に伸びる万能構成。',
     maxHp: 65,
     deckIds: [...STARTER_DECK_IDS],
     relics: [],
@@ -34,7 +34,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'レッドチーム（速攻連撃）',
     tag: 'RED TEAM',
     icon: 'redTeam',
-    description: '手数と貫通力で押し切る攻撃特化構成。毎ターン「次の攻撃+3」付き。',
+    description: '速攻チェイン連撃・背水HP吸収・脆弱一点狙撃の3戦術で押し切る攻撃特化構成。毎ターン「次の攻撃+3」。',
     maxHp: 60,
     deckIds: [
       'ssh_brute', 'ssh_brute', 'target_queue',
@@ -51,7 +51,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ブルーチーム（重装甲反撃）',
     tag: 'BLUE TEAM',
     icon: 'blueTeam',
-    description: `高い耐久とFW・反撃で敵の攻撃を跳ね返す要塞構成。毎ターン開始時に反撃${THORN_DAEMON_RETALIATE}がそろう。`,
+    description: `要塞FW砲・純反撃トラップ放電・状態異常制圧監査の3戦術を使い分ける防衛構成。毎ターン反撃${THORN_DAEMON_RETALIATE}。`,
     maxHp: 65,
     deckIds: [
       'firewall', 'firewall', 'mirror_wall',
@@ -67,7 +67,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ウイルス工作員（ウイルス＆妨害）',
     tag: 'VIRUS OPS',
     icon: 'thermalOps',
-    description: `ウイルスと状態異常を積み上げて起爆するテクニカル構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。`,
+    description: `単体蓄積起爆・パンデミック指数増殖・寄生デバフ吸収の3戦術を操る技巧構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。`,
     maxHp: 58,
     deckIds: [
       'thermal_spike', 'thermal_spike',

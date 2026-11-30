@@ -35,7 +35,7 @@ export type CardEffect =
   /** ジャミング:敵が与える攻撃ダメージ-30%(amount ターン) */
   | { type: 'jam'; amount: number }
   /** 常駐効果:戦闘中ずっと毎ターン開始時に自動で発動 */
-  | { type: 'persistent'; stat: 'turnBlock' | 'turnDraw' | 'turnEnergy' | 'turnAttackBonus'; amount: number }
+  | { type: 'persistent'; stat: 'turnBlock' | 'turnDraw' | 'turnEnergy' | 'turnAttackBonus' | 'turnRetaliate' | 'turnBurnAll'; amount: number }
   /** 現在の自分のFW(ブロック)の値×multiplierのダメージを与える */
   | { type: 'shieldBash'; multiplier?: number; cap?: number; target: 'single' | 'all' }
   /** 敵のFWをすべて破壊する(steal:trueなら奪って自分のFWに加算) */
@@ -57,7 +57,23 @@ export type CardEffect =
   | { type: 'recoverDiscard'; amount: number }
   | { type: 'bonusAfterAttacks'; attacks: number; amount: number; target: 'single' | 'all' }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
-  | { type: 'targetJam' | 'targetVulnerable'; amount: number };
+  | { type: 'targetJam' | 'targetVulnerable'; amount: number }
+  /** 敵全体にウイルスを付与する */
+  | { type: 'burnAll'; amount: number }
+  /** 敵のウイルス蓄積を multiplier 倍に増殖させる(増加上限 cap) */
+  | { type: 'multiplyBurn'; multiplier: number; target: 'single' | 'all'; cap?: number }
+  /** 敵が受けている状態異常の種類数(ウイルス・脆弱・ジャミング)に応じた追加ダメージ */
+  | { type: 'debuffScaleDamage'; perType: number; target: 'single' | 'all'; pierce?: boolean }
+  /** 現在の反撃値×multiplierのダメージを能動発動する */
+  | { type: 'retaliateBurst'; multiplier?: number; consume?: boolean; target: 'single' | 'all' }
+  /** 失っているHP×perMissingHpの追加ダメージ(上限 cap) */
+  | { type: 'missingHpScaleDamage'; perMissingHp: number; cap?: number; target: 'single' | 'all'; pierce?: boolean }
+  /** ダメージを与え、与えたHPダメージの一定割合を回復またはFWに変換 */
+  | { type: 'drainDamage'; amount: number; healRatio?: number; blockRatio?: number; target: 'single' | 'all'; pierce?: boolean }
+  /** このターン先に使ったカード枚数に応じた追加ダメージまたはFW */
+  | { type: 'playedThisTurnScale'; perCard: number; result: 'damage' | 'block'; target?: 'single' | 'all' }
+  /** 稼働中の常駐効果の合計値に応じた追加ダメージまたはFW(上限 cap) */
+  | { type: 'daemonScale'; perBonus: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number };
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
@@ -65,6 +81,8 @@ export interface CardStats {
   effects: CardEffect[];
   /** 画面に出す効果の説明 */
   text: string;
+  /** true なら使用後に捨て札へ戻らずその戦闘中だけ除外(インストール型常駐カード用) */
+  exhaust?: boolean;
 }
 
 /** Lv.3 の進化先 */
@@ -232,6 +250,8 @@ export interface PlayerState {
   turnDrawBonus: number;
   turnEnergyBonus: number;
   turnAttackBonus: number;
+  turnRetaliateBonus?: number;
+  turnBurnAllBonus?: number;
 }
 
 /** 次の攻撃・次のカードへの修正(7章) */

@@ -722,14 +722,19 @@ test('対象のないカードのジャミングは敵全体に付く', () => {
 test('通常報酬のカードと既存の複合効果が正しく動く', () => {
   const cardsMod = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
   const { COUNTER_CARDS } = load(new URL('../src/game/deckbattle/counterCards.ts', import.meta.url));
+  const { ARCHETYPE_CARDS } = load(new URL('../src/game/deckbattle/archetypeCards.ts', import.meta.url));
   const newCards = Object.keys(COUNTER_CARDS).length;
-  assert.equal(cardsMod.REWARD_CARD_IDS.length, 64 + newCards);
+  const archDefs = Object.values(ARCHETYPE_CARDS);
+  const archCommon = archDefs.filter((def) => def.rarity === 'common').length;
+  const archUncommon = archDefs.filter((def) => def.rarity === 'uncommon').length;
+  const archRare = archDefs.filter((def) => def.rarity === 'rare').length;
+  assert.equal(cardsMod.REWARD_CARD_IDS.length, 64 + newCards + archDefs.length);
   const commons = cardsMod.REWARD_CARD_IDS.filter((id) => cardsMod.CARD_DEFINITIONS[id].rarity === 'common');
   const uncommons = cardsMod.REWARD_CARD_IDS.filter((id) => cardsMod.CARD_DEFINITIONS[id].rarity === 'uncommon');
   const rares = cardsMod.REWARD_CARD_IDS.filter((id) => cardsMod.CARD_DEFINITIONS[id].rarity === 'rare');
-  assert.equal(commons.length, 32);
-  assert.equal(uncommons.length, 20 + newCards);
-  assert.equal(rares.length, 12);
+  assert.equal(commons.length, 32 + archCommon);
+  assert.equal(uncommons.length, 20 + newCards + archUncommon);
+  assert.equal(rares.length, 12 + archRare);
 
   // 1. doubleBlock + shieldBash (fortress_double + shield_slam)
   let s = setup([{ defId: 'fortress_double' }, { defId: 'shield_slam' }], ['scanner_bot'], ['c1', 'c2']);
@@ -1719,4 +1724,159 @@ test('ランの戦闘は、今いるACTの強さで作られる', () => {
   const scale = rogue.ACT_ENEMY_SCALE[2];
   assert.equal(at(1).maxHp, hp(node.enemyIds[0]));
   assert.equal(at(2).maxHp, Math.round(hp(node.enemyIds[0]) * scale.hp));
+});
+
+test('16種のアーキタイプ専用カードは各所属に4枚ずつ配分され全レベル・進化分岐で発動できる', () => {
+  const cardsMod = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { ARCHETYPE_CARDS } = load(new URL('../src/game/deckbattle/archetypeCards.ts', import.meta.url));
+  const byAff = { balanced: [], red: [], blue: [], thermal: [] };
+  const loadoutByAff = { balanced: 'balanced', red: 'red_team', blue: 'blue_team', thermal: 'thermal_ops' };
+  for (const def of Object.values(ARCHETYPE_CARDS)) {
+    byAff[def.affiliation].push(def);
+    assert.equal(cardsMod.CARD_DEFINITIONS[def.id], def);
+    assert.equal(cardsMod.canAcquireCard(def.id, loadoutByAff[def.affiliation]), true);
+    assert.equal(def.branches.length, def.rarity === 'rare' ? 3 : 2);
+  }
+  for (const [aff, defs] of Object.entries(byAff)) {
+    assert.equal(defs.length, 4, `${aff} は4種`);
+    assert.equal(defs.filter((d) => d.rarity === 'common').length, 1);
+    assert.equal(defs.filter((d) => d.rarity === 'uncommon').length, 2);
+    assert.equal(defs.filter((d) => d.rarity === 'rare').length, 1);
+  }
+  for (const def of Object.values(ARCHETYPE_CARDS)) {
+    const specs = [
+      { defId: def.id, level: 1 },
+      { defId: def.id, level: 2 },
+      ...def.branches.map((b) => ({ defId: def.id, level: 3, branchId: b.id })),
+    ];
+    for (const spec of specs) {
+      const s = setup([spec, { defId: 'ssh_brute' }], ['argus', 'ids_sensor'], ['c1']);
+      s.player.energy = 10;
+      s.player.hp = Math.max(10, s.player.maxHp - 20);
+      s.player.retaliate = 6;
+      s.player.turnBlockBonus = 4;
+      s.enemies[0].burn = { amount: 6, turns: 3 };
+      s.enemies[0].jammed = 1;
+      s.enemies[1].burn = { amount: 4, turns: 3 };
+      s.discard = ['c2'];
+      s.drawPile = [];
+      const target = battle.cardNeedsTarget(battle.getCardStats(s.cards.c1)) ? s.enemies[0].uid : undefined;
+      const after = play(s, 'c1', target);
+      assert.equal(after.usesThisBattle.c1, 1, `${def.id} L${spec.level} ${spec.branchId ?? ''}`);
+    }
+  }
+});
+
+test('アーキタイプ用の8種の新規効果とインストール除外・攻撃加算重複防止が仕様どおり動く', () => {
+  // burnAll / multiplyBurn (cap) / turnBurnAll / turnRetaliate / exhaust
+  const pandemic = setup([{ defId: 'worm_broadcast' }, { defId: 'mutation_catalyst' }, { defId: 'zero_day_pandemic' }], ['argus', 'ids_sensor'], ['c1', 'c2', 'c3']);
+  pandemic.player.energy = 10;
+  const wormBurn = battle.getCardStats(pandemic.cards.c1).effects.find((e) => e.type === 'burnAll').amount;
+  const afterWorm = play(pandemic, 'c1');
+  assert.equal(afterWorm.enemies[0].burn.amount, wormBurn);
+  assert.equal(afterWorm.enemies[1].burn.amount, wormBurn);
+
+  afterWorm.enemies[0].burn = { amount: 30, turns: 3 };
+  const multEff = battle.getCardStats(afterWorm.cards.c2).effects.find((e) => e.type === 'multiplyBurn');
+  const afterMult = play(afterWorm, 'c2', afterWorm.enemies[0].uid);
+  assert.equal(afterMult.enemies[0].burn.amount, 30 + multEff.cap);
+
+  // exhaust: true のインストールカードは discard に入らず、非 exhaust 分岐 (hv_mirror) は discard に入る
+  const zdpTurnBurn = battle.getCardStats(afterMult.cards.c3).effects.find((e) => e.type === 'persistent').amount;
+  const afterZdp = play(afterMult, 'c3');
+  assert.ok(!afterZdp.discard.includes('c3'));
+  assert.equal(battle.getDaemonScore(afterZdp.player), zdpTurnBurn);
+  const mirror = setup([{ defId: 'root_hypervisor', level: 3, branchId: 'hv_mirror' }, { defId: 'ssh_brute' }], ['argus'], ['c1']);
+  mirror.drawPile = [];
+  mirror.discard = ['c2'];
+  const afterMirror = play(mirror, 'c1');
+  assert.ok(afterMirror.discard.includes('c1'));
+  assert.ok(afterMirror.hand.includes('c2'));
+
+  // turnRetaliate と turnBurnAll はターン開始時に自動発動する
+  const turnEnv = setup([{ defId: 'active_honeypot' }, { defId: 'zero_day_pandemic' }], ['scanner_bot', 'ids_sensor'], ['c1', 'c2']);
+  const honeyRet = battle.getCardStats(turnEnv.cards.c1).effects.find((e) => e.type === 'persistent' && e.stat === 'turnRetaliate').amount;
+  const zdpBurn = battle.getCardStats(turnEnv.cards.c2).effects.find((e) => e.type === 'persistent' && e.stat === 'turnBurnAll').amount;
+  const afterH = play(play(turnEnv, 'c1'), 'c2');
+  const nextTurn = battle.endTurn(afterH);
+  assert.equal(nextTurn.player.retaliate, honeyRet);
+  assert.ok(nextTurn.enemies.every((e) => e.hp <= 0 || e.burn.amount >= zdpBurn));
+
+  // retaliateBurst: consume=false は反撃を維持し、consume=true は 0 にする
+  const retTest = setup([
+    { defId: 'counter_discharge' },
+    { defId: 'counter_discharge', level: 3, branchId: 'cd_overcharge' },
+  ], ['argus'], ['c1', 'c2']);
+  retTest.player.retaliate = 10;
+  const cd1Gain = battle.getCardStats(retTest.cards.c1).effects.find((e) => e.type === 'retaliate').amount;
+  const afterCd1 = play(retTest, 'c1', retTest.enemies[0].uid);
+  assert.equal(afterCd1.player.retaliate, 10 + cd1Gain);
+  assert.equal(afterCd1.enemies[0].hp, hp('argus') - (10 + cd1Gain));
+  const afterCd2 = play(afterCd1, 'c2', afterCd1.enemies[0].uid);
+  assert.equal(afterCd2.player.retaliate, 0);
+
+  // debuffScaleDamage / missingHpScaleDamage (cap) / drainDamage / playedThisTurnScale
+  const scales = setup([
+    { defId: 'zero_trust_audit' },
+    { defId: 'desperate_breach' },
+    { defId: 'crimson_siphon' },
+    { defId: 'pipeline_loop' },
+  ], ['hydra_net'], ['c1', 'c2', 'c3', 'c4']);
+  scales.player.energy = 10;
+  scales.player.hp = 15; // missing 50
+  scales.enemies[0].burn = { amount: 3, turns: 3 };
+  scales.enemies[0].vulnerable = 2;
+  const ztaHit = battle.getCardStats(scales.cards.c1).effects.find((e) => e.type === 'damage').amount;
+  const ztaScale = battle.getCardStats(scales.cards.c1).effects.find((e) => e.type === 'debuffScaleDamage').perType;
+  const s1 = play(scales, 'c1', scales.enemies[0].uid); // adds jammed as 3rd after scale; had burn+vuln=2 types at scale check!
+  assert.equal(s1.enemies[0].hp, hp('hydra_net') - Math.floor(ztaHit * 1.5) - Math.floor(2 * ztaScale * 1.5));
+
+  s1.enemies[0].vulnerable = 0;
+  const dbHit = battle.getCardStats(s1.cards.c2).effects.find((e) => e.type === 'damage').amount;
+  const dbCap = battle.getCardStats(s1.cards.c2).effects.find((e) => e.type === 'missingHpScaleDamage').cap;
+  const s2 = play(s1, 'c2', s1.enemies[0].uid);
+  assert.equal(s1.enemies[0].hp - s2.enemies[0].hp, dbHit + dbCap);
+
+  const csEff = battle.getCardStats(s2.cards.c3).effects.find((e) => e.type === 'drainDamage');
+  const s3 = play(s2, 'c3', s2.enemies[0].uid);
+  assert.equal(s3.player.hp - s2.player.hp, Math.floor(csEff.amount * csEff.healRatio));
+
+  const plHit = battle.getCardStats(s3.cards.c4).effects.find((e) => e.type === 'damage').amount;
+  const plPer = battle.getCardStats(s3.cards.c4).effects.find((e) => e.type === 'playedThisTurnScale').perCard;
+  const s4 = play(s3, 'c4', s3.enemies[0].uid);
+  assert.equal(s3.enemies[0].hp - s4.enemies[0].hp, plHit + 3 * plPer);
+
+  // daemonScale 上限と、基本ダメージ+スケール混在カードで nextAttackBonus が二重加算されないこと
+  const orch = setup([{ defId: 'daemon_orchestrator' }], ['argus'], ['c1']);
+  orch.player.turnBlockBonus = 40;
+  orch.modifiers.nextAttackBonus = 5;
+  const orchHit = battle.getCardStats(orch.cards.c1).effects.find((e) => e.type === 'damage').amount;
+  const orchCap = battle.getCardStats(orch.cards.c1).effects.find((e) => e.type === 'daemonScale').cap;
+  const afterOrch = play(orch, 'c1', orch.enemies[0].uid);
+  assert.equal(hp('argus') - afterOrch.enemies[0].hp, orchHit + orchCap + 5);
+
+  const pureScale = setup([{ defId: 'parasite_trojan' }], ['argus'], ['c1']);
+  pureScale.enemies[0].jammed = 2;
+  pureScale.modifiers.nextAttackBonus = 5;
+  const ptPer = battle.getCardStats(pureScale.cards.c1).effects.find((e) => e.type === 'debuffScaleDamage').perType;
+  const afterPt = play(pureScale, 'c1', pureScale.enemies[0].uid);
+  assert.equal(hp('argus') - afterPt.enemies[0].hp, 2 * ptPer + 5);
+});
+
+test('戦闘報酬ピック(pickRewardPool)は各オペレーターで毎回1枚以上の専用カードを提示する', () => {
+  const cardsMod = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  for (const loadoutId of rogue.ALL_LOADOUT_IDS) {
+    const r = run.createRun({ loadoutId, mapSeed: 11 });
+    for (let seed = 1; seed <= 20; seed++) {
+      const pool = run.pickRewardPool(r, seed, 3);
+      assert.equal(pool.length, 3);
+      assert.ok(
+        pool.some((id) => {
+          const aff = cardsMod.CARD_DEFINITIONS[id].affiliation;
+          return aff !== 'common' && aff !== 'colorless';
+        }),
+        `${loadoutId} seed=${seed} の報酬に専用枠が含まれる`,
+      );
+    }
+  }
 });

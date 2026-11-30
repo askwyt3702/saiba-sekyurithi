@@ -9,6 +9,7 @@ import {
   endTurn,
   getCardDefinition,
   getCardStats,
+  getDaemonScore,
   getEnemyIntent,
   predictConditionalMove,
   type ConditionalPrediction,
@@ -632,7 +633,9 @@ function fxForPlay(before: BattleState, after: BattleState): FxSpec[] {
     after.player.turnBlockBonus > before.player.turnBlockBonus ||
     after.player.turnDrawBonus > before.player.turnDrawBonus ||
     after.player.turnEnergyBonus > before.player.turnEnergyBonus ||
-    after.player.turnAttackBonus > before.player.turnAttackBonus
+    after.player.turnAttackBonus > before.player.turnAttackBonus ||
+    (after.player.turnRetaliateBonus ?? 0) > (before.player.turnRetaliateBonus ?? 0) ||
+    (after.player.turnBurnAllBonus ?? 0) > (before.player.turnBurnAllBonus ?? 0)
   ) {
     specs.push({ at: 'player', icon: 'persistent', text: '常駐効果セット', tone: 'buff', impact: 'buff' });
   }
@@ -2103,6 +2106,23 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                     </span>
                     {player.block > 0 && <span className="db-chip db-chip--shield"><GameIcon name="shield" /> FW {player.block}</span>}
                     {player.retaliate > 0 && <span className="db-chip db-chip--buff"><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
+                    {getDaemonScore(player) > 0 && (
+                      <span
+                        className="db-chip db-chip--buff"
+                        title={[
+                          player.turnBlockBonus > 0 ? `毎ターンFW+${player.turnBlockBonus}` : '',
+                          player.turnAttackBonus > 0 ? `毎ターン攻撃+${player.turnAttackBonus}` : '',
+                          player.turnEnergyBonus > 0 ? `毎ターン帯域+${player.turnEnergyBonus}` : '',
+                          player.turnDrawBonus > 0 ? `毎ターンドロー+${player.turnDrawBonus}` : '',
+                          (player.turnRetaliateBonus ?? 0) > 0 ? `毎ターン反撃+${player.turnRetaliateBonus}` : '',
+                          (player.turnBurnAllBonus ?? 0) > 0 ? `毎ターン全体ウイルス+${player.turnBurnAllBonus}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ／ ')}
+                      >
+                        <GameIcon name="persistent" /> 常駐 {getDaemonScore(player)}
+                      </span>
+                    )}
                     {modifiers.reconCombo === 'ready' && (
                       <span className="db-chip db-chip--buff" title="このターン中に攻撃カードを使うと帯域+1">
                         <GameIcon name="combo" /> 解析コンボ準備中(攻撃で+1EN)

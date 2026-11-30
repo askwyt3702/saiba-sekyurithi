@@ -21,6 +21,7 @@ import type {
   EnemyActionKind,
   EnemyMove,
   EnemyState,
+  PlayerState,
   RelicId,
   ToolId,
 } from './types';
@@ -45,7 +46,7 @@ export function getCardStats(card: CardInstance): CardStats & { name: string } {
   const id = card.injection;
   if (!id || !INJECTIONS[id]) return stats;
   const effects = stats.effects.map((effect): CardEffect => {
-    if (effect.type === 'damage' && (id === 'amplify' || id === 'overload')) {
+    if ((effect.type === 'damage' || effect.type === 'drainDamage') && (id === 'amplify' || id === 'overload')) {
       return { ...effect, amount: Math.ceil(effect.amount * (id === 'amplify' ? 1.25 : 1.5)) };
     }
     if (id === 'overload' && (effect.type === 'block' || effect.type === 'heal')) {
@@ -68,7 +69,7 @@ function getBaseCardStats(card: CardInstance): CardStats & { name: string } {
   return { ...def.levels[card.level], name: def.name };
 }
 
-/** 対象の敵を選ぶ必要があるカードか(1体を狙うダメージ・過熱等を含む) */
+/** 対象の敵を選ぶ必要があるカードか(1体を狙うダメージ・ウイルス等を含む) */
 export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
   return stats.effects.some(
     (e) =>
@@ -80,7 +81,14 @@ export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
         e.type === 'consumeHeat' ||
         e.type === 'bonusAfterAttacks' ||
         e.type === 'handScaleDamage' ||
-        e.type === 'clearEnemyBuff') &&
+        e.type === 'clearEnemyBuff' ||
+        e.type === 'multiplyBurn' ||
+        e.type === 'debuffScaleDamage' ||
+        e.type === 'retaliateBurst' ||
+        e.type === 'missingHpScaleDamage' ||
+        e.type === 'drainDamage' ||
+        e.type === 'playedThisTurnScale' ||
+        e.type === 'daemonScale') &&
         e.target === 'single') ||
       e.type === 'burn' || e.type === 'targetJam' || e.type === 'targetVulnerable',
   );
@@ -109,12 +117,20 @@ function currentPattern(enemy: EnemyState): EnemyMove[] {
 
 /** カードが指定した敵の弱点を突くか判定する(画面表示とダメージ計算で共通利用) */
 export function doesCardHitWeakness(stats: Pick<CardStats, 'effects'>, enemy: Pick<EnemyState, 'weakness'>): boolean {
+  if (enemy.weakness === 'burn' && stats.effects.some((x) => x.type === 'burn' || x.type === 'burnAll')) {
+    return stats.effects.some((e) => e.type === 'damage' || e.type === 'drainDamage');
+  }
   return stats.effects.some((e) => {
-    if (e.type !== 'damage') return false;
+    if (e.type === 'debuffScaleDamage' || e.type === 'missingHpScaleDamage') {
+      if (enemy.weakness === 'pierce') return Boolean(e.pierce);
+      if (enemy.weakness === 'all') return e.target === 'all';
+      return false;
+    }
+    if (e.type !== 'damage' && e.type !== 'drainDamage') return false;
     if (enemy.weakness === 'pierce') return Boolean(e.pierce);
-    if (enemy.weakness === 'multi') return (e.hits ?? 1) >= 2;
+    if (enemy.weakness === 'multi') return 'hits' in e && (e.hits ?? 1) >= 2;
     if (enemy.weakness === 'all') return e.target === 'all';
-    if (enemy.weakness === 'burn') return stats.effects.some((x) => x.type === 'burn');
+    if (enemy.weakness === 'burn') return stats.effects.some((x) => x.type === 'burn' || x.type === 'burnAll');
     return false;
   });
 }
@@ -476,6 +492,15 @@ function startPlayerTurn(state: BattleState): void {
   if (state.player.turnAttackBonus > 0) {
     state.modifiers.nextAttackBonus += state.player.turnAttackBonus;
   }
+  if ((state.player.turnRetaliateBonus ?? 0) > 0) {
+    state.player.retaliate += state.player.turnRetaliateBonus ?? 0;
+  }
+  if ((state.player.turnBurnAllBonus ?? 0) > 0) {
+    const bonusBurn = state.player.turnBurnAllBonus ?? 0;
+    for (const enemy of livingEnemies(state)) {
+      enemy.burn = { amount: (enemy.burn?.amount ?? 0) + bonusBurn, turns: BURN_TURNS };
+    }
+  }
   if (state.relics.includes('thorn_daemon')) {
     // 足していくと、攻撃されないターンが続いたときに反撃がたまり続けるので、「4より少なければ4にする」
     state.player.retaliate = Math.max(state.player.retaliate, THORN_DAEMON_RETALIATE);
@@ -556,6 +581,17 @@ function checkVictory(state: BattleState): void {
   }
 }
 
+export function getDaemonScore(player: PlayerState): number {
+  return (
+    player.turnBlockBonus +
+    player.turnAttackBonus +
+    player.turnDrawBonus * 3 +
+    player.turnEnergyBonus * 4 +
+    (player.turnRetaliateBonus ?? 0) +
+    (player.turnBurnAllBonus ?? 0)
+  );
+}
+
 function applyEffect(
   state: BattleState,
   effect: CardEffect,
@@ -564,6 +600,8 @@ function applyEffect(
   cardEffects: CardEffect[],
   attackFrames: BattleSnapshot[],
 ): void {
+  // 基本ダメージを含むカードでは二重加算を避けるためスケーリング側の攻撃加算を0にする
+  const scaleAttackBonus = cardEffects.some((e) => e.type === 'damage') ? 0 : attackBonus;
   switch (effect.type) {
     case 'cleanse':
       cleanse(state, effect.amount);
@@ -678,7 +716,115 @@ function applyEffect(
       else if (effect.stat === 'turnDraw') state.player.turnDrawBonus += effect.amount;
       else if (effect.stat === 'turnEnergy') state.player.turnEnergyBonus += effect.amount;
       else if (effect.stat === 'turnAttackBonus') state.player.turnAttackBonus += effect.amount;
+      else if (effect.stat === 'turnRetaliate') {
+        state.player.turnRetaliateBonus = (state.player.turnRetaliateBonus ?? 0) + effect.amount;
+      } else if (effect.stat === 'turnBurnAll') {
+        state.player.turnBurnAllBonus = (state.player.turnBurnAllBonus ?? 0) + effect.amount;
+      }
       break;
+    case 'burnAll':
+      for (const enemy of livingEnemies(state)) {
+        enemy.burn = { amount: (enemy.burn?.amount ?? 0) + effect.amount, turns: BURN_TURNS };
+      }
+      break;
+    case 'multiplyBurn': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      for (const enemy of targets) {
+        if (!enemy.burn || enemy.burn.amount <= 0) continue;
+        const rawGain = Math.floor(enemy.burn.amount * effect.multiplier) - enemy.burn.amount;
+        const gain = Math.min(effect.cap ?? Infinity, Math.max(0, rawGain));
+        if (gain > 0) {
+          enemy.burn = { amount: enemy.burn.amount + gain, turns: BURN_TURNS };
+        }
+      }
+      break;
+    }
+    case 'debuffScaleDamage': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      let hitAny = false;
+      for (const enemy of targets) {
+        const types =
+          Number(Boolean(enemy.burn && enemy.burn.amount > 0)) +
+          Number(Boolean(enemy.vulnerable && enemy.vulnerable > 0)) +
+          Number(Boolean(enemy.jammed && enemy.jammed > 0));
+        if (types > 0) {
+          damageEnemy(state, enemy, types * effect.perType + scaleAttackBonus, Boolean(effect.pierce));
+          hitAny = true;
+        }
+      }
+      if (hitAny) attackFrames.push(battleSnapshot(state));
+      break;
+    }
+    case 'retaliateBurst': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (state.player.retaliate > 0 && targets.length > 0) {
+        const dmg = Math.floor(state.player.retaliate * (effect.multiplier ?? 1)) + attackBonus;
+        if (dmg > 0) {
+          for (const enemy of targets) damageEnemy(state, enemy, dmg);
+          attackFrames.push(battleSnapshot(state));
+        }
+        if (effect.consume) state.player.retaliate = 0;
+      }
+      break;
+    }
+    case 'missingHpScaleDamage': {
+      const missing = Math.max(0, state.player.maxHp - state.player.hp);
+      const bonus = Math.min(effect.cap ?? Infinity, Math.floor(missing * effect.perMissingHp));
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (bonus > 0 && targets.length > 0) {
+        for (const enemy of targets) damageEnemy(state, enemy, bonus + scaleAttackBonus, Boolean(effect.pierce));
+        attackFrames.push(battleSnapshot(state));
+      }
+      break;
+    }
+    case 'drainDamage': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      let totalDealt = 0;
+      for (const enemy of targets) {
+        const baseDmg = effect.amount + attackBonus;
+        const weakDmg = doesCardHitWeakness({ effects: cardEffects }, enemy) ? Math.floor(baseDmg * 1.5) : baseDmg;
+        totalDealt += damageEnemy(state, enemy, weakDmg, Boolean(effect.pierce));
+      }
+      if (targets.length > 0) attackFrames.push(battleSnapshot(state));
+      if (totalDealt > 0) {
+        if (effect.healRatio) healPlayer(state, Math.floor(totalDealt * effect.healRatio));
+        if (effect.blockRatio) gainBlock(state, Math.floor(totalDealt * effect.blockRatio));
+      }
+      break;
+    }
+    case 'playedThisTurnScale': {
+      // playCard が applyEffect より先に現在のカードを playedThisTurn に追加するため -1 する
+      const prior = Math.max(0, (state.playedThisTurn?.length ?? 1) - 1);
+      if (prior > 0) {
+        const val = prior * effect.perCard;
+        if (effect.result === 'block') {
+          gainBlock(state, val);
+        } else {
+          const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+          if (targets.length > 0) {
+            for (const enemy of targets) damageEnemy(state, enemy, val + scaleAttackBonus);
+            attackFrames.push(battleSnapshot(state));
+          }
+        }
+      }
+      break;
+    }
+    case 'daemonScale': {
+      const score = getDaemonScore(state.player);
+      if (score > 0) {
+        const val = Math.min(effect.cap ?? Infinity, score * effect.perBonus);
+        if (effect.result === 'block') {
+          gainBlock(state, val);
+        } else {
+          const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+          if (targets.length > 0) {
+            for (const enemy of targets) damageEnemy(state, enemy, val + scaleAttackBonus);
+            attackFrames.push(battleSnapshot(state));
+          }
+        }
+      }
+      break;
+    }
     case 'shieldBash': {
       const mult = effect.multiplier ?? 1;
       const dmg = Math.min(Math.floor(state.player.block * mult), effect.cap ?? Infinity) + attackBonus;
@@ -846,7 +992,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     CARD_DEFINITIONS[state.cards[used].defId].kind === 'defense').length === 3 && activateRelic(state, 'defense_chip')) {
     gainBlock(state, 6);
   }
-  if (card.injection !== 'overload') state.discard.push(uid);
+  if (card.injection !== 'overload' && !stats.exhaust) state.discard.push(uid);
   if (card.injection === 'defend') gainBlock(state, 3);
   if (card.injection === 'retrieve' && !prev.playedThisTurn?.includes(uid)) drawCards(state, 1);
   if (card.injection === 'repair' && firstUse) healPlayer(state, 2);
@@ -894,7 +1040,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   if (recovered < 0 && hits.length > 0) hits.push(`あなた：HPを${-recovered}失った`);
   if (gainedFw > 0) hits.push(`あなた：FWを${gainedFw}獲得`);
   const statusEffect = stats.effects.some((effect) =>
-    ['burn', 'vulnerable', 'jam', 'consumeHeat', 'targetJam', 'targetVulnerable'].includes(effect.type));
+    ['burn', 'burnAll', 'multiplyBurn', 'vulnerable', 'jam', 'consumeHeat', 'targetJam', 'targetVulnerable'].includes(effect.type));
   const detail = hits.length ? hits.join(' ／ ') : `あなた：${stats.text}`;
   addLog(state, `${detail}［${stats.name}${times === 2 ? '×2' : ''}］`, 'info', 'player', recovered > 0 ? 'heal' : statusEffect ? 'status' : undefined);
   const overload = state.player.conditions?.overload;
