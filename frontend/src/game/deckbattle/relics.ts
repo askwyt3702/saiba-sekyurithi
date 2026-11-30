@@ -5,8 +5,8 @@ import { GENESIS_IDS, GENESIS_RIGHTS, type GenesisId } from './genesis';
 
 export const ADAPTIVE_FILTER_FW = 3;
 export const FORENSICS_LAB_XP = 1;
-export const THERMAL_CORE_BURN = 2;
-export const THORN_DAEMON_RETALIATE = 4;
+export const THERMAL_CORE_BURN = 1;
+export const THORN_DAEMON_RETALIATE = 3;
 export const SIPHON_MODULE_HEAL = 6;
 export const ECHO_REPAIR_RATIO = .16;
 export const ECHO_HP_COST = 8;

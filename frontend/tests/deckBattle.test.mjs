@@ -32,6 +32,7 @@ const battle = load(new URL('../src/game/deckbattle/battle.ts', import.meta.url)
 const run = load(new URL('../src/game/deckbattle/run.ts', import.meta.url));
 const { ENEMY_DEFINITIONS } = load(new URL('../src/game/deckbattle/enemies.ts', import.meta.url));
 const rogue = load(new URL('../src/game/deckbattle/roguelike.ts', import.meta.url));
+const relics = load(new URL('../src/game/deckbattle/relics.ts', import.meta.url));
 
 // 敵の数値は調整で変わるので、テストでは定義から読む
 const hp = (id) => ENEMY_DEFINITIONS[id].maxHp;
@@ -735,9 +736,10 @@ test('通常報酬のカードと既存の複合効果が正しく動く', () =>
   s.player.block = 4;
   s = play(s, 'c1'); // (4+3)*2 = 14
   assert.equal(s.player.block, 14);
-  s = play(s, 'c2'); // +3 -> 17 FW, 17 damage
+  s = play(s, 'c2'); // +3 -> 17 FW、FWにカードの倍率をかけたダメージ
   assert.equal(s.player.block, 17);
-  assert.equal(s.enemies[0].hp, hp('scanner_bot') - 17);
+  const slamMult = battle.getCardStats(s.cards.c2).effects.find((effect) => effect.type === 'shieldBash').multiplier ?? 1;
+  assert.equal(s.enemies[0].hp, hp('scanner_bot') - Math.floor(17 * slamMult));
 
   // 2. stripBlock(steal) + clearEnemyBuff (csrf_forge + privilege_reset)
   let s2 = setup([{ defId: 'csrf_forge' }, { defId: 'privilege_reset' }], ['firewall_ai'], ['c1', 'c2']);
@@ -803,8 +805,8 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
     relics: ['thermal_core', 'thorn_daemon', 'overclock_bus', 'weak_scanner'],
   });
   assert.equal(bRelic.enemies[0].vulnerable, 2);
-  assert.equal(bRelic.enemies[0].burn?.amount, 2);
-  assert.equal(bRelic.player.retaliate, 4);
+  assert.equal(bRelic.enemies[0].burn?.amount, relics.THERMAL_CORE_BURN);
+  assert.equal(bRelic.player.retaliate, relics.THORN_DAEMON_RETALIATE);
   assert.equal(bRelic.player.energy, battle.ENERGY_PER_TURN + 2, '初期の帯域 + overclock_bus(+2)');
   assert.equal(bRelic.hand.length, battle.DRAW_PER_TURN + 1, '初期のドロー + overclock_bus(+1)');
 
@@ -892,14 +894,14 @@ test('戦闘ログはHPダメージとFW減少を区別し、実際の回復量�
   assert.match(healed.log.at(-1).message, /HPを3回復/);
 });
 
-test('反撃デーモンは攻撃されないターンが続いても反撃をためない(4より少なければ4にする)', () => {
+test('反撃デーモンは攻撃されないターンが続いても反撃をためない(決まった値より少なければその値にする)', () => {
   let s = battle.createBattle({ deck: [{ uid: 'c1', defId: 'firewall', level: 1, xp: 0 }], playerHp: 500, playerMaxHp: 500, enemyIds: ['argus'], seed: 1, relics: ['thorn_daemon'] });
   let max = 0;
   for (let t = 0; t < 8 && s.status === 'playing'; t++) {
     max = Math.max(max, s.player.retaliate);
     s = battle.endTurn(s);
   }
-  assert.equal(max, 4);
+  assert.equal(max, relics.THORN_DAEMON_RETALIATE);
 });
 
 test('ウイルスコアのウイルスは残りターンが延びず、増え続けない', () => {
@@ -909,8 +911,8 @@ test('ウイルスコアのウイルスは残りターンが延びず、増え�
     max = Math.max(max, s.enemies[0].burn?.amount ?? 0);
     s = battle.endTurn(s);
   }
-  // 2 → 4 → 6 と増えたあと、3ターンで一度切れてまた2から始まる
-  assert.equal(max, 6);
+  // 1回分 → 2回分 → 3回分と増えたあと、3ターンで一度切れてまた1回分から始まる
+  assert.equal(max, relics.THERMAL_CORE_BURN * battle.BURN_TURNS);
 });
 
 test('図鑑の試用表示は実績を解除しない', () => {

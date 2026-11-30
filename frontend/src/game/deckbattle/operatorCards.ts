@@ -192,7 +192,7 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
       2: stats(0, "現在のFWの半分をダメージに加える（最大6）。", bash(.5, 'single', 6)),
     },
     branches: [
-      branch('shield_lance_sharp', "尖鋭防壁", stats(1, "現在のFWの1.7倍のダメージ。", bash(1.7))),
+      branch('shield_lance_sharp', "尖鋭防壁", stats(1, "現在のFWの1.2倍のダメージ。", bash(1.2))),
       branch('shield_lance_sweep', "防壁掃射", stats(0, "敵全体に現在のFWの半分のダメージ（各敵最大5）。", bash(.5, 'all', 5))),
     ],
   },

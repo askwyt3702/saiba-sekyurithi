@@ -438,8 +438,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'uncommon',
     lore: '積み上げたファイアウォールの防御出力をそのまま衝撃波に変えて叩きつける。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'shieldBash', target: 'single' }], text: 'FW3を得て、現在のFW値のダメージ。' },
-      2: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', target: 'single' }], text: 'FW6を得て、現在のFW値のダメージ。' },
+      1: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW3を得て、現在のFWの半分のダメージ。' },
+      2: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW6を得て、現在のFWの半分のダメージ。' },
     },
     branches: [
       { id: 'slam_overdrive', name: '重装甲パイルバンカー', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 1.5, target: 'single' }], text: 'FW6＋現在のFW×1.5倍のダメージ。' },

@@ -1,6 +1,7 @@
 // ローグライク拡張データ: 初期ビルド(ロードアウト)・セキュリティレベル(高難度)・ハプニングイベント。
 import type { GameIconName } from './icons';
 import { STARTER_DECK_IDS } from './cards';
+import { THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import type { Act, LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
 import { ZERO_EVENTS } from './zeroEvents';
 
@@ -50,8 +51,8 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ブルーチーム（重装甲反撃）',
     tag: 'BLUE TEAM',
     icon: 'blueTeam',
-    description: '高い耐久とFW・反撃で敵の攻撃を跳ね返す要塞構成。毎ターン開始時に反撃4がそろう。',
-    maxHp: 75,
+    description: `高い耐久とFW・反撃で敵の攻撃を跳ね返す要塞構成。毎ターン開始時に反撃${THORN_DAEMON_RETALIATE}がそろう。`,
+    maxHp: 65,
     deckIds: [
       'firewall', 'firewall', 'mirror_wall',
       'tls_shield', 'honeypot', 'shield_slam',
@@ -66,8 +67,8 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ウイルス工作員（ウイルス＆妨害）',
     tag: 'VIRUS OPS',
     icon: 'thermalOps',
-    description: 'ウイルスと状態異常を積み上げて起爆するテクニカル構成。毎ターン敵全体にウイルス+2。',
-    maxHp: 62,
+    description: `ウイルスと状態異常を積み上げて起爆するテクニカル構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。`,
+    maxHp: 58,
     deckIds: [
       'thermal_spike', 'thermal_spike',
       'burn_detonate', 'dns_spoof', 'cmd_inject',
