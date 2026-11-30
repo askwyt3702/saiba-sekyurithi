@@ -170,24 +170,23 @@ interface ActionBanner {
   isAoe?: boolean;
   power?: FxPower;
   sound?: SoundEffectType;
+  hasHeal?: boolean;
 }
 
 function soundForCard(kind: CardKind, stats: CardStats): SoundEffectType {
   const effects = stats.effects;
+  const hasHeal = effects.some((e) => e.type === 'heal');
+  const hasPierce = effects.some((e) => e.type === 'damage' && Boolean(e.pierce));
   const hasBurn = effects.some((e) => e.type === 'burn' || e.type === 'triggerBurn');
   const hasDebuff = effects.some(
     (e) => e.type === 'vulnerable' || e.type === 'jam' || e.type === 'clearEnemyBuff',
   );
-  const hasArmorBreak = effects.some(
-    (e) =>
-      e.type === 'stripBlock' ||
-      e.type === 'shieldBash' ||
-      (e.type === 'damage' && e.pierce && e.amount >= 12),
-  );
+  if (kind !== 'attack' && hasHeal) return 'healMedium';
+  if (hasPierce) return 'pierce';
   if (hasBurn) return 'burn';
   if (hasDebuff) return 'debuff';
   if (kind === 'attack') {
-    return hasArmorBreak ? 'breach' : 'strike';
+    return 'strike';
   }
   if (kind === 'defense') return 'recover';
   return 'scan';
@@ -927,6 +926,9 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
             ? 'burn'
             : (action.sound ?? (action.kind === 'attack' ? 'strike' : action.kind === 'defense' ? 'recover' : 'scan'));
         playSound(hitSound);
+        if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
+          playSound('healMedium', 0.14);
+        }
         const title = frame.damageKind === 'burn' ? 'ウイルスダメージ'
           : events.length > 1 ? `${action.title} · ${next + 1}/${events.length}` : action.title;
         showBanner({ ...action, title, power }, finalFrame && action.command ? 1850 : events.length > 1 ? HIT_STEP_MS : FX_MS);
@@ -1109,7 +1111,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
 
   const onResolveMystery = (choiceId: string) => {
     if (!mysteryView || mysteryView.summary) return;
-    playSound('extract');
+    playSound(choiceId === 'siphon_coolant' ? 'healMedium' : 'extract');
     const res = resolveMysteryChoice(run, mysteryView.eventId, choiceId, randomSeed());
     showLevelUps(res.run);
     if (res.discoveredCardId) {
@@ -1132,7 +1134,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
 
   const onApplyRest = (action: RestAction) => {
     if (restSummary) return;
-    playSound('recover');
+    playSound(action.type === 'heal' ? 'healMedium' : 'recover');
     const res = applyRestAction(run, action);
     showLevelUps(res.run);
     setRun(res.run);
@@ -1177,6 +1179,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       lore: def.lore,
       isAoe,
       sound: soundForCard(kind, stats),
+      hasHeal: stats.effects.some((e) => e.type === 'heal'),
     };
     const enemy = targetUid ?? livingEnemies(battle)[0]?.uid;
     launchCard(uid, kind === 'attack' && enemy ? enemy : 'player');
@@ -1258,7 +1261,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
         icon: toolDef?.icon ?? 'heal',
         title: toolDef?.name ?? 'ツール',
         detail: toolDef?.description,
-        sound: usedToolId === 'jammer_pulse' ? 'debuff' : usedToolId === 'hotfix' ? 'recover' : 'scan',
+        sound: usedToolId === 'jammer_pulse' ? 'debuff' : usedToolId === 'hotfix' ? 'healMedium' : 'scan',
       },
     });
     setRun((prev) => ({ ...prev, tools: [...res.state.tools] }));
@@ -1269,7 +1272,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
       const next = spendCoinShop(run, action);
       const added = next.deck.filter((card) => !run.deck.some((previous) => previous.uid === card.uid));
       if (added.length > 0) updateProfile((p) => recordDiscovery(p, added.map((card) => card.defId), []));
-      playSound('extract');
+      playSound(action.type === 'heal' ? 'healMedium' : 'extract');
       setNotice(null);
       setRun(next);
     } catch (e) {
@@ -1395,7 +1398,7 @@ export function DeckBattle({ onBackToMissions }: DeckBattleProps) {
     if (!eventView || eventView.stepRewardDone) return;
     if (action.type === 'remove' && run.deck.length <= 1) return;
     if (action.type === 'card' && !eventView.rewardCards.includes(action.defId)) return;
-    playSound('recover');
+    playSound(action.type === 'heal' ? 'healMedium' : 'recover');
     if (action.type === 'heal') {
       setRun((prev) => applyPatchBonus(prev, { type: 'heal', amount: 10 }));
     } else if (action.type === 'card') {
