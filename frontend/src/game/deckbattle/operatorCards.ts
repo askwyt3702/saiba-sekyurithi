@@ -16,6 +16,7 @@ const energy = (amount: number): CardEffect => ({ type: 'energy', amount });
 const self = (amount: number): CardEffect => ({ type: 'selfDamage', amount });
 const heal = (amount: number): CardEffect => ({ type: 'heal', amount });
 const burn = (amount: number): CardEffect => ({ type: 'burn', amount });
+const burnAll = (amount: number): CardEffect => ({ type: 'burnAll', amount });
 const jam = (amount: number): CardEffect => ({ type: 'targetJam', amount });
 const vuln = (amount: number): CardEffect => ({ type: 'targetVulnerable', amount });
 const counter = (amount: number): CardEffect => ({ type: 'retaliate', amount });
@@ -253,7 +254,7 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('heat_sink_dense', "高密度放熱", stats(1, "FW4。敵1体のウイルスの量(最大4)の2倍のFWを得る。ウイルスは減らない。", fw(4), heat(4, 'block', 2))),
-      branch('heat_sink_cool', "冷却隔離", stats(1, "FW6。敵1体のウイルスの量(最大4)だけFWを得て、ジャミング1T。ウイルスは減らない。", fw(6), heat(4, 'block'), jam(1))),
+      branch('heat_sink_cool', "冷却隔離", stats(1, "FW4。敵1体のウイルスの量(最大4)だけFWを得て、ジャミング1T。ウイルスは減らない。", fw(4), heat(4, 'block'), jam(1))),
     ],
   },
   ember_tag: {
@@ -272,12 +273,12 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'thermal_siphon', affiliation: 'thermal', kind: 'attack', rarity: 'uncommon',
     name: "熱量吸引", lore: "蓄積したウイルスを一撃へ変換する。",
     levels: {
-      1: stats(1, "敵1体のウイルスを最大4消費し、消費の2倍のFW貫通ダメージ。", heat(4, 'damage', 2)),
-      2: stats(1, "敵1体のウイルスを最大6消費し、消費の2倍のFW貫通ダメージ。", heat(6, 'damage', 2)),
+      1: stats(1, "敵1体にウイルス3を付与してから、ウイルスを最大4消費し、消費の2倍のFW貫通ダメージ。", burn(3), heat(4, 'damage', 2)),
+      2: stats(1, "敵1体にウイルス4を付与してから、ウイルスを最大6消費し、消費の2倍のFW貫通ダメージ。", burn(4), heat(6, 'damage', 2)),
     },
     branches: [
-      branch('thermal_siphon_press', "圧縮放出", stats(1, "敵1体のウイルスを最大5消費し、消費の3倍のFW貫通ダメージ。", heat(5, 'damage', 3))),
-      branch('thermal_siphon_blind', "目くらまし放出", stats(1, "敵1体のウイルスを最大6消費し、消費の2倍のFW貫通ダメージ＋ジャミング1T。", heat(6, 'damage', 2), jam(1))),
+      branch('thermal_siphon_press', "圧縮放出", stats(1, "敵1体にウイルス3を付与してから、ウイルスを最大5消費し、消費の3倍のFW貫通ダメージ。", burn(3), heat(5, 'damage', 3))),
+      branch('thermal_siphon_blind', "目くらまし放出", stats(1, "敵1体にウイルス4を付与してから、ウイルスを最大6消費し、消費の2倍のFW貫通ダメージ＋ジャミング1T。", burn(4), heat(6, 'damage', 2), jam(1))),
     ],
   },
   clock_haze: {
@@ -308,12 +309,12 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'thermal_front', affiliation: 'thermal', kind: 'attack', rarity: 'rare',
     name: "熱波前線", lore: "複数の敵に蓄えた熱をまとめて使う。",
     levels: {
-      1: stats(2, "敵全体に6ダメージ。各敵のウイルスを最大4消費し、消費の2倍のFW貫通ダメージ。", hit(6, 1, 'all'), heat(4, 'damage', 2, 'all')),
-      2: stats(2, "敵全体に8ダメージ。各敵のウイルスを最大5消費し、消費の2倍のFW貫通ダメージ。", hit(8, 1, 'all'), heat(5, 'damage', 2, 'all')),
+      1: stats(2, "敵全体に6ダメージ＋ウイルス3。各敵のウイルスを最大4消費し、消費の2倍のFW貫通ダメージ。", hit(6, 1, 'all'), burnAll(3), heat(4, 'damage', 2, 'all')),
+      2: stats(2, "敵全体に8ダメージ＋ウイルス4。各敵のウイルスを最大5消費し、消費の2倍のFW貫通ダメージ。", hit(8, 1, 'all'), burnAll(4), heat(5, 'damage', 2, 'all')),
     },
     branches: [
-      branch('thermal_front_flash', "飽和熱波", stats(2, "敵全体に8ダメージ。各敵のウイルスを最大5消費し、消費の3倍のFW貫通ダメージ。", hit(8, 1, 'all'), heat(5, 'damage', 3, 'all'))),
-      branch('thermal_front_blanket', "遮熱前線", stats(2, "敵全体に8ダメージ。各敵のウイルスの量(最大5)だけFWを得る。ウイルスは減らない。", hit(8, 1, 'all'), heat(5, 'block', 1, 'all'))),
+      branch('thermal_front_flash', "飽和熱波", stats(2, "敵全体に8ダメージ＋ウイルス4。各敵のウイルスを最大5消費し、消費の3倍のFW貫通ダメージ。", hit(8, 1, 'all'), burnAll(4), heat(5, 'damage', 3, 'all'))),
+      branch('thermal_front_blanket', "遮熱前線", stats(2, "敵全体に8ダメージ＋ウイルス3。各敵のウイルスの量(最大5)だけFWを得る。ウイルスは減らない。", hit(8, 1, 'all'), burnAll(3), heat(5, 'block', 1, 'all'))),
     ],
   },
 };

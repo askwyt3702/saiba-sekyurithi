@@ -114,11 +114,11 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     lore: '入力欄に不正なSQL文を紛れ込ませ、防御壁の裏側のDBへ直接命令を通す。',
     levels: {
       1: { cost: 1, effects: [{ type: 'damage', amount: 5, target: 'single', pierce: true }], text: 'FW貫通5ダメージ。' },
-      2: { cost: 1, effects: [{ type: 'damage', amount: 8, target: 'single', pierce: true }, { type: 'vulnerable', amount: 2 }], text: 'FW貫通8＋脆弱2T。' },
+      2: { cost: 1, effects: [{ type: 'damage', amount: 7, target: 'single', pierce: true }, { type: 'vulnerable', amount: 2 }], text: 'FW貫通7＋脆弱2T。' },
     },
     branches: [
-      { id: 'sqli_union', name: 'UNION抽出', cost: 1, effects: [{ type: 'damage', amount: 6, hits: 2, target: 'single', pierce: true }, { type: 'vulnerable', amount: 2 }], text: 'FW貫通6×2＋脆弱2T。' },
-      { id: 'sqli_blind', name: 'ブラインドSQLi', affiliation: 'thermal', cost: 1, effects: [{ type: 'damage', amount: 8, target: 'single', pierce: true }, { type: 'burn', amount: 3 }, { type: 'vulnerable', amount: 2 }], text: 'FW貫通8＋ウイルス3＋脆弱2T。' },
+      { id: 'sqli_union', name: 'UNION抽出', cost: 1, effects: [{ type: 'damage', amount: 5, hits: 2, target: 'single', pierce: true }, { type: 'vulnerable', amount: 2 }], text: 'FW貫通5×2＋脆弱2T。' },
+      { id: 'sqli_blind', name: 'ブラインドSQLi', affiliation: 'thermal', cost: 1, effects: [{ type: 'damage', amount: 6, target: 'single', pierce: true }, { type: 'burn', amount: 3 }, { type: 'vulnerable', amount: 2 }], text: 'FW貫通6＋ウイルス3＋脆弱2T。' },
     ],
   },
   waf_rule: {
@@ -166,7 +166,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     },
     branches: [
       { id: 'honey_mirror', name: 'ミラー罠', cost: 1, effects: [{ type: 'block', amount: 9 }, { type: 'retaliate', amount: 9 }], text: 'FW9＋反撃9。' },
-      { id: 'honey_tar', name: 'タールピット', affiliation: 'thermal', cost: 1, effects: [{ type: 'block', amount: 8 }, { type: 'retaliate', amount: 5 }, { type: 'burn', amount: 4 }], text: 'FW8＋反撃5＋敵1体にウイルス4。' },
+      { id: 'honey_tar', name: 'タールピット', affiliation: 'thermal', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'retaliate', amount: 4 }, { type: 'burn', amount: 3 }], text: 'FW6＋反撃4＋敵1体にウイルス3。' },
     ],
   },
   zero_day: {
@@ -443,7 +443,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
       2: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW6を得て、現在のFWの半分のダメージ。' },
     },
     branches: [
-      { id: 'slam_overdrive', name: '重装甲パイルバンカー', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 1.5, target: 'single' }], text: 'FW6＋現在のFW×1.5倍のダメージ。' },
+      { id: 'slam_overdrive', name: '重装甲パイルバンカー', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 1, target: 'single' }], text: 'FW6＋現在のFW値のダメージ。' },
       { id: 'slam_quake', name: '全方位防壁放出', cost: 1, effects: [{ type: 'block', amount: 5 }, { type: 'shieldBash', target: 'all' }], text: 'FW5＋敵全体に現在のFW値のダメージ。' },
     ],
   },
@@ -475,7 +475,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
       2: { cost: 1, effects: [{ type: 'damage', amount: 5, target: 'single' }, { type: 'handScaleDamage', perCard: 3, target: 'single' }], text: '5＋残り手札枚数×3ダメージ。' },
     },
     branches: [
-      { id: 'burst_load', name: 'バッファ充填砲', cost: 1, effects: [{ type: 'draw', amount: 2 }, { type: 'damage', amount: 6, target: 'single' }, { type: 'handScaleDamage', perCard: 3, target: 'single' }], text: '2枚引いてから、6＋残り手札×3ダメージ。' },
+      { id: 'burst_load', name: 'バッファ充填砲', cost: 1, effects: [{ type: 'draw', amount: 2 }, { type: 'damage', amount: 6, target: 'single' }, { type: 'handScaleDamage', perCard: 2, target: 'single' }], text: '2枚引いてから、6＋残り手札×2ダメージ。' },
       { id: 'burst_scatter', name: 'マルチキャスト弾幕', cost: 1, effects: [{ type: 'damage', amount: 5, target: 'all' }, { type: 'handScaleDamage', perCard: 3, target: 'all' }], text: '敵全体に5＋残り手札×3ダメージ。' },
     ],
   },
@@ -508,7 +508,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
       2: { cost: 2, effects: [{ type: 'damage', amount: 15, target: 'single' }, { type: 'vulnerable', amount: 2 }, { type: 'jam', amount: 2 }], text: '15ダメージ＋脆弱2T＋ジャミング2T。' },
     },
     branches: [
-      { id: 'ransom_extort', name: '二重脅迫ドレイン', cost: 2, effects: [{ type: 'damage', amount: 18, target: 'single' }, { type: 'vulnerable', amount: 2 }, { type: 'jam', amount: 2 }, { type: 'heal', amount: 5 }], text: '18ダメージ＋脆弱2T＋ジャム2T＋HP5回復。' },
+      { id: 'ransom_extort', name: '二重脅迫ドレイン', cost: 2, effects: [{ type: 'damage', amount: 16, target: 'single' }, { type: 'vulnerable', amount: 2 }, { type: 'jam', amount: 2 }, { type: 'heal', amount: 4 }], text: '16ダメージ＋脆弱2T＋ジャム2T＋HP4回復。' },
       { id: 'ransom_spread', name: 'ネットワーク全域暗号化', cost: 2, effects: [{ type: 'damage', amount: 13, target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'jam', amount: 2 }], text: '敵全体13＋全体に脆弱2T＆ジャミング2T。' },
     ],
   },
@@ -576,7 +576,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     branches: [
       { id: 'kp_ring0', name: 'Ring0完全崩壊', cost: 2, effects: [{ type: 'selfDamage', amount: 4 }, { type: 'damage', amount: 42, target: 'single', pierce: true }], text: 'HP−4／FW貫通42ダメージ。' },
       { id: 'kp_broadcast', name: '全ノード連鎖クラッシュ', cost: 2, effects: [{ type: 'selfDamage', amount: 3 }, { type: 'damage', amount: 26, target: 'all', pierce: true }], text: 'HP−3／敵全体にFW貫通26ダメージ。' },
-      { id: 'kp_vampire', name: 'メモリダンプ吸収', cost: 2, effects: [{ type: 'damage', amount: 24, target: 'single', pierce: true }, { type: 'heal', amount: 8 }], text: '自傷なし／FW貫通24＋HP8回復。' },
+      { id: 'kp_vampire', name: 'メモリダンプ吸収', cost: 2, effects: [{ type: 'damage', amount: 24, target: 'single', pierce: true }, { type: 'heal', amount: 4 }], text: '自傷なし／FW貫通24＋HP4回復。' },
     ],
   },
   botnet_swarm: {
@@ -587,8 +587,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '感染させた多数のIoT機器から一斉に多段攻撃を浴びせ、複数敵も単体強敵も粉砕する。',
     levels: {
-      1: { cost: 2, effects: [{ type: 'damage', amount: 4, hits: 3, target: 'all' }], text: '敵全体に4ダメージ×3回。' },
-      2: { cost: 2, effects: [{ type: 'damage', amount: 5, hits: 3, target: 'all' }], text: '敵全体に5ダメージ×3回。' },
+      1: { cost: 2, effects: [{ type: 'damage', amount: 5, hits: 3, target: 'all' }], text: '敵全体に5ダメージ×3回。' },
+      2: { cost: 2, effects: [{ type: 'damage', amount: 6, hits: 3, target: 'all' }], text: '敵全体に6ダメージ×3回。' },
     },
     branches: [
       { id: 'swarm_mirai', name: 'メガストーム斉射', cost: 2, effects: [{ type: 'damage', amount: 6, hits: 4, target: 'all' }], text: '敵全体に6ダメージ×4回。' },
@@ -604,13 +604,13 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '公開鍵暗号と防壁を瞬時に無力化し、敵の盾をすべて自分の防壁へ書き換える。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'draw', amount: 1 }], text: '敵全体のFWを奪う＋全体脆弱2T＋1枚引く。' },
-      2: { cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'vulnerable', amount: 3 }, { type: 'draw', amount: 2 }], text: '敵全体のFWを奪う＋全体脆弱3T＋2枚引く。' },
+      1: { cost: 1, effects: [{ type: 'stripBlock', target: 'all' }, { type: 'vulnerable', amount: 1 }, { type: 'draw', amount: 1 }], text: '敵全体のFWを壊す＋全体脆弱1T＋1枚引く。' },
+      2: { cost: 1, effects: [{ type: 'stripBlock', target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'draw', amount: 2 }], text: '敵全体のFWを壊す＋全体脆弱2T＋2枚引く。' },
     },
     branches: [
-      { id: 'qd_instant', name: 'ゼロレイテンシ復号', cost: 0, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'vulnerable', amount: 3 }, { type: 'draw', amount: 2 }, { type: 'nextCardDiscount', amount: 1 }], text: '0EN・敵全体FW強奪＋脆弱3T＋2ドロー＋次−1EN。' },
-      { id: 'qd_crush', name: '暗号鍵反転砲', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'block', amount: 8 }, { type: 'shieldBash', target: 'all' }], text: '敵全体FW強奪＋FW8＋現在のFW値を敵全体に与える。' },
-      { id: 'qd_total', name: '全方位プロトコル停止', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'clearEnemyBuff', target: 'all' }, { type: 'vulnerable', amount: 3 }, { type: 'jam', amount: 3 }], text: '全体FW強奪＋敵バフ解除＋脆弱3T＆ジャム3T。' },
+      { id: 'qd_instant', name: 'ゼロレイテンシ復号', cost: 0, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'draw', amount: 1 }, { type: 'nextCardDiscount', amount: 1 }], text: '0EN・敵全体FW強奪＋脆弱2T＋1ドロー＋次−1EN。' },
+      { id: 'qd_crush', name: '暗号鍵反転砲', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'block', amount: 5 }, { type: 'shieldBash', multiplier: 0.5, target: 'all' }], text: '敵全体FW強奪＋FW5＋現在のFWの半分を敵全体に与える。' },
+      { id: 'qd_total', name: '全方位プロトコル停止', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'clearEnemyBuff', target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'jam', amount: 2 }], text: '全体FW強奪＋敵バフ解除＋脆弱2T＆ジャム2T。' },
     ],
   },
   supply_chain: {
@@ -621,13 +621,13 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '正規の更新プログラムにウイルスペイロードを混入させ、付与と同時に内部から連続発火させる。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'damage', amount: 3, target: 'single' }, { type: 'burn', amount: 4 }, { type: 'triggerBurn', target: 'single' }], text: '3ダメージ＋ウイルス4＋ウイルスを即時発動。' },
-      2: { cost: 1, effects: [{ type: 'damage', amount: 5, target: 'single' }, { type: 'burn', amount: 5 }, { type: 'triggerBurn', target: 'single' }], text: '5ダメージ＋ウイルス5＋ウイルスを即時発動。' },
+      1: { cost: 1, effects: [{ type: 'damage', amount: 3, target: 'single' }, { type: 'burn', amount: 3 }, { type: 'triggerBurn', target: 'single' }], text: '3ダメージ＋ウイルス3＋ウイルスを即時発動。' },
+      2: { cost: 1, effects: [{ type: 'damage', amount: 4, target: 'single' }, { type: 'burn', amount: 4 }, { type: 'triggerBurn', target: 'single' }], text: '4ダメージ＋ウイルス4＋ウイルスを即時発動。' },
     },
     branches: [
-      { id: 'sc_ignite', name: '深層モジュール爆燃', cost: 1, effects: [{ type: 'burn', amount: 8 }, { type: 'triggerBurn', multiplier: 2, target: 'single' }], text: 'ウイルス8を付与し、ウイルスの2倍ダメージを即時発動。' },
-      { id: 'sc_pandemic', name: '全依存ライブラリ感染', cost: 1, effects: [{ type: 'damage', amount: 8, target: 'all' }, { type: 'burn', amount: 6 }, { type: 'triggerBurn', multiplier: 1.5, target: 'all' }], text: '全体8＋ウイルス6＋全体のウイルス×1.5倍を即時発動。' },
-      { id: 'sc_stealth', name: '署名偽装アップデート', cost: 0, effects: [{ type: 'burn', amount: 7 }, { type: 'triggerBurn', target: 'single' }, { type: 'draw', amount: 2 }], text: '0EN・ウイルス7＋ウイルスを即時発動＋2枚引く。' },
+      { id: 'sc_ignite', name: '深層モジュール爆燃', cost: 1, effects: [{ type: 'burn', amount: 6 }, { type: 'triggerBurn', multiplier: 2, target: 'single' }], text: 'ウイルス6を付与し、ウイルスの2倍ダメージを即時発動。' },
+      { id: 'sc_pandemic', name: '全依存ライブラリ感染', cost: 1, effects: [{ type: 'damage', amount: 8, target: 'all' }, { type: 'burn', amount: 5 }, { type: 'triggerBurn', multiplier: 1.5, target: 'all' }], text: '全体8＋ウイルス5＋全体のウイルス×1.5倍を即時発動。' },
+      { id: 'sc_stealth', name: '署名偽装アップデート', cost: 0, effects: [{ type: 'burn', amount: 5 }, { type: 'triggerBurn', target: 'single' }, { type: 'draw', amount: 1 }], text: '0EN・ウイルス5＋ウイルスを即時発動＋1枚引く。' },
     ],
   },
   aegis_core: {
@@ -642,8 +642,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
       2: { cost: 2, effects: [{ type: 'block', amount: 14 }, { type: 'doubleBlock' }], text: 'FW+14してから、現在のFWを2倍にする。' },
     },
     branches: [
-      { id: 'aegis_bastion', name: '不落の量子防壁', cost: 2, effects: [{ type: 'block', amount: 15 }, { type: 'doubleBlock' }, { type: 'retaliate', amount: 10 }], text: 'FW+15→現在のFWを2倍＋反撃10。' },
-      { id: 'aegis_judgment', name: 'イージス荷電粒子砲', cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock' }, { type: 'shieldBash', target: 'single' }], text: 'FW+10→FW2倍＋現在のFW値のダメージ。' },
+      { id: 'aegis_bastion', name: '不落の量子防壁', cost: 2, effects: [{ type: 'block', amount: 15 }, { type: 'doubleBlock' }, { type: 'retaliate', amount: 6 }], text: 'FW+15→現在のFWを2倍＋反撃6。' },
+      { id: 'aegis_judgment', name: 'イージス荷電粒子砲', cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock' }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW+10→FW2倍＋現在のFWの半分のダメージ。' },
       { id: 'aegis_daemon', name: '常駐イージス守護核', cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }, { type: 'block', amount: 10 }], text: '1EN・毎ターンFW+6(戦闘中)＋即FW10。戦闘中1回。' },
     ],
   },
