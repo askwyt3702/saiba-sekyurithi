@@ -920,6 +920,53 @@ test('ウイルスコアのウイルスは残りターンが延びず、増え�
   assert.equal(max, relics.THERMAL_CORE_BURN * battle.BURN_TURNS);
 });
 
+test('毎ターン全体ウイルスの常駐は、ウイルスの残りターンを延ばさず増え続けない', () => {
+  let s = battle.createBattle({ deck: [{ uid: 'c1', defId: 'zero_day_pandemic', level: 1, xp: 0 }], playerHp: 500, playerMaxHp: 500, enemyIds: ['argus'], seed: 1 });
+  const effects = battle.getCardStats(s.cards.c1).effects;
+  const first = effects.find((e) => e.type === 'burnAll').amount;
+  const perTurn = effects.find((e) => e.type === 'persistent').amount;
+  s = play(s, 'c1');
+  const amounts = [];
+  for (let t = 0; t < 10 && s.status === 'playing'; t++) {
+    s = battle.endTurn(s);
+    amounts.push(s.enemies[0].burn?.amount ?? 0);
+    assert.ok((s.enemies[0].burn?.turns ?? 0) <= battle.BURN_TURNS);
+  }
+  // 残りターンを延ばすと毎ターン増え続ける。延ばさなければ一度切れて、また少ない量から始まる
+  assert.ok(Math.max(...amounts) <= first + perTurn * battle.BURN_TURNS);
+  assert.ok(amounts.some((a, i) => i > 0 && a < amounts[i - 1]));
+});
+
+test('毎ターン反撃の常駐は、攻撃されないターンが続いても反撃をためない(反撃デーモンと合わせた値で止まる)', () => {
+  // 攻撃してこない敵にするため、この間だけ敵の行動をFWを張るだけにする
+  const def = ENEMY_DEFINITIONS.scanner_bot;
+  const saved = def.pattern;
+  def.pattern = [{ type: 'block', amount: 1 }];
+  try {
+    let s = battle.createBattle({ deck: [{ uid: 'c1', defId: 'active_honeypot', level: 1, xp: 0 }], playerHp: 500, playerMaxHp: 500, enemyIds: ['scanner_bot'], seed: 1, relics: ['thorn_daemon'] });
+    const perTurn = battle.getCardStats(s.cards.c1).effects.find((e) => e.type === 'persistent').amount;
+    s = play(s, 'c1');
+    let max = 0;
+    for (let t = 0; t < 8 && s.status === 'playing'; t++) {
+      s = battle.endTurn(s);
+      max = Math.max(max, s.player.retaliate);
+    }
+    assert.equal(max, perTurn + relics.THORN_DAEMON_RETALIATE);
+  } finally {
+    def.pattern = saved;
+  }
+});
+
+test('状態異常の数や失ったHPで増えるダメージは、弱点の表示に含めない(1.5倍がかからないため)', () => {
+  const stats = (defId) => battle.getCardStats({ uid: 'x', defId, level: 1, xp: 0 });
+  // 寄生トロイは貫通だが、状態異常の数で増えるダメージだけなので弱点にならない
+  assert.equal(battle.doesCardHitWeakness(stats('parasite_trojan'), { weakness: 'pierce' }), false);
+  // 背水のリミットブレイクは普通の貫通ダメージも持つので弱点になる
+  assert.equal(battle.doesCardHitWeakness(stats('desperate_breach'), { weakness: 'pierce' }), true);
+  const verdict = battle.getCardStats({ uid: 'x', defId: 'sentinel_protocol', level: 3, branchId: 'sp_verdict', xp: 0 });
+  assert.equal(battle.doesCardHitWeakness(verdict, { weakness: 'all' }), false);
+});
+
 test('図鑑の試用表示は実績を解除しない', () => {
   const profileMod = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
   const shown = profileMod.unlockAllCodexEntries(profileMod.createEmptyProfile());
