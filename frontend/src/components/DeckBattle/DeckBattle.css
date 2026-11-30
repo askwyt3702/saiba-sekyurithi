@@ -145,7 +145,7 @@
   grid-template-columns: minmax(0, 1fr);
   background:
     linear-gradient(180deg, rgba(3, 9, 20, 0.42) 0%, rgba(4, 13, 28, 0.16) 43%, rgba(3, 10, 22, 0.44) 64%, rgba(2, 6, 14, 0.88) 100%),
-    var(--battle-background) center bottom / cover no-repeat;
+    var(--battle-background) center bottom / cover no-repeat #071426;
 }
 
 .db-main--bg-early-1 {

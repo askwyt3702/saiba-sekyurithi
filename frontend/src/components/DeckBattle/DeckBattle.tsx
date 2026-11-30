@@ -138,6 +138,7 @@ import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
+import { cacheAct, showsBattleBackground } from './stageBackground';
 import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
@@ -1910,7 +1911,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           onNextQuestion={onChallengeNextQuestion}
           onContinue={onFinishEvent}
         />
-      ) : phase !== 'shop' && (
+      ) : showsBattleBackground(phase, evolveOrigin) && (
         <div className={`db-main db-motion-field db-main--bg-${bgVariant} ${isBoss ? 'db-main--boss' : ''}`}
           data-boss={isBoss ? getRunBoss(run).id : undefined}
           data-zero-entry={isBoss && run.act === FINAL_ACT && shown.turn === 1 && !shown.playedThisTurn?.length}>
@@ -2508,7 +2509,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
         </ReviewModal>
       )}
       {phase === 'cache' && (
-        <div className="db-overlay">
+        <div className="db-overlay db-cache-stage" data-cache-act={cacheAct(run.act)}>
           <section className="db-expansion db-data-cache">
             <h2><GameIcon name="cache" /> DATA CACHE // データキャッシュ</h2>
             <span className="db-data-cache__device" aria-hidden="true"><GameIcon name="cache" /></span>
