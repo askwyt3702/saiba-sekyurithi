@@ -152,11 +152,11 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'crossfire', affiliation: 'red', kind: 'attack', rarity: 'uncommon',
     name: "交差射撃", lore: "小さな連撃を敵全体に届け、複数の敵を削る。",
     levels: {
-      1: stats(2, "敵全体に3ダメージを2回。", hit(3, 2, 'all')),
-      2: stats(2, "敵全体に4ダメージを2回。", hit(4, 2, 'all')),
+      1: stats(1, "敵全体に3ダメージを2回。", hit(3, 2, 'all')),
+      2: stats(1, "敵全体に4ダメージを2回。", hit(4, 2, 'all')),
     },
     branches: [
-      branch('crossfire_spread', "散開射撃", stats(2, "敵全体に3ダメージを3回。", hit(3, 3, 'all'))),
+      branch('crossfire_spread', "散開射撃", stats(1, "敵全体に3ダメージを3回。", hit(3, 3, 'all'))),
       branch('crossfire_pierce', "貫通射線", stats(2, "敵全体にFW貫通5ダメージを2回。", hit(5, 2, 'all', true))),
     ],
   },
@@ -164,12 +164,12 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'breach_window', affiliation: 'red', kind: 'attack', rarity: 'rare',
     name: "突破の窓", lore: "他の攻撃を挟むほど高い帯域コストに見合う一撃になる。",
     levels: {
-      1: stats(2, "10ダメージ。攻撃カード2枚以上で追加7。", hit(10), combo(2, 7)),
-      2: stats(2, "13ダメージ。攻撃カード2枚以上で追加10。", hit(13), combo(2, 10)),
+      1: stats(2, "14ダメージ。攻撃カード2枚以上で追加8。", hit(14), combo(2, 8)),
+      2: stats(2, "18ダメージ。攻撃カード2枚以上で追加10。", hit(18), combo(2, 10)),
     },
     branches: [
-      branch('breach_window_solo', "単独突破", stats(2, "FW貫通19ダメージ。", hit(19, 1, 'single', true))),
-      branch('breach_window_sync', "連携突破", stats(2, "12ダメージ。攻撃カード2枚以上で敵全体に追加9。", hit(12), combo(2, 9, 'all'))),
+      branch('breach_window_solo', "単独突破", stats(2, "FW貫通26ダメージ。", hit(26, 1, 'single', true))),
+      branch('breach_window_sync', "連携突破", stats(2, "16ダメージ。攻撃カード2枚以上で敵全体に追加10。", hit(16), combo(2, 10, 'all'))),
     ],
   },
   mirror_wall: {
@@ -246,14 +246,14 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   heat_sink: {
     id: 'heat_sink', affiliation: 'thermal', kind: 'defense', rarity: 'common',
-    name: "放熱器", lore: "敵のウイルスを取り除き、その熱で防御を組み立てる。",
+    name: "放熱器", lore: "敵のウイルスが出す熱を利用して、防御を組み立てる。",
     levels: {
-      1: stats(1, "FW3。敵1体のウイルスを最大3消費し、消費分のFWを得る。", fw(3), heat(3, 'block')),
-      2: stats(1, "FW4。敵1体のウイルスを最大4消費し、消費分のFWを得る。", fw(4), heat(4, 'block')),
+      1: stats(1, "FW3。敵1体のウイルスの量(最大3)だけFWを得る。ウイルスは減らない。", fw(3), heat(3, 'block')),
+      2: stats(1, "FW4。敵1体のウイルスの量(最大4)だけFWを得る。ウイルスは減らない。", fw(4), heat(4, 'block')),
     },
     branches: [
-      branch('heat_sink_dense', "高密度放熱", stats(1, "FW4。敵1体のウイルスを最大4消費し、消費の2倍のFWを得る。", fw(4), heat(4, 'block', 2))),
-      branch('heat_sink_cool', "冷却隔離", stats(1, "FW6。敵1体のウイルスを最大4消費してFWへ変え、ジャミング1T。", fw(6), heat(4, 'block'), jam(1))),
+      branch('heat_sink_dense', "高密度放熱", stats(1, "FW4。敵1体のウイルスの量(最大4)の2倍のFWを得る。ウイルスは減らない。", fw(4), heat(4, 'block', 2))),
+      branch('heat_sink_cool', "冷却隔離", stats(1, "FW6。敵1体のウイルスの量(最大4)だけFWを得て、ジャミング1T。ウイルスは減らない。", fw(6), heat(4, 'block'), jam(1))),
     ],
   },
   ember_tag: {
@@ -294,26 +294,26 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   heat_exchange: {
     id: 'heat_exchange', affiliation: 'thermal', kind: 'utility', rarity: 'uncommon',
-    name: "熱交換回線", lore: "ウイルスを消費して手札と防御を整える。",
+    name: "熱交換回線", lore: "ウイルスの熱を回して、手札と防御を整える。",
     levels: {
-      1: stats(1, "敵1体のウイルスを最大4消費してFWへ変換＋1枚引く。", heat(4, 'block'), draw(1)),
-      2: stats(1, "敵1体のウイルスを最大6消費してFWへ変換＋1枚引く。", heat(6, 'block'), draw(1)),
+      1: stats(1, "FW2。敵1体のウイルスの量(最大4)だけFWを得る＋1枚引く。ウイルスは減らない。", fw(2), heat(4, 'block'), draw(1)),
+      2: stats(1, "FW3。敵1体のウイルスの量(最大6)だけFWを得る＋1枚引く。ウイルスは減らない。", fw(3), heat(6, 'block'), draw(1)),
     },
     branches: [
-      branch('heat_exchange_refresh', "更新回線", stats(1, "敵1体のウイルスを最大6消費してFWへ変換＋2枚引く。", heat(6, 'block'), draw(2))),
-      branch('heat_exchange_skin', "耐熱回線", stats(1, "敵1体のウイルスを最大5消費し、消費の2倍のFW＋1枚引く。", heat(5, 'block', 2), draw(1))),
+      branch('heat_exchange_refresh', "更新回線", stats(1, "FW3。敵1体のウイルスの量(最大6)だけFWを得る＋2枚引く。ウイルスは減らない。", fw(3), heat(6, 'block'), draw(2))),
+      branch('heat_exchange_skin', "耐熱回線", stats(1, "敵1体のウイルスの量(最大5)の2倍のFW＋1枚引く。ウイルスは減らない。", heat(5, 'block', 2), draw(1))),
     ],
   },
   thermal_front: {
     id: 'thermal_front', affiliation: 'thermal', kind: 'attack', rarity: 'rare',
     name: "熱波前線", lore: "複数の敵に蓄えた熱をまとめて使う。",
     levels: {
-      1: stats(2, "敵全体に4ダメージ。各敵のウイルスを最大4消費し、消費分のFW貫通ダメージ。", hit(4, 1, 'all'), heat(4, 'damage', 1, 'all')),
-      2: stats(2, "敵全体に6ダメージ。各敵のウイルスを最大5消費し、消費分のFW貫通ダメージ。", hit(6, 1, 'all'), heat(5, 'damage', 1, 'all')),
+      1: stats(2, "敵全体に6ダメージ。各敵のウイルスを最大4消費し、消費の2倍のFW貫通ダメージ。", hit(6, 1, 'all'), heat(4, 'damage', 2, 'all')),
+      2: stats(2, "敵全体に8ダメージ。各敵のウイルスを最大5消費し、消費の2倍のFW貫通ダメージ。", hit(8, 1, 'all'), heat(5, 'damage', 2, 'all')),
     },
     branches: [
-      branch('thermal_front_flash', "飽和熱波", stats(2, "敵全体に6ダメージ。各敵のウイルスを最大5消費し、消費の2倍のFW貫通ダメージ。", hit(6, 1, 'all'), heat(5, 'damage', 2, 'all'))),
-      branch('thermal_front_blanket', "遮熱前線", stats(2, "敵全体に6ダメージ。各敵のウイルスを最大5消費してFWへ変換。", hit(6, 1, 'all'), heat(5, 'block', 1, 'all'))),
+      branch('thermal_front_flash', "飽和熱波", stats(2, "敵全体に8ダメージ。各敵のウイルスを最大5消費し、消費の3倍のFW貫通ダメージ。", hit(8, 1, 'all'), heat(5, 'damage', 3, 'all'))),
+      branch('thermal_front_blanket', "遮熱前線", stats(2, "敵全体に8ダメージ。各敵のウイルスの量(最大5)だけFWを得る。ウイルスは減らない。", hit(8, 1, 'all'), heat(5, 'block', 1, 'all'))),
     ],
   },
 };

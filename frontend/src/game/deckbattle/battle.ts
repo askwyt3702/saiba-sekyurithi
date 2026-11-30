@@ -596,8 +596,11 @@ function applyEffect(
       for (const enemy of targets) {
         if (!enemy.burn) continue;
         const consumed = Math.min(enemy.burn.amount, effect.amount);
-        enemy.burn.amount -= consumed;
-        if (enemy.burn.amount === 0) delete enemy.burn;
+        // FWへの変換はウイルスを減らさない(減らすと毎ターンのダメージを捨てることになり、使うほど損になるため)。ダメージへの変換だけ消費する
+        if (effect.result === 'damage') {
+          enemy.burn.amount -= consumed;
+          if (enemy.burn.amount === 0) delete enemy.burn;
+        }
         const converted = consumed * effect.multiplier;
         if (effect.result === 'block') gainBlock(state, converted);
         else dealt += damageEnemy(state, enemy, converted, true);

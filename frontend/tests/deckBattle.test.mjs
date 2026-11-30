@@ -1070,7 +1070,8 @@ test('過熱消費は残量まで、防御とダメージを変換し、帯域�
   vent.enemies[0].burn = { amount: cap + 1, turns: 2 };
   const vented = play(vent, 'c1');
   assert.equal(vented.player.block, effects.find((effect) => effect.type === 'block').amount + cap);
-  assert.equal(vented.enemies[0].burn.amount, 1);
+  // FWへの変換はウイルスを減らさない(毎ターンのダメージは残る)
+  assert.equal(vented.enemies[0].burn.amount, cap + 1);
   assert.equal(vented.enemies[0].burn.turns, 2);
   const heat = setup([{ defId: 'thermal_siphon' }], ['argus']);
   heat.enemies[0].burn = { amount: 1, turns: 2 };
