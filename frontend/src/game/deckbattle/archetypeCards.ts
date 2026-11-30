@@ -77,12 +77,12 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: '常駐プロセス統括砲',
     lore: '稼働中のすべての常駐デーモンの出力を束ね、圧倒的な一撃へ変換する。',
     levels: {
-      1: stats(1, '5ダメージ＋常駐合計値分のダメージ(最大20)。', hit(5), daemonScale(1, 'damage', 'single', 20)),
-      2: stats(1, '7ダメージ＋常駐合計値分のダメージ(最大22)。', hit(7), daemonScale(1, 'damage', 'single', 22)),
+      1: stats(1, '5ダメージ＋常駐合計値分のダメージ(最大14)。', hit(5), daemonScale(1, 'damage', 'single', 14)),
+      2: stats(1, '7ダメージ＋常駐合計値分のダメージ(最大16)。', hit(7), daemonScale(1, 'damage', 'single', 16)),
     },
     branches: [
-      branch('orch_swarm', '一斉デーモン指令', stats(1, '敵全体6＋敵全体に常駐合計値分のダメージ(最大20)。', hit(6, 1, 'all'), daemonScale(1, 'damage', 'all', 20))),
-      branch('orch_fort', '攻防統括プロトコル', stats(1, '7ダメージ＋常駐合計値分のダメージ(最大22)とFW(最大14)。', hit(7), daemonScale(1, 'damage', 'single', 22), daemonScale(1, 'block', 'single', 14))),
+      branch('orch_swarm', '一斉デーモン指令', stats(1, '敵全体6＋敵全体に常駐合計値分のダメージ(最大14)。', hit(6, 1, 'all'), daemonScale(1, 'damage', 'all', 14))),
+      branch('orch_fort', '攻防統括プロトコル', stats(1, '7ダメージ＋常駐合計値分のダメージ(最大16)とFW(最大10)。', hit(7), daemonScale(1, 'damage', 'single', 16), daemonScale(1, 'block', 'single', 10))),
     ],
   },
   pipeline_loop: {
@@ -93,12 +93,12 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: 'パイプライン連鎖',
     lore: '同じターン中に先行実行したコマンドの数に比例してスループットが跳ね上がる。',
     levels: {
-      1: stats(1, '4ダメージ＋先行使用カード1枚につき2ダメージ。', hit(4), playedScale(2, 'damage', 'single')),
-      2: stats(1, '5ダメージ＋先行使用カード1枚につき2ダメージ。', hit(5), playedScale(2, 'damage', 'single')),
+      1: stats(1, '4ダメージ＋先行使用カード1枚につき3ダメージ。', hit(4), playedScale(3, 'damage', 'single')),
+      2: stats(1, '5ダメージ＋先行使用カード1枚につき3ダメージ。', hit(5), playedScale(3, 'damage', 'single')),
     },
     branches: [
-      branch('pipe_storm', 'ハイパーパイプ連打', stats(1, '4ダメージ＋先行使用カード1枚につき2ダメージ＋1枚引く。', hit(4), playedScale(2, 'damage', 'single'), draw(1))),
-      branch('pipe_guard', '二重パイプライン防壁', stats(1, '5ダメージ＋先行カード1枚につき2ダメージ＆FW2。', hit(5), playedScale(2, 'damage', 'single'), playedScale(2, 'block', 'single'))),
+      branch('pipe_storm', 'ハイパーパイプ連打', stats(1, '4ダメージ＋先行使用カード1枚につき3ダメージ＋1枚引く。', hit(4), playedScale(3, 'damage', 'single'), draw(1))),
+      branch('pipe_guard', '二重パイプライン防壁', stats(1, '5ダメージ＋先行カード1枚につき3ダメージ＆FW3。', hit(5), playedScale(3, 'damage', 'single'), playedScale(3, 'block', 'single'))),
     ],
   },
   root_hypervisor: {
@@ -110,8 +110,8 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: 'Rootハイパーバイザ',
     lore: '最深層の仮想化基盤を掌握し、毎ターンの帯域増設と捨て札の高速再利用を可能にする。',
     levels: {
-      1: install(1, '毎ターン帯域+1＋捨て札から1枚回収＋FW4。戦闘中1回。', persist('turnEnergy', 1), recover(1), fw(4)),
-      2: install(1, '毎ターン帯域+1＋捨て札から1枚回収＋FW6＋1枚引く。戦闘中1回。', persist('turnEnergy', 1), recover(1), fw(6), draw(1)),
+      1: install(2, '毎ターン帯域+1＋捨て札から1枚回収＋FW4。戦闘中1回。', persist('turnEnergy', 1), recover(1), fw(4)),
+      2: install(2, '毎ターン帯域+1＋捨て札から1枚回収＋FW6＋1枚引く。戦闘中1回。', persist('turnEnergy', 1), recover(1), fw(6), draw(1)),
     },
     branches: [
       branch('hv_omega', 'オメガ仮想基盤', install(2, '2EN・毎ターン帯域+1＆ドロー+1＋即FW5。戦闘中1回。', persist('turnEnergy', 1), persist('turnDraw', 1), fw(5))),
@@ -130,12 +130,12 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: '限界過負荷クロック',
     lore: '自らの回線耐久を焼き切る代償に、帯域・火力・ドローを同時加速する禁断の駆動回路。',
     levels: {
-      1: stats(0, '0EN・HP−4／帯域+1＋次の攻撃+3＋1枚引く。1ターン1回。', self(4), energy(1), atk(3), draw(1)),
-      2: stats(0, '0EN・HP−4／帯域+1＋次の攻撃+4＋1枚引く。1ターン1回。', self(4), energy(1), atk(4), draw(1)),
+      1: stats(0, '0EN・HP−2／帯域+1＋次の攻撃+3＋1枚引く。1ターン1回。', self(2), energy(1), atk(3), draw(1)),
+      2: stats(0, '0EN・HP−2／帯域+1＋次の攻撃+4＋1枚引く。1ターン1回。', self(2), energy(1), atk(4), draw(1)),
     },
     branches: [
-      branch('bc_berserk', '狂乱オーバークロック', stats(0, '0EN・HP−5／帯域+2＋次の攻撃+5＋1枚引く。1ターン1回。', self(5), energy(2), atk(5), draw(1))),
-      branch('bc_focus', '一点殺意フォーカス', stats(0, '0EN・HP−4／次の攻撃+7＋次の攻撃カードを2回発動。1ターン1回。', self(4), atk(7), repeatAtk)),
+      branch('bc_berserk', '狂乱オーバークロック', stats(0, '0EN・HP−3／帯域+2＋次の攻撃+5＋1枚引く。1ターン1回。', self(3), energy(2), atk(5), draw(1))),
+      branch('bc_focus', '一点殺意フォーカス', stats(0, '0EN・HP−2／次の攻撃+7＋次の攻撃カードを2回発動。1ターン1回。', self(2), atk(7), repeatAtk)),
     ],
   },
   crimson_siphon: {
@@ -146,12 +146,12 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: 'クリムゾン・サイフォン',
     lore: '敵のメモリ領域へ与えたダメージの一部を修復リソースとして吸い上げ、継戦能力を確保する。',
     levels: {
-      1: stats(1, '6ダメージ＋与えたダメージの40%分HP回復。', drain(6, 0.4, 'single', false)),
-      2: stats(1, '8ダメージ＋与えたダメージの40%分HP回復。', drain(8, 0.4, 'single', false)),
+      1: stats(1, '8ダメージ＋与えたダメージの50%分HP回復。', drain(8, 0.5, 'single', false)),
+      2: stats(1, '10ダメージ＋与えたダメージの50%分HP回復。', drain(10, 0.5, 'single', false)),
     },
     branches: [
-      branch('cs_vamp', '深層ドレイン貫通', stats(1, 'FW貫通10ダメージ＋与えたダメージの40%分HP回復。', drain(10, 0.4, 'single', true))),
-      branch('cs_reap', '全域リソース刈取', stats(1, '敵全体7ダメージ＋与えたダメージの30%分HP回復。', drain(7, 0.3, 'all', false))),
+      branch('cs_vamp', '深層ドレイン貫通', stats(1, 'FW貫通12ダメージ＋与えたダメージの50%分HP回復。', drain(12, 0.5, 'single', true))),
+      branch('cs_reap', '全域リソース刈取', stats(1, '敵全体8ダメージ＋与えたダメージの40%分HP回復。', drain(8, 0.4, 'all', false))),
     ],
   },
   desperate_breach: {
@@ -162,8 +162,8 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: '背水のリミットブレイク',
     lore: '自身の回線が削れているほど暴走エネルギーが高まり、敵の防御壁を貫く致命打になる。',
     levels: {
-      1: stats(1, 'FW貫通5ダメージ＋失ったHPの40%を追加貫通(最大12)。', hit(5, 1, 'single', true), missingHp(0.4, 12, true)),
-      2: stats(1, 'FW貫通7ダメージ＋失ったHPの50%を追加貫通(最大16)。', hit(7, 1, 'single', true), missingHp(0.5, 16, true)),
+      1: stats(1, 'FW貫通6ダメージ＋失ったHPの50%を追加貫通(最大14)。', hit(6, 1, 'single', true), missingHp(0.5, 14, true)),
+      2: stats(1, 'FW貫通8ダメージ＋失ったHPの60%を追加貫通(最大18)。', hit(8, 1, 'single', true), missingHp(0.6, 18, true)),
     },
     branches: [
       branch('db_laststand', '臨界背水ゼロブレイク', stats(1, 'FW貫通9ダメージ＋失ったHPの75%を追加貫通(最大24)。', hit(9, 1, 'single', true), missingHp(0.75, 24, true))),
