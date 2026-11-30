@@ -73,7 +73,7 @@ test('戦闘開始:手札・帯域・山札は定数どおり、敵は定義ど�
   assert.equal(s.drawPile.length, r.deck.length - battle.DRAW_PER_TURN);
   assert.equal(s.player.energy, battle.ENERGY_PER_TURN);
   assert.equal(s.player.hp, 65);
-  assert.equal(s.enemies[0].hp, hp('scanner_bot'));
+  assert.equal(s.enemies[0].hp, Math.round(hp('scanner_bot') * rogue.ACT_ENEMY_SCALE[1].hp), 'ランの戦闘は ACT の倍率をかけたHP');
   assert.equal(s.turn, 1);
 });
 
@@ -803,7 +803,7 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
   const b = run.createBattleForCurrentNode(atNode(r, isScannerBattle), 1);
   assert.ok(b.enemies[0].maxHp > hp('scanner_bot'), 'Lv.1以上で敵HP増加');
   assert.equal(b.enemies[0].securityBonus, sec4.attackBonus);
-  assert.equal(b.enemies[0].attackScale, sec4.enemyAttack, 'Lv.2以上で敵の攻撃が上がる');
+  assert.equal(b.enemies[0].attackScale, rogue.ACT_ENEMY_SCALE[1].attack * sec4.enemyAttack, 'Lv.2以上で敵の攻撃が上がる');
   assert.equal(b.enemies[0].attackBonus, 0, '戦闘中の強化(buff)の分とは別に持つ');
   assert.equal(b.discard.length, sec4.noise, 'Lv.4以上でノイズが捨て札に混入');
   assert.ok(sec4.noise >= 1);
@@ -1693,7 +1693,8 @@ test('Relic triggers and backup usage persist across battle checkpoint reload an
   assert.equal(start.player.block, 6);
   assert.equal(start.player.energy, battle.ENERGY_PER_TURN + 1);
   assert.equal(start.hand.length, battle.DRAW_PER_TURN + 1);
-  const saved = JSON.parse(JSON.stringify(battle.endTurn(start)));
+  // 開始時のFWで攻撃を防ぎきらないよう、FWを外してから敵の攻撃を受ける
+  const saved = JSON.parse(JSON.stringify(battle.endTurn({ ...start, player: { ...start.player, block: 0 } })));
   assert.equal(saved.relicActivations.backup_core, 1);
   assert.equal(saved.relicActivations.boot_shield, 1);
   assert.ok(saved.player.hp > 0);
@@ -1805,7 +1806,7 @@ test('条件で変わる敵の予告(WATCHER・MIRROR)は、実際の行動と�
   assert.equal(battle.predictConditionalMove(plain, battle.getEnemyIntent(plain.enemies[0])), null);
 });
 
-test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が強くなる', () => {
+test('ランの敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が変わり、ACT 2・ACT 3 ほど強い', () => {
   const [id, attack] = Object.entries(ENEMY_DEFINITIONS)
     .map(([key, def]) => [key, def.pattern[0]])
     .find(([, first]) => first.type === 'attack' && !(first.hits > 1));
@@ -1813,10 +1814,9 @@ test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が�
   const make = (act, securityLevel = 0) =>
     battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1, act, securityLevel }).enemies[0];
 
-  const act1 = make(1);
-  assert.equal(act1.maxHp, hp(id));
-  assert.equal(battle.getEnemyIntent(act1).amount, attack.amount);
-  for (const act of [2, 3]) {
+  assert.ok(rogue.ACT_ENEMY_SCALE[1].hp < rogue.ACT_ENEMY_SCALE[2].hp && rogue.ACT_ENEMY_SCALE[2].hp <= rogue.ACT_ENEMY_SCALE[3].hp);
+  assert.ok(rogue.ACT_ENEMY_SCALE[1].attack < rogue.ACT_ENEMY_SCALE[2].attack && rogue.ACT_ENEMY_SCALE[2].attack <= rogue.ACT_ENEMY_SCALE[3].attack);
+  for (const act of [1, 2, 3]) {
     const scale = rogue.ACT_ENEMY_SCALE[act];
     const enemy = make(act);
     assert.equal(enemy.maxHp, Math.round(hp(id) * scale.hp));
@@ -1827,18 +1827,17 @@ test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が�
     assert.equal(hard.maxHp, Math.round(Math.round(hp(id) * scale.hp) * sec.enemyHp));
     assert.equal(battle.getEnemyIntent(hard).amount, Math.round(attack.amount * scale.attack * sec.enemyAttack) + sec.attackBonus);
   }
-  // 省略時(古い呼び出し)は ACT 1 と同じ
+  // ACTを渡さない呼び出し(テストなど)は、敵の定義の値そのまま
   const legacy = battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1 }).enemies[0];
   assert.equal(legacy.maxHp, hp(id));
+  assert.equal(battle.getEnemyIntent(legacy).amount, attack.amount);
 });
 
 test('ランの戦闘は、今いるACTの強さで作られる', () => {
   const base = run.createRun({ mapSeed: 3 });
   const node = Object.values(base.map.nodes).find((item) => item.kind === 'battle' && item.enemyIds?.length);
   const at = (act) => run.createBattleForCurrentNode({ ...base, act, currentNodeId: node.id }, 1).enemies[0];
-  const scale = rogue.ACT_ENEMY_SCALE[2];
-  assert.equal(at(1).maxHp, hp(node.enemyIds[0]));
-  assert.equal(at(2).maxHp, Math.round(hp(node.enemyIds[0]) * scale.hp));
+  for (const act of [1, 2, 3]) assert.equal(at(act).maxHp, Math.round(hp(node.enemyIds[0]) * rogue.ACT_ENEMY_SCALE[act].hp));
 });
 
 test('16種のアーキタイプ専用カードは各所属に4枚ずつ配分され全レベル・進化分岐で発動できる', () => {

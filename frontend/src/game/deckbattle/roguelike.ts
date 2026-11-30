@@ -124,12 +124,16 @@ export function getSecurityScale(level: number | undefined): SecurityScale {
   return SECURITY_SCALE[lv];
 }
 
-/** ACTごとの敵の強さ。最大HPと攻撃の値にかける倍率(ACT 1 は 1)。ACT 1 を越えたあとも負ける可能性を残すため */
+/**
+ * ACTごとの敵の強さ。敵の定義の最大HPと攻撃の値にかける倍率。
+ * ACT 1 は易しめにし、ACT 2・3 で強くする。ACT 1 で育てたカードが、ACT 2・3 を越える力になるようにするため
+ */
 export const ACT_ENEMY_SCALE: Record<Act, { hp: number; attack: number }> = {
+  1: { hp: 0.7, attack: 0.8 },
+  2: { hp: 0.95, attack: 1 },
+  3: { hp: 1.05, attack: 1.1 },
+  // ACT 4(禁忌領域)は BEAST との1戦だけ。BEAST の強さは forbiddenRoot.ts で決める
   4: { hp: 1, attack: 1 },
-  1: { hp: 1, attack: 1 },
-  2: { hp: 1.15, attack: 1.15 },
-  3: { hp: 1.15, attack: 1.15 },
 };
 
 const percent = (ratio: number) => Math.round((ratio - 1) * 100);

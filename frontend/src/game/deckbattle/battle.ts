@@ -217,7 +217,7 @@ export function createBattle({
   relics = [],
   tools = [],
   securityLevel = 0,
-  act = 1,
+  act,
   backupUsed = false,
   genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
@@ -230,7 +230,8 @@ export function createBattle({
     // 同じ敵が2体いるときは、1ターンずつずらして動かす(8章)
     const offset = seen[id] ?? 0;
     seen[id] = offset + 1;
-    const scale = ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1];
+    // ACTを渡さない呼び出し(テストなど)は、敵の定義の値そのまま。ランの戦闘は必ずACTを渡す
+    const scale = act ? ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1] : { hp: 1, attack: 1 };
     // ACTの倍率をかけたあとに、高難度の倍率を重ねる
     let maxHp = Math.round(Math.round(def.maxHp * scale.hp) * sec.enemyHp);
     let securityBonus = sec.attackBonus;
