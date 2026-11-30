@@ -4,6 +4,8 @@ import type { ToolDefinition, ToolId } from './types';
 export const MAX_TOOLS = 2;
 
 export const TOOL_DEFINITIONS: Record<ToolId, ToolDefinition> = {
+  cleanse_patch: { id: 'cleanse_patch', name: '浄化パッチ', icon: 'patch', description: 'デバフを2種類まで浄化する。' },
+  status_shield: { id: 'status_shield', name: '状態異常防止モジュール', icon: 'filter', description: '次に受けるデバフを1回防ぐ。' },
   hotfix: {
     id: 'hotfix',
     name: '緊急パッチ',
@@ -30,4 +32,4 @@ export const TOOL_DEFINITIONS: Record<ToolId, ToolDefinition> = {
   },
 };
 
-export const ALL_TOOL_IDS: ToolId[] = ['hotfix', 'overclock', 'packet_purge', 'jammer_pulse'];
+export const ALL_TOOL_IDS: ToolId[] = ['hotfix', 'overclock', 'packet_purge', 'jammer_pulse', 'cleanse_patch', 'status_shield'];

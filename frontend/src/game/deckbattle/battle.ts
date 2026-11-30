@@ -2,10 +2,15 @@
 // すべて「今の状態を受け取って、新しい状態を返す」純粋な関数。画面からもテストからも同じように呼ぶ。
 import { CARD_DEFINITIONS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
-import { ADAPTIVE_FILTER_FW, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { INJECTIONS, type InjectionId } from './injections';
+import { addStatus, STATUSES, type StatusId } from './statuses';
+import { emptyCombat } from './operationReport';
+import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { ACT_ENEMY_SCALE, SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
 import { shuffled } from './rng';
 import { TOOL_DEFINITIONS } from './tools';
 import type {
+  Act,
   BattleLogActor,
   BattleState,
   BattleSnapshot,
@@ -16,6 +21,7 @@ import type {
   EnemyActionKind,
   EnemyMove,
   EnemyState,
+  PlayerState,
   RelicId,
   ToolId,
 } from './types';
@@ -36,6 +42,23 @@ export function getCardDefinition(defId: string): CardDefinition {
 
 /** カード1枚の今の性能(レベルと進化先で決まる) */
 export function getCardStats(card: CardInstance): CardStats & { name: string } {
+  const stats = getBaseCardStats(card);
+  const id = card.injection;
+  if (!id || !INJECTIONS[id]) return stats;
+  const effects = stats.effects.map((effect): CardEffect => {
+    if ((effect.type === 'damage' || effect.type === 'drainDamage') && (id === 'amplify' || id === 'overload')) {
+      return { ...effect, amount: Math.ceil(effect.amount * (id === 'amplify' ? 1.25 : 1.5)) };
+    }
+    if (id === 'overload' && (effect.type === 'block' || effect.type === 'heal')) {
+      return { ...effect, amount: Math.ceil(effect.amount * 1.5) };
+    }
+    return effect;
+  });
+  return { ...stats, cost: Math.max(0, stats.cost - Number(id === 'fast')), effects,
+    text: `${stats.text} / ◆ ${INJECTIONS[id][0]} · ${INJECTIONS[id][1]}` };
+}
+
+function getBaseCardStats(card: CardInstance): CardStats & { name: string } {
   const def = getCardDefinition(card.defId);
   if (card.level === 3) {
     const branch = def.branches.find((b) => b.id === card.branchId);
@@ -46,7 +69,7 @@ export function getCardStats(card: CardInstance): CardStats & { name: string } {
   return { ...def.levels[card.level], name: def.name };
 }
 
-/** 対象の敵を選ぶ必要があるカードか(1体を狙うダメージ・過熱等を含む) */
+/** 対象の敵を選ぶ必要があるカードか(1体を狙うダメージ・ウイルス等を含む) */
 export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
   return stats.effects.some(
     (e) =>
@@ -58,37 +81,52 @@ export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
         e.type === 'consumeHeat' ||
         e.type === 'bonusAfterAttacks' ||
         e.type === 'handScaleDamage' ||
-        e.type === 'clearEnemyBuff') &&
+        e.type === 'clearEnemyBuff' ||
+        e.type === 'multiplyBurn' ||
+        e.type === 'debuffScaleDamage' ||
+        e.type === 'retaliateBurst' ||
+        e.type === 'missingHpScaleDamage' ||
+        e.type === 'drainDamage' ||
+        e.type === 'playedThisTurnScale' ||
+        e.type === 'daemonScale') &&
         e.target === 'single') ||
       e.type === 'burn' || e.type === 'targetJam' || e.type === 'targetVulnerable',
   );
 }
 
 export function hasReachedCardTurnLimit(state: BattleState, card: CardInstance): boolean {
-  return Boolean(getCardDefinition(card.defId).oncePerTurn && state.playedThisTurn?.includes(card.uid));
+  const limited = getCardDefinition(card.defId).oncePerTurn || (card.injection === 'fast' && getCardStats(card).cost === 0);
+  return Boolean(limited && state.playedThisTurn?.includes(card.uid));
 }
 
 /** 「次のカード−1EN」を考えた、今このカードを使うのに必要な帯域 */
 export function getPlayCost(state: BattleState, uid: string): number {
   const card = state.cards[uid];
-  return Math.max(0, getCardStats(card).cost - state.modifiers.nextCardDiscount);
+  const firstCardDiscount = state.relics.includes('echo_analysis') && !state.playedThisTurn?.length ? 1 : 0;
+  return Math.max(0, getCardStats(card).cost - state.modifiers.nextCardDiscount - firstCardDiscount) +
+    (state.player.conditions?.lockout?.amount ?? 0);
 }
 
 // ---------- 敵 ----------
 
 function currentPattern(enemy: EnemyState): EnemyMove[] {
   const def = ENEMY_DEFINITIONS[enemy.defId];
+  if (enemy.phase === 3 && def.phase3) return def.phase3.pattern;
   return enemy.phase === 2 && def.phase2 ? def.phase2.pattern : def.pattern;
 }
 
 /** カードが指定した敵の弱点を突くか判定する(画面表示とダメージ計算で共通利用) */
 export function doesCardHitWeakness(stats: Pick<CardStats, 'effects'>, enemy: Pick<EnemyState, 'weakness'>): boolean {
+  if (enemy.weakness === 'burn' && stats.effects.some((x) => x.type === 'burn' || x.type === 'burnAll')) {
+    return stats.effects.some((e) => e.type === 'damage' || e.type === 'drainDamage');
+  }
+  // 弱点の1.5倍は普通のダメージ(と吸収)だけにかかる。状態異常の数や失ったHPで増えるダメージにはかからないので、弱点の表示にも含めない
   return stats.effects.some((e) => {
-    if (e.type !== 'damage') return false;
+    if (e.type !== 'damage' && e.type !== 'drainDamage') return false;
     if (enemy.weakness === 'pierce') return Boolean(e.pierce);
-    if (enemy.weakness === 'multi') return (e.hits ?? 1) >= 2;
+    if (enemy.weakness === 'multi') return 'hits' in e && (e.hits ?? 1) >= 2;
     if (enemy.weakness === 'all') return e.target === 'all';
-    if (enemy.weakness === 'burn') return stats.effects.some((x) => x.type === 'burn');
+    if (enemy.weakness === 'burn') return stats.effects.some((x) => x.type === 'burn' || x.type === 'burnAll');
     return false;
   });
 }
@@ -98,13 +136,46 @@ export function getEnemyIntent(enemy: EnemyState): EnemyMove {
   const pattern = currentPattern(enemy);
   const move = pattern[enemy.moveIndex % pattern.length];
   const factor = enemy.jammed && enemy.jammed > 0 ? 0.7 : 1;
-  if (move.type === 'attack') {
-    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus) * factor) };
+  // ACTによる倍率は行動の元の値にだけかける(強化・高難度の上乗せはそのまま足す)
+  const base = (amount: number) => Math.round(amount * (enemy.attackScale ?? 1));
+  if (move.type === 'watch') {
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor),
+      extra: Math.floor(base(move.extra) * factor) };
+  }
+  if (move.type === 'attack' || move.type === 'mirror') {
+    // 高難度の上乗せは連撃の各ヒットに分配する。
+    const security = Math.ceil(enemy.securityBonus / (move.type === 'attack' ? move.hits ?? 1 : 1));
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + security) * factor) };
+  }
+  if (move.type === 'status' && move.damage) {
+    return { ...move, damage: Math.floor((base(move.damage) + enemy.attackBonus + enemy.securityBonus) * factor) };
+  }
+  if (move.type === 'swarm' || move.type === 'pollutionStrike') {
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   if (move.type === 'blockAttack') {
-    return { ...move, amount: Math.floor((move.amount + enemy.attackBonus) * factor) };
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   return move;
+}
+
+/** 条件で行動が変わる敵(WATCHER・MIRROR 系)が、今ターンを終えたらどう動くか。画面の予告と実際の行動で同じ判定を使う */
+export type ConditionalPrediction =
+  | { kind: 'watch'; played: number; threshold: number; triggers: boolean }
+  | { kind: 'mirror'; attacks: number; defenses: number; enemyBlocks: boolean };
+
+export function predictConditionalMove(state: BattleState, move: EnemyMove): ConditionalPrediction | null {
+  if (move.type === 'watch') {
+    const played = state.playedThisTurn?.length ?? 0;
+    return { kind: 'watch', played, threshold: move.threshold, triggers: played >= move.threshold };
+  }
+  if (move.type === 'mirror') {
+    const attacks = state.attacksThisTurn ?? 0;
+    const defenses = state.playedThisTurn?.filter((uid) => CARD_DEFINITIONS[state.cards[uid]?.defId]?.kind === 'defense').length ?? 0;
+    // 攻撃カードが防御カードより多いと FW、それ以外は攻撃
+    return { kind: 'mirror', attacks, defenses, enemyBlocks: attacks > defenses };
+  }
+  return null;
 }
 
 export function livingEnemies(state: BattleState): EnemyState[] {
@@ -122,6 +193,10 @@ export interface CreateBattleOptions {
   relics?: RelicId[];
   tools?: ToolId[];
   securityLevel?: number;
+  /** 今のACT。ACT_ENEMY_SCALE で敵の最大HPと攻撃を強くする(省略時は ACT 1) */
+  act?: Act;
+  backupUsed?: boolean;
+  genesisBackupUsed?: boolean;
 }
 
 export function createBattle({
@@ -133,6 +208,9 @@ export function createBattle({
   relics = [],
   tools = [],
   securityLevel = 0,
+  act = 1,
+  backupUsed = false,
+  genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
   const seen: Record<string, number> = {};
   const total = (id: string) => enemyIds.filter((x) => x === id).length;
@@ -142,11 +220,13 @@ export function createBattle({
     // 同じ敵が2体いるときは、1ターンずつずらして動かす(8章)
     const offset = seen[id] ?? 0;
     seen[id] = offset + 1;
-    let maxHp = securityLevel >= 1 ? Math.round(def.maxHp * 1.15) : def.maxHp;
-    let attackBonus = securityLevel >= 2 ? 2 : 0;
+    const scale = ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1];
+    let maxHp = Math.round(def.maxHp * scale.hp);
+    if (securityLevel >= 1) maxHp = Math.round(maxHp * 1.15);
+    let securityBonus = securityLevel >= 2 ? SECURITY_ATTACK_BONUS : 0;
     if (securityLevel >= 5 && def.phase2) {
       maxHp = Math.round(maxHp * 1.2);
-      attackBonus += 2;
+      securityBonus += SECURITY_BOSS_ATTACK_BONUS;
     }
     return {
       uid: `e${index + 1}`,
@@ -157,7 +237,9 @@ export function createBattle({
       maxHp,
       block: 0,
       weakness: def.weakness,
-      attackBonus,
+      attackBonus: 0,
+      securityBonus,
+      attackScale: scale.attack === 1 ? undefined : scale.attack,
       moveIndex: offset % def.pattern.length,
       phase: 1,
       vulnerable: relics.includes('weak_scanner') ? 2 : undefined,
@@ -173,6 +255,13 @@ export function createBattle({
     cards[noiseUid] = { uid: noiseUid, defId: 'noise', level: 1, xp: 0 };
     discard.push(noiseUid);
   }
+  if (relics.includes('echo_analysis')) {
+    const uid = `n${nextUid++}`;
+    cards[uid] = { uid, defId: 'noise', level: 1, xp: 0 };
+    drawPile.unshift(uid);
+  }
+  const openingPriority = (uid: string) => cards[uid].defId === 'encryption_fault' ? 2 : Number(cards[uid].injection === 'force');
+  drawPile.sort((a, b) => openingPriority(b) - openingPriority(a));
 
   const state: BattleState = {
     status: 'playing',
@@ -182,12 +271,13 @@ export function createBattle({
       maxHp: playerMaxHp,
       block: 0,
       energy: 0,
-      maxEnergy: ENERGY_PER_TURN,
+      maxEnergy: ENERGY_PER_TURN + Number(relics.includes('echo_bandwidth')) - Number(relics.includes('echo_compression')),
       retaliate: 0,
       energyPenalty: 0,
-      turnBlockBonus: relics.includes('encrypted_vpn') ? 3 : 0,
-      turnDrawBonus: relics.includes('packet_cache') ? 1 : 0,
-      turnEnergyBonus: relics.includes('zero_trust_key') ? 1 : 0,
+      turnBlockBonus: (relics.includes('encrypted_vpn') ? 3 : 0) + (relics.includes('echo_defense') ? 6 : 0),
+      turnDrawBonus: Number(relics.includes('packet_cache')) + (relics.includes('echo_compression') ? 2 : 0) +
+        Number(relics.includes('genesis_compute')),
+      turnEnergyBonus: Number(relics.includes('zero_trust_key')) + Number(relics.includes('genesis_bandwidth')),
       turnAttackBonus: relics.includes('auto_scraper') ? 3 : 0,
     },
     enemies,
@@ -197,13 +287,14 @@ export function createBattle({
     discard,
     modifiers: { nextAttackBonus: 0, repeatNextAttack: false, nextCardDiscount: 0, reconCombo: 'none' },
     usesThisBattle: {},
-    relics: [...relics],
+    relics: relics.filter((id) => (id !== 'backup_core' || !backupUsed) && (id !== 'genesis_backup' || !genesisBackupUsed)),
     tools: [...tools],
     log: [],
     lastEnemyActions: [],
     nextUid,
     rngState,
   };
+  if (activateRelic(state, 'genesis_bandwidth')) pollute(state, 2, 'discard');
   startPlayerTurn(state);
   addLog(state, `戦闘開始:${enemies.map((e) => e.name).join('・')}`, 'info');
   if (relics.includes('weak_scanner')) {
@@ -243,31 +334,174 @@ function drawCards(state: BattleState, count: number): void {
       state.discard = [];
     }
     const uid = state.drawPile.shift();
-    if (uid) state.hand.push(uid);
+    if (uid) {
+      state.hand.push(uid);
+      if (state.cards[uid].defId === 'runaway_process') damagePlayerDirect(state, 2, 'curseDamage');
+      if (state.status !== 'playing') return;
+    }
   }
+}
+
+function activateRelic(state: BattleState, id: RelicId): boolean {
+  if (!state.relics.includes(id)) return false;
+  const counts = state.relicActivations ??= {};
+  counts[id] = (counts[id] ?? 0) + 1;
+  return true;
+}
+
+function revivePlayer(state: BattleState): boolean {
+  const relic = (['backup_core', 'genesis_backup'] as const).find((id) =>
+    state.relics.includes(id) && !state.relicActivations?.[id]);
+  if (!relic) return false;
+  activateRelic(state, relic);
+  state.player.hp = Math.max(1, Math.floor(state.player.maxHp * .25));
+  (state.metrics ??= emptyCombat()).healed += state.player.hp;
+  addLog(state, `${RELIC_DEFINITIONS[relic].name}で復帰した。`, 'good');
+  return true;
+}
+
+function damagePlayerDirect(state: BattleState, amount: number, source: 'curseDamage' | 'statusDamage'): void {
+  if (state.status !== 'playing' || amount <= 0) return;
+  const damage = Math.min(state.player.hp, amount);
+  state.player.hp -= damage;
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.received += damage;
+  metrics[source] = (metrics[source] ?? 0) + damage;
+  addLog(state, `${source === 'curseDamage' ? '呪い' : '状態異常'}でHP−${damage}。`, 'bad', 'system', 'status');
+  if (!state.player.hp && !revivePlayer(state)) state.status = 'lost';
+}
+
+function hasInHand(state: BattleState, id: string): boolean {
+  return state.hand.some((uid) => state.cards[uid].defId === id);
+}
+
+function gainBlock(state: BattleState, amount: number): void {
+  const collapse = state.player.conditions?.collapse ? .65 : 1;
+  const curse = hasInHand(state, 'lost_privilege') ? .75 : 1;
+  state.player.block += Math.floor(Math.max(0, amount) * collapse * curse);
+}
+
+function healPlayer(state: BattleState, amount: number): void {
+  const multiplier = state.player.conditions?.inhibit ? .5 : 1;
+  state.player.hp = Math.min(state.player.maxHp, state.player.hp + Math.floor(amount * multiplier));
+}
+
+function inflictStatus(state: BattleState, id: StatusId, amount: number, turns: number): void {
+  const relic = id === 'erosion' ? 'infection_isolation' : id === 'lockout' ? 'permission_core' : undefined;
+  if (relic && !state.relicActivations?.[relic] && activateRelic(state, relic)) {
+    addLog(state, `${RELIC_DEFINITIONS[relic].name}が${STATUSES[id].name}を防いだ。`, 'good');
+    return;
+  }
+  if (state.player.statusGuard) {
+    state.player.statusGuard -= 1;
+    addLog(state, `セキュリティパッチが${STATUSES[id].name}を防いだ。`, 'good');
+    return;
+  }
+  state.player.conditions = addStatus(state.player.conditions ?? {}, id, amount, turns);
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.statusesApplied = (metrics.statusesApplied ?? 0) + 1;
+  addLog(state, `${STATUSES[id].name} +${amount}（${turns}T）。`, 'bad', 'enemy', 'status');
+}
+
+function cleanse(state: BattleState, count: number): void {
+  const conditions = state.player.conditions ?? {};
+  const removed = (Object.keys(conditions) as StatusId[]).slice(0, count);
+  for (const id of removed) delete conditions[id];
+  if (!removed.length) return;
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.statusesCleansed = (metrics.statusesCleansed ?? 0) + removed.length;
+  if (activateRelic(state, 'reverse_cpu')) gainBlock(state, 3);
+  addLog(state, `${removed.map((id) => STATUSES[id].name).join('・')}を浄化した。`, 'good', 'player', 'status');
+}
+
+function pollute(state: BattleState, count: number, destination: 'hand' | 'discard'): void {
+  const allowed = Math.min(count, 8 - (state.generatedPollution ?? 0));
+  for (let i = 0; i < allowed; i++) {
+    const uid = `pollution-${state.nextUid++}`;
+    state.cards[uid] = { uid, defId: 'noise', level: 1, xp: 0 };
+    const canEnterHand = state.hand.length < MAX_HAND_SIZE - 2;
+    state[destination === 'hand' && canEnterHand ? 'hand' : 'discard'].push(uid);
+    state.generatedPollution = (state.generatedPollution ?? 0) + 1;
+  }
+  if (allowed > 0) addLog(state, `戦闘限定ノイズが${allowed}枚混入した。`, 'bad', 'enemy', 'status');
+}
+
+function resolveTurnHazards(state: BattleState): void {
+  for (const uid of state.hand) {
+    if (state.status !== 'playing') break;
+    const id = state.cards[uid].defId;
+    if (id === 'curse_backdoor') damagePlayerDirect(state, 2, 'curseDamage');
+    if (id === 'data_destruction') damagePlayerDirect(state, 4, 'curseDamage');
+    if (id === 'memory_leak') state.player.energyPenalty = Math.min(2, state.player.energyPenalty + 1);
+    if (id === 'infected_file') pollute(state, 1, 'discard');
+    if (id === 'zero_day_infection') inflictStatus(state, 'erosion', 2, 4);
+  }
+  const erosion = state.player.conditions?.erosion;
+  if (erosion) {
+    damagePlayerDirect(state, erosion.amount, 'statusDamage');
+    erosion.amount -= 2;
+  }
+  const conditions = state.player.conditions ?? {};
+  for (const id of Object.keys(conditions) as StatusId[]) {
+    const condition = conditions[id];
+    if (condition && (--condition.turns <= 0 || condition.amount <= 0)) delete conditions[id];
+  }
+}
+
+function recordInjection(state: BattleState, id: InjectionId, count = 1): void {
+  const metrics = state.metrics ??= emptyCombat();
+  const counts = metrics.injections ??= {};
+  counts[id] = (counts[id] ?? 0) + count;
 }
 
 function startPlayerTurn(state: BattleState): void {
   state.turn += 1;
+  state.turnDamage = 0;
   state.playedThisTurn = [];
   state.attacksThisTurn = 0;
-  state.player.block = state.player.turnBlockBonus;
-  const firstTurnBonusEnergy = state.turn === 1 && state.relics.includes('overclock_bus') ? 2 : 0;
-  const firstTurnBonusDraw = state.turn === 1 && state.relics.includes('overclock_bus') ? 1 : 0;
+  state.player.block = 0;
+  gainBlock(state, state.player.turnBlockBonus);
+  if (state.turn === 1 && activateRelic(state, 'boot_shield')) gainBlock(state, 6);
+  if (state.turn === 1 && activateRelic(state, 'genesis_guard')) gainBlock(state, 18);
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.fw += state.player.block;
+  const firstTurnBonusEnergy = state.turn === 1 ? 2 * (Number(state.relics.includes('overclock_bus')) +
+    Number(state.relics.includes('echo_overclock'))) + Number(activateRelic(state, 'reserve_cell')) : 0;
+  const firstTurnBonusDraw = state.turn === 1 ? Number(state.relics.includes('overclock_bus')) -
+    Number(state.relics.includes('echo_bandwidth')) + Number(activateRelic(state, 'fast_cache')) -
+    2 * Number(state.relics.includes('genesis_compute')) : 0;
+  const delay = state.player.conditions?.delay?.amount ?? 0;
+  const disruption = state.player.conditions?.disruption?.amount ?? 0;
+  if (state.player.conditions) {
+    delete state.player.conditions.delay;
+    delete state.player.conditions.disruption;
+  }
   state.player.energy = Math.max(
-    0,
-    state.player.maxEnergy + state.player.turnEnergyBonus + firstTurnBonusEnergy - state.player.energyPenalty,
+    delay ? 1 : 0,
+    Math.max(1, state.player.maxEnergy - delay) + state.player.turnEnergyBonus + firstTurnBonusEnergy +
+      (state.injectedEnergyNextTurn ?? 0) - state.player.energyPenalty,
   );
+  state.injectedEnergyNextTurn = 0;
   if (state.player.energyPenalty > 0) addLog(state, `検知されたため、帯域が ${state.player.energyPenalty} 減った。`, 'bad', 'enemy');
   state.player.energyPenalty = 0;
   state.modifiers.reconCombo = 'none';
   if (state.player.turnAttackBonus > 0) {
     state.modifiers.nextAttackBonus += state.player.turnAttackBonus;
   }
-  if (state.relics.includes('thorn_daemon')) {
-    // 足していくと、攻撃されないターンが続いたときに反撃がたまり続けるので、「4より少なければ4にする」
-    state.player.retaliate = Math.max(state.player.retaliate, THORN_DAEMON_RETALIATE);
+  if ((state.player.turnBurnAllBonus ?? 0) > 0) {
+    // 過熱コアと同じく、量は足すが残りターンは延ばさない(延ばすとウイルスが消えずに増え続けるため)
+    const bonusBurn = state.player.turnBurnAllBonus ?? 0;
+    for (const enemy of livingEnemies(state)) {
+      enemy.burn = enemy.burn
+        ? { amount: enemy.burn.amount + bonusBurn, turns: enemy.burn.turns }
+        : { amount: bonusBurn, turns: BURN_TURNS };
+    }
   }
+  // 毎ターンの反撃(常駐カード・反撃デーモン)は、足していくと攻撃されないターンが続いたときに
+  // 反撃がたまり続けるので、「合計の値より少なければその値にする」
+  const turnRetaliate = (state.player.turnRetaliateBonus ?? 0) +
+    (state.relics.includes('thorn_daemon') ? THORN_DAEMON_RETALIATE : 0);
+  if (turnRetaliate > 0) state.player.retaliate = Math.max(state.player.retaliate, turnRetaliate);
   if (state.relics.includes('thermal_core')) {
     // 量は足すが、残りターンは延ばさない(延ばすと過熱が消えずに増え続けるため)
     for (const enemy of livingEnemies(state)) {
@@ -276,11 +510,16 @@ function startPlayerTurn(state: BattleState): void {
         : { amount: THERMAL_CORE_BURN, turns: BURN_TURNS };
     }
   }
-  drawCards(state, DRAW_PER_TURN + state.player.turnDrawBonus + firstTurnBonusDraw);
+  const periodicDraw = state.turn % 3 === 0 && activateRelic(state, 'auto_analysis') ? 1 : 0;
+  const forcedCount = state.turn === 1 ? state.drawPile.filter((uid) => (state.cards[uid].injection === 'force' || state.cards[uid].defId === 'encryption_fault')).length : 0;
+  drawCards(state, Math.max(forcedCount, Math.max(3, DRAW_PER_TURN - disruption) + state.player.turnDrawBonus + firstTurnBonusDraw + periodicDraw));
+  if (state.turn === 1) {
+    for (const uid of state.hand) if (state.cards[uid].injection === 'force') recordInjection(state, 'force');
+  }
 }
 
 /** 敵にダメージ(脆弱1.5倍・FW から先に削る)。実際に HP が減った量を返す */
-function damageEnemy(enemy: EnemyState, amount: number, ignoreBlock = false): number {
+function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, ignoreBlock = false): number {
   let rest = enemy.vulnerable && enemy.vulnerable > 0 ? Math.floor(amount * 1.5) : amount;
   if (!ignoreBlock) {
     const absorbed = Math.min(enemy.block, rest);
@@ -289,6 +528,10 @@ function damageEnemy(enemy: EnemyState, amount: number, ignoreBlock = false): nu
   }
   const dealt = Math.min(enemy.hp, rest);
   enemy.hp -= dealt;
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.damage += dealt;
+  state.turnDamage = (state.turnDamage ?? 0) + dealt;
+  metrics.peak = Math.max(metrics.peak, state.turnDamage);
   return dealt;
 }
 
@@ -296,10 +539,34 @@ function damageEnemy(enemy: EnemyState, amount: number, ignoreBlock = false): nu
 function updatePhases(state: BattleState): void {
   for (const enemy of state.enemies) {
     const def = ENEMY_DEFINITIONS[enemy.defId];
-    if (enemy.hp > 0 && enemy.phase === 1 && def.phase2 && enemy.hp <= enemy.maxHp * def.phase2.hpRatio) {
+    const paired = enemy.defId === 'paradox_alpha' || enemy.defId === 'paradox_beta';
+    const partnerDefId = enemy.defId === 'paradox_alpha' ? 'paradox_beta' : 'paradox_alpha';
+    const partnerLost = paired && state.enemies.some((ally) => ally.defId === partnerDefId && ally.hp <= 0);
+    const archiveAlone = enemy.defId === 'archive_guardian' && livingEnemies(state).length === 1;
+    if (enemy.hp > 0 && enemy.phase === 1 && def.phase2 &&
+      (partnerLost || archiveAlone || enemy.hp <= enemy.maxHp * def.phase2.hpRatio)) {
       enemy.phase = 2;
       enemy.moveIndex = 0;
+      if (partnerLost) {
+        enemy.attackBonus += 2;
+        enemy.block += 10;
+      }
+      if (def.summon) {
+        const support = ENEMY_DEFINITIONS[def.summon];
+        state.enemies.push({
+          uid: `${enemy.uid}-support`, defId: support.id, name: support.name, icon: support.icon,
+          hp: support.maxHp, maxHp: support.maxHp, block: 0, weakness: support.weakness,
+          attackBonus: 0, securityBonus: Math.min(enemy.securityBonus, SECURITY_ATTACK_BONUS), attackScale: enemy.attackScale,
+          moveIndex: 0, phase: 1,
+        });
+        addLog(state, `${enemy.name} が ${support.name} を召喚した。`, 'bad', 'enemy');
+      }
       addLog(state, `${enemy.name} が本気を出した!行動が変わる。`, 'bad', 'enemy');
+    }
+    if (enemy.hp > 0 && enemy.phase === 2 && def.phase3 && enemy.hp <= enemy.maxHp * def.phase3.hpRatio) {
+      enemy.phase = 3;
+      enemy.moveIndex = 0;
+      addLog(state, `${enemy.name} が最終防衛へ移行した。`, 'bad', 'enemy');
     }
   }
 }
@@ -311,6 +578,17 @@ function checkVictory(state: BattleState): void {
   }
 }
 
+export function getDaemonScore(player: PlayerState): number {
+  return (
+    player.turnBlockBonus +
+    player.turnAttackBonus +
+    player.turnDrawBonus * 3 +
+    player.turnEnergyBonus * 4 +
+    (player.turnRetaliateBonus ?? 0) +
+    (player.turnBurnAllBonus ?? 0)
+  );
+}
+
 function applyEffect(
   state: BattleState,
   effect: CardEffect,
@@ -319,7 +597,15 @@ function applyEffect(
   cardEffects: CardEffect[],
   attackFrames: BattleSnapshot[],
 ): void {
+  // 基本ダメージを含むカードでは二重加算を避けるためスケーリング側の攻撃加算を0にする
+  const scaleAttackBonus = cardEffects.some((e) => e.type === 'damage') ? 0 : attackBonus;
   switch (effect.type) {
+    case 'cleanse':
+      cleanse(state, effect.amount);
+      break;
+    case 'statusGuard':
+      state.player.statusGuard = Math.min(2, (state.player.statusGuard ?? 0) + effect.amount);
+      break;
     case 'recoverDiscard': {
       let remaining = Math.min(effect.amount, MAX_HAND_SIZE - state.hand.length);
       for (let index = state.discard.length - 1; index >= 0 && remaining > 0; index--) {
@@ -335,7 +621,7 @@ function applyEffect(
     case 'bonusAfterAttacks': {
       if ((state.attacksThisTurn ?? 0) < effect.attacks) break;
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
-      for (const enemy of targets) damageEnemy(enemy, effect.amount + attackBonus);
+      for (const enemy of targets) damageEnemy(state, enemy, effect.amount + attackBonus);
       if (targets.length > 0) attackFrames.push(battleSnapshot(state));
       break;
     }
@@ -345,11 +631,14 @@ function applyEffect(
       for (const enemy of targets) {
         if (!enemy.burn) continue;
         const consumed = Math.min(enemy.burn.amount, effect.amount);
-        enemy.burn.amount -= consumed;
-        if (enemy.burn.amount === 0) delete enemy.burn;
+        // FWへの変換はウイルスを減らさない(減らすと毎ターンのダメージを捨てることになり、使うほど損になるため)。ダメージへの変換だけ消費する
+        if (effect.result === 'damage') {
+          enemy.burn.amount -= consumed;
+          if (enemy.burn.amount === 0) delete enemy.burn;
+        }
         const converted = consumed * effect.multiplier;
-        if (effect.result === 'block') state.player.block += converted;
-        else dealt += damageEnemy(enemy, converted, true);
+        if (effect.result === 'block') gainBlock(state, converted);
+        else dealt += damageEnemy(state, enemy, converted, true);
       }
       if (dealt > 0) attackFrames.push({ ...battleSnapshot(state), damageKind: 'burn' });
       break;
@@ -367,14 +656,14 @@ function applyEffect(
         for (const enemy of targets) {
           const baseDmg = effect.amount + attackBonus;
           const weakDmg = doesCardHitWeakness({ effects: cardEffects }, enemy) ? Math.floor(baseDmg * 1.5) : baseDmg;
-          damageEnemy(enemy, weakDmg, Boolean(effect.pierce));
+          damageEnemy(state, enemy, weakDmg, Boolean(effect.pierce));
         }
         if (targets.length > 0) attackFrames.push(battleSnapshot(state));
       }
       break;
     }
     case 'block':
-      state.player.block += effect.amount;
+      gainBlock(state, effect.amount);
       break;
     case 'draw':
       drawCards(state, effect.amount);
@@ -392,7 +681,7 @@ function applyEffect(
       state.modifiers.nextCardDiscount += effect.amount;
       break;
     case 'heal':
-      state.player.hp = Math.min(state.player.maxHp, state.player.hp + effect.amount);
+      healPlayer(state, effect.amount);
       break;
     case 'burn':
       if (target && target.hp > 0) {
@@ -424,13 +713,121 @@ function applyEffect(
       else if (effect.stat === 'turnDraw') state.player.turnDrawBonus += effect.amount;
       else if (effect.stat === 'turnEnergy') state.player.turnEnergyBonus += effect.amount;
       else if (effect.stat === 'turnAttackBonus') state.player.turnAttackBonus += effect.amount;
+      else if (effect.stat === 'turnRetaliate') {
+        state.player.turnRetaliateBonus = (state.player.turnRetaliateBonus ?? 0) + effect.amount;
+      } else if (effect.stat === 'turnBurnAll') {
+        state.player.turnBurnAllBonus = (state.player.turnBurnAllBonus ?? 0) + effect.amount;
+      }
       break;
+    case 'burnAll':
+      for (const enemy of livingEnemies(state)) {
+        enemy.burn = { amount: (enemy.burn?.amount ?? 0) + effect.amount, turns: BURN_TURNS };
+      }
+      break;
+    case 'multiplyBurn': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      for (const enemy of targets) {
+        if (!enemy.burn || enemy.burn.amount <= 0) continue;
+        const rawGain = Math.floor(enemy.burn.amount * effect.multiplier) - enemy.burn.amount;
+        const gain = Math.min(effect.cap ?? Infinity, Math.max(0, rawGain));
+        if (gain > 0) {
+          enemy.burn = { amount: enemy.burn.amount + gain, turns: BURN_TURNS };
+        }
+      }
+      break;
+    }
+    case 'debuffScaleDamage': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      let hitAny = false;
+      for (const enemy of targets) {
+        const types =
+          Number(Boolean(enemy.burn && enemy.burn.amount > 0)) +
+          Number(Boolean(enemy.vulnerable && enemy.vulnerable > 0)) +
+          Number(Boolean(enemy.jammed && enemy.jammed > 0));
+        if (types > 0) {
+          damageEnemy(state, enemy, types * effect.perType + scaleAttackBonus, Boolean(effect.pierce));
+          hitAny = true;
+        }
+      }
+      if (hitAny) attackFrames.push(battleSnapshot(state));
+      break;
+    }
+    case 'retaliateBurst': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (state.player.retaliate > 0 && targets.length > 0) {
+        const dmg = Math.floor(state.player.retaliate * (effect.multiplier ?? 1)) + attackBonus;
+        if (dmg > 0) {
+          for (const enemy of targets) damageEnemy(state, enemy, dmg);
+          attackFrames.push(battleSnapshot(state));
+        }
+        if (effect.consume) state.player.retaliate = 0;
+      }
+      break;
+    }
+    case 'missingHpScaleDamage': {
+      const missing = Math.max(0, state.player.maxHp - state.player.hp);
+      const bonus = Math.min(effect.cap ?? Infinity, Math.floor(missing * effect.perMissingHp));
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (bonus > 0 && targets.length > 0) {
+        for (const enemy of targets) damageEnemy(state, enemy, bonus + scaleAttackBonus, Boolean(effect.pierce));
+        attackFrames.push(battleSnapshot(state));
+      }
+      break;
+    }
+    case 'drainDamage': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      let totalDealt = 0;
+      for (const enemy of targets) {
+        const baseDmg = effect.amount + attackBonus;
+        const weakDmg = doesCardHitWeakness({ effects: cardEffects }, enemy) ? Math.floor(baseDmg * 1.5) : baseDmg;
+        totalDealt += damageEnemy(state, enemy, weakDmg, Boolean(effect.pierce));
+      }
+      if (targets.length > 0) attackFrames.push(battleSnapshot(state));
+      if (totalDealt > 0) {
+        if (effect.healRatio) healPlayer(state, Math.floor(totalDealt * effect.healRatio));
+        if (effect.blockRatio) gainBlock(state, Math.floor(totalDealt * effect.blockRatio));
+      }
+      break;
+    }
+    case 'playedThisTurnScale': {
+      // playCard が applyEffect より先に現在のカードを playedThisTurn に追加するため -1 する
+      const prior = Math.max(0, (state.playedThisTurn?.length ?? 1) - 1);
+      if (prior > 0) {
+        const val = prior * effect.perCard;
+        if (effect.result === 'block') {
+          gainBlock(state, val);
+        } else {
+          const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+          if (targets.length > 0) {
+            for (const enemy of targets) damageEnemy(state, enemy, val + scaleAttackBonus);
+            attackFrames.push(battleSnapshot(state));
+          }
+        }
+      }
+      break;
+    }
+    case 'daemonScale': {
+      const score = getDaemonScore(state.player);
+      if (score > 0) {
+        const val = Math.min(effect.cap ?? Infinity, score * effect.perBonus);
+        if (effect.result === 'block') {
+          gainBlock(state, val);
+        } else {
+          const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+          if (targets.length > 0) {
+            for (const enemy of targets) damageEnemy(state, enemy, val + scaleAttackBonus);
+            attackFrames.push(battleSnapshot(state));
+          }
+        }
+      }
+      break;
+    }
     case 'shieldBash': {
       const mult = effect.multiplier ?? 1;
       const dmg = Math.min(Math.floor(state.player.block * mult), effect.cap ?? Infinity) + attackBonus;
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       if (dmg > 0 && targets.length > 0) {
-        for (const enemy of targets) damageEnemy(enemy, dmg);
+        for (const enemy of targets) damageEnemy(state, enemy, dmg);
         attackFrames.push(battleSnapshot(state));
       }
       break;
@@ -441,7 +838,7 @@ function applyEffect(
         const stolen = enemy.block;
         enemy.block = 0;
         if (effect.steal && stolen > 0) {
-          state.player.block += stolen;
+          gainBlock(state, stolen);
         }
       }
       break;
@@ -449,7 +846,7 @@ function applyEffect(
     case 'bonusIfDebuffed': {
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       const debuffed = targets.filter((enemy) => enemy.burn || (enemy.vulnerable && enemy.vulnerable > 0) || (enemy.jammed && enemy.jammed > 0));
-      for (const enemy of debuffed) damageEnemy(enemy, effect.amount + attackBonus);
+      for (const enemy of debuffed) damageEnemy(state, enemy, effect.amount + attackBonus);
       if (debuffed.length > 0) attackFrames.push(battleSnapshot(state));
       break;
     }
@@ -459,7 +856,7 @@ function applyEffect(
       let damaged = false;
       for (const enemy of targets) {
         if (enemy.burn && enemy.burn.amount > 0) {
-          const dealt = damageEnemy(enemy, Math.floor(enemy.burn.amount * mult), true);
+          const dealt = damageEnemy(state, enemy, Math.floor(enemy.burn.amount * mult), true);
           damaged = damaged || dealt > 0;
         }
       }
@@ -473,7 +870,7 @@ function applyEffect(
       const dmg = state.hand.length * effect.perCard + attackBonus;
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       if (dmg > 0 && targets.length > 0) {
-        for (const enemy of targets) damageEnemy(enemy, dmg);
+        for (const enemy of targets) damageEnemy(state, enemy, dmg);
         attackFrames.push(battleSnapshot(state));
       }
       break;
@@ -491,10 +888,10 @@ function applyEffect(
         delete state.cards[uid];
       }
       if (totalPurged > 0) {
-        if (effect.blockPerNoise) state.player.block += totalPurged * effect.blockPerNoise;
+        if (effect.blockPerNoise) gainBlock(state, totalPurged * effect.blockPerNoise);
         if (effect.damagePerNoise) {
           const targets = livingEnemies(state);
-          for (const enemy of targets) damageEnemy(enemy, totalPurged * effect.damagePerNoise, true);
+          for (const enemy of targets) damageEnemy(state, enemy, totalPurged * effect.damagePerNoise, true);
           if (targets.length > 0) attackFrames.push(battleSnapshot(state));
         }
         if (effect.drawPerNoise) drawCards(state, totalPurged * effect.drawPerNoise);
@@ -509,7 +906,7 @@ function applyEffect(
       break;
     }
     case 'doubleBlock':
-      state.player.block *= 2;
+      gainBlock(state, state.player.block);
       break;
   }
 }
@@ -543,9 +940,11 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     target = chosen;
   }
 
+  const firstUse = !prev.usesThisBattle[uid];
   const state = clone(prev);
   if (target) target = state.enemies.find((e) => e.uid === target!.uid);
   state.player.energy -= cost;
+  if (state.player.conditions) delete state.player.conditions.lockout;
   // 「次のカード−1EN」は、どのカードを使っても1回で消える
   state.modifiers.nextCardDiscount = 0;
   state.hand = state.hand.filter((h) => h !== uid);
@@ -553,20 +952,57 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   state.playedThisTurn = [...(state.playedThisTurn ?? []), uid];
 
   const isAttack = def.kind === 'attack';
-  const bonus = isAttack ? state.modifiers.nextAttackBonus : 0;
-  const times = isAttack && state.modifiers.repeatNextAttack ? 2 : 1;
+  const strikeChip = isAttack && !state.relicActivations?.strike_chip && activateRelic(state, 'strike_chip');
+  const genesisBoost = isAttack && !state.attacksThisTurn && activateRelic(state, 'genesis_forbidden') ? 5 : 0;
+  const bonus = isAttack ? state.modifiers.nextAttackBonus + (strikeChip ? 3 : 0) + genesisBoost : 0;
+  const doubleDefense = def.kind === 'defense' && !state.relicActivations?.dual_exec && activateRelic(state, 'dual_exec');
+  const times = 1 + Number(isAttack && state.modifiers.repeatNextAttack) +
+    Number(doubleDefense || (card.injection === 'recurse' && firstUse));
   if (isAttack) {
     // 攻撃カードに乗った修正は、このカードで使い切る(7章)
     state.modifiers.nextAttackBonus = 0;
     state.modifiers.repeatNextAttack = false;
   }
 
+  const metrics = state.metrics ??= emptyCombat();
+  const damageBefore = metrics.damage;
+  metrics.energy += cost;
   const attackFrames: BattleSnapshot[] = [];
   for (let t = 0; t < times; t++) {
-    for (const effect of stats.effects) applyEffect(state, effect, target, bonus, stats.effects, attackFrames);
+    for (const effect of stats.effects) {
+      if (state.status !== 'playing') break;
+      const { hp, block } = state.player;
+      const adjusted = isAttack && effect.type === 'damage' && hasInHand(state, 'surveillance_tag')
+        ? { ...effect, amount: Math.max(0, effect.amount - 2) } : effect;
+      const curseDamageBefore = metrics.curseDamage ?? 0;
+      applyEffect(state, adjusted, target, bonus, stats.effects, attackFrames);
+      metrics.fw += Math.max(0, state.player.block - block);
+      metrics.healed += Math.max(0, state.player.hp - hp);
+      metrics.received += Math.max(0, hp - state.player.hp - ((metrics.curseDamage ?? 0) - curseDamageBefore));
+    }
   }
+  const { hp: hpAfterEffects, block: blockAfterEffects } = state.player;
   if (isAttack) state.attacksThisTurn = (state.attacksThisTurn ?? 0) + 1;
-  state.discard.push(uid);
+  const chainTarget = target?.hp ? target : livingEnemies(state)[0];
+  if (isAttack && state.attacksThisTurn === 3 && chainTarget && activateRelic(state, 'chain_cpu')) damageEnemy(state, chainTarget, 4);
+  if (def.kind === 'defense' && state.playedThisTurn.filter((used) =>
+    CARD_DEFINITIONS[state.cards[used].defId].kind === 'defense').length === 3 && activateRelic(state, 'defense_chip')) {
+    gainBlock(state, 6);
+  }
+  if (card.injection !== 'overload' && !stats.exhaust) state.discard.push(uid);
+  if (card.injection === 'defend') gainBlock(state, 3);
+  if (card.injection === 'retrieve' && !prev.playedThisTurn?.includes(uid)) drawCards(state, 1);
+  if (card.injection === 'repair' && firstUse) healPlayer(state, 2);
+  if (card.injection === 'delay' && firstUse) state.injectedEnergyNextTurn = (state.injectedEnergyNextTurn ?? 0) + 1;
+  if (card.injection === 'expose') {
+    for (const enemy of target ? [target] : livingEnemies(state)) enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 1);
+  }
+  const injection = card.injection;
+  if (injection && (
+    ['fast', 'amplify', 'defend', 'overload', 'expose'].includes(injection) ||
+    (firstUse && ['repair', 'recurse', 'delay'].includes(injection)) ||
+    (injection === 'retrieve' && !prev.playedThisTurn?.includes(uid))
+  )) recordInjection(state, injection);
 
   // 解析コンボ(補助 → 攻撃で1ターンに1回 帯域+1)
   if (def.kind === 'utility' && state.modifiers.reconCombo === 'none') {
@@ -576,10 +1012,16 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     state.player.energy += 1;
     addLog(state, '解析コンボ発動! 帯域 +1', 'good', 'player');
     if (state.relics.includes('adaptive_filter')) {
-      state.player.block += ADAPTIVE_FILTER_FW;
+      gainBlock(state, ADAPTIVE_FILTER_FW);
       addLog(state, `[${RELIC_DEFINITIONS.adaptive_filter.name}] FW+${ADAPTIVE_FILTER_FW}`, 'good', 'player');
     }
   }
+
+  metrics.healed += Math.max(0, state.player.hp - hpAfterEffects);
+  metrics.fw += Math.max(0, state.player.block - blockAfterEffects);
+  const use = metrics.cards[uid] ??= { defId: card.defId, plays: 0, damage: 0 };
+  use.plays += 1;
+  use.damage += metrics.damage - damageBefore;
 
   const hits = state.enemies.flatMap((enemy, index) => {
     const before = prev.enemies[index];
@@ -595,9 +1037,11 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   if (recovered < 0 && hits.length > 0) hits.push(`あなた：HPを${-recovered}失った`);
   if (gainedFw > 0) hits.push(`あなた：FWを${gainedFw}獲得`);
   const statusEffect = stats.effects.some((effect) =>
-    ['burn', 'vulnerable', 'jam', 'consumeHeat', 'targetJam', 'targetVulnerable'].includes(effect.type));
+    ['burn', 'burnAll', 'multiplyBurn', 'vulnerable', 'jam', 'consumeHeat', 'targetJam', 'targetVulnerable'].includes(effect.type));
   const detail = hits.length ? hits.join(' ／ ') : `あなた：${stats.text}`;
   addLog(state, `${detail}［${stats.name}${times === 2 ? '×2' : ''}］`, 'info', 'player', recovered > 0 ? 'heal' : statusEffect ? 'status' : undefined);
+  const overload = state.player.conditions?.overload;
+  if (overload && state.playedThisTurn.length === overload.amount) damagePlayerDirect(state, 4, 'statusDamage');
   updatePhases(state);
   checkVictory(state);
   return { state, accepted: true, attackFrames };
@@ -607,18 +1051,39 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
 export function endTurn(prev: BattleState): BattleState {
   if (prev.status !== 'playing') return prev;
   const state = clone(prev);
-  state.discard.push(...state.hand);
-  state.hand = [];
+  const metrics = state.metrics ??= emptyCombat();
+  if (state.hand.some((uid) => state.cards[uid].injection === 'residual')) {
+    const previous = state.player.block;
+    gainBlock(state, 2);
+    metrics.fw += state.player.block - previous;
+    recordInjection(state, 'residual');
+  }
   state.lastEnemyActions = [];
+  const beforeHazards = state.player.hp;
+  resolveTurnHazards(state);
+  if (state.player.hp < beforeHazards) recordAction(state, { kind: 'hazard', enemyUid: '', damage: beforeHazards - state.player.hp });
+  state.discard.push(...state.hand.filter((uid) => state.cards[uid].injection !== 'retain'));
+  state.hand = state.hand.filter((uid) => state.cards[uid].injection === 'retain');
+  if (state.hand.length) recordInjection(state, 'retain', state.hand.length);
+  if (state.turn === 1 && state.relics.includes('echo_overclock')) {
+    const damage = Math.min(Math.max(0, state.player.hp - 1), ECHO_OVERCLOCK_HP);
+    state.player.hp -= damage;
+    metrics.received += damage;
+    if (damage) {
+      recordAction(state, { kind: 'hazard', enemyUid: '', damage });
+      addLog(state, `オーバークロック装置: HP−${damage}。`, 'bad');
+    }
+  }
 
-  for (const enemy of state.enemies) {
+  for (const enemy of [...state.enemies]) {
     if (enemy.hp <= 0 || state.status !== 'playing') continue;
     // 敵のファイアウォールは、その敵の次の行動の前に消える
     enemy.block = 0;
+    const phase = enemy.phase;
     const move = getEnemyIntent(enemy);
     runEnemyMove(state, enemy, move);
     const pattern = currentPattern(enemy);
-    enemy.moveIndex = (enemy.moveIndex + 1) % pattern.length;
+    if (enemy.phase === phase) enemy.moveIndex = (enemy.moveIndex + 1) % pattern.length;
     if (state.player.hp <= 0) {
       state.player.hp = 0;
       state.status = 'lost';
@@ -630,7 +1095,7 @@ export function endTurn(prev: BattleState): BattleState {
     // 過熱:敵のターンの終わりにダメージ(FW 無視)、3ターンで消える
     for (const enemy of livingEnemies(state)) {
       if (enemy.burn) {
-        const dealt = damageEnemy(enemy, enemy.burn.amount, true);
+        const dealt = damageEnemy(state, enemy, enemy.burn.amount, true);
         recordAction(state, { kind: 'burn', enemyUid: enemy.uid, damage: dealt });
         addLog(state, `あなた → ${enemy.name}：ウイルスで${dealt}ダメージ`, 'good', 'player', 'status');
         enemy.burn.turns -= 1;
@@ -669,6 +1134,58 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
 function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): void {
   const push = (event: EnemyActionKind) => recordAction(state, event);
   switch (move.type) {
+    case 'status':
+      inflictStatus(state, move.id, move.amount, move.turns);
+      if (move.damage) enemyAttack(state, enemy, move.damage, 1);
+      break;
+    case 'swarm':
+      enemyAttack(state, enemy, move.amount + 2 * (livingEnemies(state).length - 1), 1);
+      break;
+    case 'pollutionStrike':
+      enemyAttack(state, enemy, move.amount + (state.generatedPollution ?? 0), 1);
+      break;
+    case 'pollute':
+      pollute(state, move.count, move.destination);
+      break;
+    case 'regenerate': {
+      const recovered = Math.min(enemy.maxHp - enemy.hp, move.amount);
+      enemy.hp += recovered;
+      addLog(state, `${enemy.name} がHPを${recovered}回復した。`, 'bad', 'enemy', 'heal');
+      break;
+    }
+    case 'watch': {
+      enemyAttack(state, enemy, move.amount, 1);
+      const prediction = predictConditionalMove(state, move);
+      if (enemy.hp > 0 && state.player.hp > 0 && prediction?.kind === 'watch' && prediction.triggers) {
+        if (move.boost) {
+          enemy.attackBonus += move.boost;
+          push({ kind: 'buff', enemyUid: enemy.uid, amount: move.boost });
+        }
+        enemyAttack(state, enemy, move.extra, 1);
+      }
+      break;
+    }
+    case 'mirror': {
+      const prediction = predictConditionalMove(state, move);
+      if (prediction?.kind === 'mirror' && !prediction.enemyBlocks) enemyAttack(state, enemy, move.amount, 1);
+      else runEnemyMove(state, enemy, { type: 'block', amount: move.block });
+      break;
+    }
+    case 'support': {
+      const allies = livingEnemies(state).filter((ally) => ally.uid !== enemy.uid);
+      if (!allies.length) {
+        runEnemyMove(state, enemy, { type: 'block', amount: move.block });
+        break;
+      }
+      for (const ally of allies) {
+        ally.hp = Math.min(ally.maxHp, ally.hp + move.heal);
+        ally.block += move.block;
+        ally.attackBonus += move.buff;
+        push({ kind: 'block', enemyUid: ally.uid, amount: move.block });
+      }
+      addLog(state, `${enemy.name} が味方を修復・強化した。`, 'bad', 'enemy');
+      break;
+    }
     case 'blockAttack':
       enemy.block += move.block;
       push({ kind: 'block', enemyUid: enemy.uid, amount: move.block });
@@ -692,11 +1209,13 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
       push({ kind: 'detect', enemyUid: enemy.uid, amount: move.amount });
       addLog(state, `${enemy.name} → あなた：検知、次のターンの帯域−${move.amount}`, 'bad', 'enemy', 'status');
       break;
+    case 'interfere':
     case 'noise':
       for (let i = 0; i < move.count; i++) {
         const uid = `noise-${state.nextUid++}`;
         state.cards[uid] = { uid, defId: 'noise', level: 1, xp: 0 };
-        state.discard.push(uid);
+        if (move.type === 'interfere') state.drawPile.unshift(uid);
+        else state.discard.push(uid);
       }
       push({ kind: 'noise', enemyUid: enemy.uid, count: move.count });
       addLog(state, `${enemy.name} → あなた：ノイズ${move.count}枚`, 'bad', 'enemy', 'status');
@@ -706,23 +1225,43 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
 
 /** 敵の攻撃。amount は攻撃力の上乗せを含んだ値 */
 function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits: number): void {
+  const metrics = state.metrics ??= emptyCombat();
+  const tracking = state.player.conditions?.tracking?.amount ?? 0;
   let damage = 0;
   let blocked = 0;
   for (let i = 0; i < hits; i++) {
-    const absorbed = Math.min(state.player.block, amount);
-    const landed = amount - absorbed;
+    const absorbed = Math.min(state.player.block, amount + tracking);
+    const landed = Math.min(state.player.hp, amount + tracking - absorbed);
+    const trackedDamage = landed - Math.min(state.player.hp, Math.max(0, amount - state.player.block));
+    if (trackedDamage > 0) metrics.statusDamage = (metrics.statusDamage ?? 0) + trackedDamage;
     state.player.block -= absorbed;
     state.player.hp -= landed;
+    state.damageTaken = (state.damageTaken ?? 0) + landed;
+    metrics.blocked += absorbed;
+    metrics.received += landed;
     blocked += absorbed;
     damage += landed;
     recordAction(state, { kind: 'attack', enemyUid: enemy.uid, damage: landed, blocked: absorbed, hits, hit: i + 1 });
     if (state.player.hp <= 0) break;
+    if (landed > 0 && state.player.hp <= state.player.maxHp * .3 &&
+      !state.relicActivations?.panic_shield && activateRelic(state, 'panic_shield')) {
+      const previous = state.player.block;
+      gainBlock(state, 8);
+      metrics.fw += state.player.block - previous;
+    }
+    if (state.damageTaken >= 15 && !state.relicActivations?.adaptive_ai &&
+      activateRelic(state, 'adaptive_ai')) {
+      const previous = state.player.block;
+      gainBlock(state, 10);
+      metrics.fw += state.player.block - previous;
+    }
   }
+  if (state.player.hp <= 0 && !revivePlayer(state)) state.status = 'lost';
   addLog(state, `${enemy.name} → あなた：${damage}ダメージ${blocked ? `（FWで${blocked}防御）` : ''}`, damage > 0 ? 'bad' : 'info', 'enemy');
 
   // 反撃:次に受ける攻撃1回で、攻撃してきた敵にダメージ(FW で全部防いでも発動する)
   if (state.player.retaliate > 0 && enemy.hp > 0) {
-    const dealt = damageEnemy(enemy, state.player.retaliate);
+    const dealt = damageEnemy(state, enemy, state.player.retaliate);
     recordAction(state, { kind: 'retaliate', enemyUid: enemy.uid, damage: dealt });
     addLog(state, `反撃で ${enemy.name} に${dealt}ダメージ。`, 'good', 'player');
     state.player.retaliate = 0;
@@ -739,10 +1278,23 @@ export function activateBattleTool(prev: BattleState, toolIndex: number): PlayRe
   const def = TOOL_DEFINITIONS[toolId];
   const state = clone(prev);
   state.tools.splice(toolIndex, 1);
+  const metrics = state.metrics ??= emptyCombat();
+  metrics.tools += 1;
 
   switch (toolId) {
+    case 'cleanse_patch': {
+      const previous = state.player.block;
+      cleanse(state, 2);
+      metrics.fw += state.player.block - previous;
+      break;
+    }
+    case 'status_shield':
+      state.player.statusGuard = Math.min(2, (state.player.statusGuard ?? 0) + 1);
+      addLog(state, '次のデバフを防ぐ。', 'good', 'player', 'status');
+      break;
     case 'hotfix':
-      state.player.hp = Math.min(state.player.maxHp, state.player.hp + 12);
+      healPlayer(state, 12);
+      metrics.healed += state.player.hp - prev.player.hp;
       addLog(state, `あなた：HPを${state.player.hp - prev.player.hp}回復［${def.name}］`, 'good', 'player', 'heal');
       break;
     case 'overclock':

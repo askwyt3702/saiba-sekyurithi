@@ -1,27 +1,30 @@
 /* SECTOR 06 // DECK BREACH の戦闘画面。1280×720 の画面で見たときの px で書いている(vh/vw は使わない) */
 .db-shell {
+  --text-h: #e2f5ee;
   position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(244, 63, 94, 0.08), transparent 55%),
-    radial-gradient(circle at 50% 40%, #071923 0%, #02080e 85%);
+    radial-gradient(ellipse at 50% 25%, rgba(56, 189, 248, 0.08), transparent 58%),
+    radial-gradient(circle at 50% 42%, #071426 0%, #02060d 86%);
   color: #e2f5ee;
   font-family: var(--font-cyber);
   overflow: hidden;
   user-select: none;
 }
 
-/* ---------- 上のバー ---------- */
+/* ---------- 上のバー（1行固定・コンパクト高密度HUD） ---------- */
 .db-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 72px;
-  padding: 4px 16px;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-height: 52px;
+  height: 52px;
+  padding: 0 14px;
   background: rgba(4, 15, 22, 0.94);
   border-bottom: 1px solid rgba(34, 211, 238, 0.28);
   flex-shrink: 0;
@@ -30,41 +33,62 @@
 .db-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 14px;
+  flex-shrink: 0;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 1px;
+  white-space: nowrap;
 }
 
 .db-brand__tag {
-  padding: 2px 7px;
+  padding: 2px 6px;
   border: 1px solid #f43f5e;
   border-radius: 4px;
   background: rgba(244, 63, 94, 0.16);
   color: #fda4af;
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .db-brand__progress {
   color: #9be7ff;
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.db-map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .db-topbar__right {
   display: flex;
-  flex-wrap: wrap;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px 8px;
+  gap: 6px;
   font-size: 12px;
+  white-space: nowrap;
 }
 
-.db-topbar .db-brand,
-.db-topbar__right {
+.db-topbar__right .db-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.db-topbar__audio-btn {
+  min-width: 34px;
+  padding: 5px 8px !important;
+  justify-content: center;
 }
 
 /* ---------- ボタン ---------- */
@@ -75,11 +99,16 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  color: #e2f5ee;
+  background: #172435;
+  border: 1px solid #52657b;
 }
 
+.db-btn:focus-visible { outline: 2px solid #7ae4dc; outline-offset: 2px; }
+
 .db-btn:disabled {
-  opacity: 0.4;
   cursor: not-allowed;
+  opacity: 0.72;
 }
 
 .db-btn--ghost {
@@ -106,7 +135,7 @@
   box-shadow: 0 0 14px rgba(0, 255, 100, 0.45);
 }
 
-/* ---------- 本体 ---------- */
+/* ---------- 本体（階層・ルートごとに戦闘背景が切り替わる全8バリエーション） ---------- */
 .db-main {
   --battle-background: url('../../assets/battle-background.webp');
   position: relative;
@@ -115,11 +144,40 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   background:
-    linear-gradient(180deg, #030910a1 0%, #03091054 43%, #0309108c 61%, #030910ed 100%),
-    var(--battle-background) center bottom / cover no-repeat;
+    linear-gradient(180deg, rgba(3, 9, 20, 0.42) 0%, rgba(4, 13, 28, 0.16) 43%, rgba(3, 10, 22, 0.44) 64%, rgba(2, 6, 14, 0.88) 100%),
+    var(--battle-background) center bottom / cover no-repeat #071426;
 }
 
-.db-main--boss {
+.db-main--bg-early-1 {
+  --battle-background: url('../../assets/battle-background.webp');
+}
+
+.db-main--bg-early-2 {
+  --battle-background: url('../../assets/battle-bg-early-2.webp');
+}
+
+.db-main--bg-mid-1 {
+  --battle-background: url('../../assets/battle-bg-mid-1.webp');
+}
+
+.db-main--bg-mid-2 {
+  --battle-background: url('../../assets/battle-bg-mid-2.webp');
+}
+
+.db-main--bg-late-1 {
+  --battle-background: url('../../assets/battle-bg-late-1.webp');
+}
+
+.db-main--bg-late-2 {
+  --battle-background: url('../../assets/battle-bg-late-2.webp');
+}
+
+.db-main--bg-elite {
+  --battle-background: url('../../assets/battle-bg-elite.webp');
+}
+
+.db-main--boss,
+.db-main--bg-boss {
   --battle-background: url('../../assets/boss-background.webp');
 }
 
@@ -332,6 +390,54 @@
 .db-fighter__human-img--mask-blue {
   mask: url(#db-mask-blue);
   -webkit-mask: url(#db-mask-blue);
+}
+
+.db-fighter__human-img--mask-balanced-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 108%;
+  max-width: none;
+  object-fit: contain;
+  object-position: left bottom;
+  transform: translateX(78px) translateY(8px);
+  mask: url(#db-mask-balanced-attack);
+  -webkit-mask: url(#db-mask-balanced-attack);
+}
+
+.db-fighter__human-img--mask-red-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 94%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-16px) translateY(2px);
+  mask: url(#db-mask-red-attack);
+  -webkit-mask: url(#db-mask-red-attack);
+}
+
+.db-fighter__human-img--mask-virus-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 90%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-14px) translateY(2px);
+  mask: url(#db-mask-virus-attack);
+  -webkit-mask: url(#db-mask-virus-attack);
+}
+
+.db-fighter__human-img--mask-blue-attack {
+  flex-shrink: 0;
+  width: auto;
+  height: 90%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translateX(-10px) translateY(2px);
+  mask: url(#db-mask-blue-attack);
+  -webkit-mask: url(#db-mask-blue-attack);
 }
 
 /* 攻撃時の斬撃・エネルギー波エフェクト（キャラのオーラ色に連動） */
@@ -834,6 +940,12 @@
   font-size: 16px;
 }
 
+/* 条件で切り替わる行動(MIRROR・WATCHER)の、切り替わる先。今の結果より小さく出す */
+.db-intent__alt {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
 /* ---------- HP バー ---------- */
 .db-bar {
   position: relative;
@@ -1000,6 +1112,8 @@
 }
 
 .db-pile {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1022,15 +1136,16 @@
 }
 
 .db-hand {
+  position: relative;
+  z-index: 4;
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: #527b98 #091421;
+  overflow: visible;
 }
 
 .db-btn--end {
+  position: relative;
+  z-index: 2;
   margin-bottom: 52px;
   flex-shrink: 0;
 }
@@ -2361,24 +2476,37 @@
 .db-hand__cards {
   display: flex;
   align-items: flex-end;
-  justify-content: safe center;
-  gap: 12px;
-  width: max-content;
-  min-width: 100%;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
   box-sizing: border-box;
-  padding: 23px 12px 6px;
+  padding: 26px 8px 6px;
+}
+
+.db-hand__cards--crowded {
+  gap: 0;
 }
 
 .db-hand .db-card {
-  flex: 0 0 156px;
-  width: 156px;
-  height: 195px;
+  position: relative;
+  flex: 0 1 144px;
+  width: 144px;
+  min-width: 112px;
+  height: 192px;
   box-sizing: border-box;
+  z-index: var(--card-z, 1);
   transform-origin: center bottom;
+  transform: translate3d(0, var(--card-arc, 0px), 0) rotate(var(--card-tilt, 0deg));
   transition:
     transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.18s ease;
+    margin 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
   animation: db-card-deal 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.db-hand__cards--crowded .db-card + .db-card {
+  margin-left: var(--hand-overlap, -14px);
 }
 
 .db-hand .db-card:nth-child(2) { animation-delay: 25ms; }
@@ -2411,9 +2539,19 @@
 }
 
 .db-hand .db-card:is(:hover, :focus-visible):not(:disabled) {
-  transform: translate3d(0, -13px, 0) scale(1.055);
+  transform: translate3d(0, -24px, 0) scale(1.09) rotate(0deg);
   border-color: color-mix(in srgb, var(--card-color) 95%, #ffffff);
-  z-index: 4;
+  box-shadow:
+    0 14px 28px rgba(0, 0, 0, 0.78),
+    0 0 18px color-mix(in srgb, var(--card-color) 65%, transparent);
+  z-index: 30;
+}
+
+.db-hand .db-card.db-card--selected,
+.db-hand .db-card.db-card--selected:is(:hover, :focus-visible):not(:disabled) {
+  transform: translate3d(0, -28px, 0) scale(1.1) rotate(0deg);
+  box-shadow: 0 0 0 2px #fbbf24, 0 14px 30px rgba(251, 191, 36, 0.45);
+  z-index: 32;
 }
 
 .db-hand .db-card:is(:hover, :focus-visible):not(:disabled)::after {
@@ -4299,4 +4437,243 @@
 .db-card-preview-float__cmd span {
   color: #00ff64;
   font-weight: 900;
+}
+
+
+/* ==========================================================================
+   ORACLE レアカード獲得リビール演出
+   ========================================================================== */
+.db-oracle-reveal-backdrop {
+  z-index: 85;
+  background: radial-gradient(circle at 50% 44%, rgba(28, 22, 6, 0.86) 0%, rgba(2, 8, 12, 0.94) 75%);
+}
+
+.db-oracle-reveal {
+  position: relative;
+  width: 680px;
+  max-width: 94%;
+  padding: 24px 28px 22px;
+  background: linear-gradient(160deg, rgba(16, 22, 30, 0.97) 0%, rgba(6, 12, 18, 0.98) 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.68);
+  border-top: 3px solid #fbbf24;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.9),
+    0 0 42px rgba(251, 191, 36, 0.22),
+    inset 0 0 28px rgba(251, 191, 36, 0.08);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  animation: db-oracle-reveal-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes db-oracle-reveal-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.db-oracle-reveal__halo {
+  position: absolute;
+  top: 50%;
+  left: 30%;
+  width: 340px;
+  height: 340px;
+  margin: -170px 0 0 -170px;
+  border-radius: 50% !important;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(251, 191, 36, 0.22) 30deg,
+    transparent 70deg,
+    rgba(56, 210, 255, 0.16) 130deg,
+    transparent 180deg,
+    rgba(251, 191, 36, 0.22) 220deg,
+    transparent 270deg,
+    rgba(0, 255, 136, 0.15) 320deg,
+    transparent 360deg
+  );
+  pointer-events: none;
+  animation: db-oracle-halo-spin 16s linear infinite;
+}
+
+@keyframes db-oracle-halo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.db-oracle-reveal__kicker {
+  position: relative;
+  z-index: 2;
+  font-family: 'Orbitron', 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  padding: 3px 12px;
+}
+
+.db-oracle-reveal__title {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #fffbeb;
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.65);
+}
+
+.db-oracle-reveal__sub {
+  position: relative;
+  z-index: 2;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+.db-oracle-reveal__stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 8px 4px;
+}
+
+.db-oracle-reveal__card {
+  width: 200px !important;
+  height: 256px !important;
+  cursor: default !important;
+  transform: none !important;
+  overflow: hidden;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.8),
+    0 0 0 2px #fbbf24,
+    0 0 28px rgba(251, 191, 36, 0.5) !important;
+  animation: db-oracle-card-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-oracle-reveal__card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 251, 235, 0.34) 48%,
+    transparent 70%
+  );
+  transform: translateX(-140%);
+  animation: db-oracle-card-sheen 2.8s ease-in-out 0.3s infinite;
+}
+
+@keyframes db-oracle-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.82) rotateY(22deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateY(0deg);
+  }
+}
+
+@keyframes db-oracle-card-sheen {
+  0%, 58% {
+    transform: translateX(-140%);
+  }
+  100% {
+    transform: translateX(160%);
+  }
+}
+
+.db-oracle-reveal__info {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.db-oracle-reveal__cmd {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  background: rgba(2, 10, 14, 0.9);
+  border: 1px solid rgba(56, 210, 255, 0.36);
+  border-left: 3px solid #38d2ff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.db-oracle-reveal__cmd-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #7dd3fc;
+}
+
+.db-oracle-reveal__cmd code {
+  font-size: 11.5px;
+  color: #a7ffda;
+  word-break: break-all;
+}
+
+.db-oracle-reveal__lore {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.62;
+  color: #e2f5ee;
+}
+
+.db-oracle-reveal__glossary {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.db-oracle-reveal__cta {
+  position: relative;
+  z-index: 2;
+  margin-top: 6px;
+  padding: 11px 32px;
+  background: linear-gradient(95deg, #059669 0%, #10b981 50%, #d97706 100%);
+  border: 1.5px solid #fde68a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(251, 191, 36, 0.36);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.db-oracle-reveal__cta:hover,
+.db-oracle-reveal__cta:focus-visible {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 30px rgba(251, 191, 36, 0.56);
+  filter: brightness(1.08);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-oracle-reveal,
+  .db-oracle-reveal__halo,
+  .db-oracle-reveal__card,
+  .db-oracle-reveal__card::after {
+    animation: none;
+  }
 }

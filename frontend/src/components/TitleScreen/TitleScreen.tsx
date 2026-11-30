@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { REWARD_CARD_IDS } from '../../game/deckbattle/cards';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -6,6 +7,7 @@ import './TitleScreen.css';
 
 interface TitleScreenProps {
   onStart: () => void;
+  onHistory?: () => void;
 }
 
 const LEFT_STREAM_LINES = [
@@ -21,16 +23,16 @@ const LEFT_STREAM_LINES = [
 
 const RIGHT_STREAM_LINES = [
   'NODE_01  ARGUS_EYE   LOCK',
-  'NODE_02  AEGIS_WALL  SCAN',
-  'NODE_03  HYDRA_NET   PING',
-  'DECK_DB  40_MODULES  SYNC',
+  'NODE_02  CERBERUS    SCAN',
+  'NODE_03  PHANTOM     PING',
+  `DECK_DB  ${REWARD_CARD_IDS.length}_MODULES  SYNC`,
   'CRYPTO   AES_256_GCM OK',
   'SHELL    /bin/breach INIT',
   'TRACE    0.00%       SAFE',
   'STATUS   AWAIT_EXEC  LIVE',
 ];
 
-export function TitleScreen({ onStart }: TitleScreenProps) {
+export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const [bgMotion, setBgMotion] = useState(true);
   const [seEnabled, setSeEnabled] = useState(() => isSoundEnabled());
@@ -135,7 +137,7 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
             </div>
             <div className="ts-term-line ts-term-line--ok">
               <span className="ts-term-tag">[OK]</span>
-              <span>40 EXPLOIT &amp; FIREWALL MODULES LOADED</span>
+              <span>{REWARD_CARD_IDS.length} EXPLOIT &amp; FIREWALL MODULES LOADED</span>
             </div>
             <div className="ts-term-line ts-term-line--ready">
               <span className="ts-term-tag">[READY]</span>
@@ -168,6 +170,7 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
             >
               <GameIcon name="settings" />&nbsp;&nbsp;SYSTEM SETTING &amp; CREDITS
             </button>
+            {onHistory && <button type="button" className="ts-btn-setting" onClick={onHistory}>ラン履歴</button>}
           </div>
         </div>
       </div>
@@ -176,7 +179,7 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
       <footer className="ts-hud-bottom">
         <span>CVE-SCANNER: READY</span>
         <span className="ts-hud-sep">//</span>
-        <span>TARGETS: ARGUS · AEGIS-OMEGA · HYDRA-NET</span>
+        <span>DEEP NETWORK</span>
         <span className="ts-hud-sep">//</span>
         <span>v1.0.0 CYBER_LABYRINTH_SYS</span>
       </footer>

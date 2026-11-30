@@ -2,12 +2,14 @@
 // ルールは画面に依存しない純粋な関数で扱い、この型だけを受け渡しする。
 import type { GameIconName } from './icons';
 
-export type CardKind = 'attack' | 'defense' | 'utility';
+export type CardKind = 'attack' | 'defense' | 'utility' | 'curse';
+export type Act = 1 | 2 | 3;
 export type CardRarity = 'common' | 'uncommon' | 'rare';
 export type CardLevel = 1 | 2 | 3;
 
 /** カードの効果1つ。1枚のカードは効果を順番に並べたもの */
 export type CardEffect =
+  | { type: 'cleanse' | 'statusGuard'; amount: number }
   /** ダメージ。hits 回くり返す。target が all なら敵全体。pierce が true なら敵 FW を無視 */
   | { type: 'damage'; amount: number; hits?: number; target: 'single' | 'all'; pierce?: boolean }
   /** ファイアウォール(ブロック)を得る */
@@ -33,7 +35,7 @@ export type CardEffect =
   /** ジャミング:敵が与える攻撃ダメージ-30%(amount ターン) */
   | { type: 'jam'; amount: number }
   /** 常駐効果:戦闘中ずっと毎ターン開始時に自動で発動 */
-  | { type: 'persistent'; stat: 'turnBlock' | 'turnDraw' | 'turnEnergy' | 'turnAttackBonus'; amount: number }
+  | { type: 'persistent'; stat: 'turnBlock' | 'turnDraw' | 'turnEnergy' | 'turnAttackBonus' | 'turnRetaliate' | 'turnBurnAll'; amount: number }
   /** 現在の自分のFW(ブロック)の値×multiplierのダメージを与える */
   | { type: 'shieldBash'; multiplier?: number; cap?: number; target: 'single' | 'all' }
   /** 敵のFWをすべて破壊する(steal:trueなら奪って自分のFWに加算) */
@@ -55,7 +57,23 @@ export type CardEffect =
   | { type: 'recoverDiscard'; amount: number }
   | { type: 'bonusAfterAttacks'; attacks: number; amount: number; target: 'single' | 'all' }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
-  | { type: 'targetJam' | 'targetVulnerable'; amount: number };
+  | { type: 'targetJam' | 'targetVulnerable'; amount: number }
+  /** 敵全体にウイルスを付与する */
+  | { type: 'burnAll'; amount: number }
+  /** 敵のウイルス蓄積を multiplier 倍に増殖させる(増加上限 cap) */
+  | { type: 'multiplyBurn'; multiplier: number; target: 'single' | 'all'; cap?: number }
+  /** 敵が受けている状態異常の種類数(ウイルス・脆弱・ジャミング)に応じた追加ダメージ */
+  | { type: 'debuffScaleDamage'; perType: number; target: 'single' | 'all'; pierce?: boolean }
+  /** 現在の反撃値×multiplierのダメージを能動発動する */
+  | { type: 'retaliateBurst'; multiplier?: number; consume?: boolean; target: 'single' | 'all' }
+  /** 失っているHP×perMissingHpの追加ダメージ(上限 cap) */
+  | { type: 'missingHpScaleDamage'; perMissingHp: number; cap?: number; target: 'single' | 'all'; pierce?: boolean }
+  /** ダメージを与え、与えたHPダメージの一定割合を回復またはFWに変換 */
+  | { type: 'drainDamage'; amount: number; healRatio?: number; blockRatio?: number; target: 'single' | 'all'; pierce?: boolean }
+  /** このターン先に使ったカード枚数に応じた追加ダメージまたはFW */
+  | { type: 'playedThisTurnScale'; perCard: number; result: 'damage' | 'block'; target?: 'single' | 'all' }
+  /** 稼働中の常駐効果の合計値に応じた追加ダメージまたはFW(上限 cap) */
+  | { type: 'daemonScale'; perBonus: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number };
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
@@ -63,6 +81,8 @@ export interface CardStats {
   effects: CardEffect[];
   /** 画面に出す効果の説明 */
   text: string;
+  /** true なら使用後に捨て札へ戻らずその戦闘中だけ除外(インストール型常駐カード用) */
+  exhaust?: boolean;
 }
 
 /** Lv.3 の進化先 */
@@ -100,10 +120,15 @@ export interface CardInstance {
   xp: number;
   /** Lv.3 で選んだ進化先 */
   branchId?: string;
+  injection?: import('./injections').InjectionId;
 }
 
 /** 敵の行動(予告と実行) */
 export type EnemyMove =
+  | { type: 'status'; id: import('./statuses').StatusId; amount: number; turns: number; damage?: number }
+  | { type: 'swarm' | 'pollutionStrike'; amount: number }
+  | { type: 'pollute'; count: number; destination: 'hand' | 'discard' }
+  | { type: 'regenerate'; amount: number }
   | { type: 'attack'; amount: number; hits?: number }
   | { type: 'block'; amount: number }
   | { type: 'blockAttack'; block: number; amount: number }
@@ -112,7 +137,11 @@ export type EnemyMove =
   /** 検知:プレイヤーの次のターンの帯域を減らす */
   | { type: 'detect'; amount: number }
   /** ノイズのカードをプレイヤーの捨て札に入れる */
-  | { type: 'noise'; count: number };
+  | { type: 'noise'; count: number }
+  | { type: 'watch'; amount: number; extra: number; threshold: number; boost?: number }
+  | { type: 'support'; heal: number; block: number; buff: number }
+  | { type: 'interfere'; count: number }
+  | { type: 'mirror'; amount: number; block: number };
 
 export type EnemyWeakness = 'multi' | 'pierce' | 'burn' | 'all';
 
@@ -127,6 +156,8 @@ export interface EnemyDefinition {
   pattern: EnemyMove[];
   /** HP がこの割合以下になったら phase2Pattern に切り替える(ボス用) */
   phase2?: { hpRatio: number; pattern: EnemyMove[] };
+  phase3?: { hpRatio: number; pattern: EnemyMove[] };
+  summon?: string;
 }
 
 export interface BurnStatus {
@@ -143,11 +174,15 @@ export interface EnemyState {
   maxHp: number;
   block: number;
   weakness: EnemyWeakness;
-  /** 戦闘中ずっと乗る攻撃力の上乗せ */
+  /** 戦闘中に強化(buff)で増えた攻撃力の上乗せ。1発ごとに乗る。「強化解除」で0に戻る */
   attackBonus: number;
+  /** 高難度モードの攻撃力の上乗せ。1回の攻撃ぶんで、連撃では1発あたりに分ける。「強化解除」では消えない */
+  securityBonus: number;
+  /** ACTによる攻撃の倍率(ACT_ENEMY_SCALE)。強化や高難度の上乗せより先に、行動の元の値にかける。古いセーブには無いので 1 とみなす */
+  attackScale?: number;
   /** pattern の何番目を次に行うか */
   moveIndex: number;
-  phase: 1 | 2;
+  phase: 1 | 2 | 3;
   burn?: BurnStatus;
   /** 脆弱(受けるダメージ1.5倍)の残りターン */
   vulnerable?: number;
@@ -156,6 +191,9 @@ export interface EnemyState {
 }
 
 export type RelicId =
+  | import('./genesis').GenesisId
+  | 'curse_quarantine' | 'infection_isolation' | 'permission_core' | 'reverse_cpu'
+  | import('./cacheRelics').CacheRelicId
   | 'encrypted_vpn'
   | 'auto_scraper'
   | 'packet_cache'
@@ -167,15 +205,17 @@ export type RelicId =
   | 'siphon_module'
   | 'overclock_bus'
   | 'weak_scanner'
-  | 'coin_miner';
+  | 'coin_miner' | 'echo_bandwidth' | 'echo_repair' | 'echo_analysis'
+  | 'echo_overclock' | 'echo_compression' | 'echo_defense';
 
 export type LoadoutId = 'balanced' | 'red_team' | 'blue_team' | 'thermal_ops';
 
 export type MysteryEventId =
+  | import('./zeroEvents').ZeroEventId
   | 'dark_zero_day'
   | 'overclock_terminal'
   | 'corrupted_forge'
-  | 'abandoned_cache';
+  | 'abandoned_cache' | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
 
 export interface RelicDefinition {
   id: RelicId;
@@ -184,7 +224,7 @@ export interface RelicDefinition {
   description: string;
 }
 
-export type ToolId = 'hotfix' | 'overclock' | 'packet_purge' | 'jammer_pulse';
+export type ToolId = 'hotfix' | 'overclock' | 'packet_purge' | 'jammer_pulse' | 'cleanse_patch' | 'status_shield';
 
 export interface ToolDefinition {
   id: ToolId;
@@ -194,6 +234,8 @@ export interface ToolDefinition {
 }
 
 export interface PlayerState {
+  conditions?: import('./statuses').PlayerStatuses;
+  statusGuard?: number;
   hp: number;
   maxHp: number;
   block: number;
@@ -208,6 +250,8 @@ export interface PlayerState {
   turnDrawBonus: number;
   turnEnergyBonus: number;
   turnAttackBonus: number;
+  turnRetaliateBonus?: number;
+  turnBurnAllBonus?: number;
 }
 
 /** 次の攻撃・次のカードへの修正(7章) */
@@ -233,6 +277,7 @@ export interface BattleLog {
 /** 敵のターンに実際に起きたこと(画面で1つずつ演出する) */
 /** 敵のターンに起きたこと1つ(画面で1つずつ再生する) */
 export type EnemyActionKind =
+  | { kind: 'hazard'; enemyUid: string; damage: number }
   | { kind: 'attack'; enemyUid: string; damage: number; blocked: number; hits: number; hit: number }
   | { kind: 'block'; enemyUid: string; amount: number }
   | { kind: 'buff'; enemyUid: string; amount: number }
@@ -252,10 +297,16 @@ export interface BattleSnapshot {
 export type EnemyActionEvent = EnemyActionKind & { after: BattleSnapshot };
 
 export interface BattleState {
+  generatedPollution?: number;
   status: 'playing' | 'won' | 'lost';
   turn: number;
   playedThisTurn?: string[];
   attacksThisTurn?: number;
+  injectedEnergyNextTurn?: number;
+  metrics?: import('./operationReport').CombatMetrics;
+  turnDamage?: number;
+  relicActivations?: Partial<Record<RelicId, number>>;
+  damageTaken?: number;
   player: PlayerState;
   enemies: EnemyState[];
   /** この戦闘で使うカード(デッキの写し + 戦闘中に入ったノイズ) */
@@ -281,7 +332,7 @@ export interface BattleState {
 export type RunEventId = 'vuln_check' | 'patch';
 
 /** マップのマスの種類(start は1段目の起動ノード、elite は強敵) */
-export type RunNodeKind = 'start' | 'battle' | 'elite' | 'event' | 'mystery' | 'rest' | 'shop' | 'boss';
+export type RunNodeKind = 'start' | 'battle' | 'elite' | 'event' | 'mystery' | 'rest' | 'shop' | 'cache' | 'boss';
 
 /** 分岐マップのマス(map.ts が作る) */
 export interface RunNode {
@@ -322,7 +373,21 @@ export interface XpGainEntry {
 }
 
 export interface RunState {
+  resultReason?: 'retired';
+  genesisBackupUsed?: boolean;
+  cursesGained?: number;
+  cursesRemoved?: number;
+  curseQuarantined?: boolean;
+  report?: import('./operationReport').RunReportData;
+  lastResolvedBattleKey?: string;
+  backupUsed?: boolean;
+  claimedExpansionRewards?: Record<string, string>;
+  act?: Act;
+  intermission?: { step: 'cleared' | 'echo' | 'accepted'; fromAct?: 1 | 2; previousHp?: number;
+    choices?: RelicId[]; relicId?: RelicId; remaining?: number };
   status: 'playing' | 'won' | 'lost';
+  /** チュートリアルのラン。図鑑・実績・戦績には記録しない */
+  tutorial?: boolean;
   deck: CardInstance[];
   hp: number;
   maxHp: number;

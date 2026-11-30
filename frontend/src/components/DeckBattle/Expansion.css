@@ -1,0 +1,169 @@
+.db-expansion {
+  --text-h: #e7efff;
+  color-scheme: dark;
+  width: min(940px, 90%);
+  max-height: calc(var(--app-h) - 80px);
+  overflow: auto;
+  padding: 26px;
+  color: #e7efff;
+  background: #111a2e;
+  border: 1px solid #527790;
+}
+.db-expansion footer { display: flex; gap: 12px; margin-top: 18px; }
+.db-injection-entry.db-btn { position: fixed; right: 18px; bottom: 18px; z-index: 120; }
+.db-relic-bar [data-activated="true"] { box-shadow: 0 0 7px #62e1ff; }
+.db-data-cache { text-align: center; max-width: 650px; }
+.db-data-cache__device {
+  display: grid;
+  place-items: center;
+  margin: 26px auto;
+  width: 156px;
+  height: 100px;
+  border: 2px solid #709db3;
+  background: repeating-linear-gradient(0deg, #23384b 0 7px, #16243c 8px 13px);
+  color: #8de7ed;
+  font-size: 58px;
+}
+.db-data-cache:has([role="status"]) .db-data-cache__device { animation: injection-confirm 650ms ease-out both; }
+.db-main[data-boss="cerberus"] { --boss-accent: #df9351; }
+.db-main[data-boss="phantom"] { --boss-accent: #a182df; }
+.db-main[data-boss="leviathan"] { --boss-accent: #60d492; }
+.db-main[data-boss="mirage"] { --boss-accent: #63dcef; }
+.db-main[data-boss] .db-enemy__model { filter: drop-shadow(0 0 13px var(--boss-accent, transparent)); }
+.db-boss-core { position: relative; display: inline-grid; place-items: center; width: 120px; height: 111px; }
+.db-boss-core i { position: absolute; inset: 18%; background: linear-gradient(135deg, #f2faff, var(--core-color) 34%, #142036 72%); }
+.db-boss-core i:nth-child(2) { inset: 28%; rotate: 25deg; opacity: .57; }
+.db-boss-core i:nth-child(3) { inset: 35%; rotate: -22deg; opacity: .5; }
+.db-boss-core--cerberus { --core-color: #df9351; }
+.db-boss-core--cerberus i { clip-path: polygon(0 35%, 23% 5%, 47% 35%, 77% 5%, 100% 35%, 78% 67%, 50% 97%, 22% 67%); }
+.db-boss-core--phantom { --core-color: #a182df; }
+.db-boss-core--phantom i { clip-path: polygon(50% 5%, 100% 70%, 74% 55%, 50% 100%, 26% 55%, 0 70%); }
+.db-boss-core--leviathan { --core-color: #60d492; }
+.db-boss-core--leviathan i { clip-path: polygon(15% 10%, 100% 15%, 65% 40%, 90% 65%, 0 95%, 35% 60%, 10% 40%); }
+.db-boss-core--mirage { --core-color: #63dcef; }
+.db-boss-core--mirage i { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 18%, 82% 50%, 50% 82%, 18% 50%); }
+.db-boss-core--omega { --core-color: #fa737e; }
+.db-boss-core--omega i { clip-path: polygon(0 20%, 25% 0, 75% 0, 100% 20%, 100% 80%, 75% 100%, 25% 100%, 0 80%, 24% 62%, 76% 62%, 76% 38%, 24% 38%); }
+.db-boss-core--abyss { --core-color: #b469ef; }
+.db-boss-core--abyss i { clip-path: polygon(50% 0, 85% 18%, 100% 50%, 80% 84%, 50% 100%, 17% 84%, 0 50%, 17% 17%, 50% 24%, 76% 50%, 50% 76%, 23% 50%); }
+.db-boss-core--paradox_alpha, .db-boss-core--paradox_beta { --core-color: #d66ee5; }
+.db-boss-core--paradox_alpha i { clip-path: polygon(50% 0, 100% 88%, 51% 72%, 0 88%); }
+.db-boss-core--paradox_beta i { clip-path: polygon(0 12%, 50% 29%, 100% 12%, 50% 100%); }
+.db-main[data-boss="omega"] .db-arena { box-shadow: inset 0 0 130px #a3203c7a; }
+.db-main[data-boss="abyss"] .db-arena { box-shadow: inset 0 0 130px #602cb088; }
+.db-main[data-boss="paradox_alpha"] .db-arena { box-shadow: inset 0 0 130px #9d419377; }
+.db-shell--zero .db-enemy__model--phase2 .db-boss-core { animation: boss-core-attack 550ms ease-out both; }
+.db-main[data-zero-entry="true"] .db-enemy__model:not(.db-enemy__model--attack) .db-boss-core { animation: zero-boss-entry 550ms ease-out both; }
+.db-shell--zero .db-enemy--dead .db-boss-core { animation: zero-boss-defeat 420ms ease-out both; }
+@keyframes zero-boss-entry {
+  from { transform: scale(.65); opacity: .2; }
+  65% { transform: scale(1.07); }
+  to { transform: none; opacity: 1; }
+}
+@keyframes zero-boss-defeat {
+  from { opacity: 1; }
+  to { transform: scale(.75); opacity: .22; }
+}
+.rm-boss-brief .db-boss-core { width: 39px; height: 31px; vertical-align: middle; }
+.db-enemy__model--attack .db-boss-core { animation: boss-core-attack 390ms ease-out both; }
+.db-enemy__model--phase2 .db-boss-core i { filter: brightness(1.27); }
+@keyframes boss-core-attack {
+  40% { transform: scale(1.21); filter: drop-shadow(0 0 18px var(--core-color)); }
+}
+.db-operation nav { display: flex; flex-wrap: wrap; gap: 7px; }
+.db-operation__cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 10px; }
+.db-operation summary { cursor: pointer; }
+.db-operation__chart { display: block; width: 100%; height: 185px; }
+.db-operation__chart text { fill: currentColor; font-size: 11px; }
+.db-operation__route { list-style: none; padding: 0; display: flex; gap: 16px; overflow: auto; }
+.db-operation__route li { position: relative; flex: 0 0 auto; padding: 9px; background: #1b2840; }
+.db-operation__route li + li::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 16px;
+  border-top: 1px solid #73bbd2;
+}
+.echo-scene.echo-scene--genesis {
+  background: radial-gradient(ellipse at 50% 30%, #514228, #0a090b 67%);
+}
+.echo-scene--genesis .echo-core strong {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 18%, 82% 50%, 50% 82%, 18% 50%);
+  background: linear-gradient(60deg, #ac8129, #fffbe9 48%, #f3d787 60%, #32241a);
+}
+.echo-scene--genesis .echo-core span { border-color: #e2c477; border-radius: 15% !important; }
+.genesis-cards { max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.db-shell--zero .rm-wrap { background: radial-gradient(ellipse at 60% 10%, #361126, #090710 75%); }
+.db-shell--zero .db-main .db-arena { background-image: radial-gradient(ellipse at 64% 30%, #6c214272, #100411e8), url('/game-bg.jpg'); }
+.db-card--curse { border-color: #aa5cb9; background: linear-gradient(160deg, #2d143a, #0b0712); }
+.db-card--curse .db-card__band { color: #ff8c9e; }
+.db-curse-warning { color: #ffa0b7; margin-bottom: 8px; }
+.db-curse-warning[role="status"], .db-curse-cleansed { animation: injection-confirm 480ms ease-out both; }
+.db-curse-cleansed { border-color: #6cdbd0; }
+.db-zero-status { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.db-zero-status .db-chip { color: #ffb0c9; border-color: #a75278; animation: injection-confirm 230ms ease-out both; }
+.db-zero-ending { text-align: center; min-height: 420px; }
+.db-zero-ending p, .db-zero-ending strong { animation: zero-ending-line 460ms ease-out both; }
+.db-zero-ending p:nth-of-type(2) { animation-delay: 280ms; }
+.db-zero-ending p:nth-of-type(3) { animation-delay: 550ms; }
+.db-zero-ending strong { animation-delay: 760ms; }
+@keyframes zero-ending-line {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+.db-injection__complete { padding: 32px; border: 1px solid #66e9e9; animation: injection-confirm 650ms ease-out both; }
+.db-injection__stream { display: block; color: #7de2d9; font: 14px monospace; letter-spacing: .35em; animation: injection-stream 650ms ease-out both; }
+.db-card__injection { color: #a3fff2; }
+@keyframes injection-stream {
+  from { transform: translateY(-24px); opacity: .2; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes injection-confirm {
+  from { transform: translateY(25px) scale(.87); opacity: .2; box-shadow: 0 0 24px #64dfed; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-injection__complete, .db-data-cache:has([role="status"]) .db-data-cache__device { animation: none; }
+  .db-injection__stream { animation: none; }
+  .db-enemy__model--attack .db-boss-core, .db-shell--zero .db-enemy__model--phase2 .db-boss-core,
+  .db-main[data-zero-entry="true"] .db-enemy__model:not(.db-enemy__model--attack) .db-boss-core, .db-shell--zero .db-enemy--dead .db-boss-core,
+  .db-curse-warning[role="status"], .db-curse-cleansed, .db-zero-status .db-chip,
+  .db-zero-ending p, .db-zero-ending strong { animation: none; }
+}
+
+.db-shell .db-cache-stage {
+  --cache-glow: 53 200 245;
+  --cache-dark: #071426;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 6%, rgb(2 6 12 / .78) 78%),
+    linear-gradient(90deg, transparent 17%, var(--cache-dark) 44% 56%, transparent 83%),
+    repeating-linear-gradient(90deg, #020711 0 18px, transparent 18px 89px, rgb(var(--cache-glow) / .23) 89px 91px, #020711 91px 103px),
+    repeating-linear-gradient(0deg, #101d29 0 3px, #080e18 3px 18px, rgb(var(--cache-glow) / .18) 18px 20px) var(--cache-dark);
+}
+.db-shell .db-cache-stage[data-cache-act="2"] {
+  --cache-glow: 161 117 255;
+  --cache-dark: #130e27;
+}
+.db-shell .db-cache-stage[data-cache-act="3"] {
+  --cache-glow: 241 207 134;
+  --cache-dark: #16140f;
+}
+.db-cache-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(var(--cache-glow) / .25), transparent 64%);
+}
+.db-cache-stage .db-data-cache {
+  border-color: rgb(var(--cache-glow) / .63);
+  box-shadow: 0 0 64px rgb(var(--cache-glow) / .18);
+}
+.db-cache-stage .db-data-cache__device {
+  color: rgb(var(--cache-glow));
+  border-color: rgb(var(--cache-glow) / .6);
+  box-shadow: inset 0 0 25px rgb(var(--cache-glow) / .16), 0 0 24px rgb(var(--cache-glow) / .24);
+}

@@ -339,10 +339,14 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                 <strong>{profile.stats.runsPlayed} 回</strong>
               </div>
               <div className="db-stat-box">
-                <span className="db-muted">クリア回数 (ARGUS撃破)</span>
+                <span className="db-muted">クリア回数 (ボス撃破)</span>
                 <strong>
                   {profile.stats.runsWon} 回 ({winRate}%)
                 </strong>
+              </div>
+              <div className="db-stat-box">
+                <span className="db-muted">ACT 2 · 深層ネットワーク</span>
+                <strong>{profile.achievements.includes('act2_clear') ? '突破済み' : '未突破'}</strong>
               </div>
               <div className="db-stat-box">
                 <span className="db-muted">エリート撃破数</span>

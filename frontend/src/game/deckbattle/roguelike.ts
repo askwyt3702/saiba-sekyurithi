@@ -1,7 +1,9 @@
 // ローグライク拡張データ: 初期ビルド(ロードアウト)・セキュリティレベル(高難度)・ハプニングイベント。
 import type { GameIconName } from './icons';
 import { STARTER_DECK_IDS } from './cards';
-import type { LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
+import { THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import type { Act, LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
+import { ZERO_EVENTS } from './zeroEvents';
 
 export interface LoadoutDefinition {
   id: LoadoutId;
@@ -21,7 +23,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: '標準侵入者',
     tag: 'BALANCED',
     icon: 'balanced',
-    description: '攻守のバランスが良く、どんな進化ルートにも伸ばしやすい基本構成。',
+    description: '手札温存バースト・常駐デーモン蓄積・高速サイクル連打の3ルートへ柔軟に伸びる万能構成。',
     maxHp: 65,
     deckIds: [...STARTER_DECK_IDS],
     relics: [],
@@ -32,7 +34,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'レッドチーム（速攻連撃）',
     tag: 'RED TEAM',
     icon: 'redTeam',
-    description: '手数と貫通力で押し切る攻撃特化構成。毎ターン「次の攻撃+3」付き。',
+    description: '速攻チェイン連撃・背水HP吸収・脆弱一点狙撃の3戦術で押し切る攻撃特化構成。毎ターン「次の攻撃+3」。',
     maxHp: 60,
     deckIds: [
       'ssh_brute', 'ssh_brute', 'target_queue',
@@ -49,8 +51,8 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ブルーチーム（重装甲反撃）',
     tag: 'BLUE TEAM',
     icon: 'blueTeam',
-    description: '高い耐久とFW・反撃で敵の攻撃を跳ね返す要塞構成。毎ターン開始時に反撃4がそろう。',
-    maxHp: 75,
+    description: `要塞FW砲・純反撃トラップ放電・状態異常制圧監査の3戦術を使い分ける防衛構成。毎ターン反撃${THORN_DAEMON_RETALIATE}。`,
+    maxHp: 65,
     deckIds: [
       'firewall', 'firewall', 'mirror_wall',
       'tls_shield', 'honeypot', 'shield_slam',
@@ -65,8 +67,8 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ウイルス工作員（ウイルス＆妨害）',
     tag: 'VIRUS OPS',
     icon: 'thermalOps',
-    description: 'ウイルスと状態異常を積み上げて起爆するテクニカル構成。毎ターン敵全体にウイルス+2。',
-    maxHp: 62,
+    description: `単体蓄積起爆・パンデミック指数増殖・寄生デバフ吸収の3戦術を操る技巧構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。`,
+    maxHp: 58,
     deckIds: [
       'thermal_spike', 'thermal_spike',
       'burn_detonate', 'dns_spoof', 'cmd_inject',
@@ -88,13 +90,25 @@ export interface SecurityLevelInfo {
   summary: string;
 }
 
+/** 高難度 Lv.2 以上で、敵の1回の攻撃に足す攻撃力。連撃では1発あたりに分ける(切り上げ) */
+export const SECURITY_ATTACK_BONUS = 2;
+/** 高難度 Lv.5 で、ボス(第2形態がある敵)にさらに足す攻撃力 */
+export const SECURITY_BOSS_ATTACK_BONUS = 2;
+
+/** ACTごとの敵の強さ。最大HPと攻撃の値にかける倍率(ACT 1 は 1)。ACT 1 を越えたあとも負ける可能性を残すため */
+export const ACT_ENEMY_SCALE: Record<Act, { hp: number; attack: number }> = {
+  1: { hp: 1, attack: 1 },
+  2: { hp: 1.15, attack: 1.15 },
+  3: { hp: 1.15, attack: 1.15 },
+};
+
 export const SECURITY_LEVELS: SecurityLevelInfo[] = [
   { level: 0, label: 'Lv.0 標準', summary: '通常の難易度。まずはここから。' },
   { level: 1, label: 'Lv.1 警戒', summary: '全敵の最大HP +15%。' },
-  { level: 2, label: 'Lv.2 厳戒', summary: 'Lv.1に加え、全敵の初期攻撃力 +2。' },
+  { level: 2, label: 'Lv.2 厳戒', summary: `Lv.1に加え、全敵の攻撃力 +${SECURITY_ATTACK_BONUS}(連撃は1発あたりに分ける)。` },
   { level: 3, label: 'Lv.3 遮断', summary: 'Lv.2に加え、開始時の最大HP −10。' },
   { level: 4, label: 'Lv.4 攪乱', summary: 'Lv.3に加え、戦闘開始時に「ノイズ」1枚が捨て札に混入。' },
-  { level: 5, label: 'Lv.5 極限', summary: 'Lv.4に加え、ボス ARGUS のHPさらに+20%＆攻撃力+2。' },
+  { level: 5, label: 'Lv.5 極限', summary: `Lv.4に加え、ボスのHPさらに+20%＆攻撃力+${SECURITY_BOSS_ATTACK_BONUS}。` },
 ];
 
 export interface MysteryChoiceDef {
@@ -114,6 +128,30 @@ export interface MysteryEventDefinition {
 }
 
 export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
+  ...ZERO_EVENTS,
+  injection_lab: {
+    id: 'injection_lab', icon: 'forensics', title: '隔離コンパイラー',
+    lead: '保守端末に未使用のプログラムが残っている。デッキのカード1枚に組み込める。',
+    choices: [{ id: 'access', label: '端末を調べる', riskTag: '改造', tone: 'safe', description: '改造プログラムを確認する。' }],
+  },
+  echo_quarantine: { id: 'echo_quarantine', icon: 'shield', title: '隔離区画の分岐',
+    lead: '隔離された保守区画に電力が残っている。回線を修復するか、区画を封鎖して報酬を得るか。',
+    choices: [
+      { id: 'repair', label: '保守端末を利用', riskTag: '回復', tone: 'safe', description: 'HPを最大12回復。' },
+      { id: 'seal', label: '区画を封鎖', riskTag: '補給', tone: 'neutral', description: '解析コイン2枚。' },
+    ] },
+  echo_archive: { id: 'echo_archive', icon: 'cache', title: '残響アーカイブ',
+    lead: '破損した保管庫には復元できそうなカードがある。復元には回線耐久を使う。',
+    choices: [
+      { id: 'restore', label: 'カードを復元', riskTag: '負荷', tone: 'risk', description: 'HPを最大8支払い、入手可能なカードを1枚獲得。' },
+      { id: 'leave', label: '立ち去る', riskTag: '安全', tone: 'safe', description: '回線耐久を消費しない。' },
+    ] },
+  echo_exchange: { id: 'echo_exchange', icon: 'heal', title: '深層の修理交換所',
+    lead: '旧式の設備が一度だけ回線を修復できる。決済には解析コインが必要だ。',
+    choices: [
+      { id: 'exchange', label: '回線を修復', riskTag: 'コイン1枚', tone: 'neutral', description: '解析コイン1枚でHPを最大18回復。' },
+      { id: 'leave', label: '温存する', riskTag: '安全', tone: 'safe', description: '解析コインを消費しない。' },
+    ] },
   dark_zero_day: {
     id: 'dark_zero_day',
     icon: 'zeroDay',

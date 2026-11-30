@@ -1,9 +1,14 @@
 // カード12種類(docs/deckbattle-plan-v0.3.md の6章)と、敵が入れてくるノイズ。
 // 数値は試作用の仮の値。
+import { ARCHETYPE_CARDS } from './archetypeCards';
 import { OPERATOR_CARDS } from './operatorCards';
+import { CURSE_DEFINITIONS } from './curses';
+import { COUNTER_CARDS } from './counterCards';
 import type { CardAffiliation, CardDefinition, LoadoutId } from './types';
 
 export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
+  ...CURSE_DEFINITIONS,
+  ...COUNTER_CARDS,
   ssh_brute: {
     id: 'ssh_brute',
     affiliation: 'common',
@@ -189,13 +194,13 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: 'システム内部に秘密の裏口を仕掛け、戦闘中ずっと有利な効果を受け続ける。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 3 }], text: '戦闘中、毎ターンFW+3。' },
-      2: { cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 5 }], text: '戦闘中、毎ターンFW+5。' },
+      1: { cost: 2, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 3 }], text: '戦闘中、毎ターンFW+3。' },
+      2: { cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 4 }], text: '戦闘中、毎ターンFW+4。' },
     },
     branches: [
       { id: 'bd_root', name: 'Root権限常駐', cost: 1, effects: [{ type: 'persistent', stat: 'turnEnergy', amount: 1 }, { type: 'draw', amount: 1 }], text: '毎ターン帯域+1＋1枚引く。' },
       { id: 'bd_beacon', name: 'C2ビーコン', cost: 1, effects: [{ type: 'persistent', stat: 'turnAttackBonus', amount: 4 }, { type: 'persistent', stat: 'turnDraw', amount: 1 }], text: '毎ターン「次の攻撃+4」＆ドロー+1。' },
-      { id: 'bd_cloak', name: 'ステルス防壁', cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 8 }], text: '戦闘中、毎ターンFW+8。' },
+      { id: 'bd_cloak', name: 'ステルス防壁', cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }], text: '戦闘中、毎ターンFW+6。' },
     ],
   },
 
@@ -434,8 +439,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'uncommon',
     lore: '積み上げたファイアウォールの防御出力をそのまま衝撃波に変えて叩きつける。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'shieldBash', target: 'single' }], text: 'FW3を得て、現在のFW値のダメージ。' },
-      2: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', target: 'single' }], text: 'FW6を得て、現在のFW値のダメージ。' },
+      1: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW3を得て、現在のFWの半分のダメージ。' },
+      2: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW6を得て、現在のFWの半分のダメージ。' },
     },
     branches: [
       { id: 'slam_overdrive', name: '重装甲パイルバンカー', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 1.5, target: 'single' }], text: 'FW6＋現在のFW×1.5倍のダメージ。' },
@@ -616,8 +621,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '正規の更新プログラムにウイルスペイロードを混入させ、付与と同時に内部から連続発火させる。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'damage', amount: 5, target: 'single' }, { type: 'burn', amount: 5 }, { type: 'triggerBurn', target: 'single' }], text: '5ダメージ＋ウイルス5＋ウイルスを即時発動。' },
-      2: { cost: 1, effects: [{ type: 'damage', amount: 7, target: 'single' }, { type: 'burn', amount: 7 }, { type: 'triggerBurn', target: 'single' }], text: '7ダメージ＋ウイルス7＋ウイルスを即時発動。' },
+      1: { cost: 1, effects: [{ type: 'damage', amount: 3, target: 'single' }, { type: 'burn', amount: 4 }, { type: 'triggerBurn', target: 'single' }], text: '3ダメージ＋ウイルス4＋ウイルスを即時発動。' },
+      2: { cost: 1, effects: [{ type: 'damage', amount: 5, target: 'single' }, { type: 'burn', amount: 5 }, { type: 'triggerBurn', target: 'single' }], text: '5ダメージ＋ウイルス5＋ウイルスを即時発動。' },
     },
     branches: [
       { id: 'sc_ignite', name: '深層モジュール爆燃', cost: 1, effects: [{ type: 'burn', amount: 8 }, { type: 'triggerBurn', multiplier: 2, target: 'single' }], text: 'ウイルス8を付与し、ウイルスの2倍ダメージを即時発動。' },
@@ -633,8 +638,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '多層ファイアウォールを瞬時に倍増させ、絶対防御とカウンター攻撃を同時に成立させる。',
     levels: {
-      1: { cost: 2, effects: [{ type: 'block', amount: 8 }, { type: 'doubleBlock' }], text: 'FW+8してから、現在のFWを2倍にする。' },
-      2: { cost: 2, effects: [{ type: 'block', amount: 11 }, { type: 'doubleBlock' }], text: 'FW+11してから、現在のFWを2倍にする。' },
+      1: { cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock' }], text: 'FW+10してから、現在のFWを2倍にする。' },
+      2: { cost: 2, effects: [{ type: 'block', amount: 14 }, { type: 'doubleBlock' }], text: 'FW+14してから、現在のFWを2倍にする。' },
     },
     branches: [
       { id: 'aegis_bastion', name: '不落の量子防壁', cost: 2, effects: [{ type: 'block', amount: 15 }, { type: 'doubleBlock' }, { type: 'retaliate', amount: 10 }], text: 'FW+15→現在のFWを2倍＋反撃10。' },
@@ -675,6 +680,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     unplayable: true,
   },
   ...OPERATOR_CARDS,
+  ...ARCHETYPE_CARDS,
 };
 
 /** 標準侵入者の初期デッキ */

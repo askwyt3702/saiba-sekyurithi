@@ -1,11 +1,12 @@
 // 分岐マップの表示。ノード間の接続と進行条件は run.ts のルールを参照する。
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { describeEnemyGroup } from '../../game/deckbattle/enemies';
+import { BOSS_BRIEFINGS, bossDisplayName, describeEnemyGroup } from '../../game/deckbattle/enemies';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
-import { getCurrentNode, getNextNodes, START_BONUS_CHOICES } from '../../game/deckbattle/run';
+import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '../../game/deckbattle/run';
 import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { BossCore } from './BossCore';
 import './RunMap.css';
 
 const NODE_INFO: Record<RunNodeKind, { icon: GameIconName; label: string; detail: string; reward: string }> = {
@@ -15,22 +16,25 @@ const NODE_INFO: Record<RunNodeKind, { icon: GameIconName; label: string; detail
   event: { icon: 'quiz', label: 'クイズ', detail: 'セキュリティに関する3択問題に答える。', reward: 'カードの経験値など。正解を重ねるほど報酬が増える。' },
   mystery: { icon: 'mystery', label: 'ハプニング', detail: '予期せぬ出来事が起こる。内容を見て行動を選ぶ。', reward: 'カードやコインなど、出来事と選択によって変わる。' },
   shop: { icon: 'shop', label: '闇市', detail: '解析コインを使って補給する。', reward: 'HP回復、ツール、カード削除、常駐ツールなどと交換できる。' },
+  cache: { icon: 'cache', label: 'データキャッシュ', detail: '機密データ保管領域。', reward: 'レリックと、まれに追加報酬を回収できる。' },
   rest: { icon: 'rest', label: '休憩', detail: '戦闘を休んで、回線やデッキを整える。', reward: 'HP回復・カード強化・カード削除から1つ選ぶ。' },
-  boss: { icon: 'boss', label: 'ボス', detail: '最上階で監視AI「ARGUS」に挑む。', reward: '撃破するとランをクリア。' },
+  boss: { icon: 'boss', label: 'ボス', detail: '最上階のボスに挑む。ボスはランごとに3体から選ばれ、弱点がそれぞれ違う。', reward: '撃破するとランをクリア。' },
 };
 
 const FLOOR_LABELS: Record<string, string> = {
-  BOOT: '起動', EARLY: '序盤', MID: '中盤', SUPPLY: '補給',
+  BOOT: '起動', EARLY: '序盤', MID: '中盤', SUPPLY: '補給', CACHE: '保管',
   LATE: '終盤', REST: '休憩', BOSS: '最終戦',
 };
-const FLOORS = Array.from({ length: MAP_TOTAL_FLOORS }, (_, floor) => floor);
 const GRAPH_WIDTH = 1000;
 const ROW_HEIGHT = 102;
 const NODE_HALF_HEIGHT = 29;
-const GRAPH_HEIGHT = ROW_HEIGHT * MAP_TOTAL_FLOORS;
 const MOVE_MS = 180;
 const x = (node: RunNode) => 152 + node.col * 125;
-const y = (floor: number) => GRAPH_HEIGHT - (floor + .5) * ROW_HEIGHT;
+// 段の数はマップごとに違う(本編は13段、チュートリアルは2段)ので、高さと縦位置は段の数から出す
+const graphHeight = (floorCount: number) => ROW_HEIGHT * floorCount;
+const yAt = (floorCount: number, floor: number) => graphHeight(floorCount) - (floor + .5) * ROW_HEIGHT;
+/** ACT 2 の入口は、起動ノードでも強化を選ばない */
+const ACT2_START_INFO = { icon: 'start' as GameIconName, label: '深層への入口', detail: 'ACT 2 の入口。ここから深層ネットワークを進む。', reward: '強化の選択はない(ECHO で権限を選び済み)。' };
 
 const STATUS = {
   current: '現在地', next: '選択可能', visited: '通過済み', future: '未到達',
@@ -46,8 +50,8 @@ function nodeDetail(node: RunNode) {
   return '';
 }
 
-function revealFloor(box: HTMLDivElement, floor: number, smooth = false) {
-  const top = y(floor) - box.clientHeight * .69;
+function revealFloor(box: HTMLDivElement, floorCount: number, floor: number, smooth = false) {
+  const top = yAt(floorCount, floor) - box.clientHeight * .69;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   box.scrollTo({ top, behavior: smooth && !reduceMotion ? 'smooth' : 'instant' });
 }
@@ -60,7 +64,15 @@ interface RunMapViewProps {
 
 export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const { map } = run;
+  const floorCount = map.floorCount;
+  const floors = Array.from({ length: floorCount }, (_, floor) => floor);
+  const GRAPH_HEIGHT = graphHeight(floorCount);
+  const y = (floor: number) => yAt(floorCount, floor);
+  // 本編(13段)は段の役割の名前を出す。チュートリアルのような短いマップは、最後をボス、それ以外を序盤として出す
+  const floorLabel = (floor: number) => floorCount === MAP_TOTAL_FLOORS ? floorName(floor)
+    : floor === floorCount - 1 ? 'BOSS' : 'EARLY';
   const current = getCurrentNode(run);
+  const boss = getRunBoss(run);
   const canChoose = Boolean(onChoose) && run.status === 'playing' &&
     run.startBonusChoices.length === 0 && run.pendingEvolutions.length === 0;
   const reachable = new Set(canChoose ? getNextNodes(run).map(({ id }) => id) : []);
@@ -78,7 +90,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const moveLocked = useRef(false);
   const selected = map.nodes[selectedId] ?? current;
   const inspected = hoveredId ? map.nodes[hoveredId] ?? selected : selected;
-  const info = NODE_INFO[inspected.kind];
+  const info = inspected.kind === 'start' && run.act === 2 ? ACT2_START_INFO : NODE_INFO[inspected.kind];
   const detail = nodeDetail(inspected);
   const infoId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -104,13 +116,13 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
       scrollPositions.set(map, positions);
     }
     const saved = positions.get(scrollKey);
-    if (saved === undefined) revealFloor(box, current.floor);
+    if (saved === undefined) revealFloor(box, floorCount, current.floor);
     else box.scrollTop = saved;
     return () => { positions.set(scrollKey, box.scrollTop); };
-  }, [map, scrollKey, current.floor]);
+  }, [map, scrollKey, current.floor, floorCount]);
 
   const reveal = (floor: number) => {
-    if (boxRef.current) revealFloor(boxRef.current, floor, true);
+    if (boxRef.current) revealFloor(boxRef.current, floorCount, floor, true);
   };
 
   const finishMove = useCallback((nodeId: string) => {
@@ -179,8 +191,9 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
       ))}
       <section className="rm-panel rm-map-panel">
         <header className="rm-head">
-          <h2 className="rm-label">ルートマップ</h2>
-          <strong className="rm-floor">{current.floor + 1} / {MAP_TOTAL_FLOORS} 階層</strong>
+          <h2 className="rm-label">{run.act === 3 ? 'ACT 03 // ZERO CORE · 零域中枢'
+            : run.act === 2 ? 'ACT 02 // DEEP NETWORK · 深層ネットワーク' : 'ACT 01 // ルートマップ'}</h2>
+          <strong className="rm-floor">FLOOR {current.floor + 1} / {run.map.floorCount}</strong>
           <button type="button" className="db-btn db-btn--ghost" onClick={() => reveal(current.floor)}>
             <GameIcon name="target" /> 現在地へ戻る
           </button>
@@ -200,13 +213,17 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           )}
           {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={onClose}>閉じる</button>}
         </header>
+        <details className="rm-boss-brief">
+          <summary><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
+          <p><BossCore id={boss.id} />{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</p>
+        </details>
         <div className="rm-overview">
           <ol className="rm-progress" aria-label="全階層の進捗">
-            {FLOORS.map((floor) => (
+            {floors.map((floor) => (
               <li key={floor}>
                 <button type="button" aria-current={floor === current.floor ? 'step' : undefined}
                   className={floor < current.floor ? 'rm-progress__passed' : undefined}
-                  aria-label={`${floor + 1}階層 ${FLOOR_LABELS[floorName(floor)]}を表示`}
+                  aria-label={`${floor + 1}階層 ${FLOOR_LABELS[floorLabel(floor)]}を表示`}
                   onClick={() => reveal(floor)}>{floor + 1}</button>
               </li>
             ))}
@@ -216,10 +233,10 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
 
         <div className="rm-box" ref={boxRef} aria-label="階層マップ">
           <div className="rm-graph" style={{ height: GRAPH_HEIGHT }}>
-            {FLOORS.map((floor) => (
+            {floors.map((floor) => (
               <div key={floor} className={`rm-band${floor === current.floor ? ' rm-band--current' : ''}`}
                 style={{ top: y(floor) - ROW_HEIGHT / 2, height: ROW_HEIGHT }} aria-hidden="true">
-                <span><strong>{String(floor + 1).padStart(2, '0')}</strong>{FLOOR_LABELS[floorName(floor)]}</span>
+                <span><strong>{String(floor + 1).padStart(2, '0')}</strong>{FLOOR_LABELS[floorLabel(floor)]}</span>
               </div>
             ))}
             <svg className="rm-edges" viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">

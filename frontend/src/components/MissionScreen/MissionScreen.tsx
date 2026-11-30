@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { REWARD_CARD_IDS } from '../../game/deckbattle/cards';
-import { MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
+import { BOSS_BRIEFINGS, ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
+import { BOSS_ENEMY_IDS, DEEP_BOSS_ENEMY_IDS, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
 import { ACHIEVEMENTS, loadDeckProfile } from '../../game/deckbattle/profile';
-import { STARTING_RECON_COINS } from '../../game/deckbattle/run';
+import { LOADOUT_DEFINITIONS } from '../../game/deckbattle/roguelike';
+import { bossShortName, getCurrentFloor, STARTING_RECON_COINS } from '../../game/deckbattle/run';
+import { readRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { playSound } from '../../game/sound/soundEffects';
 import { DeckHubModal } from '../DeckBattle/DeckHubModal';
 import { HowToPlayModal } from '../DeckBattle/HowToPlayModal';
@@ -16,7 +19,20 @@ interface MissionScreenProps {
   onBack: () => void;
 }
 
+// 図鑑に載るカードの数(ノイズのような状態異常カードは数えない。カード基地の図鑑と同じ数)
 const TOTAL_CARDS = REWARD_CARD_IDS.length;
+
+// ランダムに出るボスの一覧(map.ts のボス候補から作る。候補を変えても画面がずれないように)
+const BOSS_TONES = ['red', 'cyan', 'purple'] as const;
+const BOSS_ROSTER = [
+  ...BOSS_ENEMY_IDS.map((id) => ({ id, act: 1 })),
+  ...DEEP_BOSS_ENEMY_IDS.map((id) => ({ id, act: 2 })),
+].map(({ id, act }, index) => {
+  const def = ENEMY_DEFINITIONS[id];
+  const name = bossShortName(def);
+  const role = def.name.includes(' // ') ? def.name.split(' // ')[1] : def.name.replace(name, '').trim();
+  return { id, act, name, role, briefing: BOSS_BRIEFINGS[id] ?? '', tone: BOSS_TONES[index % BOSS_TONES.length] };
+});
 
 export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
   const [hubOpen, setHubOpen] = useState(false);
@@ -28,6 +44,8 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
   const seenCount = profile.seenCardIds.length;
   const codexPct = Math.min(100, Math.round((seenCount / Math.max(1, TOTAL_CARDS)) * 100));
   const reviewCount = profile.wrongQuestionIds.length;
+  const savedCheckpoint = readRunCheckpoint<{ phase?: string }>();
+  const savedRun = savedCheckpoint && savedCheckpoint.run.status === 'playing' ? savedCheckpoint.run : null;
 
   const handleLaunch = () => {
     playSound('breach');
@@ -90,7 +108,7 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
           <div className="ms-hero-headline">
             <h1 className="ms-title">SELECT OPERATION</h1>
             <p className="ms-subtitle">
-              使うほど育つ攻撃・防御カードでデッキを構築し、セキュリティ脆弱性を突いて3体の監視AIボスが待つ最深層を突破せよ。
+              使うほど育つカードでデッキを構築し、第一防衛層を突破して、深層ネットワークの最終ボスに挑め。
             </p>
           </div>
         </section>
@@ -132,9 +150,9 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
                 OPERATION 01 // ACTIVE
               </span>
               <div className="ms-op-badges">
-                <span className="ms-op-badge">{MAP_TOTAL_FLOORS} FLOORS</span>
+                <span className="ms-op-badge">2 ACTS / {MAP_TOTAL_FLOORS} FLOORS EACH</span>
                 <span className="ms-op-badge">{TOTAL_CARDS} CARDS</span>
-                <span className="ms-op-badge ms-op-badge--accent">3 BOSSES</span>
+                <span className="ms-op-badge ms-op-badge--accent">{BOSS_ROSTER.length} BOSSES</span>
               </div>
             </div>
 
@@ -150,28 +168,16 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
               {/* ボス候補ロスター */}
               <div className="ms-boss-roster">
                 <div className="ms-boss-roster-label">DETECTED FINAL TARGETS（ランダム出現ボス）</div>
-                <div className="ms-boss-chips">
-                  <div className="ms-boss-chip ms-boss-chip--red">
-                    <span className="ms-boss-dot" />
-                    <div>
-                      <div className="ms-boss-name">ARGUS</div>
-                      <div className="ms-boss-role">監視AI / 強襲型</div>
+                <div className="ms-boss-chips ms-boss-chips--compact">
+                  {BOSS_ROSTER.map((boss) => (
+                    <div key={boss.id} className={`ms-boss-chip ms-boss-chip--${boss.tone}`}
+                      title={`${boss.role}${boss.briefing ? ` — ${boss.briefing}` : ''}`}>
+                      <div>
+                        <div className="ms-boss-name">{boss.name}</div>
+                        <div className="ms-boss-role">ACT {boss.act}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="ms-boss-chip ms-boss-chip--cyan">
-                    <span className="ms-boss-dot" />
-                    <div>
-                      <div className="ms-boss-name">AEGIS-OMEGA</div>
-                      <div className="ms-boss-role">要塞FW / 鉄壁型</div>
-                    </div>
-                  </div>
-                  <div className="ms-boss-chip ms-boss-chip--purple">
-                    <span className="ms-boss-dot" />
-                    <div>
-                      <div className="ms-boss-name">HYDRA-NET</div>
-                      <div className="ms-boss-role">分散ボット / 増殖型</div>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
@@ -181,12 +187,25 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
                 <span className="ms-spec-pill">⚡ チュートリアル搭載</span>
                 <span className="ms-spec-pill">🛡 セキュリティLv 0–5</span>
               </div>
+
+              {savedRun && (
+                <div className="ms-save-banner">
+                  <span className="ms-save-banner-dot" />
+                  <span>
+                    セーブデータあり：ACT {savedRun.act ?? 1} / FLOOR {getCurrentFloor(savedRun)} · {LOADOUT_DEFINITIONS[savedRun.loadoutId]?.name ?? '標準侵入者'}（HP {savedRun.hp}/{savedRun.maxHp}）
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="ms-op-foot">
               <div className="ms-op-cta-text">
-                <span className="ms-op-cta-main">▶ START DECK BREACH</span>
-                <span className="ms-op-cta-sub">クリックして作戦準備へ</span>
+                <span className="ms-op-cta-main">
+                  {savedRun ? '▶ CONTINUE DECK BREACH' : '▶ START DECK BREACH'}
+                </span>
+                <span className="ms-op-cta-sub">
+                  {savedRun ? 'セーブデータの続きから再開する' : 'クリックして作戦準備へ'}
+                </span>
               </div>
               <span className="ms-action-arrow">→</span>
             </div>

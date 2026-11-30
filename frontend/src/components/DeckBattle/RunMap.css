@@ -1,8 +1,8 @@
 /* 分岐マップ。画面内の寸法は1280×720を基準にする。 */
 .rm-wrap {
-  --rm-green: #8debbb;
-  --rm-green-rgb: 141, 235, 187;
-  --rm-cyan: #7bf5ed;
+  --rm-green: #7dd3fc;
+  --rm-green-rgb: 125, 211, 252;
+  --rm-cyan: #38bdf8;
   --rm-mono: ui-monospace, Consolas, 'Zen Kaku Gothic New', monospace;
   flex: 1;
   min-width: 0;
@@ -12,8 +12,11 @@
   gap: 10px;
   padding: 10px 16px 12px;
   overflow: hidden;
-  color: #e5f2eb;
-  background: #06100d;
+  color: #e2f1ff;
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(56, 189, 248, 0.09), transparent 52%),
+    radial-gradient(ellipse at 82% 75%, rgba(34, 211, 238, 0.08), transparent 55%),
+    linear-gradient(180deg, #030814 0%, #050d1e 52%, #02060e 100%);
 }
 
 .rm-wrap--sidebar {
@@ -30,9 +33,13 @@
 .rm-panel {
   min-width: 0;
   padding: 12px;
-  background: #0a1813;
-  border: 1px solid #284137;
-  border-top-color: #669982;
+  background:
+    linear-gradient(180deg, rgba(8, 20, 40, 0.88) 0%, rgba(5, 13, 28, 0.92) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  border-top: 2px solid rgba(56, 189, 248, 0.68);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(125, 211, 252, 0.12);
 }
 
 .rm-map-panel {
@@ -58,7 +65,8 @@
 .rm-label {
   display: block;
   margin: 0;
-  color: var(--rm-green);
+  color: #93c5fd;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
   font-size: 15px;
   font-weight: 800;
 }
@@ -66,9 +74,9 @@
 .rm-floor {
   margin-right: auto;
   padding: 3px 7px;
-  border: 1px solid #416351;
-  background: #10281e;
-  color: #e3ffeb;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(12, 31, 58, 0.85);
+  color: #e0f2fe;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -102,31 +110,32 @@
   width: 29px;
   min-height: 25px;
   padding: 0;
-  border: 1px solid #30463e;
-  background: #101b17;
-  color: #b4c9bd;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(8, 21, 42, 0.85);
+  color: #94a3b8;
   font: 700 12px var(--rm-mono);
   cursor: pointer;
 }
 
 .rm-progress .rm-progress__passed {
-  color: var(--rm-green);
-  border-color: #4a7e64;
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.55);
 }
 
 .rm-progress button[aria-current] {
-  color: #071714;
-  background: var(--rm-cyan);
-  border-color: var(--rm-cyan);
+  color: #031022;
+  background: #38bdf8;
+  border-color: #7dd3fc;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
 }
 
 .rm-progress button:hover:not([aria-current]) {
-  background: #214738;
-  color: #e4fff0;
+  background: rgba(14, 42, 78, 0.9);
+  color: #e0f2fe;
 }
 
 .rm-direction {
-  color: #bbd5c9;
+  color: #93c5fd;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -137,15 +146,26 @@
   overflow: auto;
   overflow-anchor: none;
   scrollbar-gutter: stable;
-  scrollbar-color: #537b68 #101b17;
-  border: 1px solid #2a4539;
-  background: #081410;
+  scrollbar-color: #2563eb #071326;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background-color: #030917;
+  background-image:
+    radial-gradient(circle at 50% 35%, rgba(14, 116, 144, 0.14) 0%, rgba(3, 9, 23, 0.82) 72%, rgba(2, 6, 15, 0.94) 100%),
+    url('../../assets/battle-background.webp');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-attachment: local;
+  box-shadow: inset 0 0 36px rgba(2, 6, 16, 0.85);
 }
 
 .rm-graph {
   position: relative;
   min-width: 760px;
-  background-image: repeating-linear-gradient(90deg, #9bd5b608 0 1px, transparent 1px 54px);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.085' stroke-width='1'%3E%3Cpath d='M24 36 L112 84 L208 44 L292 102 L244 196 L140 168 L56 228 L24 36 Z'/%3E%3Cpath d='M112 84 L140 168 L208 44 M244 196 L284 282 L168 268 L140 168 M56 228 L168 268 L92 308'/%3E%3C/g%3E%3Cg fill='%237dd3fc' fill-opacity='0.18'%3E%3Ccircle cx='24' cy='36' r='2'/%3E%3Ccircle cx='112' cy='84' r='2.5'/%3E%3Ccircle cx='208' cy='44' r='2'/%3E%3Ccircle cx='292' cy='102' r='2'/%3E%3Ccircle cx='244' cy='196' r='2.5'/%3E%3Ccircle cx='140' cy='168' r='2.5'/%3E%3Ccircle cx='56' cy='228' r='2'/%3E%3Ccircle cx='168' cy='268' r='2.2'/%3E%3Ccircle cx='284' cy='282' r='1.8'/%3E%3C/g%3E%3C/svg%3E"),
+    repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.04) 0 1px, transparent 1px 54px),
+    repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.025) 0 1px, transparent 1px 51px);
+  background-size: 320px 320px, 54px 54px, 51px 51px;
 }
 
 .rm-band {
@@ -154,26 +174,32 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  border-block: 1px solid #8ab9a211;
+  border-block: 1px solid rgba(56, 189, 248, 0.08);
   pointer-events: none;
 }
 
-.rm-band:nth-child(odd) { background: #a4d0b507; }
-.rm-band--current { background: #59e3b518 !important; }
+.rm-band:nth-child(odd) { background: rgba(15, 36, 68, 0.16); }
+.rm-band--current {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18) 0%, rgba(34, 211, 238, 0.08) 60%, rgba(56, 189, 248, 0.14) 100%) !important;
+  border-block-color: rgba(56, 189, 248, 0.32);
+}
 .rm-band span {
   display: grid;
   gap: 1px;
   padding-left: 12px;
-  color: #98b9aa;
+  color: #7da2c4;
   font-size: 11px;
 }
 
 .rm-band strong {
-  color: #ccdfd6;
+  color: #cbd5e1;
   font: 700 19px var(--rm-mono);
 }
 
-.rm-band--current strong { color: var(--rm-cyan); }
+.rm-band--current strong {
+  color: #38bdf8;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
 
 .rm-edges {
   position: absolute;
@@ -184,9 +210,9 @@
   pointer-events: none;
 }
 
-.rm-edge--future { stroke: #476458; stroke-width: 1.5; stroke-dasharray: 3 5; }
-.rm-edge--taken { stroke: #8ad3a7; stroke-width: 2.5; }
-.rm-edge--next { stroke: var(--rm-cyan); stroke-width: 3; stroke-dasharray: 8 3; }
+.rm-edge--future { stroke: rgba(100, 148, 190, 0.42); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.rm-edge--taken { stroke: #60a5fa; stroke-width: 2.5; filter: drop-shadow(0 0 4px rgba(96, 165, 250, 0.45)); }
+.rm-edge--next { stroke: #38bdf8; stroke-width: 3; stroke-dasharray: 8 3; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55)); }
 
 /* マスの種類はアイコンと色を共有し、接続状態は枠とラベルで伝える。 */
 .rm-node--start { --k: #8debbb; }
@@ -195,7 +221,11 @@
 .rm-node--event { --k: #90efea; }
 .rm-node--mystery { --k: #d3b8ff; }
 .rm-node--shop { --k: #ffe092; }
+.rm-node--cache { --k: #a0f2fa; }
 .rm-node--rest { --k: #97e4ac; }
+.rm-boss-brief { color: #b9deff; padding: 4px 10px; }
+.rm-boss-brief summary { cursor: pointer; }
+.rm-boss-brief p { margin: 5px 0; }
 .rm-node--boss { --k: #ff9ea4; }
 
 .rm-node {
@@ -209,9 +239,10 @@
   gap: 4px;
   transform: translate(-50%, -50%);
   padding: 2px 4px;
-  border: 1px solid #466655;
-  background: #14241d;
-  color: #b5c9bd;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  background: rgba(10, 24, 48, 0.92);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  color: #cbd5e1;
   text-align: center;
   font-family: inherit;
   cursor: default;
@@ -228,22 +259,23 @@
 
 .rm-node__type { font-size: 13px; font-weight: 800; line-height: 17px; }
 .rm-node__type .game-icon { color: var(--k); width: 16px; height: 16px; }
-.rm-node__status { color: #a6bbaf; font-size: 11px; line-height: 14px; }
+.rm-node__status { color: #94a3b8; font-size: 11px; line-height: 14px; }
 .rm-node__status .game-icon { width: 13px; height: 13px; }
-.rm-node--future { border-style: dashed; background: #0c1813; }
-.rm-node--future .rm-node__type .game-icon { opacity: .7; }
-.rm-node--visited { border-color: #619e7c; }
+.rm-node--future { border-style: dashed; border-color: rgba(100, 148, 190, 0.32); background: rgba(6, 15, 32, 0.86); }
+.rm-node--future .rm-node__type .game-icon { opacity: .75; }
+.rm-node--visited { border-color: rgba(96, 165, 250, 0.65); background: rgba(12, 31, 62, 0.92); }
 .rm-node--visited .rm-node__status { color: var(--rm-green); }
 
 .rm-node--current,
 .rm-node--next {
-  color: #eafff4;
+  color: #f0f9ff;
   border: 2px solid var(--rm-cyan);
-  background: #103329;
+  background: rgba(12, 42, 78, 0.95);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
 }
 
 .rm-node--current {
-  box-shadow: inset 0 0 0 2px #0a1613, 0 0 0 2px #6adab5;
+  box-shadow: inset 0 0 0 2px #051124, 0 0 0 2px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.45);
 }
 
 .rm-node--current .rm-node__status,

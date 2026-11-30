@@ -35,6 +35,23 @@ const run = load(new URL('../src/game/deckbattle/run.ts', import.meta.url));
 const { ENEMY_DEFINITIONS } = load(new URL('../src/game/deckbattle/enemies.ts', import.meta.url));
 const { FLOOR_PLAN, MAP_FLOORS, MAP_COLUMNS, generateRunMap } = mapMod;
 
+test('深層マップでも分岐の制約と13階層を維持し、通常敵と強敵の候補が分かれる', () => {
+  const elites = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const deep = generateRunMap(seed, 2);
+    assert.equal(deep.floorCount, MAP_FLOORS + 1);
+    assert.ok(mapMod.DEEP_BOSS_ENEMY_IDS.includes(deep.nodes[deep.bossId].enemyIds[0]));
+    for (const node of Object.values(deep.nodes)) {
+      for (const id of node.next) assert.equal(deep.nodes[id].floor, node.floor + 1);
+      if (node.kind === 'elite') node.enemyIds.forEach((id) => elites.add(id));
+      if (node.kind === 'battle') assert.ok(node.enemyIds.every((id) =>
+        ['watcher', 'bulwark', 'repair_node', 'null_process'].includes(id)));
+    }
+  }
+  assert.deepEqual([...elites].sort(), ['guardian_proxy', 'mirror_daemon']);
+  assert.notEqual(JSON.stringify(generateRunMap(1, 2)), JSON.stringify(generateRunMap(2, 2)));
+});
+
 const SEEDS = Array.from({ length: 200 }, (_, i) => i * 7919 + 1);
 const nodesOf = (map) => Object.values(map.nodes);
 const at = (map, floor) => nodesOf(map).filter((n) => n.floor === floor);
@@ -181,16 +198,32 @@ test('起動ノードの強化:それぞれの効果が入り、候補にない�
 });
 
 
-test('ボスは3種のバリエーション(ARGUS / AEGIS-OMEGA / HYDRA-NET)から選出され、全員定義と第2形態を持つ', () => {
-  const seen = new Set();
-  for (const seed of SEEDS.slice(0, 60)) {
-    const map = generateRunMap(seed);
-    const boss = map.nodes[map.bossId];
-    assert.equal(boss.enemyIds.length, 1);
-    const id = boss.enemyIds[0];
-    assert.ok(ENEMY_DEFINITIONS[id], id);
-    assert.ok(ENEMY_DEFINITIONS[id].phase2, `${id} has phase2`);
-    seen.add(id);
+test('Seeded ACT boss pools each cover three formations', () => {
+  for (const [act, pool] of [[1, mapMod.BOSS_ENEMY_IDS], [2, mapMod.DEEP_BOSS_ENEMY_IDS], [3, mapMod.ZERO_BOSS_ENEMY_IDS]]) {
+    const seen = new Set();
+    for (const seed of SEEDS.slice(0, 60)) {
+      const map = generateRunMap(seed, act);
+      const boss = map.nodes[map.bossId];
+      assert.equal(JSON.stringify(boss), JSON.stringify(generateRunMap(seed, act).nodes[map.bossId]));
+      assert.ok(ENEMY_DEFINITIONS[boss.enemyIds[0]].phase2);
+      assert.ok(boss.enemyIds.every((id) => ENEMY_DEFINITIONS[id]));
+      assert.equal(boss.enemyIds.length, boss.enemyIds[0] === 'cerberus' ? 3 : boss.enemyIds[0] === 'paradox_alpha' ? 2 : 1);
+      seen.add(boss.enemyIds[0]);
+    }
+    assert.equal(seen.size, 3);
+    assert.ok(pool.every((id) => seen.has(id)));
   }
-  assert.equal(seen.size, 3, `expected 3 boss variants, got ${[...seen].join(', ')}`);
+});
+
+test('画面に出すボスの名前は、そのランで選ばれたボスのもの', () => {
+  for (const seed of SEEDS.slice(0, 30)) {
+    const r = run.createRun({ mapSeed: seed });
+    const bossId = r.map.nodes[r.map.bossId].enemyIds[0];
+    const boss = run.getRunBoss(r);
+    assert.equal(boss.id, bossId);
+    const short = run.bossShortName(boss);
+    assert.ok(short.length > 0 && boss.name.includes(short), `${boss.name} → ${short}`);
+  }
+  // チュートリアルは訓練機
+  assert.equal(run.getRunBoss(run.createTutorialTrialRun()).id, 'argus_tutorial');
 });

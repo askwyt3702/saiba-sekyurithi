@@ -2,7 +2,7 @@
 // 下から上へ12段＋ボス。1段目は起動ノード(1つだけ)、最後は1体のボスに全部の道が集まる。
 // 段ごとに役割(序盤・中盤・補給・終盤・休憩)を決め、その中で種から同じ結果になるランダムで種類を選ぶ。
 import { nextRandom } from './rng';
-import type { RunEventId, RunMap, RunNode, RunNodeKind } from './types';
+import type { Act, RunEventId, RunMap, RunNode, RunNodeKind } from './types';
 
 type WeightedKind = Exclude<RunNodeKind, 'start' | 'boss' | 'shop'>;
 
@@ -36,7 +36,7 @@ export const FLOOR_PLAN: FloorPlan[] = [
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
   { name: 'SUPPLY', fixed: 'shop' },
-  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
+  { name: 'CACHE', fixed: 'cache' },
   { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
   { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
   { name: 'LATE', weights: { battle: 46, event: 16, mystery: 16, elite: 18 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
@@ -51,12 +51,30 @@ export const MAP_PATHS = 5;
 const CENTER = Math.floor(MAP_COLUMNS / 2);
 /** この段より上では、道が中央に寄りやすくなる(最後にボスへ集まるように) */
 const FUNNEL_FROM_FLOOR = 7;
-export const BOSS_ENEMY_IDS = ['argus', 'aegis_omega', 'hydra_net'];
+export const BOSS_ENEMY_IDS = ['argus', 'cerberus', 'phantom'];
+export const DEEP_BOSS_ENEMY_IDS = ['nexus', 'leviathan', 'mirage'];
+export const ZERO_BOSS_ENEMY_IDS = ['omega', 'abyss', 'paradox_alpha'];
 
 const nodeId = (floor: number, col: number) => `${floor}-${col}`;
 
 /** 種から分岐マップを作る(同じ種なら同じマップ) */
-export function generateRunMap(seed: number): RunMap {
+const DEEP_PLAN = FLOOR_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor : ({
+  ...floor,
+  battles: index < 4 ? [['watcher'], ['bulwark'], ['null_process'], ['watcher', 'repair_node']]
+    : [['bulwark', 'repair_node'], ['watcher', 'null_process'], ['bulwark', 'watcher'], ['null_process', 'repair_node']],
+  elites: [['guardian_proxy'], ['mirror_daemon']],
+  weights: index >= 4 && index !== 7 ? { ...floor.weights, elite: 22, mystery: 19 } : floor.weights,
+}));
+
+const ZERO_PLAN = DEEP_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor : {
+  ...floor,
+  battles: index < 4 ? [['zero_watcher'], ['black_wall'], ['null_swarm', 'null_swarm'], ['corruptor', 'restore_daemon']]
+    : [['zero_watcher', 'corruptor'], ['black_wall', 'restore_daemon'], ['executioner', 'null_swarm'], ['null_swarm', 'null_swarm', 'null_swarm']],
+  elites: [['timekeeper'], ['archive_guardian', 'cerberus_guard', 'restore_daemon'], ['pandemic']],
+});
+
+export function generateRunMap(seed: number, act: Act = 1): RunMap {
+  const floorPlan = { 1: FLOOR_PLAN, 2: DEEP_PLAN, 3: ZERO_PLAN }[act];
   let state = seed;
   const rand = () => {
     const r = nextRandom(state);
@@ -115,8 +133,10 @@ export function generateRunMap(seed: number): RunMap {
   }
 
   // 最後の段から、ランダム選出された1体のボスへ全部つなぐ
-  const pickedBossId = pick(BOSS_ENEMY_IDS);
-  const boss: RunNode & { prev: string[] } = { id: 'boss', floor: MAP_FLOORS, col: CENTER, kind: 'boss', next: [], prev: [], enemyIds: [pickedBossId] };
+  const pickedBossId = pick({ 1: BOSS_ENEMY_IDS, 2: DEEP_BOSS_ENEMY_IDS, 3: ZERO_BOSS_ENEMY_IDS }[act]);
+  const enemyIds = pickedBossId === 'cerberus' ? [pickedBossId, 'cerberus_guard', 'cerberus_relay']
+    : pickedBossId === 'paradox_alpha' ? [pickedBossId, 'paradox_beta'] : [pickedBossId];
+  const boss: RunNode & { prev: string[] } = { id: 'boss', floor: MAP_FLOORS, col: CENTER, kind: 'boss', next: [], prev: [], enemyIds };
   nodes[boss.id] = boss;
   for (const n of Object.values(nodes)) {
     if (n.floor === MAP_FLOORS - 1) {
@@ -133,7 +153,7 @@ export function generateRunMap(seed: number): RunMap {
     .filter((n) => n.id !== boss.id)
     .sort((a, b) => a.floor - b.floor || a.col - b.col);
   for (const n of order) {
-    const plan = FLOOR_PLAN[n.floor];
+    const plan = floorPlan[n.floor];
     const parents = n.prev.map((id) => nodes[id]);
     if (plan.fixed) {
       n.kind = plan.fixed;
@@ -145,9 +165,9 @@ export function generateRunMap(seed: number): RunMap {
       // 戦闘は3回続かない
       if (Math.max(0, ...parents.map((p) => streak[p.id] ?? 0)) >= 2) weights = weights.filter(([k]) => k !== 'battle');
       // 補給(闇市)の段の直後は休憩にしない
-      if (FLOOR_PLAN[n.floor - 1]?.fixed === 'shop') weights = weights.filter(([k]) => k !== 'rest');
+      if (floorPlan[n.floor - 1]?.fixed === 'shop') weights = weights.filter(([k]) => k !== 'rest');
       // 補給の段の手前までに、どの道でもクイズを1回は通る
-      if (FLOOR_PLAN[n.floor + 1]?.fixed === 'shop' && Math.min(...parents.map((p) => quizMin[p.id] ?? 0)) === 0) {
+      if (floorPlan[n.floor + 1]?.fixed === 'shop' && Math.min(...parents.map((p) => quizMin[p.id] ?? 0)) === 0) {
         weights = [['event', 1]];
       }
       const total = weights.reduce((s, [, w]) => s + w, 0);

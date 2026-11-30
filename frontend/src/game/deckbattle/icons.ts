@@ -88,7 +88,7 @@ export const GAME_ICON_NAMES = [
 export type GameIconName = (typeof GAME_ICON_NAMES)[number];
 
 /** カードの種類ごとのアイコン(カード1枚ずつの絵は components/DeckBattle/CardArtwork.tsx が描く) */
-export const CARD_KIND_ICON = { attack: 'attack', defense: 'shield', utility: 'scanner' } as const satisfies Record<
-  'attack' | 'defense' | 'utility',
+export const CARD_KIND_ICON = { attack: 'attack', defense: 'shield', utility: 'scanner', curse: 'detect' } as const satisfies Record<
+  'attack' | 'defense' | 'utility' | 'curse',
   GameIconName
 >;
