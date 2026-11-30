@@ -70,6 +70,7 @@ import {
   enterDeepNetwork,
   selectEchoRelic,
   applyPatchBonus,
+  applyBattleXpReward,
   applyQuizXpReward,
   applyRestAction,
   applyStartBonus,
@@ -95,6 +96,7 @@ import {
   pickRewardPool,
   pickShopTools,
   pickShopCards,
+  previewBattleXpReward,
   previewQuizXpReward,
   removeCardFromDeck,
   resolveEventQuiz,
@@ -1547,7 +1549,18 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     }
   };
 
+  const onPickBattleXpCard = (cardUid: string) => {
+    if (!run.pendingBattleXp) return;
+    const res = applyBattleXpReward(run, cardUid);
+    playSound('recover');
+    showLevelUps(res.run);
+    setRun(res.run);
+    setPostBattle((prev) => (prev ? { ...prev, xpGains: [...prev.xpGains, ...(res.gain ? [res.gain] : [])] } : prev));
+  };
+
   const proceedAfterPostBattle = () => {
+    // 経験値を渡すカードを選ぶまで先へ進めない
+    if (run.pendingBattleXp) return;
     playSound('click');
     // ランに勝ったら、ほかの画面を挟まずに結果画面へ
     if (run.status === 'won') {
@@ -2558,7 +2571,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
 
 
       {!playback && phase === 'post_battle' && postBattle && (
-        <PostBattleOverlay run={run} summary={postBattle} onProceed={proceedAfterPostBattle} />
+        <PostBattleOverlay run={run} summary={postBattle} onPickXp={onPickBattleXpCard} onProceed={proceedAfterPostBattle} />
       )}
 
       {levelUps.length > 0 && (
@@ -2714,7 +2727,19 @@ function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClos
   );
 }
 
-function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary: PostBattleSummary; onProceed: () => void }) {
+function PostBattleOverlay({
+  run,
+  summary,
+  onPickXp,
+  onProceed,
+}: {
+  run: RunState;
+  summary: PostBattleSummary;
+  onPickXp: (cardUid: string) => void;
+  onProceed: () => void;
+}) {
+  const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(run.pendingBattleXp ?? 0);
+  const choosing = Boolean(run.pendingBattleXp);
   return (
     <div className="db-overlay" role="dialog" aria-modal="true">
       <div className="db-result db-result--won db-result--wide">
@@ -2724,11 +2749,62 @@ function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
 
-        <div className="db-result__used">
-          <div className="db-result__used-title">カードの成長(EXP)</div>
-          {summary.xpGains.length === 0 ? (
-            <p className="db-muted">今回成長したカードはありませんでした。</p>
-          ) : (
+        {choosing && (
+          <div className="db-event-reward-box db-xp-pick">
+            <h3>経験値 +{run.pendingBattleXp} を渡すカードを1枚選んでください</h3>
+            <div className="db-deck-grid">
+              {run.deck.filter((card) => !getCardDefinition(card.defId).unplayable).map((card) => {
+                const stats = getCardStats(card);
+                const preview = previewBattleXpReward(run, card.uid);
+                return (
+                  <button
+                    key={card.uid}
+                    data-growth-card={card.uid}
+                    type="button"
+                    disabled={preview.isMaxed}
+                    className={[
+                      'db-deck-pill',
+                      preview.willEvolve ? 'db-deck-pill--evolve' : '',
+                      preview.willLevelUp && !preview.willEvolve ? 'db-deck-pill--levelup' : '',
+                      preview.isMaxed ? 'db-deck-pill--maxed' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => {
+                      clearPreview();
+                      onPickXp(card.uid);
+                    }}
+                    {...hoverProps(card)}
+                  >
+                    <span className="db-deck-pill__title">
+                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> {stats.name} ({card.uid})
+                    </span>
+                    <span className="db-muted">{getXpProgress(card).label}</span>
+                    {preview.isMaxed ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--max">
+                        <GameIcon name="lock" /> Lv.3 MAX（最大進化済）
+                      </span>
+                    ) : preview.willEvolve ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--evolve">
+                        <GameIcon name="evolve" /> 選ぶと Lv.3 分岐進化！ (EXP {preview.currentXp}→{preview.nextXp})
+                      </span>
+                    ) : preview.willLevelUp ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--levelup">
+                        <GameIcon name="levelUp" /> 選ぶと Lv.2 に強化！ (EXP {preview.currentXp}→{preview.nextXp})
+                      </span>
+                    ) : (
+                      <span className="db-deck-pill__preview">EXP {preview.currentXp} → {preview.nextXp}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {summary.xpGains.length > 0 && (
+          <div className="db-result__used">
+            <div className="db-result__used-title">カードの成長(EXP)</div>
             <div className="db-xp-list">
               {summary.xpGains.map((g) => {
                 const card = run.deck.find((c) => c.uid === g.uid);
@@ -2747,19 +2823,22 @@ function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="db-result__actions">
-          <button type="button" className="db-btn db-btn--end" onClick={onProceed}>
-            {run.pendingEvolutions.length > 0
-              ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
-              : run.status === 'won'
-                ? '最終結果を見る'
-                : '報酬を選ぶ'}
+          <button type="button" className="db-btn db-btn--end" onClick={onProceed} disabled={choosing}>
+            {choosing
+              ? 'カードを1枚選ぶと進めます'
+              : run.pendingEvolutions.length > 0
+                ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
+                : run.status === 'won'
+                  ? '最終結果を見る'
+                  : '報酬を選ぶ'}
           </button>
         </div>
       </div>
+      {previewNode}
     </div>
   );
 }

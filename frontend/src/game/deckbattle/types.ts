@@ -417,6 +417,8 @@ export interface RunState {
   currentBattleElite: boolean;
   /** Lv.3 の進化先を選ぶ必要があるカード(M2) */
   pendingEvolutions: string[];
+  /** 戦闘に勝ったあと、まだ選んだカードに渡していない経験値(5章)。渡したら消える */
+  pendingBattleXp?: number;
   /** このランで出題した問題(同じ問題を出さない。M3) */
   askedQuestionIds: string[];
   /** 試作用:true にすると経験値が多く入り、すぐ Lv.2/Lv.3 を試せる */

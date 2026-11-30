@@ -1660,6 +1660,13 @@
   overflow-y: auto;
 }
 
+/* 戦闘後に経験値を渡すカードを選ぶ欄。デッキが多くても画面に収まるよう、この中だけスクロールする */
+.db-xp-pick {
+  max-height: 330px;
+  overflow-y: auto;
+  margin: 10px 0;
+}
+
 .db-muted {
   color: #94a3b8;
   font-size: 12px;

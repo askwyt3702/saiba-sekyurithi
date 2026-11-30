@@ -9,7 +9,8 @@ import {
   BATTLE_WIN_HEAL_RATIO,
   START_BONUS_CHOICES,
   START_BONUS_DEFINITIONS,
-  MAX_BATTLE_XP,
+  BATTLE_XP_REWARD,
+  BATTLE_XP_REWARD_BIG,
   MAX_EVENT_STREAK,
   QUIZ_XP_REWARD,
   REST_HEAL_RATIO,
@@ -96,9 +97,9 @@ export function buildHowToPlayPages(): HowToPlayPage[] {
     {
       title: 'カードが育つ',
       icon: 'sprout',
-      lead: 'このゲームのいちばんの特徴。カードは1枚ずつ経験値を持ち、使うほど強くなる。',
+      lead: 'このゲームのいちばんの特徴。カードは1枚ずつ経験値を持ち、経験値を渡したカードが強くなる。どのカードを伸ばすかを選ぶ。',
       items: [
-        { term: '経験値', text: `戦闘で使った回数+1(勝ったとき)が入る。1回の戦闘で1枚あたり最大${MAX_BATTLE_XP}。` },
+        { term: '経験値', text: `戦闘に勝つと、選んだ1枚に経験値+${BATTLE_XP_REWARD}(強敵・ボスは+${BATTLE_XP_REWARD_BIG})。1枚を集中して進化させるか、何枚かを広く強くするかを選ぶ。クイズの正解や休憩マスでも強くできる。` },
         { term: 'Lv.2', text: `経験値${XP_TO_LV2}で自動で強くなる。` },
         { term: 'Lv.3(進化)', text: `経験値${XP_TO_LV3}で、2〜3種類の進化先から1つを選ぶ。同じ名前のカードでも、別々の進化先にできる。` },
         { term: '報酬', text: '戦闘に勝つと、カード3枚から1枚をもらう・デッキのカードを1枚消す・スキップ、から選べる。' },

@@ -111,7 +111,7 @@ test('敵が2体いるときは対象を選ぶ必要があり、2体目は1タ�
   assert.notEqual(s.enemies[0].name, s.enemies[1].name);
 });
 
-test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3×2 = 72', () => {
+test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3 + 4×3 = 48(+Nは1回目の発動にだけ乗る)', () => {
   let s = setup(
     [
       { defId: 'port_scan', level: 3, branchId: 'scan_vuln' },
@@ -126,16 +126,16 @@ test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3×2 
   const combo = battle.playCard(s, 'c3');
   assert.equal(combo.accepted, true);
   assert.deepEqual(Array.from(combo.attackFrames, (frame) => frame.enemies[0].hp), [
-    12, 24, 36, 48, 60, 72,
+    12, 24, 36, 40, 44, 48,
   ].map((damage) => hp('argus') - damage));
   s = combo.state;
-  assert.equal(s.enemies[0].hp, hp('argus') - 72);
+  assert.equal(s.enemies[0].hp, hp('argus') - 48);
   assert.equal(s.usesThisBattle.c3, 1, '2回発動しても使用回数は1回');
   // 修正は使い切っている
   assert.equal(s.modifiers.nextAttackBonus, 0);
   assert.equal(s.modifiers.repeatNextAttack, false);
   s = play(s, 'c4');
-  assert.equal(s.enemies[0].hp, hp('argus') - 72 - 6);
+  assert.equal(s.enemies[0].hp, hp('argus') - 48 - 6);
 });
 
 test('次の攻撃+N は重ねて足され、防御カードでは消えない', () => {
@@ -329,7 +329,7 @@ test('山札が尽きたら捨て札をシャッフルして引き直す', () =>
 
 // ---------- M2 / M3 テスト ----------
 
-test('経験値は1枚ごとに増え、1回の戦闘で3を超えない(通常モード)', () => {
+test('戦闘に勝つと、選んだ1枚にだけ経験値が入る(通常モード)', () => {
   const r = run.createRun({ fastGrowth: false });
   const b = battle.createBattle({
     deck: r.deck,
@@ -339,17 +339,19 @@ test('経験値は1枚ごとに増え、1回の戦闘で3を超えない(通常�
     seed: 1,
   });
   b.status = 'won';
-  b.usesThisBattle = { c1: 5, c2: 1 }; // c1を5回使っても上限3、c2は1+1=2
+  b.usesThisBattle = { c1: 5, c2: 1 }; // 使った回数では経験値は入らない
   const res = run.applyBattleResult(r, b, 10);
-  const c1 = res.run.deck.find((c) => c.uid === 'c1');
-  const c2 = res.run.deck.find((c) => c.uid === 'c2');
-  const c3 = res.run.deck.find((c) => c.uid === 'c3');
-  assert.equal(c1.xp, 3);
-  assert.equal(c1.level, 2);
-  assert.equal(c2.xp, 2);
-  assert.equal(c2.level, 2);
-  assert.equal(c3.xp, 0);
-  assert.equal(c3.level, 1);
+  assert.ok(res.run.deck.every((c) => c.xp === 0), '勝っただけでは経験値は入らない');
+  assert.equal(res.run.pendingBattleXp, run.BATTLE_XP_REWARD);
+  assert.throws(() => run.applyBattleXpReward(res.run, 'missing'), /not found/);
+  const picked = run.applyBattleXpReward(res.run, 'c3');
+  const c1 = picked.run.deck.find((c) => c.uid === 'c1');
+  const c3 = picked.run.deck.find((c) => c.uid === 'c3');
+  assert.equal(c1.xp, 0, '使ったカードでも、選ばなければ入らない');
+  assert.equal(c3.xp, run.BATTLE_XP_REWARD);
+  assert.equal(c3.level, run.BATTLE_XP_REWARD >= run.XP_TO_LV2 ? 2 : 1);
+  assert.equal(picked.run.pendingBattleXp, undefined, '渡したら消える');
+  assert.equal(run.applyBattleXpReward(picked.run, 'c1').run, picked.run, '2枚目には渡せない');
   assert.equal(res.healed, 6);
   assert.equal(res.run.hp, 56);
   assert.equal(res.rewardChoices.length, 3);
@@ -558,15 +560,17 @@ test('パッシブ装備(暗号化VPN・ゼロトラスト鍵・パケットキ�
   assert.equal(s.modifiers.nextAttackBonus, 3);
 });
 
-test('エリートルート(ゼロトラストゲート)はEXP2倍＆レアカード確定報酬になる', () => {
+test('エリートルート(ゼロトラストゲート)は渡せる経験値が多く、レアカード確定報酬になる', () => {
   const r = atNode(run.createRun({ fastGrowth: false }), isKind('elite'));
   assert.equal(r.currentBattleElite, true);
   const b = run.createBattleForCurrentNode(r, 5);
   assert.equal(b.enemies[0].defId, 'zero_trust_gate');
   b.status = 'won';
-  b.usesThisBattle = { c1: 1 }; // 通常2EXP -> エリートで4EXP
+  b.usesThisBattle = { c1: 1 };
   const res = run.applyBattleResult(r, b, 15);
-  assert.equal(res.run.deck[0].xp, 4);
+  assert.equal(res.run.pendingBattleXp, run.BATTLE_XP_REWARD_BIG);
+  assert.ok(run.BATTLE_XP_REWARD_BIG > run.BATTLE_XP_REWARD);
+  assert.equal(run.applyBattleXpReward(res.run, 'c1').run.deck[0].xp, run.BATTLE_XP_REWARD_BIG);
   assert.ok(res.rewardChoices.some((id) => battle.getCardDefinition(id).rarity === 'rare'));
 
   const compressed = run.removeCardFromDeck(res.run, 'c2');
@@ -996,6 +1000,35 @@ test('状態異常の数や失ったHPで増えるダメージは、弱点の表
   assert.equal(battle.doesCardHitWeakness(verdict, { weakness: 'all' }), false);
 });
 
+test('戦闘の経験値は最終進化済みのカードに渡せず、経験値増幅器・進化触媒が効く', () => {
+  const r = { ...run.createRun({ fastGrowth: false }), relics: ['xp_amp', 'evolution_catalyst'] };
+  r.deck = r.deck.map((c, i) => (i === 0 ? { ...c, level: 3, branchId: battle.getCardDefinition(c.defId).branches[0].id, xp: run.XP_TO_LV3 } : c));
+  const b = { ...battle.createBattle({ deck: r.deck, playerHp: 50, playerMaxHp: 65, enemyIds: ['scanner_bot'], seed: 1 }), status: 'won' };
+  const res = run.applyBattleResult(r, b, 3);
+  assert.equal(res.run.pendingBattleXp, run.BATTLE_XP_REWARD + 1, '経験値増幅器で+1');
+  assert.throws(() => run.applyBattleXpReward(res.run, r.deck[0].uid), /最終進化/);
+  const coins = res.run.reconCoins;
+  const picked = run.applyBattleXpReward(res.run, r.deck[1].uid);
+  assert.ok(picked.gain.newLevel > picked.gain.previousLevel);
+  assert.equal(picked.run.reconCoins, coins + 1, 'レベルが上がれば進化触媒で解析コイン+1');
+  // 試用高速成長では、これまでどおり使ったカードにすぐ入る
+  const fast = run.createRun({ fastGrowth: true });
+  const fb = { ...battle.createBattle({ deck: fast.deck, playerHp: 50, playerMaxHp: 65, enemyIds: ['scanner_bot'], seed: 1 }), status: 'won', usesThisBattle: { c1: 1 } };
+  const fres = run.applyBattleResult(fast, fb, 3);
+  assert.equal(fres.run.pendingBattleXp, undefined);
+  assert.ok(fres.run.deck[0].xp > 0);
+});
+
+test('バックドア常駐と常駐イージス守護核は戦闘中1回(使ったら捨て札に戻らない)', () => {
+  for (const spec of [{ defId: 'backdoor' }, { defId: 'backdoor', level: 3, branchId: 'bd_root' }, { defId: 'aegis_core', level: 3, branchId: 'aegis_daemon' }]) {
+    const s = setup([spec, { defId: 'firewall' }], ['scanner_bot'], ['c1']);
+    s.player.energy = 5;
+    const after = play(s, 'c1');
+    assert.ok(!after.discard.includes('c1'), `${spec.defId} ${spec.branchId ?? ''}`);
+    assert.ok(battle.getDaemonScore(after.player) > 0);
+  }
+});
+
 test('図鑑の試用表示は実績を解除しない', () => {
   const profileMod = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
   const shown = profileMod.unlockAllCodexEntries(profileMod.createEmptyProfile());
@@ -1025,11 +1058,12 @@ test('最終ボスでは進化を待たず、第1層ボスと通常戦では進�
       enemies: s.enemies.map((e) => ({ ...e, hp: 0 })),
       usesThisBattle: { [deck[0].uid]: 1 },
     };
-    return run.applyBattleResult(r, won, 1).run;
+    const after = run.applyBattleResult(r, won, 1).run;
+    return after.pendingBattleXp ? run.applyBattleXpReward(after, deck[0].uid).run : after;
   };
   const afterBoss = finish(isKind('boss'), run.FINAL_ACT);
   assert.equal(afterBoss.status, 'won');
-  assert.equal(afterBoss.deck[0].level, 3);
+  assert.equal(afterBoss.pendingBattleXp, undefined, 'ランが終わるので経験値は選ばせない');
   assert.equal(afterBoss.pendingEvolutions.length, 0);
   assert.equal(finish(isKind('boss')).pendingEvolutions.length, 1);
   assert.equal(finish(isKind('boss'), 2).pendingEvolutions.length, 1);
@@ -1209,7 +1243,9 @@ test('ACT 1戦利品と進化からECHOへ進み、全回復・権限・ACT 2を
   const result = run.applyBattleResult(restored.run, restored.battle, 12);
   let mid = result.run;
   assert.equal(profile.recordRunResult(base, mid), base);
-  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/);
+  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/, '経験値を渡すまで進めない');
+  mid = run.applyBattleXpReward(mid, evolving.uid).run;
+  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/, '進化先を選ぶまで進めない');
   mid = run.chooseEvolution(mid, evolving.uid, 'ssh_rapid');
   assert.throws(() => run.moveToNode(mid, 'boss'), /ECHO/);
   assert.throws(() => run.applyBattleResult(mid, won, 12), /処理済み/);
@@ -1368,8 +1404,10 @@ test('GENESISは全回復と3択を一度だけ確定し、保存後もデッキ
   const act2Boss = atNode(acquireCurse(deep, 'corrupt_code'), isKind('boss'));
   act2Boss.deck[0] = { ...act2Boss.deck[0], injection: 'fast' };
   const prior = run.createBattleForCurrentNode(act2Boss, 7);
-  const clear = run.applyBattleResult(act2Boss, { ...prior, status: 'won', player: { ...prior.player, hp: 11 } }, 8).run;
-  assert.equal(clear.status, 'playing');
+  const cleared = run.applyBattleResult(act2Boss, { ...prior, status: 'won', player: { ...prior.player, hp: 11 } }, 8).run;
+  assert.equal(cleared.status, 'playing');
+  assert.throws(() => run.arriveAtGenesis(cleared, 12), /報酬/, '経験値を渡すまで進めない');
+  const clear = run.applyBattleXpReward(cleared, cleared.deck[2].uid).run;
   const encounter = run.arriveAtGenesis(clear, 12);
   assert.equal(encounter.hp, clear.maxHp);
   assert.equal(new Set(encounter.intermission.choices).size, 3);

@@ -1006,7 +1006,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
       const adjusted = isAttack && effect.type === 'damage' && hasInHand(state, 'surveillance_tag')
         ? { ...effect, amount: Math.max(0, effect.amount - 2) } : effect;
       const curseDamageBefore = metrics.curseDamage ?? 0;
-      applyEffect(state, adjusted, target, bonus, stats.effects, attackFrames);
+      // 「次の攻撃+N」は1回目の発動で使い切る(2回発動の2回目には乗せない。乗せると+Nが倍になり、連撃と重なって極端に強くなる)
+      applyEffect(state, adjusted, target, t === 0 ? bonus : 0, stats.effects, attackFrames);
       metrics.fw += Math.max(0, state.player.block - block);
       metrics.healed += Math.max(0, state.player.hp - hp);
       metrics.received += Math.max(0, hp - state.player.hp - ((metrics.curseDamage ?? 0) - curseDamageBefore));

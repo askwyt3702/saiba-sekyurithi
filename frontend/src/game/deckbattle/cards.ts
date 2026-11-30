@@ -194,13 +194,13 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: 'システム内部に秘密の裏口を仕掛け、戦闘中ずっと有利な効果を受け続ける。',
     levels: {
-      1: { cost: 2, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 3 }], text: '戦闘中、毎ターンFW+3。' },
-      2: { cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 4 }], text: '戦闘中、毎ターンFW+4。' },
+      1: { cost: 2, exhaust: true, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 3 }], text: '戦闘中、毎ターンFW+3。戦闘中1回。' },
+      2: { cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 4 }], text: '戦闘中、毎ターンFW+4。戦闘中1回。' },
     },
     branches: [
-      { id: 'bd_root', name: 'Root権限常駐', cost: 1, effects: [{ type: 'persistent', stat: 'turnEnergy', amount: 1 }, { type: 'draw', amount: 1 }], text: '毎ターン帯域+1＋1枚引く。' },
-      { id: 'bd_beacon', name: 'C2ビーコン', cost: 1, effects: [{ type: 'persistent', stat: 'turnAttackBonus', amount: 4 }, { type: 'persistent', stat: 'turnDraw', amount: 1 }], text: '毎ターン「次の攻撃+4」＆ドロー+1。' },
-      { id: 'bd_cloak', name: 'ステルス防壁', cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }], text: '戦闘中、毎ターンFW+6。' },
+      { id: 'bd_root', name: 'Root権限常駐', cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnEnergy', amount: 1 }, { type: 'draw', amount: 1 }], text: '毎ターン帯域+1＋1枚引く。戦闘中1回。' },
+      { id: 'bd_beacon', name: 'C2ビーコン', cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnAttackBonus', amount: 4 }, { type: 'persistent', stat: 'turnDraw', amount: 1 }], text: '毎ターン「次の攻撃+4」＆ドロー+1。戦闘中1回。' },
+      { id: 'bd_cloak', name: 'ステルス防壁', cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }], text: '戦闘中、毎ターンFW+6。戦闘中1回。' },
     ],
   },
 
@@ -644,7 +644,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     branches: [
       { id: 'aegis_bastion', name: '不落の量子防壁', cost: 2, effects: [{ type: 'block', amount: 15 }, { type: 'doubleBlock' }, { type: 'retaliate', amount: 10 }], text: 'FW+15→現在のFWを2倍＋反撃10。' },
       { id: 'aegis_judgment', name: 'イージス荷電粒子砲', cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock' }, { type: 'shieldBash', target: 'single' }], text: 'FW+10→FW2倍＋現在のFW値のダメージ。' },
-      { id: 'aegis_daemon', name: '常駐イージス守護核', cost: 1, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }, { type: 'block', amount: 10 }], text: '1EN・毎ターンFW+6(戦闘中)＋即FW10。' },
+      { id: 'aegis_daemon', name: '常駐イージス守護核', cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }, { type: 'block', amount: 10 }], text: '1EN・毎ターンFW+6(戦闘中)＋即FW10。戦闘中1回。' },
     ],
   },
   ai_fuzzer: {
