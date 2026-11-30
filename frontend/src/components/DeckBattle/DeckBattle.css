@@ -904,6 +904,12 @@
   font-size: 16px;
 }
 
+/* 条件で切り替わる行動(MIRROR・WATCHER)の、切り替わる先。今の結果より小さく出す */
+.db-intent__alt {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
 /* ---------- HP バー ---------- */
 .db-bar {
   position: relative;

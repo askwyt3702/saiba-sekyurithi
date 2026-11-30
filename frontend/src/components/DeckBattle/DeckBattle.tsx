@@ -346,19 +346,21 @@ interface DeckBattleProps {
 function describeIntent(
   move: EnemyMove,
   live: ConditionalPrediction | null = null,
-): { icon: GameIconName[]; text: string; title: string; tone: 'attack' | 'defend' | 'debuff' } {
-  // 条件で変わる行動は、今ターンをここで終えたときの結果を出す(カードを使うたびに変わる)
+): { icon: GameIconName[]; text: string; title: string; tone: 'attack' | 'defend' | 'debuff'; alt?: string } {
+  // 条件で変わる行動は、今ターンをここで終えたときの結果を出す(カードを使うたびに変わる)。
+  // 結果だけだと普通の攻撃と見分けがつかないので、条件で切り替わる先を alt に小さく出す
   if (move.type === 'watch' && live?.kind === 'watch') {
     return { icon: ['attack'], text: live.triggers ? `${move.amount}+${move.extra}` : `${move.amount}`,
+      alt: live.triggers ? `${live.played}/${move.threshold}枚` : `${live.played}/${move.threshold}枚で+${move.extra}`,
       title: `攻撃${move.amount}。今ターン${move.threshold}枚以上カードを使うと追加攻撃${move.extra}(今 ${live.played}/${move.threshold}枚${live.triggers ? '・追加攻撃あり' : ''})`,
       tone: 'attack' };
   }
   if (move.type === 'mirror' && live?.kind === 'mirror') {
     return live.enemyBlocks
-      ? { icon: ['shield'], text: `FW${move.block}`, tone: 'defend',
-        title: `使った攻撃カードが防御カードより多いので、FW${move.block}を張る(今 攻撃${live.attacks}・防御${live.defenses}枚)` }
-      : { icon: ['attack'], text: `${move.amount}`, tone: 'attack',
-        title: `攻撃カードが防御カードより多くないので、${move.amount}ダメージの攻撃(今 攻撃${live.attacks}・防御${live.defenses}枚)` };
+      ? { icon: ['shield'], text: `FW${move.block}`, tone: 'defend', alt: `攻${move.amount}`,
+        title: `使った攻撃カードが防御カードより多いので、FW${move.block}を張る(今 攻撃${live.attacks}・防御${live.defenses}枚)。防御カードを足すと${move.amount}ダメージの攻撃に変わる` }
+      : { icon: ['attack'], text: `${move.amount}`, tone: 'attack', alt: `FW${move.block}`,
+        title: `攻撃カードが防御カードより多くないので、${move.amount}ダメージの攻撃(今 攻撃${live.attacks}・防御${live.defenses}枚)。攻撃カードを防御カードより多く使うと、攻撃の代わりにFW${move.block}を張る` };
   }
   switch (move.type) {
     case 'status': {
@@ -2158,11 +2160,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                   const intent = describeIntent(move, predictConditionalMove(shown, move));
                   if (move.type === 'swarm') intent.text = String(move.amount + 2 * Math.max(0, shown.enemies.filter((ally) => ally.hp > 0).length - 1));
                   if (move.type === 'pollutionStrike') intent.text = String(move.amount + (shown.generatedPollution ?? 0));
-                  if (move.type === 'watch' && move.boost) {
-                    const used = shown.playedThisTurn?.length ?? 0;
-                    intent.text += ` · ${used}/${move.threshold}枚`;
-                    intent.title += `。条件達成で攻撃力+ ${move.boost}`;
-                  }
+                  if (move.type === 'watch' && move.boost) intent.title += `。条件達成で攻撃力+ ${move.boost}`;
                   const enemyFx = fxAt(enemy.uid);
                   const hpImpact = enemyFx.filter((f) => f.damaging).at(-1);
                   const impact = hpImpact ?? enemyFx.filter((f) => f.impact).at(-1);
@@ -2193,6 +2191,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                           >
                             <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
                             <span>{intent.text}</span>
+                            {intent.alt && <span className="db-intent__alt">⇄ {intent.alt}</span>}
                           </span>
                         )}
                         {!dead && turn1Coach?.highlightIntentEnemyUid === enemy.uid && turn1Coach.intentBadge && (
