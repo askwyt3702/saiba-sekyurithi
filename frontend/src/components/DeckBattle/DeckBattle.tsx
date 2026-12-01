@@ -1011,6 +1011,16 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     : battle;
   const { layer: motionLayer, launch: launchCard, discard: animateDiscard, clear: clearMotion, drawing, isDrawing } =
     useBattleMotion(shown.hand, shown.turn, `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`, phase === 'battle' && shown.status === 'playing');
+  const act = run.act;
+  useEffect(() => {
+    if (act !== FORBIDDEN_ROOT_ACT) return;
+    for (const src of [beastGuard, beastCrimsonGuard]) {
+      const image = new Image();
+      image.src = src;
+      void image.decode().catch(() => {});
+    }
+  }, [act]);
+
   const activeEnemyAction = playback?.actor === 'enemy' ? playback.events[playback.index] : undefined;
   const actingUid = activeEnemyAction?.enemyUid;
   const busy = playback !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
@@ -1473,8 +1483,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       sound: soundForCard(kind, stats),
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
     };
-    const enemy = targetUid ?? livingEnemies(battle)[0]?.uid;
-    launchCard(uid, kind === 'attack' && enemy ? enemy : 'player');
+    launchCard(uid, kind === 'attack' ? 'discard' : 'player');
     actionLocked.current = true;
     setSelectedUid(null);
     setNotice(null);
@@ -2341,7 +2350,12 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                   const hpImpact = enemyFx.filter((f) => f.damaging).at(-1);
                   const impact = hpImpact ?? enemyFx.filter((f) => f.impact).at(-1);
                   const attacking = activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid;
-                  const guarding = activeEnemyAction?.kind === 'block' && actingUid === enemy.uid;
+                  const latestBeastReaction = enemy.beast
+                    ? enemyFx.findLast((effect) => effect.damaging || effect.impact === 'guard')
+                    : undefined;
+                  const guarding = (activeEnemyAction?.kind === 'block' && actingUid === enemy.uid) ||
+                    latestBeastReaction?.impact === 'guard';
+                  const beastHurtNow = !guarding && Boolean(latestBeastReaction?.damaging);
                   const crimson = enemy.beast && nextBeastPhase(enemy) >= 3;
                   const def = ENEMY_DEFINITIONS[enemy.defId];
                   return (
@@ -2395,8 +2409,8 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                             <img className="db-forbidden-avatar" alt="" draggable={false}
                               data-crimson={crimson || undefined}
                               src={crimson
-                                ? (attacking ? beastCrimsonAttack : hpImpact ? beastCrimsonHurt : guarding ? beastCrimsonGuard : beastCrimsonIdle)
-                                : (attacking ? beastAttack : hpImpact ? beastHurt : guarding ? beastGuard : beastIdle)} />
+                                ? (attacking ? beastCrimsonAttack : guarding ? beastCrimsonGuard : beastHurtNow ? beastCrimsonHurt : beastCrimsonIdle)
+                                : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
                           </> : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
                               <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} />
