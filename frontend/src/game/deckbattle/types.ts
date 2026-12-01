@@ -3,7 +3,7 @@
 import type { GameIconName } from './icons';
 
 export type CardKind = 'attack' | 'defense' | 'utility' | 'curse';
-export type Act = 1 | 2 | 3;
+export type Act = 1 | 2 | 3 | 4;
 export type CardRarity = 'common' | 'uncommon' | 'rare';
 export type CardLevel = 1 | 2 | 3;
 
@@ -182,7 +182,8 @@ export interface EnemyState {
   attackScale?: number;
   /** pattern の何番目を次に行うか */
   moveIndex: number;
-  phase: 1 | 2 | 3;
+  phase: 1 | 2 | 3 | 4;
+  beast?: import('./forbiddenRoot').BeastState;
   burn?: BurnStatus;
   /** 脆弱(受けるダメージ1.5倍)の残りターン */
   vulnerable?: number;
@@ -283,6 +284,7 @@ export type EnemyActionKind =
   | { kind: 'buff'; enemyUid: string; amount: number }
   | { kind: 'detect'; enemyUid: string; amount: number }
   | { kind: 'noise'; enemyUid: string; count: number }
+  | { kind: 'beast-roar'; enemyUid: string }
   | { kind: 'retaliate'; enemyUid: string; damage: number }
   | { kind: 'burn'; enemyUid: string; damage: number };
 
@@ -290,6 +292,7 @@ export type EnemyActionKind =
 export interface BattleSnapshot {
   playerHp: number;
   playerBlock: number;
+  playerConditions?: PlayerState['conditions'];
   enemies: Array<{ uid: string; hp: number; block: number }>;
   damageKind?: 'burn';
 }
@@ -383,6 +386,8 @@ export interface RunState {
   backupUsed?: boolean;
   claimedExpansionRewards?: Record<string, string>;
   act?: Act;
+  forbiddenRoot?: { outcome: 'challenging' | 'lost' | 'won'; bossHp?: number; bossMaxHp?: number;
+    phase?: number; turns?: number; damage?: number; armorPrevented?: number; regenerated?: number; judgments?: number };
   intermission?: { step: 'cleared' | 'echo' | 'accepted'; fromAct?: 1 | 2; previousHp?: number;
     choices?: RelicId[]; relicId?: RelicId; remaining?: number };
   status: 'playing' | 'won' | 'lost';

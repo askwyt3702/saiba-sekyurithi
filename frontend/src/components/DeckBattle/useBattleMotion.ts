@@ -53,7 +53,19 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
     const { x, y } = centerOffset(source, destination.getBoundingClientRect(), scale);
     const card = mountGhost(overlay, origin, stage, source, scale);
     const arrival = `translate(${x}px, ${y}px) scale(.58)`;
-    flight.current = { card, arrival };
+    const current = { card, arrival };
+    flight.current = current;
+    if (target === 'discard') {
+      const animation = card.animate([
+        { transform: 'translate(0, 0) scale(1)' },
+        { transform: arrival, opacity: 0 },
+      ], { duration: CARD_TRAVEL_MS, easing: 'ease-out', fill: 'forwards' });
+      animation.onfinish = () => {
+        card.remove();
+        if (flight.current === current) flight.current = null;
+      };
+      return;
+    }
     card.animate([
       { transform: 'translate(0, 0) scale(1)' },
       { transform: 'translate(0, -20px) scale(1.09)', offset: .25 },
