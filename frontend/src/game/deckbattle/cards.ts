@@ -520,12 +520,12 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'uncommon',
     lore: '防御ノードをミラーリングして現在のファイアウォール値を一気に2倍へ増幅する。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'doubleBlock' }], text: 'FW+3してから、現在のFWを2倍にする。' },
-      2: { cost: 1, effects: [{ type: 'block', amount: 5 }, { type: 'doubleBlock' }], text: 'FW+5してから、現在のFWを2倍にする。' },
+      1: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'doubleBlock', cap: 8 }], text: 'FW+3してから、現在のFWを2倍にする（増えるのは最大8）。' },
+      2: { cost: 1, effects: [{ type: 'block', amount: 5 }, { type: 'doubleBlock', cap: 10 }], text: 'FW+5してから、現在のFWを2倍にする（増えるのは最大10）。' },
     },
     branches: [
-      { id: 'fort_citadel', name: 'アクティブ・アクティブ要塞', cost: 1, effects: [{ type: 'block', amount: 8 }, { type: 'doubleBlock' }], text: 'FW+8してから、現在のFWを2倍にする。' },
-      { id: 'fort_free', name: '即時フェイルオーバー', cost: 0, effects: [{ type: 'block', amount: 5 }, { type: 'doubleBlock' }, { type: 'draw', amount: 1 }], text: '0EN・FW+5→FW2倍＋1枚引く。' },
+      { id: 'fort_citadel', name: 'アクティブ・アクティブ要塞', cost: 1, effects: [{ type: 'block', amount: 8 }, { type: 'doubleBlock', cap: 15 }], text: 'FW+8してから、現在のFWを2倍にする（増えるのは最大15）。' },
+      { id: 'fort_free', name: '即時フェイルオーバー', cost: 0, effects: [{ type: 'block', amount: 5 }, { type: 'doubleBlock', cap: 6 }, { type: 'draw', amount: 1 }], text: '0EN・FW+5→FW2倍（増えるのは最大6）＋1枚引く。' },
     ],
   },
   privilege_reset: {
@@ -638,12 +638,12 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '多層ファイアウォールを瞬時に倍増させ、絶対防御とカウンター攻撃を同時に成立させる。',
     levels: {
-      1: { cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock' }], text: 'FW+10してから、現在のFWを2倍にする。' },
-      2: { cost: 2, effects: [{ type: 'block', amount: 14 }, { type: 'doubleBlock' }], text: 'FW+14してから、現在のFWを2倍にする。' },
+      1: { cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock', cap: 15 }], text: 'FW+10してから、現在のFWを2倍にする（増えるのは最大15）。' },
+      2: { cost: 2, effects: [{ type: 'block', amount: 14 }, { type: 'doubleBlock', cap: 20 }], text: 'FW+14してから、現在のFWを2倍にする（増えるのは最大20）。' },
     },
     branches: [
-      { id: 'aegis_bastion', name: '不落の量子防壁', cost: 2, effects: [{ type: 'block', amount: 15 }, { type: 'doubleBlock' }, { type: 'retaliate', amount: 6 }], text: 'FW+15→現在のFWを2倍＋反撃6。' },
-      { id: 'aegis_judgment', name: 'イージス荷電粒子砲', cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock' }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW+10→FW2倍＋現在のFWの半分のダメージ。' },
+      { id: 'aegis_bastion', name: '不落の量子防壁', cost: 2, effects: [{ type: 'block', amount: 15 }, { type: 'doubleBlock', cap: 20 }, { type: 'retaliate', amount: 6 }], text: 'FW+15→現在のFWを2倍（増えるのは最大20）＋反撃6。' },
+      { id: 'aegis_judgment', name: 'イージス荷電粒子砲', cost: 2, effects: [{ type: 'block', amount: 10 }, { type: 'doubleBlock', cap: 15 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW+10→FW2倍（増えるのは最大15）＋現在のFWの半分のダメージ。' },
       { id: 'aegis_daemon', name: '常駐イージス守護核', cost: 1, exhaust: true, effects: [{ type: 'persistent', stat: 'turnBlock', amount: 6 }, { type: 'block', amount: 10 }], text: '1EN・毎ターンFW+6(戦闘中)＋即FW10。戦闘中1回。' },
     ],
   },

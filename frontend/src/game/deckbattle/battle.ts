@@ -942,7 +942,7 @@ function applyEffect(
       break;
     }
     case 'doubleBlock':
-      gainBlock(state, state.player.block);
+      gainBlock(state, Math.min(state.player.block, effect.cap ?? Infinity));
       break;
   }
 }

@@ -749,6 +749,15 @@ test('通常報酬のカードと既存の複合効果が正しく動く', () =>
   assert.equal(s.player.block, 17);
   const slamMult = battle.getCardStats(s.cards.c2).effects.find((effect) => effect.type === 'shieldBash').multiplier ?? 1;
   assert.equal(s.enemies[0].hp, hp('scanner_bot') - Math.floor(17 * slamMult));
+  // FW が多いときは、2倍で増える量が上限で止まる(2倍を重ねて FW が際限なく増えないように)
+  let capped = setup([{ defId: 'fortress_double' }], ['scanner_bot'], ['c1']);
+  const fortress = battle.getCardStats(capped.cards.c1).effects;
+  const fortressAdd = fortress.find((effect) => effect.type === 'block').amount;
+  const fortressCap = fortress.find((effect) => effect.type === 'doubleBlock').cap;
+  assert.ok(fortressCap > 0);
+  capped.player.block = fortressCap * 3;
+  capped = play(capped, 'c1');
+  assert.equal(capped.player.block, fortressCap * 3 + fortressAdd + fortressCap);
 
   // 2. stripBlock(steal) + clearEnemyBuff (csrf_forge + privilege_reset)
   let s2 = setup([{ defId: 'csrf_forge' }, { defId: 'privilege_reset' }], ['firewall_ai'], ['c1', 'c2']);
