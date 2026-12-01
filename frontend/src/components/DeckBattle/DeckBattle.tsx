@@ -57,7 +57,11 @@ import {
   cursedOffer,
   mysteryRestriction,
   enterZeroCore,
+  canChallengeForbiddenRoot,
+  enterForbiddenRoot,
+  finishForbiddenRoot,
   FINAL_ACT,
+  FORBIDDEN_ROOT_ACT,
   claimInjection,
   expansionRewardKey,
   injectionOffer,
@@ -66,6 +70,7 @@ import {
   enterDeepNetwork,
   selectEchoRelic,
   applyPatchBonus,
+  applyBattleXpReward,
   applyQuizXpReward,
   applyRestAction,
   applyStartBonus,
@@ -91,6 +96,7 @@ import {
   pickRewardPool,
   pickShopTools,
   pickShopCards,
+  previewBattleXpReward,
   previewQuizXpReward,
   removeCardFromDeck,
   resolveEventQuiz,
@@ -133,6 +139,16 @@ import { OperationReport, RunHistory } from './OperationReport';
 import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../../game/deckbattle/operationReport';
 import { INJECTIONS, SHOP_INJECTION_COST, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
+import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
+import { BEAST_ADAPTATIONS, BEAST_ARMOR, BEAST_PHASES, beastAction, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import beastIdle from '../../assets/beast-idle.png';
+import beastAttack from '../../assets/beast-attack.png';
+import beastGuard from '../../assets/beast-guard.png';
+import beastHurt from '../../assets/beast-hurt.png';
+import beastCrimsonIdle from '../../assets/beast-crimson-idle.png';
+import beastCrimsonGuard from '../../assets/beast-crimson-guard.png';
+import beastCrimsonAttack from '../../assets/beast-crimson-attack.png';
+import beastCrimsonHurt from '../../assets/beast-crimson-hurt.png';
 import { EnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -150,7 +166,7 @@ import operatorBlueImg from '../../assets/operator-blue.webp';
 import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
 import operatorVirusImg from '../../assets/operator-virus.webp';
 import operatorBalancedSprite from '../../assets/operator-balanced-sprite.webp';
-import operatorBalancedAttack from '../../assets/operator-balanced-attack.webp';
+import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
 import operatorVirusSprite from '../../assets/operator-virus-sprite.webp';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
 
@@ -207,6 +223,7 @@ import './RunSetup.css';
 import './TerminalTheme.css';
 import { CARD_DISCARD_MS, CARD_TRAVEL_MS, reduceBattleMotion, useBattleMotion } from './useBattleMotion';
 import './BattleMotion.css';
+import './ForbiddenRoot.css';
 
 const TURN_CUE_MS = 330;
 const ENEMY_STEP_MS = 420;
@@ -323,6 +340,7 @@ type StagePhase =
   | 'shop'
   | 'act_clear'
   | 'echo'
+  | 'forbidden_entry'
   | 'ending'
   | 'cache'
   | 'run_result';
@@ -366,6 +384,7 @@ interface SavedRunView {
 }
 
 interface DeckBattleProps {
+  forbiddenPreview?: boolean;
   onBackToMissions: () => void;
   onBackToTitle?: () => void;
 }
@@ -878,12 +897,13 @@ function computeTurn1Coach(state: BattleState, playsThisTurn: number): Turn1Coac
   };
 }
 
-export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
-  const [checkpoint] = useState(() => readRunCheckpoint<SavedRunView>());
+export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
+  const forbiddenPreview = import.meta.env.DEV && previewRequested;
+  const [checkpoint] = useState(() => forbiddenPreview ? null : readRunCheckpoint<SavedRunView>());
   const { hoverProps, previewNode, hoveredUid } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
-  const [run, setRun] = useState<RunState>(() => checkpoint?.run ?? createInitialRun());
+  const [run, setRun] = useState<RunState>(() => checkpoint?.run ?? (forbiddenPreview ? createRun() : createInitialRun()));
   const [levelUps, setLevelUps] = useState<LevelUpPresentation[]>([]);
   const cardPositions = useRef(new Map<string, DOMRect>());
   // 戦闘の画面は、最初の戦闘マスに入るまで使わない。それまでの間に表示が崩れないよう、仮の戦闘を入れておく
@@ -934,8 +954,9 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
   // 演出が終わる前に更新しても、確定したターンの結果から再開できるようにする。
   const battleToSave = playback?.final ?? battle;
   useLayoutEffect(() => {
+    if (forbiddenPreview) return;
     if (phase !== 'setup' && run.status !== 'playing' && !resultRecorded.current &&
-      (run.status !== 'won' || run.act !== FINAL_ACT || phase === 'run_result')) {
+      (run.status !== 'won' || (run.act !== FINAL_ACT && run.act !== FORBIDDEN_ROOT_ACT) || phase === 'run_result')) {
       const finishedAt = Date.now();
       archiveRun(run, finishedAt);
       setEndedAt(finishedAt);
@@ -945,7 +966,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     saveRunCheckpoint(!shouldKeepRunCheckpoint(phase, run) ? null : { run, battle: battleToSave, view: {
       phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, resultRecorded: resultRecorded.current,
     } });
-  }, [run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
+  }, [forbiddenPreview, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
@@ -963,6 +984,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     if (phaseCutinTimer.current !== null) window.clearTimeout(phaseCutinTimer.current);
     const id = fxId.current++;
     const sub =
+      awakened.beast ? `PHASE ${awakened.phase} // ${BEAST_PHASES[awakened.phase - 1]}` :
       awakened.defId === 'nexus'
         ? awakened.phase === 3 ? 'PHASE 3 // 最終防衛：大出力攻撃と防御を交互に使用' : 'PHASE 2 // 修復プロセス召喚・行動切替'
         : ['cerberus', 'phantom', 'leviathan', 'mirage', 'omega', 'abyss', 'paradox_alpha', 'paradox_beta',
@@ -997,8 +1019,28 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     : battle;
   const { layer: motionLayer, launch: launchCard, discard: animateDiscard, clear: clearMotion, drawing, isDrawing } =
     useBattleMotion(shown.hand, shown.turn, `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`, phase === 'battle' && shown.status === 'playing');
+  const act = run.act;
+  useEffect(() => {
+    if (act !== FORBIDDEN_ROOT_ACT) return;
+    for (const src of [beastGuard, beastCrimsonGuard]) {
+      const image = new Image();
+      image.src = src;
+      void image.decode().catch(() => {});
+    }
+  }, [act]);
+
   const activeEnemyAction = playback?.actor === 'enemy' ? playback.events[playback.index] : undefined;
   const actingUid = activeEnemyAction?.enemyUid;
+  const beastAttacker = activeEnemyAction?.kind === 'attack' && playback?.actor === 'enemy'
+    ? playback.base.enemies.find((enemy) => enemy.uid === actingUid && enemy.beast)
+    : undefined;
+  const beastImpact = beastAttacker && activeEnemyAction?.kind === 'attack'
+    ? {
+        frame: playback?.index,
+        type: beastAttacker.beast?.judgment === 1 ? 'judgment' : (beastAttacker.phase >= 3 || beastAttacker.hp * 2 <= beastAttacker.maxHp) ? 'crimson' : 'normal',
+        blocked: activeEnemyAction.blocked > 0 && activeEnemyAction.damage === 0,
+      }
+    : undefined;
   const busy = playback !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
 
@@ -1035,6 +1077,10 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
         return next;
       });
       setRun(resolved.run);
+      if (resolved.run.act === FORBIDDEN_ROOT_ACT) {
+        setPhase('ending');
+        return;
+      }
       if (resolved.run.status === 'lost') {
         setPhase('run_result');
         return;
@@ -1231,7 +1277,23 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     setBanner(null);
   };
 
-  const canSaveActiveRun = shouldKeepRunCheckpoint(phase, run);
+  const startForbiddenPreview = (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => {
+    if (!forbiddenPreview) return;
+    const next = createForbiddenPreview(loadoutId, securityLevel, start);
+    resultRecorded.current = false;
+    actionLocked.current = false;
+    clearMotion();
+    cardPositions.current.clear();
+    setRunNumber((number) => number + 1);
+    setRun(next.run);
+    setBattle(next.battle);
+    setTurn1CoachActive(false);
+    setEndedAt(undefined);
+    setPhase('battle');
+    playSound('breach');
+  };
+
+  const canSaveActiveRun = !forbiddenPreview && shouldKeepRunCheckpoint(phase, run);
 
   const handleSaveNow = () => {
     if (canSaveActiveRun) {
@@ -1266,8 +1328,9 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
   const handleAbandonRun = () => {
     if (!canSaveActiveRun || run.status !== 'playing') return;
     const abandoned: RunState = { ...abandonRun(run), resultReason: 'retired' };
-    setRun(phase === 'battle' ? { ...abandoned, hp: battleToSave.player.hp,
-      report: recordReportBattle(run, battleToSave) } : abandoned);
+    setRun(run.act === FORBIDDEN_ROOT_ACT ? { ...finishForbiddenRoot(run, { ...battleToSave, status: 'lost' }), resultReason: 'retired' }
+      : phase === 'battle' ? { ...abandoned, hp: battleToSave.player.hp,
+        report: recordReportBattle(run, battleToSave) } : abandoned);
     setPlayback(null);
     actionLocked.current = false;
     setLastSavedAt(null);
@@ -1442,8 +1505,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       sound: soundForCard(kind, stats, run.loadoutId),
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
     };
-    const enemy = targetUid ?? livingEnemies(battle)[0]?.uid;
-    launchCard(uid, kind === 'attack' && enemy ? enemy : 'player');
+    launchCard(uid, kind === 'attack' ? 'discard' : 'player');
     actionLocked.current = true;
     setSelectedUid(null);
     setNotice(null);
@@ -1544,7 +1606,18 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     }
   };
 
+  const onPickBattleXpCard = (cardUid: string) => {
+    if (!run.pendingBattleXp) return;
+    const res = applyBattleXpReward(run, cardUid);
+    playSound('recover');
+    showLevelUps(res.run);
+    setRun(res.run);
+    setPostBattle((prev) => (prev ? { ...prev, xpGains: [...prev.xpGains, ...(res.gain ? [res.gain] : [])] } : prev));
+  };
+
   const proceedAfterPostBattle = () => {
+    // 経験値を渡すカードを選ぶまで先へ進めない
+    if (run.pendingBattleXp) return;
     playSound('click');
     // ランに勝ったら、ほかの画面を挟まずに結果画面へ
     if (run.status === 'won') {
@@ -1777,7 +1850,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       : null;
 
   return (
-    <div className={`db-shell${run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}`}>
+    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}`}>
       <header className="db-topbar">
         <div className="db-brand">
           <span className="db-brand__tag">SECTOR 06</span>
@@ -1802,6 +1875,8 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           <span className="db-chip db-chip--hp" title="今の HP / 最大 HP">
             <GameIcon name="hp" /> HP {phase === 'battle' ? shown.player.hp : run.hp}/{phase === 'battle' ? shown.player.maxHp : run.maxHp}
           </span>
+          {forbiddenPreview && phase === 'battle' && <button type="button" className="db-btn db-btn--ghost"
+            onClick={openSetupScreen} disabled={playback !== null}>ACT 04設定へ</button>}
           <span className="db-chip db-chip--buff"><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
           <button
             type="button"
@@ -1833,7 +1908,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       </header>
 
       <div className="db-reload-note">
-        <span>進行はこのブラウザに自動保存されます。</span>
+        <span>{forbiddenPreview ? '開発用 · 通常ランのセーブと戦績には反映されません' : '進行はこのブラウザに自動保存されます。'}</span>
         {run.relics.length > 0 && (
           <span className="db-relic-bar">
             {run.relics.map((id) => {
@@ -1864,6 +1939,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           initialSecurityLevel={run.securityLevel}
           onDeploy={(loadoutId, securityLevel) => startRun(loadoutId, securityLevel)}
           onStartTutorialTrial={startTutorialTrialRun}
+          onForbiddenPreview={forbiddenPreview ? startForbiddenPreview : undefined}
           onBack={onBackToMissions}
         />
       ) : phase === 'map' ? (
@@ -1898,14 +1974,35 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
             ? (previous.act === 2 ? enterZeroCore(previous) : enterDeepNetwork(previous)) : previous);
           setPhase('map');
         }} />
+      ) : phase === 'forbidden_entry' ? (
+        <main className="echo-scene db-act-clear db-forbidden-entry">
+          <h1>ACT 04 // THE FORBIDDEN ROOT</h1>
+          <p>禁忌領域</p>
+          <p>BEAST // THE ABSOLUTE · 絶対的支配者</p>
+          <p>回線耐久を全回復。最終防衛機構は1体。</p>
+          <button type="button" className="db-btn" onClick={() => setPhase('battle')}>BEASTに接続する</button>
+        </main>
       ) : phase === 'ending' ? (
         <main className="echo-scene echo-scene--genesis db-zero-ending db-act-clear">
-          <h1>OPERATION COMPLETE</h1>
-          <p>{bossDisplayName(getRunBoss(run).id)} 撃破</p>
-          <p>最終防衛機構の停止を確認。中枢ネットワークへのアクセス権限を取得。</p>
-          <p>全侵入工程が完了した。</p>
-          <strong>SECTOR 06 // DECK BREACH</strong>
-          <button type="button" className="db-btn" onClick={() => setPhase('run_result')}>演出を終了して作戦報告へ</button>
+          <h1>{run.forbiddenRoot?.outcome === 'won' ? 'TRUE OPERATION COMPLETE' : 'OPERATION COMPLETE'}</h1>
+          {run.act === FORBIDDEN_ROOT_ACT
+            ? <p>{run.forbiddenRoot?.outcome === 'won' ? 'ABSOLUTE ROOT DESTROYED' : 'ACT 04 CHALLENGE FAILED'}</p>
+            : <p>{bossDisplayName(getRunBoss(run).id)} 撃破</p>}
+          {canChallengeForbiddenRoot(run) && <>
+            <strong>UNKNOWN SIGNAL DETECTED</strong>
+            <p>ROOT AUTHORITY: UNIDENTIFIED · THREAT LEVEL: UNMEASURABLE</p>
+            <p>ACT 04への接続が可能です。ACT 03のクリア記録を保持したまま、超高難易度のボス戦に挑戦できます。</p>
+            <button type="button" className="db-btn" onClick={() => {
+              const next = enterForbiddenRoot(run);
+              setBattle(createBattleForCurrentNode(next, randomSeed()));
+              setRun(next);
+              setPostBattle(null);
+              setPhase('forbidden_entry');
+            }}>ACT 04に挑戦する</button>
+          </>}
+          <button type="button" className="db-btn" onClick={() => setPhase('run_result')}>
+            {canChallengeForbiddenRoot(run) ? 'ACT 03クリアで終了する' : '作戦報告へ'}
+          </button>
         </main>
       ) : phase === 'mystery' && mysteryView ? (
         <MysteryScreen
@@ -1936,6 +2033,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       ) : showsBattleBackground(phase, evolveOrigin) && (
         <div className={`db-main db-motion-field db-main--bg-${bgVariant} ${isBoss ? 'db-main--boss' : ''}`}
           data-boss={isBoss ? getRunBoss(run).id : undefined}
+          data-forbidden-impact={beastImpact?.type}
           data-zero-entry={isBoss && run.act === FINAL_ACT && shown.turn === 1 && !shown.playedThisTurn?.length}>
           <div ref={motionLayer} className="db-motion-layer" aria-hidden="true" />
           <section className={`db-left${turn1Coach ? ' db-left--tutorial' : ''}`}>
@@ -1982,6 +2080,9 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                 .filter(Boolean)
                 .join(' ')}
             >
+              {beastImpact && (
+                <span key={beastImpact.frame} className="db-beast-attack-trail" aria-hidden="true" />
+              )}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
                 <div key={yourTurnCue ? 'player' : 'enemy'} className={`db-turn-cue${yourTurnCue ? '' : ' db-turn-cue--enemy'}`} role="status">
                   {yourTurnCue ? 'YOUR TURN' : 'ENEMY TURN'}
@@ -2095,7 +2196,12 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                       <mask id="db-mask-balanced-attack" maskContentUnits="objectBoundingBox">
                         <rect width="1" height="1" fill="black" />
                         <path
-                          d="M0.22 0.08 C0.26 0.06 0.30 0.09 0.30 0.16 L0.29 0.23 L0.38 0.21 L0.65 0.20 L0.67 0.54 L0.44 0.51 L0.36 0.46 L0.33 0.55 L0.37 0.73 L0.37 0.86 L0.31 0.86 L0.29 0.73 L0.24 0.62 L0.18 0.76 L0.15 0.94 L0.10 0.94 L0.11 0.80 L0.16 0.58 L0.14 0.46 L0.17 0.27 L0.20 0.18 Z"
+                          d="M0.18 0.34 C0.15 0.19 0.22 0.04 0.33 0.04 C0.40 0.06 0.42 0.16 0.39 0.28 C0.38 0.34 0.36 0.39 0.37 0.44 L0.50 0.45 L0.62 0.54 L0.78 0.44 L0.86 0.27 L0.93 0.27 C0.94 0.35 0.89 0.44 0.84 0.52 C0.84 0.62 0.81 0.70 0.77 0.72 L0.84 0.79 L0.98 0.88 L0.99 0.99 L0.22 0.99 L0.01 0.78 L0.00 0.56 C0.05 0.48 0.13 0.43 0.20 0.41 Z"
+                          fill="white"
+                          filter="url(#db-soft-cut)"
+                        />
+                        <path
+                          d="M0.54 0.32 C0.55 0.19 0.69 0.08 0.84 0.08 C0.96 0.09 1.00 0.17 0.97 0.26 C0.92 0.38 0.77 0.46 0.64 0.43 C0.56 0.41 0.53 0.37 0.54 0.32 Z"
                           fill="white"
                           filter="url(#db-soft-cut)"
                         />
@@ -2164,6 +2270,12 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                       </span>
                     );
                   })()}
+                  {beastImpact && (
+                    <span key={beastImpact.frame} className="db-beast-attack-impact"
+                      data-blocked={beastImpact.blocked || undefined} aria-hidden="true">
+                      {beastImpact.type !== 'normal' && <span className="db-beast-attack-sparks" />}
+                    </span>
+                  )}
                   {playerImpact && <span key={`impact-${playerImpact.id}`} className={`db-impact db-impact--${playerImpact.impact}${powerClass(playerImpact, "db-impact--power")}`} />}
                   {shield && <span key={`shield-${shield.id}`} className="db-player-shield" />}
                   {heal && <span key={`heal-${heal.id}`} className="db-player-repair" />}
@@ -2251,6 +2363,19 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                   const dead = enemy.hp <= 0;
                   const move = getEnemyIntent(enemy);
                   const intent = describeIntent(move, predictConditionalMove(shown, move));
+                  const beastMove = enemy.beast ? beastAction(enemy) : undefined;
+                  if (beastMove) {
+                    const details = [
+                      beastMove.amount && `${beastMove.amount} × ${beastMove.hits}`,
+                      beastMove.strip && 'FW半減',
+                      beastMove.block && `FW+${beastMove.block}`,
+                      beastMove.energy && '次ターン帯域減少',
+                      beastMove.pollution && `汚染+${beastMove.pollution}`,
+                      ...(beastMove.statuses ?? []).map((status) => STATUSES[status].name),
+                    ].filter(Boolean).join(' · ');
+                    intent.text = `${beastMove.name} ${details}`;
+                    intent.title = intent.text;
+                  }
                   if (move.type === 'swarm') intent.text = String(move.amount + 2 * Math.max(0, shown.enemies.filter((ally) => ally.hp > 0).length - 1));
                   if (move.type === 'pollutionStrike') intent.text = String(move.amount + (shown.generatedPollution ?? 0));
                   if (move.type === 'watch' && move.boost) intent.title += `。条件達成で攻撃力+ ${move.boost}`;
@@ -2258,6 +2383,13 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                   const hpImpact = enemyFx.filter((f) => f.damaging).at(-1);
                   const impact = hpImpact ?? enemyFx.filter((f) => f.impact).at(-1);
                   const attacking = activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid;
+                  const latestBeastReaction = enemy.beast
+                    ? enemyFx.findLast((effect) => effect.damaging || effect.impact === 'guard')
+                    : undefined;
+                  const guarding = (activeEnemyAction?.kind === 'block' && actingUid === enemy.uid) ||
+                    latestBeastReaction?.impact === 'guard';
+                  const beastHurtNow = !guarding && Boolean(latestBeastReaction?.damaging);
+                  const crimson = enemy.beast && nextBeastPhase(enemy) >= 3;
                   const def = ENEMY_DEFINITIONS[enemy.defId];
                   return (
                     <button
@@ -2268,7 +2400,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                         dead ? 'db-enemy--dead' : '',
                         selectedUid && !dead ? 'db-enemy--targetable' : '',
                         actingUid === enemy.uid ? 'db-enemy--acting' : '',
-                        def.phase2 ? 'db-enemy--boss' : '',
+                        def.phase2 || enemy.beast ? 'db-enemy--boss' : '',
                       ].join(' ')}
                       onClick={() => onEnemyClick(enemy)}
                       disabled={dead || !selectedUid || busy}
@@ -2305,17 +2437,26 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                             .filter(Boolean)
                             .join(' ')}
                         >
-                          <BossCore id={enemy.defId} fallback={
+                          {enemy.beast ? <>
+                            <span className="db-forbidden-signal" data-phase={enemy.phase} />
+                            <img className="db-forbidden-avatar" alt="" draggable={false}
+                              data-crimson={crimson || undefined}
+                              src={crimson
+                                ? (attacking ? beastCrimsonAttack : guarding ? beastCrimsonGuard : beastHurtNow ? beastCrimsonHurt : beastCrimsonIdle)
+                                : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
+                          </> : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
-                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 3 ? 2 : enemy.phase} dead={dead} />
-                          } />
+                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} />
+                          } />}
                         </span>
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}
                         {dead && <span className="db-enemy-defeat" />}
                       </span>
                       <span className="db-enemy__name">
                         {enemy.name}
-                        {enemy.phase >= 2 && <span className="db-enemy__phase">PHASE {enemy.phase}</span>}
+                        {(enemy.phase >= 2 || enemy.beast) && <span className="db-enemy__phase">
+                          PHASE {enemy.phase}{enemy.beast && ` · ${BEAST_PHASES[enemy.phase - 1]}`}
+                        </span>}
                       </span>
                       <span className="db-bar">
                         <span className="db-bar__fill db-bar__fill--enemy" style={{ width: `${(enemy.hp / enemy.maxHp) * 100}%` }} />
@@ -2323,6 +2464,12 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                           {enemy.hp} / {enemy.maxHp}
                         </span>
                       </span>
+                      {enemy.beast && <span className="db-forbidden-meters">
+                        <span>絶対装甲 残り {Math.max(0, BEAST_ARMOR - (shown.turnDamage ?? 0))}/{BEAST_ARMOR}</span>
+                        <span>最終審判 {enemy.beast.judgment ? `残り ${enemy.beast.judgment}ターン` : '未解禁'}</span>
+                        <span>適応 {enemy.beast.adaptation ? BEAST_ADAPTATIONS[enemy.beast.adaptation] : 'なし'}</span>
+                        <span>終末演算 攻撃補正 +{enemy.attackBonus}</span>
+                      </span>}
                       <span className="db-enemy__status">
                         {!dead && (
                           <span className="db-chip db-chip--weak" title={`弱点:${WEAKNESS_LABEL[enemy.weakness]}(1.5倍ダメージ)`}>
@@ -2364,6 +2511,12 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
               </div>
             </div>
 
+            {run.act === FORBIDDEN_ROOT_ACT && <details className="db-forbidden-rules">
+              <summary>BEASTの能力</summary>
+              <p>絶対装甲（ターンあたりHPダメージ200まで） · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減）</p>
+              <p>PHASE 3以降はカード4枚ごとに強制侵食。低コスト対策中は3枚。最終審判はFWで防御可能。</p>
+              <p>権限剥奪 · データ汚染 · 防衛崩壊 · 9ターン目から終末演算</p>
+            </details>}
             <div className="db-battle-strip">
               <div className={`db-battle-status ${playback?.actor === 'enemy' ? 'db-battle-status--enemy' : ''}`} role="status">
                 {notice ?? (playback?.actor === 'enemy' && !yourTurnCue ? '敵のターン' : playback?.actor === 'player' ? 'カード処理中' : selectedUid ? '攻撃対象を選択' : `あなたのターン · ${shown.turn}`)}
@@ -2496,7 +2649,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
 
 
       {!playback && phase === 'post_battle' && postBattle && (
-        <PostBattleOverlay run={run} summary={postBattle} onProceed={proceedAfterPostBattle} />
+        <PostBattleOverlay run={run} summary={postBattle} onPickXp={onPickBattleXpCard} onProceed={proceedAfterPostBattle} />
       )}
 
       {levelUps.length > 0 && (
@@ -2672,7 +2825,19 @@ function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClos
   );
 }
 
-function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary: PostBattleSummary; onProceed: () => void }) {
+function PostBattleOverlay({
+  run,
+  summary,
+  onPickXp,
+  onProceed,
+}: {
+  run: RunState;
+  summary: PostBattleSummary;
+  onPickXp: (cardUid: string) => void;
+  onProceed: () => void;
+}) {
+  const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(run.pendingBattleXp ?? 0);
+  const choosing = Boolean(run.pendingBattleXp);
   return (
     <div className="db-overlay" role="dialog" aria-modal="true">
       <div className="db-result db-result--won db-result--wide">
@@ -2682,11 +2847,62 @@ function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
 
-        <div className="db-result__used">
-          <div className="db-result__used-title">カードの成長(EXP)</div>
-          {summary.xpGains.length === 0 ? (
-            <p className="db-muted">今回成長したカードはありませんでした。</p>
-          ) : (
+        {choosing && (
+          <div className="db-event-reward-box db-xp-pick">
+            <h3>経験値 +{run.pendingBattleXp} を渡すカードを1枚選んでください</h3>
+            <div className="db-deck-grid">
+              {run.deck.filter((card) => !getCardDefinition(card.defId).unplayable).map((card) => {
+                const stats = getCardStats(card);
+                const preview = previewBattleXpReward(run, card.uid);
+                return (
+                  <button
+                    key={card.uid}
+                    data-growth-card={card.uid}
+                    type="button"
+                    disabled={preview.isMaxed}
+                    className={[
+                      'db-deck-pill',
+                      preview.willEvolve ? 'db-deck-pill--evolve' : '',
+                      preview.willLevelUp && !preview.willEvolve ? 'db-deck-pill--levelup' : '',
+                      preview.isMaxed ? 'db-deck-pill--maxed' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => {
+                      clearPreview();
+                      onPickXp(card.uid);
+                    }}
+                    {...hoverProps(card)}
+                  >
+                    <span className="db-deck-pill__title">
+                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> {stats.name} ({card.uid})
+                    </span>
+                    <span className="db-muted">{getXpProgress(card).label}</span>
+                    {preview.isMaxed ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--max">
+                        <GameIcon name="lock" /> Lv.3 MAX（最大進化済）
+                      </span>
+                    ) : preview.willEvolve ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--evolve">
+                        <GameIcon name="evolve" /> 選ぶと Lv.3 分岐進化！ (EXP {preview.currentXp}→{preview.nextXp})
+                      </span>
+                    ) : preview.willLevelUp ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--levelup">
+                        <GameIcon name="levelUp" /> 選ぶと Lv.2 に強化！ (EXP {preview.currentXp}→{preview.nextXp})
+                      </span>
+                    ) : (
+                      <span className="db-deck-pill__preview">EXP {preview.currentXp} → {preview.nextXp}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {summary.xpGains.length > 0 && (
+          <div className="db-result__used">
+            <div className="db-result__used-title">カードの成長(EXP)</div>
             <div className="db-xp-list">
               {summary.xpGains.map((g) => {
                 const card = run.deck.find((c) => c.uid === g.uid);
@@ -2705,19 +2921,22 @@ function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="db-result__actions">
-          <button type="button" className="db-btn db-btn--end" onClick={onProceed}>
-            {run.pendingEvolutions.length > 0
-              ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
-              : run.status === 'won'
-                ? '最終結果を見る'
-                : '報酬を選ぶ'}
+          <button type="button" className="db-btn db-btn--end" onClick={onProceed} disabled={choosing}>
+            {choosing
+              ? 'カードを1枚選ぶと進めます'
+              : run.pendingEvolutions.length > 0
+                ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
+                : run.status === 'won'
+                  ? '最終結果を見る'
+                  : '報酬を選ぶ'}
           </button>
         </div>
       </div>
+      {previewNode}
     </div>
   );
 }
@@ -3514,16 +3733,19 @@ function RunSetupScreen({
   initialSecurityLevel,
   onDeploy,
   onStartTutorialTrial,
+  onForbiddenPreview,
   onBack,
 }: {
   initialLoadout: LoadoutId;
   initialSecurityLevel: number;
   onDeploy: (loadoutId: LoadoutId, securityLevel: number) => void;
   onStartTutorialTrial: () => void;
+  onForbiddenPreview?: (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => void;
   onBack: () => void;
 }) {
   const [loadoutId, setLoadoutId] = useState<LoadoutId>(initialLoadout);
   const [secLevel, setSecLevel] = useState<number>(initialSecurityLevel);
+  const [previewStart, setPreviewStart] = useState<ForbiddenPreviewStart>('normal');
   const activeSec = SECURITY_LEVELS[secLevel] ?? SECURITY_LEVELS[0];
 
   return (
@@ -3533,11 +3755,13 @@ function RunSetupScreen({
         <header className="db-setup__hero">
           <div>
             <div className="db-setup__code">// OPERATION_BRIEFING :: DECK_BREACH</div>
-            <h2 className="db-setup__title">LOADOUT SELECT</h2>
-            <p className="db-setup__sub">初期ビルド(オペレーター)と難易度を選んで出撃する。</p>
+            <h2 className="db-setup__title">{onForbiddenPreview ? 'ACT 04 // 開発用確認' : 'LOADOUT SELECT'}</h2>
+            <p className="db-setup__sub">{onForbiddenPreview
+              ? 'オペレーター、難易度、開始形態を選んでBEAST戦を確認する。手札の初期シードは固定。'
+              : '初期ビルド(オペレーター)と難易度を選んで出撃する。'}</p>
           </div>
           <button type="button" className="db-setup__back" onClick={onBack}>
-            <span aria-hidden="true">←</span> RETURN (ミッション選択へ)
+            <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'RETURN (ミッション選択へ)'}
           </button>
         </header>
 
@@ -3634,6 +3858,18 @@ function RunSetupScreen({
             ENCRYPTED TUNNEL: READY // {LOADOUT_DEFINITIONS[loadoutId].tag} / SEC Lv.{secLevel}
           </span>
           <div className="db-setup__foot-actions">
+            {onForbiddenPreview ? <>
+              <label className="db-setup__trial">開始形態{' '}
+                <select value={previewStart} onChange={(event) => setPreviewStart(event.target.value as ForbiddenPreviewStart)}>
+                  <option value="normal">通常形態（HP満タン）</option>
+                  <option value="crimson">紅蓮形態（HP50%未満）</option>
+                  <option value="final">最終フェーズ（HP25%以下）</option>
+                </select>
+              </label>
+              <button type="button" className="db-setup__deploy" onClick={() => onForbiddenPreview(loadoutId, secLevel, previewStart)}>
+                BEAST戦を開始
+              </button>
+            </> : <>
             <button
               type="button"
               className="db-setup__trial"
@@ -3645,6 +3881,7 @@ function RunSetupScreen({
             <button type="button" className="db-setup__deploy" onClick={() => onDeploy(loadoutId, secLevel)}>
               ▶ この構成で出撃する <span className="db-setup__deploy-en">// DEPLOY</span>
             </button>
+            </>}
           </div>
         </footer>
       </div>

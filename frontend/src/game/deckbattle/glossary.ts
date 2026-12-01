@@ -33,7 +33,7 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
   pierce: { term: '貫通', text: '敵のFWを無視して、HPに直接ダメージを与える。' },
   aoe: { term: '全体', text: '生きている敵すべてに効く。' },
   nextAttack: { term: '次の攻撃+N', text: '次に使う攻撃カードのダメージが増える。使うまで残る。' },
-  repeat: { term: '2回発動', text: '次に使う攻撃カードの効果が2回起きる。' },
+  repeat: { term: '2回発動', text: '次に使う攻撃カードの効果が2回起きる。「次の攻撃+N」は1回目にだけ乗る。' },
   persistent: { term: '毎ターン(常駐効果)', text: 'その戦闘のあいだ、毎ターンの始めに効果が出る。戦闘が終わると消える。' },
   noise: { term: 'ノイズ', text: '敵が入れてくる使えないカード。手札をふさぐ。戦闘が終わると消える。' },
   weakness: { term: '弱点', text: '敵ごとに弱点(連撃・貫通・ウイルス・全体)がある。合う攻撃は1.5倍。狙うときに「WEAK ×1.5」と出る。' },

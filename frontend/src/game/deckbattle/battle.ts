@@ -6,7 +6,8 @@ import { INJECTIONS, type InjectionId } from './injections';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
 import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
-import { ACT_ENEMY_SCALE, SECURITY_ATTACK_BONUS, SECURITY_BOSS_ATTACK_BONUS } from './roguelike';
+import { BEAST_ARMOR, BEAST_ENRAGE_TURN, BEAST_ID, beastAction, beastState, learnBeast, nextBeastPhase, trackBeastCard } from './forbiddenRoot';
+import { ACT_ENEMY_SCALE, getSecurityScale } from './roguelike';
 import { shuffled } from './rng';
 import { TOOL_DEFINITIONS } from './tools';
 import type {
@@ -133,6 +134,14 @@ export function doesCardHitWeakness(stats: Pick<CardStats, 'effects'>, enemy: Pi
 
 /** 敵が次のターンに行う行動(予告)。攻撃力の上乗せ・ジャミングも反映した値 */
 export function getEnemyIntent(enemy: EnemyState): EnemyMove {
+  if (enemy.beast) {
+    const move = beastAction(enemy);
+    if (move.amount) return { type: 'attack', amount: move.amount, hits: move.hits };
+    if (move.block) return { type: 'block', amount: move.block };
+    if (move.pollution) return { type: 'pollute', count: move.pollution, destination: 'discard' };
+    if (move.energy) return { type: 'detect', amount: 1 + Number(enemy.beast.level >= 3) };
+    return { type: 'status', id: move.statuses?.[0] ?? 'tracking', amount: 1, turns: 2 };
+  }
   const pattern = currentPattern(enemy);
   const move = pattern[enemy.moveIndex % pattern.length];
   const factor = enemy.jammed && enemy.jammed > 0 ? 0.7 : 1;
@@ -208,26 +217,34 @@ export function createBattle({
   relics = [],
   tools = [],
   securityLevel = 0,
-  act = 1,
+  act,
   backupUsed = false,
   genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
   const seen: Record<string, number> = {};
   const total = (id: string) => enemyIds.filter((x) => x === id).length;
+  const sec = getSecurityScale(securityLevel);
   const enemies: EnemyState[] = enemyIds.map((id, index) => {
     const def = ENEMY_DEFINITIONS[id];
     if (!def) throw new Error(`unknown enemy: ${id}`);
     // 同じ敵が2体いるときは、1ターンずつずらして動かす(8章)
     const offset = seen[id] ?? 0;
     seen[id] = offset + 1;
-    const scale = ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1];
-    let maxHp = Math.round(def.maxHp * scale.hp);
-    if (securityLevel >= 1) maxHp = Math.round(maxHp * 1.15);
-    let securityBonus = securityLevel >= 2 ? SECURITY_ATTACK_BONUS : 0;
-    if (securityLevel >= 5 && def.phase2) {
-      maxHp = Math.round(maxHp * 1.2);
-      securityBonus += SECURITY_BOSS_ATTACK_BONUS;
+    // ACTを渡さない呼び出し(テストなど)は、敵の定義の値そのまま。ランの戦闘は必ずACTを渡す
+    const scale = act ? ACT_ENEMY_SCALE[act] ?? ACT_ENEMY_SCALE[1] : { hp: 1, attack: 1 };
+    // ACTの倍率をかけたあとに、高難度の倍率を重ねる
+    let maxHp = Math.round(Math.round(def.maxHp * scale.hp) * sec.enemyHp);
+    let securityBonus = sec.attackBonus;
+    if (def.phase2) {
+      maxHp = Math.round(maxHp * sec.bossHp);
+      securityBonus += sec.bossAttackBonus;
     }
+    if (id === BEAST_ID) {
+      maxHp = def.maxHp + beastState(securityLevel).level * 80;
+      securityBonus = 0;
+    }
+    // BEAST は高難度の強さを beastState で決めるので、高難度の攻撃倍率はかけない
+    const attackScale = scale.attack * (id === BEAST_ID ? 1 : sec.enemyAttack);
     return {
       uid: `e${index + 1}`,
       defId: id,
@@ -235,11 +252,12 @@ export function createBattle({
       icon: def.icon,
       hp: maxHp,
       maxHp,
-      block: 0,
+      block: id === BEAST_ID ? 50 : 0,
+      beast: id === BEAST_ID ? beastState(securityLevel) : undefined,
       weakness: def.weakness,
       attackBonus: 0,
       securityBonus,
-      attackScale: scale.attack === 1 ? undefined : scale.attack,
+      attackScale: attackScale === 1 ? undefined : attackScale,
       moveIndex: offset % def.pattern.length,
       phase: 1,
       vulnerable: relics.includes('weak_scanner') ? 2 : undefined,
@@ -250,7 +268,7 @@ export function createBattle({
   const { items: drawPile, state: rngState } = shuffled(deck.map((c) => c.uid), seed);
   const discard: string[] = [];
   let nextUid = 1;
-  if (securityLevel >= 4) {
+  for (let i = 0; i < sec.noise; i++) {
     const noiseUid = `n${nextUid++}`;
     cards[noiseUid] = { uid: noiseUid, defId: 'noise', level: 1, xp: 0 };
     discard.push(noiseUid);
@@ -293,6 +311,7 @@ export function createBattle({
     lastEnemyActions: [],
     nextUid,
     rngState,
+    securityLevel: securityLevel || undefined,
   };
   if (activateRelic(state, 'genesis_bandwidth')) pollute(state, 2, 'discard');
   startPlayerTurn(state);
@@ -300,8 +319,8 @@ export function createBattle({
   if (relics.includes('weak_scanner')) {
     addLog(state, '脆弱スキャナー発動: 敵全体に脆弱(2T)!', 'good', 'player');
   }
-  if (securityLevel >= 4) {
-    addLog(state, 'セキュリティLv.4 攪乱: 捨て札にノイズ1枚が混入した。', 'bad', 'enemy');
+  if (sec.noise > 0) {
+    addLog(state, `セキュリティLv.${securityLevel}: 捨て札にノイズ${sec.noise}枚が混入した。`, 'bad', 'enemy');
   }
   return state;
 }
@@ -477,7 +496,7 @@ function startPlayerTurn(state: BattleState): void {
     delete state.player.conditions.disruption;
   }
   state.player.energy = Math.max(
-    delay ? 1 : 0,
+    delay || state.enemies[0]?.beast ? 1 : 0,
     Math.max(1, state.player.maxEnergy - delay) + state.player.turnEnergyBonus + firstTurnBonusEnergy +
       (state.injectedEnergyNextTurn ?? 0) - state.player.energyPenalty,
   );
@@ -519,14 +538,17 @@ function startPlayerTurn(state: BattleState): void {
 }
 
 /** 敵にダメージ(脆弱1.5倍・FW から先に削る)。実際に HP が減った量を返す */
-function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, ignoreBlock = false): number {
+function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, ignoreBlock = false, virus = false): number {
   let rest = enemy.vulnerable && enemy.vulnerable > 0 ? Math.floor(amount * 1.5) : amount;
   if (!ignoreBlock) {
     const absorbed = Math.min(enemy.block, rest);
     enemy.block -= absorbed;
     rest -= absorbed;
   }
-  const dealt = Math.min(enemy.hp, rest);
+  const boss = enemy.beast;
+  if (boss?.adaptation === (virus ? 'virus' : 'attack')) rest = Math.floor(rest * (.85 - boss.level * .02));
+  const dealt = Math.min(enemy.hp, rest, boss ? Math.max(0, BEAST_ARMOR - (state.turnDamage ?? 0)) : Infinity);
+  if (boss && Math.min(enemy.hp, rest) > dealt) boss.armorPrevented += Math.min(enemy.hp, rest) - dealt;
   enemy.hp -= dealt;
   const metrics = state.metrics ??= emptyCombat();
   metrics.damage += dealt;
@@ -538,6 +560,16 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
 /** ボスの HP が一定以下になったら行動パターンを切り替える */
 function updatePhases(state: BattleState): void {
   for (const enemy of state.enemies) {
+    if (enemy.beast) {
+      const phase = nextBeastPhase(enemy);
+      if (enemy.hp > 0 && phase > enemy.phase) {
+        enemy.phase = phase;
+        enemy.moveIndex = 0;
+        if (phase >= 3 && !enemy.beast.judgment) enemy.beast.judgment = 3;
+        addLog(state, `BEAST // PHASE ${phase}`, 'bad', 'enemy');
+      }
+      continue;
+    }
     const def = ENEMY_DEFINITIONS[enemy.defId];
     const paired = enemy.defId === 'paradox_alpha' || enemy.defId === 'paradox_beta';
     const partnerDefId = enemy.defId === 'paradox_alpha' ? 'paradox_beta' : 'paradox_alpha';
@@ -556,7 +588,7 @@ function updatePhases(state: BattleState): void {
         state.enemies.push({
           uid: `${enemy.uid}-support`, defId: support.id, name: support.name, icon: support.icon,
           hp: support.maxHp, maxHp: support.maxHp, block: 0, weakness: support.weakness,
-          attackBonus: 0, securityBonus: Math.min(enemy.securityBonus, SECURITY_ATTACK_BONUS), attackScale: enemy.attackScale,
+          attackBonus: 0, securityBonus: getSecurityScale(state.securityLevel).attackBonus, attackScale: enemy.attackScale,
           moveIndex: 0, phase: 1,
         });
         addLog(state, `${enemy.name} が ${support.name} を召喚した。`, 'bad', 'enemy');
@@ -856,7 +888,7 @@ function applyEffect(
       let damaged = false;
       for (const enemy of targets) {
         if (enemy.burn && enemy.burn.amount > 0) {
-          const dealt = damageEnemy(state, enemy, Math.floor(enemy.burn.amount * mult), true);
+          const dealt = damageEnemy(state, enemy, Math.floor(enemy.burn.amount * mult), true, true);
           damaged = damaged || dealt > 0;
         }
       }
@@ -975,7 +1007,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
       const adjusted = isAttack && effect.type === 'damage' && hasInHand(state, 'surveillance_tag')
         ? { ...effect, amount: Math.max(0, effect.amount - 2) } : effect;
       const curseDamageBefore = metrics.curseDamage ?? 0;
-      applyEffect(state, adjusted, target, bonus, stats.effects, attackFrames);
+      // 「次の攻撃+N」は1回目の発動で使い切る(2回発動の2回目には乗せない。乗せると+Nが倍になり、連撃と重なって極端に強くなる)
+      applyEffect(state, adjusted, target, t === 0 ? bonus : 0, stats.effects, attackFrames);
       metrics.fw += Math.max(0, state.player.block - block);
       metrics.healed += Math.max(0, state.player.hp - hp);
       metrics.received += Math.max(0, hp - state.player.hp - ((metrics.curseDamage ?? 0) - curseDamageBefore));
@@ -1042,6 +1075,9 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   addLog(state, `${detail}［${stats.name}${times === 2 ? '×2' : ''}］`, 'info', 'player', recovered > 0 ? 'heal' : statusEffect ? 'status' : undefined);
   const overload = state.player.conditions?.overload;
   if (overload && state.playedThisTurn.length === overload.amount) damagePlayerDirect(state, 4, 'statusDamage');
+  if (trackBeastCard(state, def.kind, cost, stats.effects.some((effect) => /burn|heat/i.test(effect.type)))) {
+    inflictStatus(state, 'erosion', 1, 3);
+  }
   updatePhases(state);
   checkVictory(state);
   return { state, accepted: true, attackFrames };
@@ -1081,9 +1117,10 @@ export function endTurn(prev: BattleState): BattleState {
     enemy.block = 0;
     const phase = enemy.phase;
     const move = getEnemyIntent(enemy);
-    runEnemyMove(state, enemy, move);
+    if (enemy.beast) runBeastMove(state, enemy);
+    else runEnemyMove(state, enemy, move);
     const pattern = currentPattern(enemy);
-    if (enemy.phase === phase) enemy.moveIndex = (enemy.moveIndex + 1) % pattern.length;
+    if (enemy.phase === phase) enemy.moveIndex = enemy.beast ? enemy.moveIndex + 1 : (enemy.moveIndex + 1) % pattern.length;
     if (state.player.hp <= 0) {
       state.player.hp = 0;
       state.status = 'lost';
@@ -1095,7 +1132,7 @@ export function endTurn(prev: BattleState): BattleState {
     // 過熱:敵のターンの終わりにダメージ(FW 無視)、3ターンで消える
     for (const enemy of livingEnemies(state)) {
       if (enemy.burn) {
-        const dealt = damageEnemy(state, enemy, enemy.burn.amount, true);
+        const dealt = damageEnemy(state, enemy, enemy.burn.amount, true, true);
         recordAction(state, { kind: 'burn', enemyUid: enemy.uid, damage: dealt });
         addLog(state, `あなた → ${enemy.name}：ウイルスで${dealt}ダメージ`, 'good', 'player', 'status');
         enemy.burn.turns -= 1;
@@ -1129,6 +1166,46 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
     playerBlock: state.player.block,
     enemies: state.enemies.map((e) => ({ uid: e.uid, hp: e.hp, block: e.block })),
   };
+}
+
+function runBeastMove(state: BattleState, enemy: EnemyState): void {
+  const boss = enemy.beast!;
+  const move = beastAction(enemy);
+  const recovered = Math.min(enemy.maxHp - enemy.hp, (enemy.phase >= 3 ? 15 : 12) + boss.level * 2 + (enemy.phase - 1) * 3);
+  enemy.hp += recovered;
+  boss.regenerated += recovered;
+  addLog(state, `${move.name} · 超速再生 +${recovered}`, 'bad', 'enemy');
+  if (move.block) {
+    enemy.block += move.block;
+    recordAction(state, { kind: 'block', enemyUid: enemy.uid, amount: move.block });
+  }
+  for (const status of move.statuses ?? []) inflictStatus(state, status, 1, 2);
+  if (move.pollution) {
+    pollute(state, move.pollution, 'discard');
+    recordAction(state, { kind: 'noise', enemyUid: enemy.uid, count: move.pollution });
+  }
+  if (move.energy) {
+    const amount = 1 + Number(boss.level >= 3);
+    state.player.energyPenalty = Math.max(state.player.energyPenalty, amount);
+    recordAction(state, { kind: 'detect', enemyUid: enemy.uid, amount });
+  }
+  if (move.strip) state.player.block = Math.ceil(state.player.block / 2);
+  else if (boss.adaptation === 'defense' && move.amount) {
+    state.player.block = Math.ceil(state.player.block * (.90 - boss.level * .02));
+  }
+  if (boss.adaptation === 'cheap' && move.amount) inflictStatus(state, 'lockout', 1, 2);
+  if (boss.judgment === 1) {
+    boss.judgments += 1;
+    boss.judgment = Math.max(3, (enemy.phase === 4 ? 4 : 6) - Number(boss.level >= 3));
+  } else if (boss.judgment > 1) boss.judgment -= 1;
+  if (move.amount) enemyAttack(state, enemy, move.amount, move.hits);
+  if (state.status !== 'playing') return;
+  if (move.analyze) learnBeast(boss);
+  else {
+    boss.adaptation = undefined;
+    if (state.turn % 3 === 0) boss.pressure = {};
+  }
+  if (state.turn >= BEAST_ENRAGE_TURN) enemy.attackBonus += (enemy.phase === 4 ? 5 : 2) + boss.level;
 }
 
 function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): void {

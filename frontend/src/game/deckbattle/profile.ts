@@ -220,7 +220,7 @@ export function recordRunResult(profile: DeckProfile, run: RunState): DeckProfil
     ...profile,
     seenCardIds: uniqueAdd(profile.seenCardIds, cardIds),
     unlockedBranches: uniqueAdd(profile.unlockedBranches, branches),
-    achievements: run.act === 3 || (run.act === 2 && (run.status === 'won' || run.intermission?.fromAct === 2))
+    achievements: (run.act === 3 || run.act === 4) || (run.act === 2 && (run.status === 'won' || run.intermission?.fromAct === 2))
       ? unlockAchievement(profile.achievements, 'act2_clear') : profile.achievements,
     stats: {
       ...profile.stats,

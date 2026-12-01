@@ -11,6 +11,7 @@ import { acquireCurse, CURSES, isCurse, type CurseId } from './curses';
 import { GENESIS_IDS } from './genesis';
 import { ZERO_EVENT_CURSES, ZERO_EVENTS, ZERO_EVENT_IDS, type ZeroEventId } from './zeroEvents';
 import { injectCard, pickInjection, SHOP_INJECTION_COST } from './injections';
+import { BEAST_ID } from './forbiddenRoot';
 import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { emptyReport, recordReportBattle, recordResources, routeEntry } from './operationReport';
 import { BOSS_ENEMY_IDS, generateRunMap } from './map';
@@ -18,6 +19,7 @@ import { nextRandom, shuffled } from './rng';
 import {
   ALL_MYSTERY_EVENT_IDS,
   LOADOUT_DEFINITIONS,
+  getSecurityScale,
   MAX_SECURITY_LEVEL,
 } from './roguelike';
 import { ALL_TOOL_IDS, MAX_TOOLS, TOOL_DEFINITIONS } from './tools';
@@ -39,6 +41,7 @@ import type {
 
 export const PLAYER_MAX_HP = 65;
 export const FINAL_ACT = 3;
+export const FORBIDDEN_ROOT_ACT = 4;
 
 export function awaitingIntermission(run: RunState): boolean {
   return Boolean(run.intermission && (run.intermission.fromAct ?? 1) === (run.act ?? 1));
@@ -127,7 +130,9 @@ export function claimCursedOffer(run: RunState): RunState {
 }
 export const XP_TO_LV2 = 2;
 export const XP_TO_LV3 = 5;
-export const MAX_BATTLE_XP = 3;
+/** 戦闘に勝ったとき、プレイヤーが選んだ1枚に渡す経験値。強敵・ボスは多め(5章) */
+export const BATTLE_XP_REWARD = 2;
+export const BATTLE_XP_REWARD_BIG = 4;
 export const QUIZ_XP_REWARD = 2;
 export const BATTLE_WIN_HEAL_RATIO = 0.1;
 export const VULN_EVENT_FAIL_DAMAGE = 5;
@@ -212,7 +217,7 @@ export function createRun(
   const loadout = LOADOUT_DEFINITIONS[options.loadoutId ?? 'balanced'] ?? LOADOUT_DEFINITIONS.balanced;
   const loadoutId = loadout.id;
   const securityLevel = Math.max(0, Math.min(MAX_SECURITY_LEVEL, Math.floor(options.securityLevel ?? 0)));
-  const maxHp = Math.max(25, loadout.maxHp - (securityLevel >= 3 ? 10 : 0));
+  const maxHp = Math.max(25, Math.round(loadout.maxHp * getSecurityScale(securityLevel).playerMaxHp));
   const deck = createStarterDeck(loadout.deckIds, loadoutId);
   const mapSeed = options.mapSeed ?? DEFAULT_MAP_SEED;
   const map = generateRunMap(mapSeed);
@@ -410,10 +415,43 @@ export interface BattleResolutionResult {
 }
 
 /** 戦闘終了時(勝利/敗北)に HP・経験値・進化待ち・報酬3択・解析コインドロップを反映する */
+export function canChallengeForbiddenRoot(run: RunState): boolean {
+  return run.act === FINAL_ACT && run.status === 'won' && !run.tutorial;
+}
+
+export function enterForbiddenRoot(run: RunState): RunState {
+  if (!canChallengeForbiddenRoot(run)) throw new Error('第3層のクリアが必要です');
+  const node: RunNode = { id: BEAST_ID, kind: 'boss', floor: 0, col: 0, next: [], enemyIds: [BEAST_ID] };
+  const report = run.report ?? emptyReport();
+  return recordResources(run, {
+    ...run, act: FORBIDDEN_ROOT_ACT, status: 'playing', hp: run.maxHp, intermission: undefined,
+    currentNodeId: node.id, currentBattleElite: false, visitedNodeIds: [node.id],
+    map: { nodes: { [node.id]: node }, startId: node.id, bossId: node.id, floorCount: 1 },
+    forbiddenRoot: { outcome: 'challenging' },
+    report: { ...report, route: [...report.route, routeEntry(run)] },
+  });
+}
+
+export function finishForbiddenRoot(run: RunState, battle: BattleState): RunState {
+  const enemy = battle.enemies.find((enemy) => enemy.defId === BEAST_ID);
+  if (!enemy?.beast || run.forbiddenRoot?.outcome !== 'challenging') throw new Error('第4層の戦闘がありません');
+  return { ...run, hp: battle.player.hp, status: 'won', tools: [...battle.tools],
+    report: recordReportBattle(run, battle),
+    forbiddenRoot: {
+      outcome: battle.status === 'won' ? 'won' : 'lost', bossHp: enemy.hp, bossMaxHp: enemy.maxHp,
+      phase: enemy.phase, turns: battle.turn, damage: battle.metrics?.damage ?? 0,
+      armorPrevented: enemy.beast.armorPrevented, regenerated: enemy.beast.regenerated, judgments: enemy.beast.judgments,
+    },
+  };
+}
+
 export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed: number): BattleResolutionResult {
   if (run.status !== 'playing' || awaitingIntermission(run)) throw new Error('戦闘結果は処理済みです');
   const battleKey = expansionRewardKey(run, 'battle');
   if (run.lastResolvedBattleKey === battleKey) throw new Error('戦闘結果は処理済みです');
+  if (run.act === FORBIDDEN_ROOT_ACT && battle.status !== 'playing') {
+    return { run: finishForbiddenRoot(run, battle), xpGains: [], rewardChoices: [], healed: 0, coinsDropped: 0 };
+  }
   if (battle.status === 'lost') {
     return {
       run: { ...run, hp: 0, status: 'lost', report: recordReportBattle(run, battle) },
@@ -448,19 +486,21 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
   let deck = run.deck.map((c) => ({ ...c }));
   let pendingEvolutions = [...run.pendingEvolutions];
   const xpGains: XpGainEntry[] = [];
-  const amplified = run.relics.includes('xp_amp') ?
-    run.deck.find((card) => card.level < 3 && (battle.usesThisBattle[card.uid] ?? 0) > 0) : undefined;
-
-  for (const card of run.deck) {
-    const uses = battle.usesThisBattle[card.uid] ?? 0;
-    if (uses <= 0) continue;
-    const baseDelta = run.fastGrowth ? uses * 3 + 2 : Math.min(MAX_BATTLE_XP, uses + 1);
-    const delta = (run.currentBattleElite ? baseDelta * 2 : baseDelta) + Number(amplified?.uid === card.uid);
-    const res = addXp(deck, pendingEvolutions, card.uid, delta);
-    deck = res.deck;
-    pendingEvolutions = res.pendingEvolutions;
-    if (res.entry) xpGains.push(res.entry);
+  // 試用高速成長では、使ったカードすべてにすぐ経験値が入る(進化を試すための設定)
+  if (run.fastGrowth) {
+    for (const card of run.deck) {
+      const uses = battle.usesThisBattle[card.uid] ?? 0;
+      if (uses <= 0) continue;
+      const res = addXp(deck, pendingEvolutions, card.uid, (uses * 3 + 2) * (run.currentBattleElite ? 2 : 1));
+      deck = res.deck;
+      pendingEvolutions = res.pendingEvolutions;
+      if (res.entry) xpGains.push(res.entry);
+    }
   }
+  // 通常は、勝ったあとにプレイヤーが選んだ1枚にだけ経験値を渡す(applyBattleXpReward)
+  const canGrow = deck.some((c) => !getCardDefinition(c.defId).unplayable && !(c.level === 3 && c.branchId));
+  const pendingBattleXp = run.fastGrowth || finalBoss || !canGrow ? undefined
+    : (run.currentBattleElite || isBoss ? BATTLE_XP_REWARD_BIG : BATTLE_XP_REWARD) + (run.relics.includes('xp_amp') ? 1 : 0);
 
   let rewardChoices: string[] = [];
   if (!finalBoss) {
@@ -515,6 +555,7 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
       currentBattleElite: false,
       // ボスに勝てばランは終わりなので、Lv.3 に届いても進化先は選ばせない(結果画面へそのまま進む)
       pendingEvolutions: finalBoss ? [] : pendingEvolutions,
+      pendingBattleXp,
     }, false),
     xpGains,
     rewardChoices,
@@ -531,7 +572,7 @@ export function abandonRun(run: RunState): RunState {
 
 export function arriveAtEcho(run: RunState, seed: number): RunState {
   if ((run.act ?? 1) !== 1) throw new Error('ECHOは第1層突破後に遭遇します');
-  if (run.intermission?.step !== 'cleared' || run.pendingEvolutions.length) throw new Error('第1層の報酬処理を完了してください');
+  if (run.intermission?.step !== 'cleared' || run.pendingEvolutions.length || run.pendingBattleXp) throw new Error('第1層の報酬処理を完了してください');
   const choices = shuffled(ECHO_RELIC_IDS.filter((id) => !run.relics.includes(id)), seed).items.slice(0, 3);
   const report = run.report ?? emptyReport();
   return recordResources(run, { ...run, hp: run.maxHp, intermission: { step: 'echo', choices, previousHp: run.hp },
@@ -540,7 +581,7 @@ export function arriveAtEcho(run: RunState, seed: number): RunState {
 
 export function arriveAtGenesis(run: RunState, seed: number): RunState {
   if (run.act !== 2 || run.intermission?.fromAct !== 2 || run.intermission.step !== 'cleared' ||
-    run.pendingEvolutions.length) throw new Error('第2層の報酬処理を完了してください');
+    run.pendingEvolutions.length || run.pendingBattleXp) throw new Error('第2層の報酬処理を完了してください');
   const choices = shuffled(GENESIS_IDS, seed).items.slice(0, 3);
   const report = run.report ?? emptyReport();
   const healed = { ...run, hp: run.maxHp };
@@ -805,6 +846,34 @@ export interface QuizXpPreview {
   willEvolve: boolean;
 }
 
+/** 戦闘の勝利報酬の経験値を、選んだカードに渡したときの変化 */
+export function previewBattleXpReward(run: RunState, cardUid: string): QuizXpPreview {
+  return previewXpGain(run, cardUid, run.pendingBattleXp ?? 0);
+}
+
+/** 戦闘の勝利報酬:選んだ1枚に経験値を渡す。進化触媒があれば、レベルが上がったとき解析コイン+1 */
+export function applyBattleXpReward(run: RunState, cardUid: string): { run: RunState; gain: XpGainEntry | null } {
+  const amount = run.pendingBattleXp ?? 0;
+  if (amount <= 0) return { run, gain: null };
+  const target = run.deck.find((c) => c.uid === cardUid);
+  if (!target) throw new Error(`card not found: ${cardUid}`);
+  if (getCardDefinition(target.defId).unplayable || (target.level === 3 && target.branchId)) {
+    throw new Error('最終進化済みのカードや、使えないカードには経験値を渡せません');
+  }
+  const res = addXp(run.deck, run.pendingEvolutions, cardUid, amount);
+  const leveled = Boolean(res.entry && res.entry.newLevel > res.entry.previousLevel);
+  return {
+    run: {
+      ...run,
+      deck: res.deck,
+      pendingEvolutions: res.pendingEvolutions,
+      pendingBattleXp: undefined,
+      reconCoins: run.reconCoins + (leveled && run.relics.includes('evolution_catalyst') ? 1 : 0),
+    },
+    gain: res.entry,
+  };
+}
+
 export function getQuizXpReward(run: RunState): number {
   if (run.fastGrowth) return XP_TO_LV3;
   return QUIZ_XP_REWARD + (run.relics.includes('forensics_lab') ? FORENSICS_LAB_XP : 0);
@@ -812,9 +881,12 @@ export function getQuizXpReward(run: RunState): number {
 
 /** クイズ正解報酬のEXPをカードに与えた場合の変化(進化・強化プレビューおよびLv.3 MAX判定)を返す */
 export function previewQuizXpReward(run: RunState, cardUid: string): QuizXpPreview {
+  return previewXpGain(run, cardUid, getQuizXpReward(run));
+}
+
+function previewXpGain(run: RunState, cardUid: string, xpDelta: number): QuizXpPreview {
   const card = run.deck.find((c) => c.uid === cardUid);
   if (!card) throw new Error(`card not found: ${cardUid}`);
-  const xpDelta = getQuizXpReward(run);
   const isMaxed = getCardDefinition(card.defId).unplayable || (card.level === 3 && Boolean(card.branchId));
   if (isMaxed) {
     return {

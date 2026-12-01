@@ -171,6 +171,8 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
               <GameIcon name="settings" />&nbsp;&nbsp;SYSTEM SETTING &amp; CREDITS
             </button>
             {onHistory && <button type="button" className="ts-btn-setting" onClick={onHistory}>ラン履歴</button>}
+            {import.meta.env.DEV && <button type="button" className="ts-btn-setting"
+              onClick={() => window.location.assign('?dev=act4')}>開発用 ACT 04</button>}
           </div>
         </div>
       </div>

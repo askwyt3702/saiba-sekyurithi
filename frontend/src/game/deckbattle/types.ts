@@ -3,7 +3,7 @@
 import type { GameIconName } from './icons';
 
 export type CardKind = 'attack' | 'defense' | 'utility' | 'curse';
-export type Act = 1 | 2 | 3;
+export type Act = 1 | 2 | 3 | 4;
 export type CardRarity = 'common' | 'uncommon' | 'rare';
 export type CardLevel = 1 | 2 | 3;
 
@@ -182,7 +182,8 @@ export interface EnemyState {
   attackScale?: number;
   /** pattern の何番目を次に行うか */
   moveIndex: number;
-  phase: 1 | 2 | 3;
+  phase: 1 | 2 | 3 | 4;
+  beast?: import('./forbiddenRoot').BeastState;
   burn?: BurnStatus;
   /** 脆弱(受けるダメージ1.5倍)の残りターン */
   vulnerable?: number;
@@ -297,6 +298,8 @@ export interface BattleSnapshot {
 export type EnemyActionEvent = EnemyActionKind & { after: BattleSnapshot };
 
 export interface BattleState {
+  /** 高難度レベル(0 のときは省略)。戦闘中に呼び出される敵の強さを決めるのに使う */
+  securityLevel?: number;
   generatedPollution?: number;
   status: 'playing' | 'won' | 'lost';
   turn: number;
@@ -383,6 +386,8 @@ export interface RunState {
   backupUsed?: boolean;
   claimedExpansionRewards?: Record<string, string>;
   act?: Act;
+  forbiddenRoot?: { outcome: 'challenging' | 'lost' | 'won'; bossHp?: number; bossMaxHp?: number;
+    phase?: number; turns?: number; damage?: number; armorPrevented?: number; regenerated?: number; judgments?: number };
   intermission?: { step: 'cleared' | 'echo' | 'accepted'; fromAct?: 1 | 2; previousHp?: number;
     choices?: RelicId[]; relicId?: RelicId; remaining?: number };
   status: 'playing' | 'won' | 'lost';
@@ -412,6 +417,8 @@ export interface RunState {
   currentBattleElite: boolean;
   /** Lv.3 の進化先を選ぶ必要があるカード(M2) */
   pendingEvolutions: string[];
+  /** 戦闘に勝ったあと、まだ選んだカードに渡していない経験値(5章)。渡したら消える */
+  pendingBattleXp?: number;
   /** このランで出題した問題(同じ問題を出さない。M3) */
   askedQuestionIds: string[];
   /** 試作用:true にすると経験値が多く入り、すぐ Lv.2/Lv.3 を試せる */

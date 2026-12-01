@@ -395,11 +395,11 @@
 .db-fighter__human-img--mask-balanced-attack {
   flex-shrink: 0;
   width: auto;
-  height: 108%;
+  height: 88%;
   max-width: none;
   object-fit: contain;
-  object-position: left bottom;
-  transform: translateX(78px) translateY(8px);
+  object-position: center bottom;
+  transform: translateX(36px) translateY(2px);
   mask: url(#db-mask-balanced-attack);
   -webkit-mask: url(#db-mask-balanced-attack);
 }
@@ -1658,6 +1658,13 @@
   width: 92%;
   max-height: 90%;
   overflow-y: auto;
+}
+
+/* 戦闘後に経験値を渡すカードを選ぶ欄。デッキが多くても画面に収まるよう、この中だけスクロールする */
+.db-xp-pick {
+  max-height: 330px;
+  overflow-y: auto;
+  margin: 10px 0;
 }
 
 .db-muted {
