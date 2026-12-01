@@ -2152,3 +2152,19 @@ test('BEAST advances through its announced moves in order', () => {
   assert.ok(names.size > 1);
   assert.equal(forbidden.beastAction(next.enemies[0]).name, forbidden.beastAction(state.enemies[0]).name);
 });
+
+test('BEAST becomes stronger below half HP and keeps the crimson phase after healing', () => {
+  const { state } = forbiddenChallenge();
+  const enemy = state.enemies[0];
+  const half = enemy.maxHp / 2;
+  const normal = { ...enemy, hp: half, phase: 2 };
+  assert.equal(forbidden.nextBeastPhase(normal), 2);
+  const phase = forbidden.nextBeastPhase({ ...normal, hp: half - 1 });
+  assert.equal(phase, 3);
+  const crimson = { ...enemy, phase };
+  assert.equal(forbidden.nextBeastPhase(crimson), 3);
+  assert.ok(forbidden.beastAction({ ...crimson, moveIndex: 3 }).amount >
+    forbidden.beastAction({ ...enemy, moveIndex: 2 }).amount);
+  assert.ok(forbidden.beastAction({ ...crimson, moveIndex: 4 }).block >
+    forbidden.beastAction({ ...enemy, moveIndex: 1 }).block);
+});

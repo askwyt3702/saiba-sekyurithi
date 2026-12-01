@@ -90,5 +90,6 @@
   min-height: 0;
   object-fit: contain;
   mix-blend-mode: screen;
-  transform: scaleX(-1);
 }
+
+.db-forbidden-avatar[data-crimson="true"] { mix-blend-mode: normal; }

@@ -139,11 +139,15 @@ import { OperationReport, RunHistory } from './OperationReport';
 import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../../game/deckbattle/operationReport';
 import { INJECTIONS, SHOP_INJECTION_COST, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
-import { BEAST_ADAPTATIONS, BEAST_ARMOR, BEAST_PHASES, beastAction } from '../../game/deckbattle/forbiddenRoot';
-import beastIdle from '../../assets/player-idle.webp';
-import beastAttack from '../../assets/player-attack.webp';
-import beastGuard from '../../assets/player-guard.webp';
-import beastHurt from '../../assets/player-hurt.webp';
+import { BEAST_ADAPTATIONS, BEAST_ARMOR, BEAST_PHASES, beastAction, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import beastIdle from '../../assets/beast-idle.png';
+import beastAttack from '../../assets/beast-attack.png';
+import beastGuard from '../../assets/beast-guard.png';
+import beastHurt from '../../assets/beast-hurt.png';
+import beastCrimsonIdle from '../../assets/beast-crimson-idle.png';
+import beastCrimsonGuard from '../../assets/beast-crimson-guard.png';
+import beastCrimsonAttack from '../../assets/beast-crimson-attack.png';
+import beastCrimsonHurt from '../../assets/beast-crimson-hurt.png';
 import { EnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -2315,6 +2319,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                   const impact = hpImpact ?? enemyFx.filter((f) => f.impact).at(-1);
                   const attacking = activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid;
                   const guarding = activeEnemyAction?.kind === 'block' && actingUid === enemy.uid;
+                  const crimson = enemy.beast && nextBeastPhase(enemy) >= 3;
                   const def = ENEMY_DEFINITIONS[enemy.defId];
                   return (
                     <button
@@ -2365,7 +2370,10 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                           {enemy.beast ? <>
                             <span className="db-forbidden-signal" data-phase={enemy.phase} />
                             <img className="db-forbidden-avatar" alt="" draggable={false}
-                              src={attacking ? beastAttack : hpImpact ? beastHurt : guarding ? beastGuard : beastIdle} />
+                              data-crimson={crimson || undefined}
+                              src={crimson
+                                ? (attacking ? beastCrimsonAttack : hpImpact ? beastCrimsonHurt : guarding ? beastCrimsonGuard : beastCrimsonIdle)
+                                : (attacking ? beastAttack : hpImpact ? beastHurt : guarding ? beastGuard : beastIdle)} />
                           </> : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
                               <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} />

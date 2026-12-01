@@ -1171,7 +1171,7 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
 function runBeastMove(state: BattleState, enemy: EnemyState): void {
   const boss = enemy.beast!;
   const move = beastAction(enemy);
-  const recovered = Math.min(enemy.maxHp - enemy.hp, 15 + boss.level * 2 + (enemy.phase - 1) * 3);
+  const recovered = Math.min(enemy.maxHp - enemy.hp, (enemy.phase >= 3 ? 15 : 12) + boss.level * 2 + (enemy.phase - 1) * 3);
   enemy.hp += recovered;
   boss.regenerated += recovered;
   addLog(state, `${move.name} · 超速再生 +${recovered}`, 'bad', 'enemy');

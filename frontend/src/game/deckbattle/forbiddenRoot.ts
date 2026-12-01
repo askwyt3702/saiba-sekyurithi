@@ -65,7 +65,7 @@ export function beastState(level: number): BeastState {
 
 export function nextBeastPhase(enemy: EnemyState): BeastPhase {
   const reached = 4 - Math.max(0, Math.ceil(enemy.hp / enemy.maxHp * 4) - 1);
-  return Math.max(enemy.phase, reached) as BeastPhase;
+  return Math.max(enemy.phase, enemy.hp * 2 === enemy.maxHp ? 2 : reached) as BeastPhase;
 }
 
 export function beastAction(enemy: EnemyState): BeastMove & { amount: number; hits: number; block: number } {
@@ -73,11 +73,13 @@ export function beastAction(enemy: EnemyState): BeastMove & { amount: number; hi
   const sequence = PATTERNS[enemy.phase - 1];
   const move = boss.judgment === 1 ? judgment : sequence[enemy.moveIndex % sequence.length];
   const hits = move.hits ?? 1;
+  const crimson = enemy.phase >= 3;
+  const baseAttack = Math.round((move.amount ?? 0) * (crimson ? 1.1 : .9));
   return {
     ...move, hits,
-    amount: move.amount ? Math.floor((move.amount + boss.level * 2 + Math.floor(enemy.attackBonus / hits)) *
+    amount: move.amount ? Math.floor((baseAttack + boss.level * 2 + Math.floor(enemy.attackBonus / hits)) *
       (enemy.jammed ? .85 : 1)) : 0,
-    block: move.block ? move.block + boss.level * 5 : 0,
+    block: move.block ? move.block + boss.level * 5 + (crimson ? 8 : -8) : 0,
   };
 }
 
