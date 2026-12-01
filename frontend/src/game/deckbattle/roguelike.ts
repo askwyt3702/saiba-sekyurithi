@@ -108,14 +108,14 @@ export interface SecurityScale {
   bossAttackBonus: number;
 }
 
-/** 高難度 Lv.0〜5 の強さ。Lv.5 は上手いプレイ(シミュレーターのボット)で勝率10〜15%を目標にする */
+/** 高難度 Lv.0〜5 の強さ。上手いプレイ(先読みボット)で Lv.0 から順に下がり、Lv.5 で勝率10〜15%を目標にする */
 export const SECURITY_SCALE: SecurityScale[] = [
   { enemyHp: 1, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
-  { enemyHp: 1.35, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
-  { enemyHp: 1.35, enemyAttack: 1.15, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
-  { enemyHp: 1.35, enemyAttack: 1.2, attackBonus: 0, playerMaxHp: 0.9, noise: 0, bossHp: 1, bossAttackBonus: 0 },
-  { enemyHp: 1.5, enemyAttack: 1.2, attackBonus: 0, playerMaxHp: 0.85, noise: 1, bossHp: 1, bossAttackBonus: 0 },
-  { enemyHp: 1.5, enemyAttack: 1.3, attackBonus: 0, playerMaxHp: 0.85, noise: 1, bossHp: 1.25, bossAttackBonus: 0 },
+  { enemyHp: 1.15, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.15, enemyAttack: 1.08, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.15, enemyAttack: 1.1, attackBonus: 0, playerMaxHp: 0.95, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.25, enemyAttack: 1.1, attackBonus: 0, playerMaxHp: 0.9, noise: 1, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.25, enemyAttack: 1.15, attackBonus: 0, playerMaxHp: 0.9, noise: 1, bossHp: 1.15, bossAttackBonus: 0 },
 ];
 
 /** 高難度レベルの強さ(範囲外のレベルは端に寄せる) */

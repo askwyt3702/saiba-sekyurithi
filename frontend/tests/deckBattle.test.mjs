@@ -801,7 +801,7 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
   assert.ok(r.maxHp < rogue.LOADOUT_DEFINITIONS.red_team.maxHp);
   assert.ok(r.relics.includes('auto_scraper'));
   const b = run.createBattleForCurrentNode(atNode(r, isScannerBattle), 1);
-  assert.ok(b.enemies[0].maxHp > hp('scanner_bot'), 'Lv.1以上で敵HP増加');
+  assert.ok(b.enemies[0].maxHp > Math.round(hp('scanner_bot') * rogue.ACT_ENEMY_SCALE[1].hp), 'Lv.1以上で敵HP増加(Lv.0 の同じACTと比べて)');
   assert.equal(b.enemies[0].securityBonus, sec4.attackBonus);
   assert.equal(b.enemies[0].attackScale, rogue.ACT_ENEMY_SCALE[1].attack * sec4.enemyAttack, 'Lv.2以上で敵の攻撃が上がる');
   assert.equal(b.enemies[0].attackBonus, 0, '戦闘中の強化(buff)の分とは別に持つ');
