@@ -139,6 +139,7 @@ import { OperationReport, RunHistory } from './OperationReport';
 import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../../game/deckbattle/operationReport';
 import { INJECTIONS, SHOP_INJECTION_COST, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
+import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
 import { BEAST_ADAPTATIONS, BEAST_ARMOR, BEAST_PHASES, beastAction, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
 import beastIdle from '../../assets/beast-idle.png';
 import beastAttack from '../../assets/beast-attack.png';
@@ -375,6 +376,7 @@ interface SavedRunView {
 }
 
 interface DeckBattleProps {
+  forbiddenPreview?: boolean;
   onBackToMissions: () => void;
   onBackToTitle?: () => void;
 }
@@ -887,12 +889,13 @@ function computeTurn1Coach(state: BattleState, playsThisTurn: number): Turn1Coac
   };
 }
 
-export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
-  const [checkpoint] = useState(() => readRunCheckpoint<SavedRunView>());
+export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
+  const forbiddenPreview = import.meta.env.DEV && previewRequested;
+  const [checkpoint] = useState(() => forbiddenPreview ? null : readRunCheckpoint<SavedRunView>());
   const { hoverProps, previewNode, hoveredUid } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
-  const [run, setRun] = useState<RunState>(() => checkpoint?.run ?? createInitialRun());
+  const [run, setRun] = useState<RunState>(() => checkpoint?.run ?? (forbiddenPreview ? createRun() : createInitialRun()));
   const [levelUps, setLevelUps] = useState<LevelUpPresentation[]>([]);
   const cardPositions = useRef(new Map<string, DOMRect>());
   // 戦闘の画面は、最初の戦闘マスに入るまで使わない。それまでの間に表示が崩れないよう、仮の戦闘を入れておく
@@ -943,6 +946,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
   // 演出が終わる前に更新しても、確定したターンの結果から再開できるようにする。
   const battleToSave = playback?.final ?? battle;
   useLayoutEffect(() => {
+    if (forbiddenPreview) return;
     if (phase !== 'setup' && run.status !== 'playing' && !resultRecorded.current &&
       (run.status !== 'won' || (run.act !== FINAL_ACT && run.act !== FORBIDDEN_ROOT_ACT) || phase === 'run_result')) {
       const finishedAt = Date.now();
@@ -954,7 +958,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     saveRunCheckpoint(!shouldKeepRunCheckpoint(phase, run) ? null : { run, battle: battleToSave, view: {
       phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, resultRecorded: resultRecorded.current,
     } });
-  }, [run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
+  }, [forbiddenPreview, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
@@ -1241,7 +1245,23 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     setBanner(null);
   };
 
-  const canSaveActiveRun = shouldKeepRunCheckpoint(phase, run);
+  const startForbiddenPreview = (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => {
+    if (!forbiddenPreview) return;
+    const next = createForbiddenPreview(loadoutId, securityLevel, start);
+    resultRecorded.current = false;
+    actionLocked.current = false;
+    clearMotion();
+    cardPositions.current.clear();
+    setRunNumber((number) => number + 1);
+    setRun(next.run);
+    setBattle(next.battle);
+    setTurn1CoachActive(false);
+    setEndedAt(undefined);
+    setPhase('battle');
+    playSound('breach');
+  };
+
+  const canSaveActiveRun = !forbiddenPreview && shouldKeepRunCheckpoint(phase, run);
 
   const handleSaveNow = () => {
     if (canSaveActiveRun) {
@@ -1822,6 +1842,8 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           <span className="db-chip db-chip--hp" title="今の HP / 最大 HP">
             <GameIcon name="hp" /> HP {phase === 'battle' ? shown.player.hp : run.hp}/{phase === 'battle' ? shown.player.maxHp : run.maxHp}
           </span>
+          {forbiddenPreview && phase === 'battle' && <button type="button" className="db-btn db-btn--ghost"
+            onClick={openSetupScreen} disabled={playback !== null}>ACT 04設定へ</button>}
           <span className="db-chip db-chip--buff"><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
           <button
             type="button"
@@ -1853,7 +1875,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       </header>
 
       <div className="db-reload-note">
-        <span>進行はこのブラウザに自動保存されます。</span>
+        <span>{forbiddenPreview ? '開発用 · 通常ランのセーブと戦績には反映されません' : '進行はこのブラウザに自動保存されます。'}</span>
         {run.relics.length > 0 && (
           <span className="db-relic-bar">
             {run.relics.map((id) => {
@@ -1884,6 +1906,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
           initialSecurityLevel={run.securityLevel}
           onDeploy={(loadoutId, securityLevel) => startRun(loadoutId, securityLevel)}
           onStartTutorialTrial={startTutorialTrialRun}
+          onForbiddenPreview={forbiddenPreview ? startForbiddenPreview : undefined}
           onBack={onBackToMissions}
         />
       ) : phase === 'map' ? (
@@ -3643,16 +3666,19 @@ function RunSetupScreen({
   initialSecurityLevel,
   onDeploy,
   onStartTutorialTrial,
+  onForbiddenPreview,
   onBack,
 }: {
   initialLoadout: LoadoutId;
   initialSecurityLevel: number;
   onDeploy: (loadoutId: LoadoutId, securityLevel: number) => void;
   onStartTutorialTrial: () => void;
+  onForbiddenPreview?: (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => void;
   onBack: () => void;
 }) {
   const [loadoutId, setLoadoutId] = useState<LoadoutId>(initialLoadout);
   const [secLevel, setSecLevel] = useState<number>(initialSecurityLevel);
+  const [previewStart, setPreviewStart] = useState<ForbiddenPreviewStart>('normal');
   const activeSec = SECURITY_LEVELS[secLevel] ?? SECURITY_LEVELS[0];
 
   return (
@@ -3662,11 +3688,13 @@ function RunSetupScreen({
         <header className="db-setup__hero">
           <div>
             <div className="db-setup__code">// OPERATION_BRIEFING :: DECK_BREACH</div>
-            <h2 className="db-setup__title">LOADOUT SELECT</h2>
-            <p className="db-setup__sub">初期ビルド(オペレーター)と難易度を選んで出撃する。</p>
+            <h2 className="db-setup__title">{onForbiddenPreview ? 'ACT 04 // 開発用確認' : 'LOADOUT SELECT'}</h2>
+            <p className="db-setup__sub">{onForbiddenPreview
+              ? 'オペレーター、難易度、開始形態を選んでBEAST戦を確認する。手札の初期シードは固定。'
+              : '初期ビルド(オペレーター)と難易度を選んで出撃する。'}</p>
           </div>
           <button type="button" className="db-setup__back" onClick={onBack}>
-            <span aria-hidden="true">←</span> RETURN (ミッション選択へ)
+            <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'RETURN (ミッション選択へ)'}
           </button>
         </header>
 
@@ -3763,6 +3791,18 @@ function RunSetupScreen({
             ENCRYPTED TUNNEL: READY // {LOADOUT_DEFINITIONS[loadoutId].tag} / SEC Lv.{secLevel}
           </span>
           <div className="db-setup__foot-actions">
+            {onForbiddenPreview ? <>
+              <label className="db-setup__trial">開始形態{' '}
+                <select value={previewStart} onChange={(event) => setPreviewStart(event.target.value as ForbiddenPreviewStart)}>
+                  <option value="normal">通常形態（HP満タン）</option>
+                  <option value="crimson">紅蓮形態（HP50%未満）</option>
+                  <option value="final">最終フェーズ（HP25%以下）</option>
+                </select>
+              </label>
+              <button type="button" className="db-setup__deploy" onClick={() => onForbiddenPreview(loadoutId, secLevel, previewStart)}>
+                BEAST戦を開始
+              </button>
+            </> : <>
             <button
               type="button"
               className="db-setup__trial"
@@ -3774,6 +3814,7 @@ function RunSetupScreen({
             <button type="button" className="db-setup__deploy" onClick={() => onDeploy(loadoutId, secLevel)}>
               ▶ この構成で出撃する <span className="db-setup__deploy-en">// DEPLOY</span>
             </button>
+            </>}
           </div>
         </footer>
       </div>

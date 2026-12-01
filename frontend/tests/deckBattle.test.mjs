@@ -2168,3 +2168,27 @@ test('BEAST becomes stronger below half HP and keeps the crimson phase after hea
   assert.ok(forbidden.beastAction({ ...crimson, moveIndex: 4 }).block >
     forbidden.beastAction({ ...enemy, moveIndex: 1 }).block);
 });
+
+test('ACT 04 preview starts at the selected phase with deterministic hands and no archived result', () => {
+  const { createForbiddenPreview } = load(new URL('../src/game/deckbattle/forbiddenPreview.ts', import.meta.url));
+  const { archiveRun } = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
+  const { recordRunResult, createEmptyProfile } = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
+  for (const [start, phase] of [['normal', 1], ['crimson', 3], ['final', 4]]) {
+    const { run: preview, battle: state } = createForbiddenPreview('red_team', 4, start);
+    const boss = state.enemies[0];
+    assert.equal(preview.act, 4);
+    assert.equal(preview.loadoutId, 'red_team');
+    assert.equal(preview.securityLevel, 4);
+    assert.equal(state.enemies.length, 1);
+    assert.equal(boss.phase, phase);
+    assert.equal(forbidden.nextBeastPhase(boss), phase);
+    assert.equal(state.player.hp, state.player.maxHp);
+    assert.equal(JSON.stringify(state.hand), JSON.stringify(createForbiddenPreview('red_team', 4, start).battle.hand));
+    const result = run.finishForbiddenRoot(preview, { ...state, status: 'lost' });
+    const profile = createEmptyProfile();
+    assert.equal(recordRunResult(profile, result), profile);
+    let wrote = false;
+    archiveRun(result, 1, { getItem: () => null, setItem: () => { wrote = true; } });
+    assert.equal(wrote, false);
+  }
+});
