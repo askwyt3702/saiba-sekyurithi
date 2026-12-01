@@ -1023,6 +1023,16 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
   const activeEnemyAction = playback?.actor === 'enemy' ? playback.events[playback.index] : undefined;
   const actingUid = activeEnemyAction?.enemyUid;
+  const beastAttacker = activeEnemyAction?.kind === 'attack' && playback?.actor === 'enemy'
+    ? playback.base.enemies.find((enemy) => enemy.uid === actingUid && enemy.beast)
+    : undefined;
+  const beastImpact = beastAttacker && activeEnemyAction?.kind === 'attack'
+    ? {
+        frame: playback?.index,
+        type: beastAttacker.beast?.judgment === 1 ? 'judgment' : (beastAttacker.phase >= 3 || beastAttacker.hp * 2 <= beastAttacker.maxHp) ? 'crimson' : 'normal',
+        blocked: activeEnemyAction.blocked > 0 && activeEnemyAction.damage === 0,
+      }
+    : undefined;
   const busy = playback !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
 
@@ -2009,7 +2019,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       ) : showsBattleBackground(phase, evolveOrigin) && (
         <div className={`db-main db-motion-field db-main--bg-${bgVariant} ${isBoss ? 'db-main--boss' : ''}`}
           data-boss={isBoss ? getRunBoss(run).id : undefined}
-          data-forbidden-impact={run.act === FORBIDDEN_ROOT_ACT && activeEnemyAction?.kind === 'attack' ? 'true' : undefined}
+          data-forbidden-impact={beastImpact?.type}
           data-zero-entry={isBoss && run.act === FINAL_ACT && shown.turn === 1 && !shown.playedThisTurn?.length}>
           <div ref={motionLayer} className="db-motion-layer" aria-hidden="true" />
           <section className={`db-left${turn1Coach ? ' db-left--tutorial' : ''}`}>
@@ -2056,6 +2066,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                 .filter(Boolean)
                 .join(' ')}
             >
+              {beastImpact && (
+                <span key={beastImpact.frame} className="db-beast-attack-trail" aria-hidden="true" />
+              )}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
                 <div key={yourTurnCue ? 'player' : 'enemy'} className={`db-turn-cue${yourTurnCue ? '' : ' db-turn-cue--enemy'}`} role="status">
                   {yourTurnCue ? 'YOUR TURN' : 'ENEMY TURN'}
@@ -2243,6 +2256,12 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                       </span>
                     );
                   })()}
+                  {beastImpact && (
+                    <span key={beastImpact.frame} className="db-beast-attack-impact"
+                      data-blocked={beastImpact.blocked || undefined} aria-hidden="true">
+                      {beastImpact.type !== 'normal' && <span className="db-beast-attack-sparks" />}
+                    </span>
+                  )}
                   {playerImpact && <span key={`impact-${playerImpact.id}`} className={`db-impact db-impact--${playerImpact.impact}${powerClass(playerImpact, "db-impact--power")}`} />}
                   {shield && <span key={`shield-${shield.id}`} className="db-player-shield" />}
                   {heal && <span key={`heal-${heal.id}`} className="db-player-repair" />}
