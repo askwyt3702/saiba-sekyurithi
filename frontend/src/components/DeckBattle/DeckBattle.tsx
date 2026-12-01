@@ -246,11 +246,13 @@ interface ActionBanner {
   hasHeal?: boolean;
 }
 
-function soundForCard(kind: CardKind, stats: CardStats): SoundEffectType {
+function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): SoundEffectType {
   const effects = stats.effects;
   const hasHeal = effects.some((e) => e.type === 'heal' || e.type === 'drainDamage');
   const hasPierce = effects.some((e) => 'pierce' in e && Boolean(e.pierce));
-  const hasBurn = effects.some((e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn');
+  const hasBurn = effects.some(
+    (e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn' || e.type === 'multiplyBurn',
+  );
   const hasDebuff = effects.some(
     (e) =>
       e.type === 'vulnerable' ||
@@ -260,10 +262,16 @@ function soundForCard(kind: CardKind, stats: CardStats): SoundEffectType {
       e.type === 'clearEnemyBuff',
   );
   if (kind !== 'attack' && hasHeal) return 'healMedium';
-  if (hasPierce) return 'pierce';
+  if (loadoutId === 'thermal_ops' && hasBurn) return 'burnThermal';
+  if (hasPierce) {
+    return loadoutId === 'blue_team' ? 'pierceBlue' : 'pierce';
+  }
   if (hasBurn) return 'burn';
   if (hasDebuff) return 'debuff';
   if (kind === 'attack') {
+    if (loadoutId === 'balanced') return 'strikeBalanced';
+    if (loadoutId === 'blue_team') return 'strikeBlue';
+    if (loadoutId === 'thermal_ops') return 'strikeThermal';
     return 'strike';
   }
   if (kind === 'defense') return 'recover';
@@ -297,7 +305,7 @@ interface PlaybackState {
 }
 
 type Playback = PlaybackState & (
-  | { actor: 'enemy'; events: EnemyActionEvent[] }
+  | { actor: 'enemy'; events: EnemyActionEvent[]; heavyEnemy?: boolean }
   | { actor: 'player'; events: Array<{ after: BattleSnapshot }>; banner: Omit<ActionBanner, 'id'>; playedCard: boolean }
 );
 
@@ -951,7 +959,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       return prev && prev.phase < enemy.phase && enemy.hp > 0;
     });
     if (!awakened) return;
-    playSound('alert');
+    playSound('bossPhase');
     if (phaseCutinTimer.current !== null) window.clearTimeout(phaseCutinTimer.current);
     const id = fxId.current++;
     const sub =
@@ -1064,7 +1072,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     setBattle(current.final);
     setPlayback(null);
     if (current.final.status !== 'playing') {
-      playSound(current.final.status === 'won' ? 'extract' : 'alert');
+      playSound(current.final.status === 'won' ? 'extract' : 'enemyHit');
       handleBattleFinished(current.final);
     }
   }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2]);
@@ -1105,7 +1113,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
-            ? 'burn'
+            ? (action.sound === 'burnThermal' ? 'burnThermal' : 'burn')
             : (action.sound ?? (action.kind === 'attack' ? 'strike' : action.kind === 'defense' ? 'recover' : 'scan'));
         playSound(hitSound);
         if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
@@ -1122,9 +1130,13 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     return schedule(() => {
       const previousHp = playback.events[index]?.after.playerHp ?? base.player.hp;
       const ev = event.kind === 'attack' ? { ...event, damage: previousHp - event.after.playerHp } : event;
-      if (ev.kind === 'attack') playSound(ev.damage > 0 ? 'alert' : 'recover');
+      if (ev.kind === 'attack') {
+        playSound(playback.heavyEnemy ? 'bossBeam' : 'enemyBeam');
+        if (ev.damage === 0) playSound('recover', 0.08);
+      }
+      else if (ev.kind === 'hazard') playSound('enemyHit');
       else if (ev.kind === 'burn') playSound('burn');
-      else if (ev.kind === 'retaliate') playSound('breach');
+      else if (ev.kind === 'retaliate') playSound('retaliate');
       else if (ev.kind === 'detect' || ev.kind === 'noise') playSound('debuff');
       else if (ev.kind === 'block') playSound('recover');
       else playSound('scan');
@@ -1427,7 +1439,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
       command: telemetry.command,
       lore: def.lore,
       isAoe,
-      sound: soundForCard(kind, stats),
+      sound: soundForCard(kind, stats, run.loadoutId),
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
     };
     const enemy = targetUid ?? livingEnemies(battle)[0]?.uid;
@@ -1483,7 +1495,9 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     const base: BattleState = { ...battle, hand: [], discard: [...battle.discard, ...battle.hand] };
     setSelectedUid(null);
     setNotice(null);
-    setPlayback({ actor: 'enemy', base, events: final.lastEnemyActions, index: -1, final });
+    const nodeKind = getCurrentNode(run).kind;
+    const heavyEnemy = nodeKind === 'boss' || nodeKind === 'elite' || Boolean(run.currentBattleElite);
+    setPlayback({ actor: 'enemy', base, events: final.lastEnemyActions, index: -1, final, heavyEnemy });
   };
 
   const onUseTool = (toolIndex: number) => {
@@ -1613,7 +1627,7 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
     const choice = eventView.question.choices.find((c) => c.id === choiceId);
     if (!choice) return;
     const resolved = resolveEventQuiz(run, eventView.eventId, eventView.question.id, choice.isCorrect);
-    playSound(choice.isCorrect ? 'extract' : 'alert');
+    playSound(choice.isCorrect ? 'extract' : 'quizWrong');
     updateProfileForRun(run, (p) => recordQuizOutcome(p, eventView.question.id, choice.isCorrect, eventView.step));
     setRun(recordQuiz(recordResources(run, resolved.run), eventView.question, choice.isCorrect));
     setEventView({
@@ -2527,8 +2541,28 @@ export function DeckBattle({ onBackToMissions, onBackToTitle = onBackToMissions 
                 封印を解除 · コイン+3 / 呪い「{CURSES[curseOffer][0]}」 · {CURSES[curseOffer][1]}
               </button>}
               {curseReceipt && <p className="db-curse-warning" role="status">{curseReceipt}</p>}
-              <button type="button" className="db-btn" onClick={() => goToMap(run)}>マップへ戻る</button>
-            </> : <button type="button" className="db-btn" onClick={() => setRun((previous) => recordResources(previous, openDataCache(previous)))}>ロックを解除</button>}
+              <button
+                type="button"
+                className="db-btn"
+                onClick={() => {
+                  playSound('click');
+                  goToMap(run);
+                }}
+              >
+                マップへ戻る
+              </button>
+            </> : (
+              <button
+                type="button"
+                className="db-btn"
+                onClick={() => {
+                  playSound('cacheUnlock');
+                  setRun((previous) => recordResources(previous, openDataCache(previous)));
+                }}
+              >
+                ロックを解除
+              </button>
+            )}
           </section>
         </div>
       )}
