@@ -2070,7 +2070,7 @@ test('BEAST caps combined damage, regenerates and never regresses a phase', () =
     enemy.burn = { amount: enemy.maxHp, turns: 1 };
     const prevDamage = next.metrics.damage;
     next = battle.endTurn(next);
-    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_ARMOR);
+    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_STATS.armor);
     assert.ok(next.enemies[0].beast.armorPrevented > 0);
     assert.equal(next.enemies[0].phase, nextPhase);
     assert.ok(next.enemies[0].beast.regenerated > 0);
@@ -2098,6 +2098,22 @@ test('BEAST judgment has a countdown and can be absorbed by FW', () => {
   assert.equal(next.player.hp, hp);
   assert.equal(next.enemies[0].beast.judgments, 1);
   assert.ok(next.enemies[0].beast.judgment > 1);
+});
+
+test('BEAST takes reduced virus damage and its numbers grow with the security level', () => {
+  const { state } = forbiddenChallenge();
+  const burn = 40;
+  state.enemies[0].burn = { amount: burn, turns: 1 };
+  state.player.block = state.enemies[0].maxHp;
+  const before = state.metrics.damage;
+  const next = battle.endTurn(state);
+  assert.equal(next.metrics.damage - before, Math.floor(burn * (1 - forbidden.BEAST_STATS.virusResist)));
+  const low = forbiddenChallenge(0).state.enemies[0];
+  const high = forbiddenChallenge(5).state.enemies[0];
+  assert.equal(low.maxHp, forbidden.beastMaxHp(0));
+  assert.equal(high.maxHp, forbidden.BEAST_STATS.maxHp + forbidden.BEAST_STATS.hpPerLevel * 5);
+  assert.ok(forbidden.beastAction(high).amount > forbidden.beastAction(low).amount);
+  assert.ok(forbidden.beastRegen(low.beast, 2) > forbidden.beastRegen(low.beast, 1));
 });
 
 test('BEAST learns from validated card plays and forced erosion respects relics', () => {
