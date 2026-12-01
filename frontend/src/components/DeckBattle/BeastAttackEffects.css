@@ -1,18 +1,10 @@
-.db-arena[data-beast-crimson],
-.db-beast-preview__arena[data-beast-crimson] { flex-direction: row-reverse; }
-.db-arena[data-beast-crimson] .db-player-side { margin-left: 0; margin-right: 32px; }
-[data-beast-crimson] .db-forbidden-avatar,
-.db-arena[data-beast-crimson] .db-fighter__human-img { scale: -1 1; }
-.db-arena[data-beast-crimson] .db-enemy__model--beast_absolute { --beast-lunge: 1; }
-.db-enemy__model--beast_absolute { --beast-lunge: -1; }
-.db-enemy__model--beast_absolute[data-beast-windup] { translate: calc(var(--beast-lunge) * -12px) 8px; }
-.db-enemy__model--beast_absolute[data-beast-release] { translate: calc(var(--beast-lunge) * 22px) 0; }
+.db-enemy__model--beast_absolute[data-beast-windup] { translate: 12px 8px; }
+.db-enemy__model--beast_absolute[data-beast-release] { translate: -22px 0; }
 .db-enemy__model--beast_absolute {
   transition: translate 130ms ease-out;
 }
 .db-enemy__model--beast_absolute.db-enemy__model--attack { animation: none; }
 .db-enemy__model--beast_absolute.db-enemy__model--attack::after { display: none; }
-.db-arena[data-beast-crimson] .db-forbidden-meters { left: calc(100% + 16px); right: auto; }
 .db-arena[data-beast-crimson] .db-forbidden-signal {
   animation: db-beast-aura 2400ms ease-in-out infinite alternate;
 }

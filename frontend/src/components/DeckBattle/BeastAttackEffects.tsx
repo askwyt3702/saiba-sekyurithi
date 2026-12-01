@@ -31,7 +31,7 @@ export function BeastAttackEffects({ frame, light = false, high = false, shake =
       const hand = frame.stage === 'windup' ? .29 : frame.crimson ? .13 : .095;
       const x = frame.kind === 'roar' ? .33 : frame.kind === 'fracture' || frame.kind === 'eruption' ? .50 : hand;
       const y = frame.kind === 'roar' ? .26 : frame.kind === 'fracture' || frame.kind === 'eruption' ? .87 : frame.stage === 'windup' ? .40 : frame.crimson ? .37 : .24;
-      const origin = spritePoint(image, beast, frame.crimson ? 1 - x : x, y);
+      const origin = spritePoint(image, beast, x, y);
       const landing = spritePoint(null, target, .5, frame.kind === 'fracture' || frame.kind === 'eruption' ? .82 : .52);
       setPoints({ width: box.width, height: box.height,
         from: { x: origin.x - box.left, y: origin.y - box.top },
@@ -188,7 +188,7 @@ export function BeastMotionPreview({ sprites, onClose }: {
       <label><input type="checkbox" checked={shake} onChange={(event) => setShake(event.target.checked)} /> 振動</label>
       <label><input type="checkbox" checked={debug} onChange={(event) => setDebug(event.target.checked)} /> 座標</label>
     </header>
-    <div className="db-beast-preview__arena" data-beast-crimson={displayCrimson || undefined}>
+    <div className="db-beast-preview__arena">
       <div className="db-beast-preview__target" data-battle-anchor="player"><span /></div>
       <div className="db-enemy__stage db-beast-preview__sprite" data-preview-pose={pose}>
         <img className="db-forbidden-avatar" src={art[pose]} alt="" draggable={false} />
