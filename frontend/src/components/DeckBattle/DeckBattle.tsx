@@ -126,7 +126,13 @@ import type {
   XpGainEntry,
 } from '../../game/deckbattle/types';
 import { bgm, isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
-import { isSoundEnabled, playSound, setSoundEnabled, type SoundEffectType } from '../../game/sound/soundEffects';
+import {
+  getPostAttackDelaySec,
+  isSoundEnabled,
+  playSound,
+  setSoundEnabled,
+  type SoundEffectType,
+} from '../../game/sound/soundEffects';
 import { CardArtwork } from './CardArtwork';
 import { RunMapView } from './RunMapView';
 import { OracleEncounter } from './OracleEncounter';
@@ -261,7 +267,11 @@ interface ActionBanner {
   power?: FxPower;
   sound?: SoundEffectType;
   hasHeal?: boolean;
+  hasVulnerable?: boolean;
 }
+
+const hasVulnerableEffect = (effects: CardStats['effects']): boolean =>
+  effects.some((e) => e.type === 'vulnerable' || e.type === 'targetVulnerable');
 
 function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): SoundEffectType {
   const effects = stats.effects;
@@ -270,6 +280,7 @@ function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): S
   const hasBurn = effects.some(
     (e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn' || e.type === 'multiplyBurn',
   );
+  const hasVulnerable = hasVulnerableEffect(effects);
   const hasDebuff = effects.some(
     (e) =>
       e.type === 'vulnerable' ||
@@ -279,12 +290,13 @@ function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): S
       e.type === 'clearEnemyBuff',
   );
   if (kind !== 'attack' && hasHeal) return 'healMedium';
+  if (kind !== 'attack' && hasVulnerable) return 'armorBreak';
   if (loadoutId === 'thermal_ops' && hasBurn) return 'burnThermal';
   if (hasPierce) {
     return loadoutId === 'blue_team' ? 'pierceBlue' : 'pierce';
   }
   if (hasBurn) return 'burn';
-  if (hasDebuff) return 'debuff';
+  if (hasDebuff && !(kind === 'attack' && hasVulnerable)) return 'debuff';
   if (kind === 'attack') {
     if (loadoutId === 'balanced') return 'strikeBalanced';
     if (loadoutId === 'blue_team') return 'strikeBlue';
@@ -1165,6 +1177,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
           playSound('healMedium', 0.14);
         }
+        if (finalFrame && action.hasVulnerable && hitSound !== 'armorBreak') {
+          playSound('armorBreak', getPostAttackDelaySec(hitSound));
+        }
         const title = frame.damageKind === 'burn' ? 'ウイルスダメージ'
           : events.length > 1 ? `${action.title} · ${next + 1}/${events.length}` : action.title;
         showBanner({ ...action, title, power }, finalFrame && action.command ? 1850 : events.length > 1 ? HIT_STEP_MS : FX_MS);
@@ -1504,6 +1519,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       isAoe,
       sound: soundForCard(kind, stats, run.loadoutId),
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
+      hasVulnerable: hasVulnerableEffect(stats.effects),
     };
     launchCard(uid, kind === 'attack' ? 'discard' : 'player');
     actionLocked.current = true;

@@ -16,6 +16,7 @@ export type SoundEffectType =
   | 'burn'
   | 'burnThermal'
   | 'debuff'
+  | 'armorBreak'
   | 'extract'
   | 'recover'
   | 'healMedium'
@@ -74,6 +75,7 @@ const LAB_SAMPLE_FILES = [
   'magic-gravity1.mp3',  // 重力魔法1 (押しつぶされる)
   'magic-cure2.mp3',     // 回復魔法2 (中回復)
   'magic-drain2.mp3',    // HP吸収魔法2 (エナジードレイン)
+  'magic-attack-darkness1.mp3', // 暗黒魔法 (ブラックホール発生)
   'enemy-advent1.mp3',   // 敵ユニット出現 (シミュレーションRPGなどに)
   'shield1.mp3',         // 盾で防御 (鉄壁の守り)
   'jammer1.mp3',         // 妨害電波 (ガガ…ピー)
@@ -82,6 +84,8 @@ const LAB_SAMPLE_FILES = [
   'beamgun2.mp3',        // ビーム砲2 (ギュウウン)
   'beamgun3.mp3',        // ビーム砲3 (宇宙に響く音)
   'beamgun-shot1.mp3',   // ビームガン (ビシューン)
+  'glass-crack1.mp3',    // ガラスにひびが入る (ピシッ)
+  'springin-monster-summon.mp3', // モンスター召喚 (Springin' Sound Stock)
   'key-in1.mp3',         // 鍵を開ける1 (カチャッ)
   'treasure-chest1.mp3', // 宝箱を開ける (パカッ)
 ] as const;
@@ -127,11 +131,14 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
   void prefetchRawBytes('magic-gravity1.mp3');
   void prefetchRawBytes('magic-cure2.mp3');
   void prefetchRawBytes('magic-drain2.mp3');
+  void prefetchRawBytes('magic-attack-darkness1.mp3');
   void prefetchRawBytes('enemy-advent1.mp3');
   void prefetchRawBytes('magic-poison1.mp3');
   void prefetchRawBytes('magic-electron3.mp3');
   void prefetchRawBytes('decision17.mp3');
   void prefetchRawBytes('decision7.mp3');
+  void prefetchRawBytes('glass-crack1.mp3');
+  void prefetchRawBytes('springin-monster-summon.mp3');
   void prefetchRawBytes('key-in1.mp3');
   void prefetchRawBytes('treasure-chest1.mp3');
 }
@@ -944,6 +951,29 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       break;
     }
 
+    case 'armorBreak': {
+      // 脆弱効果音専用：Springin' Sound Stock『モンスター召喚』(springin-monster-summon.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'springin-monster-summon.mp3',
+        gain: 0.88,
+        rate: 1.0,
+        delay: delaySec,
+      });
+      if (played1) break;
+
+      playCleanPartial(ctx, {
+        freq: 329.63,
+        endFreq: 196.0,
+        duration: 0.3,
+        delay: delaySec,
+        type: 'triangle',
+        gain: 0.15,
+        attack: 0.004,
+        reverbSend: 0.75,
+      });
+      break;
+    }
+
     case 'breach': {
       // スタート画面（▶ START BREACH）・その次の「クリックして作戦準備へ（▶ START DECK BREACH）」・出撃ボタン専用：
       // 効果音ラボ（/sound/button/）ご指定の『決定ボタンを押す33（フォーン）』(decision33.mp3)
@@ -1061,13 +1091,24 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
     }
 
     case 'bossBeam': {
-      // 強敵（エリート）・ボスの攻撃専用：効果音ラボ『ビーム砲2（ギュウウン）』(beamgun2.mp3)
+      // 強敵（エリート）・ボスの攻撃専用：音量を抑えつつ威圧感のある深みのある暗黒ビーム
+      // 効果音ラボ『暗黒魔法（ブラックホール発生）』(magic-attack-darkness1.mp3) ＋ 低ピッチ化したビームガン芯音
       const played1 = playLabSample(ctx, {
-        file: 'beamgun2.mp3',
-        gain: 0.8,
-        rate: 0.98,
+        file: 'magic-attack-darkness1.mp3',
+        gain: 0.48,
+        rate: 1.05,
         delay: delaySec,
-        subBoostDb: 3,
+        lowpassHz: 2600,
+        maxDuration: 1.0,
+      });
+      playLabSample(ctx, {
+        file: 'beamgun-shot1.mp3',
+        gain: 0.36,
+        rate: 0.74,
+        delay: delaySec,
+        lowpassHz: 2000,
+        subBoostDb: 2,
+        maxDuration: 0.78,
       });
       if (played1) break;
 
@@ -1205,6 +1246,21 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       break;
     }
   }
+}
+
+const POST_ATTACK_DELAY_SEC: Partial<Record<SoundEffectType, number>> = {
+  strikeBlue: 0.55,
+  strike: 0.62,
+  pierceBlue: 0.68,
+  strikeThermal: 0.72,
+  pierce: 0.8,
+  strikeBalanced: 0.85,
+  burnThermal: 1.05,
+};
+
+/** 攻撃効果音の余韻が終わる頃に後続効果音（脆弱など）を鳴らすための遅延秒数を返す */
+export function getPostAttackDelaySec(effect: SoundEffectType): number {
+  return POST_ATTACK_DELAY_SEC[effect] ?? 0.62;
 }
 
 export function playSound(effect: SoundEffectType, delaySec = 0): void {
