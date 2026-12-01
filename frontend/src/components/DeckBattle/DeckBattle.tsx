@@ -162,6 +162,7 @@ import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howTo
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
+import operatorRedAttackVideo from '../../assets/operator-red-attack.mp4';
 import operatorBlueImg from '../../assets/operator-blue.webp';
 import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
 import operatorVirusImg from '../../assets/operator-virus.webp';
@@ -196,6 +197,7 @@ type BattleSpriteMode =
 interface LoadoutBattleSprites {
   idle: { src: string; mode: BattleSpriteMode };
   attack?: { src: string; mode: BattleSpriteMode };
+  attackVideo?: { src: string; durationMs: number; className?: string };
   guard?: { src: string; mode: BattleSpriteMode };
   hurt?: { src: string; mode: BattleSpriteMode };
 }
@@ -208,6 +210,7 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   red_team: {
     idle: { src: operatorRedImg, mode: 'mask-red' },
     attack: { src: operatorRedAttack, mode: 'mask-red-attack' },
+    attackVideo: { src: operatorRedAttackVideo, durationMs: 870, className: 'db-fighter__attack-video--red' },
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'mask-blue' },
@@ -1013,6 +1016,55 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
   }, []);
 
   const actionLocked = useRef(false);
+  const attackVideoRef = useRef<HTMLVideoElement>(null);
+  const attackVideoTimerRef = useRef<number | null>(null);
+  const attackVideoActiveRef = useRef(false);
+  const [attackVideoActive, setAttackVideoActive] = useState(false);
+
+  const stopAttackVideo = useCallback(() => {
+    if (attackVideoTimerRef.current !== null) {
+      window.clearTimeout(attackVideoTimerRef.current);
+      attackVideoTimerRef.current = null;
+    }
+    attackVideoActiveRef.current = false;
+    setAttackVideoActive(false);
+    const video = attackVideoRef.current;
+    if (video) {
+      video.pause();
+    }
+  }, []);
+
+  const triggerAttackVideo = useCallback((durationMs: number) => {
+    if (reduceBattleMotion()) return false;
+    const video = attackVideoRef.current;
+    if (!video) return false;
+    if (attackVideoTimerRef.current !== null) {
+      window.clearTimeout(attackVideoTimerRef.current);
+    }
+    attackVideoActiveRef.current = true;
+    setAttackVideoActive(true);
+    try {
+      video.currentTime = 0;
+    } catch {
+      // メタデータ読み込み前は先頭からそのまま再生する
+    }
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        stopAttackVideo();
+      });
+    }
+    attackVideoTimerRef.current = window.setTimeout(() => {
+      stopAttackVideo();
+    }, durationMs + 90);
+    return true;
+  }, [stopAttackVideo]);
+
+  useEffect(() => () => {
+    if (attackVideoTimerRef.current !== null) {
+      window.clearTimeout(attackVideoTimerRef.current);
+    }
+  }, []);
   const settling = playback !== null && playback.index === playback.events.length;
   const shown = playback ? settling ? playback.final
     : playback.index >= 0 ? snapshotState(playback.base, playback.events[playback.index]) : playback.base
@@ -1109,6 +1161,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     actionLocked.current = false;
     if (skipped) {
       clearMotion(current.index < current.events.length);
+      stopAttackVideo();
       setFx([]);
       setBanner(null);
       setBossPhaseCutin(null);
@@ -1121,7 +1174,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       playSound(current.final.status === 'won' ? 'extract' : 'enemyHit');
       handleBattleFinished(current.final);
     }
-  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2]);
+  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2, stopAttackVideo]);
 
   useEffect(() => {
     if (!playback) return;
@@ -1155,6 +1208,10 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         pushFx(finalFrame ? [...damage, ...fxForPlay(base, final)] : damage);
         const { banner: action } = playback;
         if (action.kind === 'attack' && frame.damageKind !== 'burn') {
+          const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
+          if (videoSpec && !attackVideoActiveRef.current) {
+            triggerAttackVideo(videoSpec.durationMs);
+          }
           pushFx([{ at: 'player-launch', text: '', tone: 'buff', power }], PLAYER_POSE_MS);
         }
         const hitSound: SoundEffectType =
@@ -1190,7 +1247,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       showBanner(bannerForEnemyEvent(ev, base), ev.kind === 'attack' && ev.hits > 1 ? HIT_STEP_MS : ENEMY_STEP_MS);
       setPlayback({ ...playback, index: next });
     }, next === 0 ? TURN_CUE_MS : event.kind === 'attack' && event.hit > 1 ? HIT_STEP_MS : ENEMY_STEP_MS);
-  }, [playback, settling, animateDiscard, completePlayback, pushFx, showBanner]);
+  }, [playback, settling, animateDiscard, completePlayback, pushFx, run.loadoutId, showBanner, triggerAttackVideo]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1506,6 +1563,12 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
     };
     launchCard(uid, kind === 'attack' ? 'discard' : 'player');
+    if (kind === 'attack') {
+      const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
+      if (videoSpec) {
+        triggerAttackVideo(videoSpec.durationMs);
+      }
+    }
     actionLocked.current = true;
     setSelectedUid(null);
     setNotice(null);
@@ -2239,35 +2302,68 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                   </svg>
                   {(() => {
                     const set = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+                    const hasAttackVideo = Boolean(set.attackVideo);
+                    const showAttackVideo = hasAttackVideo && !playerHurt && attackVideoActive;
+                    const videoPower: FxPower = launch?.power ?? 'normal';
                     const activeSprite =
-                      (playerAttacking && set.attack) ||
+                      (playerAttacking && !showAttackVideo && set.attack) ||
                       (playerGuarding && set.guard) ||
                       (playerHurt && set.hurt) ||
                       set.idle;
                     return (
-                      <span
-                        key={playerMotion?.id ?? 'idle'}
-                        className={[
-                          'db-fighter__avatar',
-                          activeSprite.mode === 'lighten'
-                            ? 'db-fighter__avatar--cutout-lighten'
-                            : 'db-fighter__avatar--cutout-mask',
-                          playerAttacking ? 'db-fighter__avatar--launch' : '',
-                          playerGuarding ? 'db-fighter__avatar--guard' : '',
-                          playerHurt ? 'db-fighter__avatar--hit' : '',
-                          playerHurt ? powerClass(playerHit, 'db-fighter__avatar--hit') : '',
-                          playerAttacking ? powerClass(playerMotion, 'db-fighter__avatar--launch') : '',
-                        ].join(' ')}
-                      >
-                        <span className="db-fighter__poses db-fighter__poses--human">
-                          <img
-                            src={activeSprite.src}
-                            alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
-                            className={`db-fighter__human-img db-fighter__human-img--${activeSprite.mode}`}
-                            draggable={false}
-                          />
+                      <>
+                        <span
+                          key={hasAttackVideo ? (playerHurt || playerGuarding ? (playerMotion?.id ?? 'idle') : 'idle') : (playerMotion?.id ?? 'idle')}
+                          className={[
+                            'db-fighter__avatar',
+                            activeSprite.mode === 'lighten'
+                              ? 'db-fighter__avatar--cutout-lighten'
+                              : 'db-fighter__avatar--cutout-mask',
+                            hasAttackVideo ? 'db-fighter__avatar--video-base' : '',
+                            showAttackVideo ? 'db-fighter__avatar--video-hidden' : '',
+                            playerAttacking && !showAttackVideo ? 'db-fighter__avatar--launch' : '',
+                            playerGuarding ? 'db-fighter__avatar--guard' : '',
+                            playerHurt ? 'db-fighter__avatar--hit' : '',
+                            playerHurt ? powerClass(playerHit, 'db-fighter__avatar--hit') : '',
+                            playerAttacking && !showAttackVideo ? powerClass(playerMotion, 'db-fighter__avatar--launch') : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                        >
+                          <span className="db-fighter__poses db-fighter__poses--human">
+                            <img
+                              src={activeSprite.src}
+                              alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
+                              className={`db-fighter__human-img db-fighter__human-img--${activeSprite.mode}`}
+                              draggable={false}
+                            />
+                          </span>
                         </span>
-                      </span>
+                        {set.attackVideo && (
+                          <span
+                            className={[
+                              'db-fighter__avatar',
+                              'db-fighter__avatar--video-layer',
+                              showAttackVideo ? 'db-fighter__avatar--video-active' : '',
+                              showAttackVideo && videoPower !== 'normal' ? `db-fighter__avatar--video-${videoPower}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            <span className="db-fighter__poses db-fighter__poses--human db-fighter__poses--video">
+                              <video
+                                ref={attackVideoRef}
+                                src={set.attackVideo.src}
+                                className={`db-fighter__attack-video ${set.attackVideo.className ?? ''}`}
+                                muted
+                                playsInline
+                                preload="auto"
+                                onEnded={stopAttackVideo}
+                              />
+                            </span>
+                          </span>
+                        )}
+                      </>
                     );
                   })()}
                   {beastImpact && (
