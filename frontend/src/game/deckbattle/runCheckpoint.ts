@@ -2,13 +2,14 @@ import { CARD_DEFINITIONS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import { RELIC_DEFINITIONS } from './relics';
 import { INJECTIONS } from './injections';
+import { isBeastDefeated } from './forbiddenRoot';
 import { emptyReport } from './operationReport';
 import type { BattleState, RunState } from './types';
 
 const KEY = 'deck-breach:active-run';
 const VERSION = 1;
 const PHASES = new Set(['start_bonus', 'map', 'battle', 'post_battle', 'reward', 'evolve', 'event',
-  'mystery', 'rest', 'shop', 'cache', 'act_clear', 'echo', 'ending', 'forbidden_entry', 'run_result']);
+  'mystery', 'rest', 'shop', 'cache', 'act_clear', 'echo', 'ending', 'forbidden_entry', 'beast_defeat', 'run_result']);
 
 export interface RunCheckpoint<View> {
   run: RunState;
@@ -40,6 +41,8 @@ export function readRunCheckpoint<View>(storage?: Pick<Storage, 'getItem'>): Run
       (data.view.phase === 'echo' && (run.act ?? 1) !== intermissionAct) ||
       (data.view.phase === 'ending' && (![3, 4].includes(run.act ?? 1) || run.status !== 'won')) ||
       (run.act === 4 && (battle.enemies.length !== 1 || !battle.enemies[0]?.beast || !run.forbiddenRoot)) ||
+      (data.view.phase === 'beast_defeat' && (run.status !== 'won' || run.forbiddenRoot?.outcome !== 'won' ||
+        !isBeastDefeated(run, battle))) ||
       (data.view.phase === 'forbidden_entry' && (run.act !== 4 || run.forbiddenRoot?.outcome !== 'challenging')) ||
       (data.view.phase === 'echo' && !['echo', 'accepted'].includes(run.intermission?.step ?? '')) ||
       (data.view.phase === 'echo' && (!Array.isArray(run.intermission?.choices) ||
@@ -68,7 +71,7 @@ export function readRunCheckpoint<View>(storage?: Pick<Storage, 'getItem'>): Run
  * ミッション選択から入り直しても結果画面に戻ったりする(戦績は保存より先に記録している)
  */
 export function shouldKeepRunCheckpoint(phase: string, run: Pick<RunState, 'status' | 'act'>): boolean {
-  return ((run.act === 3 || run.act === 4) && run.status === 'won' && ['ending', 'post_battle'].includes(phase)) ||
+  return ((run.act === 3 || run.act === 4) && run.status === 'won' && ['ending', 'post_battle', 'beast_defeat'].includes(phase)) ||
     (phase !== 'setup' && run.status === 'playing');
 }
 

@@ -749,6 +749,15 @@ test('通常報酬のカードと既存の複合効果が正しく動く', () =>
   assert.equal(s.player.block, 17);
   const slamMult = battle.getCardStats(s.cards.c2).effects.find((effect) => effect.type === 'shieldBash').multiplier ?? 1;
   assert.equal(s.enemies[0].hp, hp('scanner_bot') - Math.floor(17 * slamMult));
+  // FW が多いときは、2倍で増える量が上限で止まる(2倍を重ねて FW が際限なく増えないように)
+  let capped = setup([{ defId: 'fortress_double' }], ['scanner_bot'], ['c1']);
+  const fortress = battle.getCardStats(capped.cards.c1).effects;
+  const fortressAdd = fortress.find((effect) => effect.type === 'block').amount;
+  const fortressCap = fortress.find((effect) => effect.type === 'doubleBlock').cap;
+  assert.ok(fortressCap > 0);
+  capped.player.block = fortressCap * 3;
+  capped = play(capped, 'c1');
+  assert.equal(capped.player.block, fortressCap * 3 + fortressAdd + fortressCap);
 
   // 2. stripBlock(steal) + clearEnemyBuff (csrf_forge + privilege_reset)
   let s2 = setup([{ defId: 'csrf_forge' }, { defId: 'privilege_reset' }], ['firewall_ai'], ['c1', 'c2']);
@@ -2059,6 +2068,26 @@ test('ACT 04 is optional and starts with a single fixed boss, full HP and the AC
   assert.ok(forbiddenChallenge(5).state.enemies[0].beast.level > state.enemies[0].beast.level);
 });
 
+test('BEAST presents distinct moves and records the roar without applying HP damage', () => {
+  const { beastMotionKind, BEAST_MOTION_TIMING } = load(new URL('../src/components/DeckBattle/beastMotion.ts', import.meta.url));
+  const { state } = forbiddenChallenge();
+  const enemy = state.enemies[0];
+  for (const [phase, moveIndex, kind] of [
+    [1, 0, 'boulder'], [1, 2, 'combo'], [2, 2, 'roar'],
+    [3, 1, 'rift'], [4, 0, 'meteor'], [4, 2, 'eruption'],
+  ]) assert.equal(beastMotionKind({ ...enemy, phase, moveIndex }), kind);
+  assert.equal(beastMotionKind({ ...enemy, phase: 4, beast: { ...enemy.beast, judgment: 1 } }), 'judgment');
+  assert.equal(BEAST_MOTION_TIMING.judgment.impact + BEAST_MOTION_TIMING.judgment.tail, 3500);
+
+  enemy.phase = 2;
+  enemy.moveIndex = 2;
+  const next = battle.endTurn(state);
+  const event = next.lastEnemyActions.find(({ kind }) => kind === 'beast-roar');
+  assert.ok(event?.after.playerConditions.tracking);
+  assert.equal(event.after.playerHp, state.player.hp);
+  assert.equal(state.lastEnemyActions.length, 0);
+});
+
 test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
   const { state } = forbiddenChallenge();
   let next = state;
@@ -2070,7 +2099,7 @@ test('BEAST caps combined damage, regenerates and never regresses a phase', () =
     enemy.burn = { amount: enemy.maxHp, turns: 1 };
     const prevDamage = next.metrics.damage;
     next = battle.endTurn(next);
-    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_ARMOR);
+    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_STATS.armor);
     assert.ok(next.enemies[0].beast.armorPrevented > 0);
     assert.equal(next.enemies[0].phase, nextPhase);
     assert.ok(next.enemies[0].beast.regenerated > 0);
@@ -2098,6 +2127,22 @@ test('BEAST judgment has a countdown and can be absorbed by FW', () => {
   assert.equal(next.player.hp, hp);
   assert.equal(next.enemies[0].beast.judgments, 1);
   assert.ok(next.enemies[0].beast.judgment > 1);
+});
+
+test('BEAST takes reduced virus damage and its numbers grow with the security level', () => {
+  const { state } = forbiddenChallenge();
+  const burn = 40;
+  state.enemies[0].burn = { amount: burn, turns: 1 };
+  state.player.block = state.enemies[0].maxHp;
+  const before = state.metrics.damage;
+  const next = battle.endTurn(state);
+  assert.equal(next.metrics.damage - before, Math.floor(burn * (1 - forbidden.BEAST_STATS.virusResist)));
+  const low = forbiddenChallenge(0).state.enemies[0];
+  const high = forbiddenChallenge(5).state.enemies[0];
+  assert.equal(low.maxHp, forbidden.beastMaxHp(0));
+  assert.equal(high.maxHp, forbidden.BEAST_STATS.maxHp + forbidden.BEAST_STATS.hpPerLevel * 5);
+  assert.ok(forbidden.beastAction(high).amount > forbidden.beastAction(low).amount);
+  assert.ok(forbidden.beastRegen(low.beast, 2) > forbidden.beastRegen(low.beast, 1));
 });
 
 test('BEAST learns from validated card plays and forced erosion respects relics', () => {
@@ -2173,7 +2218,7 @@ test('ACT 04 preview starts at the selected phase with deterministic hands and n
   const { createForbiddenPreview } = load(new URL('../src/game/deckbattle/forbiddenPreview.ts', import.meta.url));
   const { archiveRun } = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
   const { recordRunResult, createEmptyProfile } = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
-  for (const [start, phase] of [['normal', 1], ['crimson', 3], ['final', 4]]) {
+  for (const [start, phase] of [['normal', 1], ['crimson', 3], ['final', 4], ['one_percent', 4]]) {
     const { run: preview, battle: state } = createForbiddenPreview('red_team', 4, start);
     const boss = state.enemies[0];
     assert.equal(preview.act, 4);
@@ -2182,6 +2227,7 @@ test('ACT 04 preview starts at the selected phase with deterministic hands and n
     assert.equal(state.enemies.length, 1);
     assert.equal(boss.phase, phase);
     assert.equal(forbidden.nextBeastPhase(boss), phase);
+    if (start === 'one_percent') assert.equal(boss.hp, Math.max(1, Math.floor(boss.maxHp / 100)));
     assert.equal(state.player.hp, state.player.maxHp);
     assert.equal(JSON.stringify(state.hand), JSON.stringify(createForbiddenPreview('red_team', 4, start).battle.hand));
     const result = run.finishForbiddenRoot(preview, { ...state, status: 'lost' });
@@ -2191,4 +2237,32 @@ test('ACT 04 preview starts at the selected phase with deterministic hands and n
     archiveRun(result, 1, { getItem: () => null, setItem: () => { wrote = true; } });
     assert.equal(wrote, false);
   }
+});
+
+test('BEAST defeat sequence can be saved only after the ACT 04 win and the result is archived once', () => {
+  const { shouldKeepRunCheckpoint, readRunCheckpoint, saveRunCheckpoint } =
+    load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  const { archiveRun, readRunHistory } = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
+  const { challenge, state } = forbiddenChallenge();
+  const lost = { ...state, status: 'lost' };
+  const lethal = { ...state, status: 'won', enemies: state.enemies.map((enemy) => ({ ...enemy, hp: 0 })) };
+  assert.equal(forbidden.isBeastDefeated(challenge, state), false);
+  assert.equal(forbidden.isBeastDefeated(challenge, lost), false);
+  assert.equal(forbidden.isBeastDefeated({ act: 3 }, lethal), false);
+  assert.equal(forbidden.isBeastDefeated(challenge, lethal), true);
+  assert.equal(battle.endTurn(lethal), lethal);
+  const result = run.finishForbiddenRoot(challenge, lethal);
+  result.report.startedAt = 42;
+  const slots = new Map();
+  const storage = { getItem: (key) => slots.get(key), setItem: (key, value) => slots.set(key, value) };
+  assert.equal(shouldKeepRunCheckpoint('beast_defeat', result), true);
+  archiveRun(result, 50, storage);
+  saveRunCheckpoint({ run: result, battle: lethal, view: { phase: 'beast_defeat', resultRecorded: true } }, storage);
+  const restored = readRunCheckpoint(storage);
+  assert.equal(restored.run.forbiddenRoot.outcome, 'won');
+  assert.equal(restored.view.resultRecorded, true);
+  archiveRun(restored.run, 55, storage);
+  assert.equal(readRunHistory(storage).length, 1);
+  saveRunCheckpoint({ run: result, battle: lost, view: { phase: 'beast_defeat' } }, storage);
+  assert.equal(readRunCheckpoint(storage), null);
 });

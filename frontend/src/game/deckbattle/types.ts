@@ -53,7 +53,8 @@ export type CardEffect =
   /** 敵の攻撃力上昇(attackBonus)を0にリセットする */
   | { type: 'clearEnemyBuff'; target: 'single' | 'all' }
   /** 現在の自分のFWを2倍にする */
-  | { type: 'doubleBlock' }
+  /** 現在の FW を2倍にする。cap があれば、増える量はその値まで */
+  | { type: 'doubleBlock'; cap?: number }
   | { type: 'recoverDiscard'; amount: number }
   | { type: 'bonusAfterAttacks'; attacks: number; amount: number; target: 'single' | 'all' }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
@@ -284,6 +285,7 @@ export type EnemyActionKind =
   | { kind: 'buff'; enemyUid: string; amount: number }
   | { kind: 'detect'; enemyUid: string; amount: number }
   | { kind: 'noise'; enemyUid: string; count: number }
+  | { kind: 'beast-roar'; enemyUid: string }
   | { kind: 'retaliate'; enemyUid: string; damage: number }
   | { kind: 'burn'; enemyUid: string; damage: number };
 
@@ -291,6 +293,7 @@ export type EnemyActionKind =
 export interface BattleSnapshot {
   playerHp: number;
   playerBlock: number;
+  playerConditions?: PlayerState['conditions'];
   enemies: Array<{ uid: string; hp: number; block: number }>;
   damageKind?: 'burn';
 }
