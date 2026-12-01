@@ -73,7 +73,7 @@ test('戦闘開始:手札・帯域・山札は定数どおり、敵は定義ど�
   assert.equal(s.drawPile.length, r.deck.length - battle.DRAW_PER_TURN);
   assert.equal(s.player.energy, battle.ENERGY_PER_TURN);
   assert.equal(s.player.hp, 65);
-  assert.equal(s.enemies[0].hp, hp('scanner_bot'));
+  assert.equal(s.enemies[0].hp, Math.round(hp('scanner_bot') * rogue.ACT_ENEMY_SCALE[1].hp), 'ランの戦闘は ACT の倍率をかけたHP');
   assert.equal(s.turn, 1);
 });
 
@@ -111,7 +111,7 @@ test('敵が2体いるときは対象を選ぶ必要があり、2体目は1タ�
   assert.notEqual(s.enemies[0].name, s.enemies[1].name);
 });
 
-test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3×2 = 72', () => {
+test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3 + 4×3 = 48(+Nは1回目の発動にだけ乗る)', () => {
   let s = setup(
     [
       { defId: 'port_scan', level: 3, branchId: 'scan_vuln' },
@@ -126,16 +126,16 @@ test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3×2 
   const combo = battle.playCard(s, 'c3');
   assert.equal(combo.accepted, true);
   assert.deepEqual(Array.from(combo.attackFrames, (frame) => frame.enemies[0].hp), [
-    12, 24, 36, 48, 60, 72,
+    12, 24, 36, 40, 44, 48,
   ].map((damage) => hp('argus') - damage));
   s = combo.state;
-  assert.equal(s.enemies[0].hp, hp('argus') - 72);
+  assert.equal(s.enemies[0].hp, hp('argus') - 48);
   assert.equal(s.usesThisBattle.c3, 1, '2回発動しても使用回数は1回');
   // 修正は使い切っている
   assert.equal(s.modifiers.nextAttackBonus, 0);
   assert.equal(s.modifiers.repeatNextAttack, false);
   s = play(s, 'c4');
-  assert.equal(s.enemies[0].hp, hp('argus') - 72 - 6);
+  assert.equal(s.enemies[0].hp, hp('argus') - 48 - 6);
 });
 
 test('次の攻撃+N は重ねて足され、防御カードでは消えない', () => {
@@ -329,7 +329,7 @@ test('山札が尽きたら捨て札をシャッフルして引き直す', () =>
 
 // ---------- M2 / M3 テスト ----------
 
-test('経験値は1枚ごとに増え、1回の戦闘で3を超えない(通常モード)', () => {
+test('戦闘に勝つと、選んだ1枚にだけ経験値が入る(通常モード)', () => {
   const r = run.createRun({ fastGrowth: false });
   const b = battle.createBattle({
     deck: r.deck,
@@ -339,17 +339,19 @@ test('経験値は1枚ごとに増え、1回の戦闘で3を超えない(通常�
     seed: 1,
   });
   b.status = 'won';
-  b.usesThisBattle = { c1: 5, c2: 1 }; // c1を5回使っても上限3、c2は1+1=2
+  b.usesThisBattle = { c1: 5, c2: 1 }; // 使った回数では経験値は入らない
   const res = run.applyBattleResult(r, b, 10);
-  const c1 = res.run.deck.find((c) => c.uid === 'c1');
-  const c2 = res.run.deck.find((c) => c.uid === 'c2');
-  const c3 = res.run.deck.find((c) => c.uid === 'c3');
-  assert.equal(c1.xp, 3);
-  assert.equal(c1.level, 2);
-  assert.equal(c2.xp, 2);
-  assert.equal(c2.level, 2);
-  assert.equal(c3.xp, 0);
-  assert.equal(c3.level, 1);
+  assert.ok(res.run.deck.every((c) => c.xp === 0), '勝っただけでは経験値は入らない');
+  assert.equal(res.run.pendingBattleXp, run.BATTLE_XP_REWARD);
+  assert.throws(() => run.applyBattleXpReward(res.run, 'missing'), /not found/);
+  const picked = run.applyBattleXpReward(res.run, 'c3');
+  const c1 = picked.run.deck.find((c) => c.uid === 'c1');
+  const c3 = picked.run.deck.find((c) => c.uid === 'c3');
+  assert.equal(c1.xp, 0, '使ったカードでも、選ばなければ入らない');
+  assert.equal(c3.xp, run.BATTLE_XP_REWARD);
+  assert.equal(c3.level, run.BATTLE_XP_REWARD >= run.XP_TO_LV2 ? 2 : 1);
+  assert.equal(picked.run.pendingBattleXp, undefined, '渡したら消える');
+  assert.equal(run.applyBattleXpReward(picked.run, 'c1').run, picked.run, '2枚目には渡せない');
   assert.equal(res.healed, 6);
   assert.equal(res.run.hp, 56);
   assert.equal(res.rewardChoices.length, 3);
@@ -558,15 +560,17 @@ test('パッシブ装備(暗号化VPN・ゼロトラスト鍵・パケットキ�
   assert.equal(s.modifiers.nextAttackBonus, 3);
 });
 
-test('エリートルート(ゼロトラストゲート)はEXP2倍＆レアカード確定報酬になる', () => {
+test('エリートルート(ゼロトラストゲート)は渡せる経験値が多く、レアカード確定報酬になる', () => {
   const r = atNode(run.createRun({ fastGrowth: false }), isKind('elite'));
   assert.equal(r.currentBattleElite, true);
   const b = run.createBattleForCurrentNode(r, 5);
   assert.equal(b.enemies[0].defId, 'zero_trust_gate');
   b.status = 'won';
-  b.usesThisBattle = { c1: 1 }; // 通常2EXP -> エリートで4EXP
+  b.usesThisBattle = { c1: 1 };
   const res = run.applyBattleResult(r, b, 15);
-  assert.equal(res.run.deck[0].xp, 4);
+  assert.equal(res.run.pendingBattleXp, run.BATTLE_XP_REWARD_BIG);
+  assert.ok(run.BATTLE_XP_REWARD_BIG > run.BATTLE_XP_REWARD);
+  assert.equal(run.applyBattleXpReward(res.run, 'c1').run.deck[0].xp, run.BATTLE_XP_REWARD_BIG);
   assert.ok(res.rewardChoices.some((id) => battle.getCardDefinition(id).rarity === 'rare'));
 
   const compressed = run.removeCardFromDeck(res.run, 'c2');
@@ -745,6 +749,15 @@ test('通常報酬のカードと既存の複合効果が正しく動く', () =>
   assert.equal(s.player.block, 17);
   const slamMult = battle.getCardStats(s.cards.c2).effects.find((effect) => effect.type === 'shieldBash').multiplier ?? 1;
   assert.equal(s.enemies[0].hp, hp('scanner_bot') - Math.floor(17 * slamMult));
+  // FW が多いときは、2倍で増える量が上限で止まる(2倍を重ねて FW が際限なく増えないように)
+  let capped = setup([{ defId: 'fortress_double' }], ['scanner_bot'], ['c1']);
+  const fortress = battle.getCardStats(capped.cards.c1).effects;
+  const fortressAdd = fortress.find((effect) => effect.type === 'block').amount;
+  const fortressCap = fortress.find((effect) => effect.type === 'doubleBlock').cap;
+  assert.ok(fortressCap > 0);
+  capped.player.block = fortressCap * 3;
+  capped = play(capped, 'c1');
+  assert.equal(capped.player.block, fortressCap * 3 + fortressAdd + fortressCap);
 
   // 2. stripBlock(steal) + clearEnemyBuff (csrf_forge + privilege_reset)
   let s2 = setup([{ defId: 'csrf_forge' }, { defId: 'privilege_reset' }], ['firewall_ai'], ['c1', 'c2']);
@@ -791,14 +804,18 @@ test('戦闘ログに自分(player)・敵(enemy)・システム(system)の区別
 test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハプニング・新常駐装備が正しく動く', () => {
   // 1. 初期ビルド(red_team) + 高難度(securityLevel: 4)
   const r = run.createRun({ loadoutId: 'red_team', securityLevel: 4 });
+  const sec4 = rogue.SECURITY_SCALE[4];
   assert.equal(r.loadoutId, 'red_team');
-  assert.equal(r.maxHp, 50, 'red_team(60) - Lv.3ペナルティ(10) = 50');
+  assert.equal(r.maxHp, Math.max(25, Math.round(rogue.LOADOUT_DEFINITIONS.red_team.maxHp * sec4.playerMaxHp)), 'Lv.3以上は最大HPが減る');
+  assert.ok(r.maxHp < rogue.LOADOUT_DEFINITIONS.red_team.maxHp);
   assert.ok(r.relics.includes('auto_scraper'));
   const b = run.createBattleForCurrentNode(atNode(r, isScannerBattle), 1);
-  assert.ok(b.enemies[0].maxHp > hp('scanner_bot'), 'Lv.1以上で敵HP増加');
-  assert.equal(b.enemies[0].securityBonus, rogue.SECURITY_ATTACK_BONUS, 'Lv.2以上で敵攻撃力が上がる');
+  assert.ok(b.enemies[0].maxHp > Math.round(hp('scanner_bot') * rogue.ACT_ENEMY_SCALE[1].hp), 'Lv.1以上で敵HP増加(Lv.0 の同じACTと比べて)');
+  assert.equal(b.enemies[0].securityBonus, sec4.attackBonus);
+  assert.equal(b.enemies[0].attackScale, rogue.ACT_ENEMY_SCALE[1].attack * sec4.enemyAttack, 'Lv.2以上で敵の攻撃が上がる');
   assert.equal(b.enemies[0].attackBonus, 0, '戦闘中の強化(buff)の分とは別に持つ');
-  assert.equal(b.discard.length, 1, 'Lv.4以上でノイズ1枚が捨て札に混入');
+  assert.equal(b.discard.length, sec4.noise, 'Lv.4以上でノイズが捨て札に混入');
+  assert.ok(sec4.noise >= 1);
 
   // 2. 新規常駐装備(thermal_core / thorn_daemon / overclock_bus / weak_scanner)
   const bRelic = battle.createBattle({
@@ -835,36 +852,61 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
 });
 
 test('高難度の攻撃力の上乗せは1回の攻撃ぶんで、連撃では1発あたりに分けられ、強化解除では消えない', () => {
-  const create = (enemyIds, securityLevel) =>
-    battle.createBattle({ deck: [{ uid: 'c1', defId: 'privilege_reset', level: 1, xp: 0 }], playerHp: 65, playerMaxHp: 65, enemyIds, seed: 1, securityLevel });
-  const bonus = rogue.SECURITY_ATTACK_BONUS;
+  // 表の数値を調整しても仕組みを確かめられるよう、この間だけ上乗せのある表にする
+  const saved = rogue.SECURITY_SCALE.map((row) => ({ ...row }));
+  const plain = { enemyHp: 1, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 };
+  rogue.SECURITY_SCALE[2] = { ...plain, attackBonus: 2 };
+  rogue.SECURITY_SCALE[5] = { ...plain, attackBonus: 2, bossAttackBonus: 2 };
+  try {
+    const create = (enemyIds, securityLevel) =>
+      battle.createBattle({ deck: [{ uid: 'c1', defId: 'privilege_reset', level: 1, xp: 0 }], playerHp: 65, playerMaxHp: 65, enemyIds, seed: 1, securityLevel });
+    const bonus = rogue.SECURITY_SCALE[2].attackBonus;
 
-  // 1発の攻撃:上乗せがそのまま乗る
-  const single = move('scanner_bot', 0);
-  assert.equal((single.hits ?? 1), 1);
-  assert.equal(battle.getEnemyIntent(create(['scanner_bot'], 2).enemies[0]).amount, single.amount + bonus);
+    // 1発の攻撃:上乗せがそのまま乗る
+    const single = move('scanner_bot', 0);
+    assert.equal((single.hits ?? 1), 1);
+    assert.equal(battle.getEnemyIntent(create(['scanner_bot'], 2).enemies[0]).amount, single.amount + bonus);
 
-  // 連撃:1発あたりは 上乗せ÷発数(切り上げ)
-  const multi = move('hydra_net', 0);
-  assert.ok(multi.hits >= 2);
-  const hydra = create(['hydra_net'], 2).enemies[0];
-  assert.equal(battle.getEnemyIntent(hydra).amount, multi.amount + Math.ceil(bonus / multi.hits));
-  assert.equal(battle.getEnemyIntent(create(['hydra_net'], 0).enemies[0]).amount, multi.amount, 'Lv.0 では上乗せなし');
+    // 連撃:1発あたりは 上乗せ÷発数(切り上げ)
+    const multi = move('hydra_net', 0);
+    assert.ok(multi.hits >= 2);
+    const hydra = create(['hydra_net'], 2).enemies[0];
+    assert.equal(battle.getEnemyIntent(hydra).amount, multi.amount + Math.ceil(bonus / multi.hits));
+    assert.equal(battle.getEnemyIntent(create(['hydra_net'], 0).enemies[0]).amount, multi.amount, 'Lv.0 では上乗せなし');
 
-  // Lv.5 のボスはさらに上乗せ(連撃なら1発あたりに分ける)
-  const boss5 = create(['hydra_net'], 5).enemies[0];
-  const bossBonus = bonus + rogue.SECURITY_BOSS_ATTACK_BONUS;
-  assert.equal(boss5.securityBonus, bossBonus);
-  assert.equal(battle.getEnemyIntent(boss5).amount, multi.amount + Math.ceil(bossBonus / multi.hits));
+    // ボスはさらに上乗せ(連撃なら1発あたりに分ける)
+    const boss5 = create(['hydra_net'], 5).enemies[0];
+    const bossBonus = rogue.SECURITY_SCALE[5].attackBonus + rogue.SECURITY_SCALE[5].bossAttackBonus;
+    assert.equal(boss5.securityBonus, bossBonus);
+    assert.equal(battle.getEnemyIntent(boss5).amount, multi.amount + Math.ceil(bossBonus / multi.hits));
 
-  // 強化解除(privilege_reset)は戦闘中の強化だけを消し、高難度の上乗せは残る
-  let s = JSON.parse(JSON.stringify(create(['scanner_bot'], 2)));
-  s.hand = ['c1'];
-  s.drawPile = [];
-  s.enemies[0].attackBonus = 3;
-  s = play(s, 'c1', s.enemies[0].uid);
-  assert.equal(s.enemies[0].attackBonus, 0);
-  assert.equal(s.enemies[0].securityBonus, bonus);
+    // 強化解除(privilege_reset)は戦闘中の強化だけを消し、高難度の上乗せは残る
+    let s = JSON.parse(JSON.stringify(create(['scanner_bot'], 2)));
+    s.hand = ['c1'];
+    s.drawPile = [];
+    s.enemies[0].attackBonus = 3;
+    s = play(s, 'c1', s.enemies[0].uid);
+    assert.equal(s.enemies[0].attackBonus, 0);
+    assert.equal(s.enemies[0].securityBonus, bonus);
+  } finally {
+    saved.forEach((row, i) => { rogue.SECURITY_SCALE[i] = row; });
+  }
+});
+
+test('高難度の各レベルは前のレベルより易しくならず、画面の説明は表の数値から作られる', () => {
+  const table = rogue.SECURITY_SCALE;
+  assert.equal(table.length, rogue.MAX_SECURITY_LEVEL + 1);
+  assert.deepEqual(table[0], { enemyHp: 1, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 });
+  for (let lv = 1; lv < table.length; lv++) {
+    const now = table[lv], prev = table[lv - 1];
+    for (const key of ['enemyHp', 'enemyAttack', 'attackBonus', 'noise', 'bossHp', 'bossAttackBonus']) assert.ok(now[key] >= prev[key], `Lv.${lv} ${key}`);
+    assert.ok(now.playerMaxHp <= prev.playerMaxHp, `Lv.${lv} playerMaxHp`);
+    assert.ok(rogue.describeSecurityChanges(lv).length > 0, `Lv.${lv} は何かが強くなる`);
+    assert.equal(rogue.SECURITY_LEVELS[lv].summary.includes(rogue.describeSecurityChanges(lv)[0]), true);
+  }
+  // 範囲外のレベルは端に寄せる
+  assert.equal(rogue.getSecurityScale(-1), table[0]);
+  assert.equal(rogue.getSecurityScale(99), table[table.length - 1]);
 });
 
 test('チュートリアルのランは、戦績・実績に記録されない', () => {
@@ -967,6 +1009,35 @@ test('状態異常の数や失ったHPで増えるダメージは、弱点の表
   assert.equal(battle.doesCardHitWeakness(verdict, { weakness: 'all' }), false);
 });
 
+test('戦闘の経験値は最終進化済みのカードに渡せず、経験値増幅器・進化触媒が効く', () => {
+  const r = { ...run.createRun({ fastGrowth: false }), relics: ['xp_amp', 'evolution_catalyst'] };
+  r.deck = r.deck.map((c, i) => (i === 0 ? { ...c, level: 3, branchId: battle.getCardDefinition(c.defId).branches[0].id, xp: run.XP_TO_LV3 } : c));
+  const b = { ...battle.createBattle({ deck: r.deck, playerHp: 50, playerMaxHp: 65, enemyIds: ['scanner_bot'], seed: 1 }), status: 'won' };
+  const res = run.applyBattleResult(r, b, 3);
+  assert.equal(res.run.pendingBattleXp, run.BATTLE_XP_REWARD + 1, '経験値増幅器で+1');
+  assert.throws(() => run.applyBattleXpReward(res.run, r.deck[0].uid), /最終進化/);
+  const coins = res.run.reconCoins;
+  const picked = run.applyBattleXpReward(res.run, r.deck[1].uid);
+  assert.ok(picked.gain.newLevel > picked.gain.previousLevel);
+  assert.equal(picked.run.reconCoins, coins + 1, 'レベルが上がれば進化触媒で解析コイン+1');
+  // 試用高速成長では、これまでどおり使ったカードにすぐ入る
+  const fast = run.createRun({ fastGrowth: true });
+  const fb = { ...battle.createBattle({ deck: fast.deck, playerHp: 50, playerMaxHp: 65, enemyIds: ['scanner_bot'], seed: 1 }), status: 'won', usesThisBattle: { c1: 1 } };
+  const fres = run.applyBattleResult(fast, fb, 3);
+  assert.equal(fres.run.pendingBattleXp, undefined);
+  assert.ok(fres.run.deck[0].xp > 0);
+});
+
+test('バックドア常駐と常駐イージス守護核は戦闘中1回(使ったら捨て札に戻らない)', () => {
+  for (const spec of [{ defId: 'backdoor' }, { defId: 'backdoor', level: 3, branchId: 'bd_root' }, { defId: 'aegis_core', level: 3, branchId: 'aegis_daemon' }]) {
+    const s = setup([spec, { defId: 'firewall' }], ['scanner_bot'], ['c1']);
+    s.player.energy = 5;
+    const after = play(s, 'c1');
+    assert.ok(!after.discard.includes('c1'), `${spec.defId} ${spec.branchId ?? ''}`);
+    assert.ok(battle.getDaemonScore(after.player) > 0);
+  }
+});
+
 test('図鑑の試用表示は実績を解除しない', () => {
   const profileMod = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
   const shown = profileMod.unlockAllCodexEntries(profileMod.createEmptyProfile());
@@ -996,11 +1067,12 @@ test('最終ボスでは進化を待たず、第1層ボスと通常戦では進�
       enemies: s.enemies.map((e) => ({ ...e, hp: 0 })),
       usesThisBattle: { [deck[0].uid]: 1 },
     };
-    return run.applyBattleResult(r, won, 1).run;
+    const after = run.applyBattleResult(r, won, 1).run;
+    return after.pendingBattleXp ? run.applyBattleXpReward(after, deck[0].uid).run : after;
   };
   const afterBoss = finish(isKind('boss'), run.FINAL_ACT);
   assert.equal(afterBoss.status, 'won');
-  assert.equal(afterBoss.deck[0].level, 3);
+  assert.equal(afterBoss.pendingBattleXp, undefined, 'ランが終わるので経験値は選ばせない');
   assert.equal(afterBoss.pendingEvolutions.length, 0);
   assert.equal(finish(isKind('boss')).pendingEvolutions.length, 1);
   assert.equal(finish(isKind('boss'), 2).pendingEvolutions.length, 1);
@@ -1180,7 +1252,9 @@ test('ACT 1戦利品と進化からECHOへ進み、全回復・権限・ACT 2を
   const result = run.applyBattleResult(restored.run, restored.battle, 12);
   let mid = result.run;
   assert.equal(profile.recordRunResult(base, mid), base);
-  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/);
+  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/, '経験値を渡すまで進めない');
+  mid = run.applyBattleXpReward(mid, evolving.uid).run;
+  assert.throws(() => run.arriveAtEcho(mid, 22), /報酬処理/, '進化先を選ぶまで進めない');
   mid = run.chooseEvolution(mid, evolving.uid, 'ssh_rapid');
   assert.throws(() => run.moveToNode(mid, 'boss'), /ECHO/);
   assert.throws(() => run.applyBattleResult(mid, won, 12), /処理済み/);
@@ -1339,8 +1413,10 @@ test('GENESISは全回復と3択を一度だけ確定し、保存後もデッキ
   const act2Boss = atNode(acquireCurse(deep, 'corrupt_code'), isKind('boss'));
   act2Boss.deck[0] = { ...act2Boss.deck[0], injection: 'fast' };
   const prior = run.createBattleForCurrentNode(act2Boss, 7);
-  const clear = run.applyBattleResult(act2Boss, { ...prior, status: 'won', player: { ...prior.player, hp: 11 } }, 8).run;
-  assert.equal(clear.status, 'playing');
+  const cleared = run.applyBattleResult(act2Boss, { ...prior, status: 'won', player: { ...prior.player, hp: 11 } }, 8).run;
+  assert.equal(cleared.status, 'playing');
+  assert.throws(() => run.arriveAtGenesis(cleared, 12), /報酬/, '経験値を渡すまで進めない');
+  const clear = run.applyBattleXpReward(cleared, cleared.deck[2].uid).run;
   const encounter = run.arriveAtGenesis(clear, 12);
   assert.equal(encounter.hp, clear.maxHp);
   assert.equal(new Set(encounter.intermission.choices).size, 3);
@@ -1626,7 +1702,8 @@ test('Relic triggers and backup usage persist across battle checkpoint reload an
   assert.equal(start.player.block, 6);
   assert.equal(start.player.energy, battle.ENERGY_PER_TURN + 1);
   assert.equal(start.hand.length, battle.DRAW_PER_TURN + 1);
-  const saved = JSON.parse(JSON.stringify(battle.endTurn(start)));
+  // 開始時のFWで攻撃を防ぎきらないよう、FWを外してから敵の攻撃を受ける
+  const saved = JSON.parse(JSON.stringify(battle.endTurn({ ...start, player: { ...start.player, block: 0 } })));
   assert.equal(saved.relicActivations.backup_core, 1);
   assert.equal(saved.relicActivations.boot_shield, 1);
   assert.ok(saved.player.hp > 0);
@@ -1738,7 +1815,7 @@ test('条件で変わる敵の予告(WATCHER・MIRROR)は、実際の行動と�
   assert.equal(battle.predictConditionalMove(plain, battle.getEnemyIntent(plain.enemies[0])), null);
 });
 
-test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が強くなる', () => {
+test('ランの敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が変わり、ACT 2・ACT 3 ほど強い', () => {
   const [id, attack] = Object.entries(ENEMY_DEFINITIONS)
     .map(([key, def]) => [key, def.pattern[0]])
     .find(([, first]) => first.type === 'attack' && !(first.hits > 1));
@@ -1746,31 +1823,30 @@ test('ACT 2・ACT 3 の敵は ACT_ENEMY_SCALE の分だけ最大HPと攻撃が�
   const make = (act, securityLevel = 0) =>
     battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1, act, securityLevel }).enemies[0];
 
-  const act1 = make(1);
-  assert.equal(act1.maxHp, hp(id));
-  assert.equal(battle.getEnemyIntent(act1).amount, attack.amount);
-  for (const act of [2, 3]) {
+  assert.ok(rogue.ACT_ENEMY_SCALE[1].hp < rogue.ACT_ENEMY_SCALE[2].hp && rogue.ACT_ENEMY_SCALE[2].hp <= rogue.ACT_ENEMY_SCALE[3].hp);
+  assert.ok(rogue.ACT_ENEMY_SCALE[1].attack < rogue.ACT_ENEMY_SCALE[2].attack && rogue.ACT_ENEMY_SCALE[2].attack <= rogue.ACT_ENEMY_SCALE[3].attack);
+  for (const act of [1, 2, 3]) {
     const scale = rogue.ACT_ENEMY_SCALE[act];
     const enemy = make(act);
     assert.equal(enemy.maxHp, Math.round(hp(id) * scale.hp));
     assert.equal(battle.getEnemyIntent(enemy).amount, Math.round(attack.amount * scale.attack));
     // 高難度の倍率・上乗せは、ACTの倍率をかけたあとに重ねる
     const hard = make(act, 2);
-    assert.equal(hard.maxHp, Math.round(Math.round(hp(id) * scale.hp) * 1.15));
-    assert.equal(battle.getEnemyIntent(hard).amount, Math.round(attack.amount * scale.attack) + rogue.SECURITY_ATTACK_BONUS);
+    const sec = rogue.SECURITY_SCALE[2];
+    assert.equal(hard.maxHp, Math.round(Math.round(hp(id) * scale.hp) * sec.enemyHp));
+    assert.equal(battle.getEnemyIntent(hard).amount, Math.round(attack.amount * scale.attack * sec.enemyAttack) + sec.attackBonus);
   }
-  // 省略時(古い呼び出し)は ACT 1 と同じ
+  // ACTを渡さない呼び出し(テストなど)は、敵の定義の値そのまま
   const legacy = battle.createBattle({ deck, playerHp: 50, playerMaxHp: 50, enemyIds: [id], seed: 1 }).enemies[0];
   assert.equal(legacy.maxHp, hp(id));
+  assert.equal(battle.getEnemyIntent(legacy).amount, attack.amount);
 });
 
 test('ランの戦闘は、今いるACTの強さで作られる', () => {
   const base = run.createRun({ mapSeed: 3 });
   const node = Object.values(base.map.nodes).find((item) => item.kind === 'battle' && item.enemyIds?.length);
   const at = (act) => run.createBattleForCurrentNode({ ...base, act, currentNodeId: node.id }, 1).enemies[0];
-  const scale = rogue.ACT_ENEMY_SCALE[2];
-  assert.equal(at(1).maxHp, hp(node.enemyIds[0]));
-  assert.equal(at(2).maxHp, Math.round(hp(node.enemyIds[0]) * scale.hp));
+  for (const act of [1, 2, 3]) assert.equal(at(act).maxHp, Math.round(hp(node.enemyIds[0]) * rogue.ACT_ENEMY_SCALE[act].hp));
 });
 
 test('16種のアーキタイプ専用カードは各所属に4枚ずつ配分され全レベル・進化分岐で発動できる', () => {
@@ -2023,7 +2099,7 @@ test('BEAST caps combined damage, regenerates and never regresses a phase', () =
     enemy.burn = { amount: enemy.maxHp, turns: 1 };
     const prevDamage = next.metrics.damage;
     next = battle.endTurn(next);
-    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_ARMOR);
+    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_STATS.armor);
     assert.ok(next.enemies[0].beast.armorPrevented > 0);
     assert.equal(next.enemies[0].phase, nextPhase);
     assert.ok(next.enemies[0].beast.regenerated > 0);
@@ -2051,6 +2127,22 @@ test('BEAST judgment has a countdown and can be absorbed by FW', () => {
   assert.equal(next.player.hp, hp);
   assert.equal(next.enemies[0].beast.judgments, 1);
   assert.ok(next.enemies[0].beast.judgment > 1);
+});
+
+test('BEAST takes reduced virus damage and its numbers grow with the security level', () => {
+  const { state } = forbiddenChallenge();
+  const burn = 40;
+  state.enemies[0].burn = { amount: burn, turns: 1 };
+  state.player.block = state.enemies[0].maxHp;
+  const before = state.metrics.damage;
+  const next = battle.endTurn(state);
+  assert.equal(next.metrics.damage - before, Math.floor(burn * (1 - forbidden.BEAST_STATS.virusResist)));
+  const low = forbiddenChallenge(0).state.enemies[0];
+  const high = forbiddenChallenge(5).state.enemies[0];
+  assert.equal(low.maxHp, forbidden.beastMaxHp(0));
+  assert.equal(high.maxHp, forbidden.BEAST_STATS.maxHp + forbidden.BEAST_STATS.hpPerLevel * 5);
+  assert.ok(forbidden.beastAction(high).amount > forbidden.beastAction(low).amount);
+  assert.ok(forbidden.beastRegen(low.beast, 2) > forbidden.beastRegen(low.beast, 1));
 });
 
 test('BEAST learns from validated card plays and forced erosion respects relics', () => {

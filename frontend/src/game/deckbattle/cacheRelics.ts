@@ -11,13 +11,13 @@ export const CACHE_RELICS = {
   defense_chip: ['防衛同期チップ', 'ターン中の3枚目の防御でFW+6', 'uncommon', 'filter'],
   auto_analysis: ['自動解析エンジン', '3ターンごとに追加ドロー1枚', 'uncommon', 'forensics'],
   rebuild: ['再構築モジュール', '休憩での回復量+5', 'uncommon', 'heal'],
-  xp_amp: ['経験値増幅器', '勝利時、未進化で使用済みの1枚に経験値+1', 'uncommon', 'forensics'],
+  xp_amp: ['経験値増幅器', '戦闘に勝ったあとカードに渡す経験値+1', 'uncommon', 'forensics'],
   panic_shield: ['緊急防衛装置', '被弾でHPが30%以下になったときFW+8（戦闘に1回）', 'uncommon', 'filter'],
   reseller: ['データ転売装置', 'カード報酬を見送ると解析コイン+1', 'uncommon', 'miner'],
   dual_exec: ['二重実行コア', '戦闘中の初めての防御カードの基本効果を追加で1回発動', 'rare', 'bus'],
   adaptive_ai: ['適応型防衛AI', '実HPへの累計被ダメージが15以上になったときFW+10（戦闘に1回）', 'rare', 'filter'],
   full_analysis: ['完全解析システム', '戦闘のカード報酬候補+1', 'rare', 'forensics'],
-  evolution_catalyst: ['進化触媒', '戦闘勝利でカードがレベルアップすると解析コイン+1（戦闘に1回）', 'rare', 'energy'],
+  evolution_catalyst: ['進化触媒', '戦闘に勝ったあと経験値を渡したカードがレベルアップすると解析コイン+1', 'rare', 'energy'],
   backup_core: ['バックアップコア', '初めて致死ダメージを受けたとき最大HPの25%で復帰', 'rare', 'heal'],
 } as const;
 

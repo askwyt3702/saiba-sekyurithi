@@ -70,6 +70,7 @@ import {
   enterDeepNetwork,
   selectEchoRelic,
   applyPatchBonus,
+  applyBattleXpReward,
   applyQuizXpReward,
   applyRestAction,
   applyStartBonus,
@@ -95,6 +96,7 @@ import {
   pickRewardPool,
   pickShopTools,
   pickShopCards,
+  previewBattleXpReward,
   previewQuizXpReward,
   removeCardFromDeck,
   resolveEventQuiz,
@@ -138,7 +140,7 @@ import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../
 import { INJECTIONS, SHOP_INJECTION_COST, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
-import { BEAST_ADAPTATIONS, BEAST_ARMOR, BEAST_PHASES, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_PHASES, BEAST_STATS, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
 import beastIdle from '../../assets/beast-idle.png';
 import beastAttack from '../../assets/beast-attack.png';
 import beastGuard from '../../assets/beast-guard.png';
@@ -163,6 +165,7 @@ import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howTo
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
+import operatorRedAttackVideo from '../../assets/operator-red-attack.mp4';
 import operatorBlueImg from '../../assets/operator-blue.webp';
 import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
 import operatorVirusImg from '../../assets/operator-virus.webp';
@@ -197,6 +200,7 @@ type BattleSpriteMode =
 interface LoadoutBattleSprites {
   idle: { src: string; mode: BattleSpriteMode };
   attack?: { src: string; mode: BattleSpriteMode };
+  attackVideo?: { src: string; durationMs: number; className?: string };
   guard?: { src: string; mode: BattleSpriteMode };
   hurt?: { src: string; mode: BattleSpriteMode };
 }
@@ -209,6 +213,7 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   red_team: {
     idle: { src: operatorRedImg, mode: 'mask-red' },
     attack: { src: operatorRedAttack, mode: 'mask-red-attack' },
+    attackVideo: { src: operatorRedAttackVideo, durationMs: 870, className: 'db-fighter__attack-video--red' },
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'mask-blue' },
@@ -264,11 +269,13 @@ interface ActionBanner {
   hasHeal?: boolean;
 }
 
-function soundForCard(kind: CardKind, stats: CardStats): SoundEffectType {
+function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): SoundEffectType {
   const effects = stats.effects;
   const hasHeal = effects.some((e) => e.type === 'heal' || e.type === 'drainDamage');
   const hasPierce = effects.some((e) => 'pierce' in e && Boolean(e.pierce));
-  const hasBurn = effects.some((e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn');
+  const hasBurn = effects.some(
+    (e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn' || e.type === 'multiplyBurn',
+  );
   const hasDebuff = effects.some(
     (e) =>
       e.type === 'vulnerable' ||
@@ -278,10 +285,16 @@ function soundForCard(kind: CardKind, stats: CardStats): SoundEffectType {
       e.type === 'clearEnemyBuff',
   );
   if (kind !== 'attack' && hasHeal) return 'healMedium';
-  if (hasPierce) return 'pierce';
+  if (loadoutId === 'thermal_ops' && hasBurn) return 'burnThermal';
+  if (hasPierce) {
+    return loadoutId === 'blue_team' ? 'pierceBlue' : 'pierce';
+  }
   if (hasBurn) return 'burn';
   if (hasDebuff) return 'debuff';
   if (kind === 'attack') {
+    if (loadoutId === 'balanced') return 'strikeBalanced';
+    if (loadoutId === 'blue_team') return 'strikeBlue';
+    if (loadoutId === 'thermal_ops') return 'strikeThermal';
     return 'strike';
   }
   if (kind === 'defense') return 'recover';
@@ -315,7 +328,7 @@ interface PlaybackState {
 }
 
 type Playback = PlaybackState & (
-  | { actor: 'enemy'; events: EnemyActionEvent[] }
+  | { actor: 'enemy'; events: EnemyActionEvent[]; heavyEnemy?: boolean }
   | { actor: 'player'; events: Array<{ after: BattleSnapshot }>; banner: Omit<ActionBanner, 'id'>; playedCard: boolean }
 );
 
@@ -980,7 +993,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       return prev && prev.phase < enemy.phase && enemy.hp > 0;
     });
     if (!awakened) return;
-    playSound('alert');
+    playSound('bossPhase');
     if (phaseCutinTimer.current !== null) window.clearTimeout(phaseCutinTimer.current);
     const id = fxId.current++;
     const sub =
@@ -1013,6 +1026,55 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
   }, []);
 
   const actionLocked = useRef(false);
+  const attackVideoRef = useRef<HTMLVideoElement>(null);
+  const attackVideoTimerRef = useRef<number | null>(null);
+  const attackVideoActiveRef = useRef(false);
+  const [attackVideoActive, setAttackVideoActive] = useState(false);
+
+  const stopAttackVideo = useCallback(() => {
+    if (attackVideoTimerRef.current !== null) {
+      window.clearTimeout(attackVideoTimerRef.current);
+      attackVideoTimerRef.current = null;
+    }
+    attackVideoActiveRef.current = false;
+    setAttackVideoActive(false);
+    const video = attackVideoRef.current;
+    if (video) {
+      video.pause();
+    }
+  }, []);
+
+  const triggerAttackVideo = useCallback((durationMs: number) => {
+    if (reduceBattleMotion()) return false;
+    const video = attackVideoRef.current;
+    if (!video) return false;
+    if (attackVideoTimerRef.current !== null) {
+      window.clearTimeout(attackVideoTimerRef.current);
+    }
+    attackVideoActiveRef.current = true;
+    setAttackVideoActive(true);
+    try {
+      video.currentTime = 0;
+    } catch {
+      // メタデータ読み込み前は先頭からそのまま再生する
+    }
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        stopAttackVideo();
+      });
+    }
+    attackVideoTimerRef.current = window.setTimeout(() => {
+      stopAttackVideo();
+    }, durationMs + 90);
+    return true;
+  }, [stopAttackVideo]);
+
+  useEffect(() => () => {
+    if (attackVideoTimerRef.current !== null) {
+      window.clearTimeout(attackVideoTimerRef.current);
+    }
+  }, []);
   const settling = playback !== null && playback.index === playback.events.length;
   const shown = playback ? settling ? playback.final
     : playback.index >= 0 ? snapshotState(playback.base, playback.events[playback.index]) : playback.base
@@ -1120,6 +1182,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     setBeastPending(undefined);
     if (skipped || isBeastDefeated(run, current.final)) {
       clearMotion(current.index < current.events.length);
+      stopAttackVideo();
       setFx([]);
       setBanner(null);
       setBossPhaseCutin(null);
@@ -1129,10 +1192,10 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     setBattle(current.final);
     setPlayback(null);
     if (current.final.status !== 'playing') {
-      playSound(current.final.status === 'won' ? 'extract' : 'alert');
+      playSound(current.final.status === 'won' ? 'extract' : 'enemyHit');
       handleBattleFinished(current.final);
     }
-  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2, run]);
+  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2, run, stopAttackVideo]);
 
   useEffect(() => {
     if (!playback) return;
@@ -1171,11 +1234,15 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         pushFx(finalFrame ? [...damage, ...fxForPlay(base, final)] : damage);
         const { banner: action } = playback;
         if (action.kind === 'attack' && frame.damageKind !== 'burn') {
+          const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
+          if (videoSpec && !attackVideoActiveRef.current) {
+            triggerAttackVideo(videoSpec.durationMs);
+          }
           pushFx([{ at: 'player-launch', text: '', tone: 'buff', power }], PLAYER_POSE_MS);
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
-            ? 'burn'
+            ? (action.sound === 'burnThermal' ? 'burnThermal' : 'burn')
             : (action.sound ?? (action.kind === 'attack' ? 'strike' : action.kind === 'defense' ? 'recover' : 'scan'));
         playSound(hitSound);
         if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
@@ -1194,9 +1261,13 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       if (reachedBeastDefeat(event.after)) { completePlayback(playback); return; }
       const previousHp = playback.events[index]?.after.playerHp ?? base.player.hp;
       const ev = event.kind === 'attack' ? { ...event, damage: previousHp - event.after.playerHp } : event;
-      if (ev.kind === 'attack') playSound(ev.damage > 0 ? 'alert' : 'recover');
+      if (ev.kind === 'attack') {
+        playSound(playback.heavyEnemy ? 'bossBeam' : 'enemyBeam');
+        if (ev.damage === 0) playSound('recover', 0.08);
+      }
+      else if (ev.kind === 'hazard') playSound('enemyHit');
       else if (ev.kind === 'burn') playSound('burn');
-      else if (ev.kind === 'retaliate') playSound('breach');
+      else if (ev.kind === 'retaliate') playSound('retaliate');
       else if (ev.kind === 'detect' || ev.kind === 'noise') playSound('debuff');
       else if (ev.kind === 'block') playSound('recover');
       else playSound('scan');
@@ -1222,7 +1293,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       };
     }
     return schedule(impact, next === 0 ? TURN_CUE_MS : event.kind === 'attack' && event.hit > 1 ? HIT_STEP_MS : ENEMY_STEP_MS);
-  }, [playback, settling, animateDiscard, completePlayback, pushFx, run, showBanner, beastAttacker, beastKind, beastImpactKind]);
+  }, [playback, settling, animateDiscard, completePlayback, pushFx, run, showBanner, beastAttacker, beastKind, beastImpactKind, triggerAttackVideo]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1536,10 +1607,16 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       command: telemetry.command,
       lore: def.lore,
       isAoe,
-      sound: soundForCard(kind, stats),
+      sound: soundForCard(kind, stats, run.loadoutId),
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
     };
     launchCard(uid, kind === 'attack' ? 'discard' : 'player');
+    if (kind === 'attack') {
+      const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
+      if (videoSpec) {
+        triggerAttackVideo(videoSpec.durationMs);
+      }
+    }
     actionLocked.current = true;
     setSelectedUid(null);
     setNotice(null);
@@ -1591,7 +1668,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     const base: BattleState = { ...battle, hand: [], discard: [...battle.discard, ...battle.hand] };
     setSelectedUid(null);
     setNotice(null);
-    setPlayback({ actor: 'enemy', base, events: final.lastEnemyActions, index: -1, final });
+    const nodeKind = getCurrentNode(run).kind;
+    const heavyEnemy = nodeKind === 'boss' || nodeKind === 'elite' || Boolean(run.currentBattleElite);
+    setPlayback({ actor: 'enemy', base, events: final.lastEnemyActions, index: -1, final, heavyEnemy });
   };
 
   const onUseTool = (toolIndex: number) => {
@@ -1638,7 +1717,18 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     }
   };
 
+  const onPickBattleXpCard = (cardUid: string) => {
+    if (!run.pendingBattleXp) return;
+    const res = applyBattleXpReward(run, cardUid);
+    playSound('recover');
+    showLevelUps(res.run);
+    setRun(res.run);
+    setPostBattle((prev) => (prev ? { ...prev, xpGains: [...prev.xpGains, ...(res.gain ? [res.gain] : [])] } : prev));
+  };
+
   const proceedAfterPostBattle = () => {
+    // 経験値を渡すカードを選ぶまで先へ進めない
+    if (run.pendingBattleXp) return;
     playSound('click');
     // ランに勝ったら、ほかの画面を挟まずに結果画面へ
     if (run.status === 'won') {
@@ -1721,7 +1811,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     const choice = eventView.question.choices.find((c) => c.id === choiceId);
     if (!choice) return;
     const resolved = resolveEventQuiz(run, eventView.eventId, eventView.question.id, choice.isCorrect);
-    playSound(choice.isCorrect ? 'extract' : 'alert');
+    playSound(choice.isCorrect ? 'extract' : 'quizWrong');
     updateProfileForRun(run, (p) => recordQuizOutcome(p, eventView.question.id, choice.isCorrect, eventView.step));
     setRun(recordQuiz(recordResources(run, resolved.run), eventView.question, choice.isCorrect));
     setEventView({
@@ -2277,35 +2367,68 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                   </svg>
                   {(() => {
                     const set = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+                    const hasAttackVideo = Boolean(set.attackVideo);
+                    const showAttackVideo = hasAttackVideo && !playerHurt && attackVideoActive;
+                    const videoPower: FxPower = launch?.power ?? 'normal';
                     const activeSprite =
-                      (playerAttacking && set.attack) ||
+                      (playerAttacking && !showAttackVideo && set.attack) ||
                       (playerGuarding && set.guard) ||
                       (playerHurt && set.hurt) ||
                       set.idle;
                     return (
-                      <span
-                        key={playerMotion?.id ?? 'idle'}
-                        className={[
-                          'db-fighter__avatar',
-                          activeSprite.mode === 'lighten'
-                            ? 'db-fighter__avatar--cutout-lighten'
-                            : 'db-fighter__avatar--cutout-mask',
-                          playerAttacking ? 'db-fighter__avatar--launch' : '',
-                          playerGuarding ? 'db-fighter__avatar--guard' : '',
-                          playerHurt ? 'db-fighter__avatar--hit' : '',
-                          playerHurt ? powerClass(playerHit, 'db-fighter__avatar--hit') : '',
-                          playerAttacking ? powerClass(playerMotion, 'db-fighter__avatar--launch') : '',
-                        ].join(' ')}
-                      >
-                        <span className="db-fighter__poses db-fighter__poses--human">
-                          <img
-                            src={activeSprite.src}
-                            alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
-                            className={`db-fighter__human-img db-fighter__human-img--${activeSprite.mode}`}
-                            draggable={false}
-                          />
+                      <>
+                        <span
+                          key={hasAttackVideo ? (playerHurt || playerGuarding ? (playerMotion?.id ?? 'idle') : 'idle') : (playerMotion?.id ?? 'idle')}
+                          className={[
+                            'db-fighter__avatar',
+                            activeSprite.mode === 'lighten'
+                              ? 'db-fighter__avatar--cutout-lighten'
+                              : 'db-fighter__avatar--cutout-mask',
+                            hasAttackVideo ? 'db-fighter__avatar--video-base' : '',
+                            showAttackVideo ? 'db-fighter__avatar--video-hidden' : '',
+                            playerAttacking && !showAttackVideo ? 'db-fighter__avatar--launch' : '',
+                            playerGuarding ? 'db-fighter__avatar--guard' : '',
+                            playerHurt ? 'db-fighter__avatar--hit' : '',
+                            playerHurt ? powerClass(playerHit, 'db-fighter__avatar--hit') : '',
+                            playerAttacking && !showAttackVideo ? powerClass(playerMotion, 'db-fighter__avatar--launch') : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                        >
+                          <span className="db-fighter__poses db-fighter__poses--human">
+                            <img
+                              src={activeSprite.src}
+                              alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
+                              className={`db-fighter__human-img db-fighter__human-img--${activeSprite.mode}`}
+                              draggable={false}
+                            />
+                          </span>
                         </span>
-                      </span>
+                        {set.attackVideo && (
+                          <span
+                            className={[
+                              'db-fighter__avatar',
+                              'db-fighter__avatar--video-layer',
+                              showAttackVideo ? 'db-fighter__avatar--video-active' : '',
+                              showAttackVideo && videoPower !== 'normal' ? `db-fighter__avatar--video-${videoPower}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            <span className="db-fighter__poses db-fighter__poses--human db-fighter__poses--video">
+                              <video
+                                ref={attackVideoRef}
+                                src={set.attackVideo.src}
+                                className={`db-fighter__attack-video ${set.attackVideo.className ?? ''}`}
+                                muted
+                                playsInline
+                                preload="auto"
+                                onEnded={stopAttackVideo}
+                              />
+                            </span>
+                          </span>
+                        )}
+                      </>
                     );
                   })()}
                   {playerImpact && <span key={`impact-${playerImpact.id}`} className={`db-impact db-impact--${playerImpact.impact}${powerClass(playerImpact, "db-impact--power")}`} />}
@@ -2500,7 +2623,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                         </span>
                       </span>
                       {enemy.beast && <span className="db-forbidden-meters">
-                        <span>絶対装甲 残り {Math.max(0, BEAST_ARMOR - (shown.turnDamage ?? 0))}/{BEAST_ARMOR}</span>
+                        <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
                         <span>最終審判 {enemy.beast.judgment ? `残り ${enemy.beast.judgment}ターン` : '未解禁'}</span>
                         <span>適応 {enemy.beast.adaptation ? BEAST_ADAPTATIONS[enemy.beast.adaptation] : 'なし'}</span>
                         <span>終末演算 攻撃補正 +{enemy.attackBonus}</span>
@@ -2548,9 +2671,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
             {run.act === FORBIDDEN_ROOT_ACT && <details className="db-forbidden-rules">
               <summary>BEASTの能力</summary>
-              <p>絶対装甲（ターンあたりHPダメージ200まで） · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減）</p>
-              <p>PHASE 3以降はカード4枚ごとに強制侵食。低コスト対策中は3枚。最終審判はFWで防御可能。</p>
-              <p>権限剥奪 · データ汚染 · 防衛崩壊 · 9ターン目から終末演算</p>
+              <p>絶対装甲（ターンあたりHPダメージ{BEAST_STATS.armor}まで） · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減） · ウイルス耐性（ウイルスのダメージ{Math.round(BEAST_STATS.virusResist * 100)}%減）</p>
+              <p>PHASE 3以降はカード{BEAST_EROSION_INTERVAL}枚ごとに強制侵食。低コスト対策中は{BEAST_EROSION_INTERVAL - 1}枚。最終審判はFWで防御可能。</p>
+              <p>権限剥奪 · データ汚染 · 防衛崩壊 · {BEAST_STATS.enrageTurn}ターン目から終末演算</p>
             </details>}
             <div className="db-battle-strip">
               <div className={`db-battle-status ${playback?.actor === 'enemy' ? 'db-battle-status--enemy' : ''}`} role="status">
@@ -2684,7 +2807,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
 
       {!playback && phase === 'post_battle' && postBattle && (
-        <PostBattleOverlay run={run} summary={postBattle} onProceed={proceedAfterPostBattle} />
+        <PostBattleOverlay run={run} summary={postBattle} onPickXp={onPickBattleXpCard} onProceed={proceedAfterPostBattle} />
       )}
 
       {levelUps.length > 0 && (
@@ -2729,8 +2852,28 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                 封印を解除 · コイン+3 / 呪い「{CURSES[curseOffer][0]}」 · {CURSES[curseOffer][1]}
               </button>}
               {curseReceipt && <p className="db-curse-warning" role="status">{curseReceipt}</p>}
-              <button type="button" className="db-btn" onClick={() => goToMap(run)}>マップへ戻る</button>
-            </> : <button type="button" className="db-btn" onClick={() => setRun((previous) => recordResources(previous, openDataCache(previous)))}>ロックを解除</button>}
+              <button
+                type="button"
+                className="db-btn"
+                onClick={() => {
+                  playSound('click');
+                  goToMap(run);
+                }}
+              >
+                マップへ戻る
+              </button>
+            </> : (
+              <button
+                type="button"
+                className="db-btn"
+                onClick={() => {
+                  playSound('cacheUnlock');
+                  setRun((previous) => recordResources(previous, openDataCache(previous)));
+                }}
+              >
+                ロックを解除
+              </button>
+            )}
           </section>
         </div>
       )}
@@ -2840,7 +2983,19 @@ function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClos
   );
 }
 
-function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary: PostBattleSummary; onProceed: () => void }) {
+function PostBattleOverlay({
+  run,
+  summary,
+  onPickXp,
+  onProceed,
+}: {
+  run: RunState;
+  summary: PostBattleSummary;
+  onPickXp: (cardUid: string) => void;
+  onProceed: () => void;
+}) {
+  const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(run.pendingBattleXp ?? 0);
+  const choosing = Boolean(run.pendingBattleXp);
   return (
     <div className="db-overlay" role="dialog" aria-modal="true">
       <div className="db-result db-result--won db-result--wide">
@@ -2850,11 +3005,62 @@ function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
 
-        <div className="db-result__used">
-          <div className="db-result__used-title">カードの成長(EXP)</div>
-          {summary.xpGains.length === 0 ? (
-            <p className="db-muted">今回成長したカードはありませんでした。</p>
-          ) : (
+        {choosing && (
+          <div className="db-event-reward-box db-xp-pick">
+            <h3>経験値 +{run.pendingBattleXp} を渡すカードを1枚選んでください</h3>
+            <div className="db-deck-grid">
+              {run.deck.filter((card) => !getCardDefinition(card.defId).unplayable).map((card) => {
+                const stats = getCardStats(card);
+                const preview = previewBattleXpReward(run, card.uid);
+                return (
+                  <button
+                    key={card.uid}
+                    data-growth-card={card.uid}
+                    type="button"
+                    disabled={preview.isMaxed}
+                    className={[
+                      'db-deck-pill',
+                      preview.willEvolve ? 'db-deck-pill--evolve' : '',
+                      preview.willLevelUp && !preview.willEvolve ? 'db-deck-pill--levelup' : '',
+                      preview.isMaxed ? 'db-deck-pill--maxed' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => {
+                      clearPreview();
+                      onPickXp(card.uid);
+                    }}
+                    {...hoverProps(card)}
+                  >
+                    <span className="db-deck-pill__title">
+                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> {stats.name} ({card.uid})
+                    </span>
+                    <span className="db-muted">{getXpProgress(card).label}</span>
+                    {preview.isMaxed ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--max">
+                        <GameIcon name="lock" /> Lv.3 MAX（最大進化済）
+                      </span>
+                    ) : preview.willEvolve ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--evolve">
+                        <GameIcon name="evolve" /> 選ぶと Lv.3 分岐進化！ (EXP {preview.currentXp}→{preview.nextXp})
+                      </span>
+                    ) : preview.willLevelUp ? (
+                      <span className="db-deck-pill__preview db-deck-pill__preview--levelup">
+                        <GameIcon name="levelUp" /> 選ぶと Lv.2 に強化！ (EXP {preview.currentXp}→{preview.nextXp})
+                      </span>
+                    ) : (
+                      <span className="db-deck-pill__preview">EXP {preview.currentXp} → {preview.nextXp}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {summary.xpGains.length > 0 && (
+          <div className="db-result__used">
+            <div className="db-result__used-title">カードの成長(EXP)</div>
             <div className="db-xp-list">
               {summary.xpGains.map((g) => {
                 const card = run.deck.find((c) => c.uid === g.uid);
@@ -2873,19 +3079,22 @@ function PostBattleOverlay({ run, summary, onProceed }: { run: RunState; summary
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="db-result__actions">
-          <button type="button" className="db-btn db-btn--end" onClick={onProceed}>
-            {run.pendingEvolutions.length > 0
-              ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
-              : run.status === 'won'
-                ? '最終結果を見る'
-                : '報酬を選ぶ'}
+          <button type="button" className="db-btn db-btn--end" onClick={onProceed} disabled={choosing}>
+            {choosing
+              ? 'カードを1枚選ぶと進めます'
+              : run.pendingEvolutions.length > 0
+                ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
+                : run.status === 'won'
+                  ? '最終結果を見る'
+                  : '報酬を選ぶ'}
           </button>
         </div>
       </div>
+      {previewNode}
     </div>
   );
 }

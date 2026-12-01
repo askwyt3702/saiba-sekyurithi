@@ -90,27 +90,79 @@ export interface SecurityLevelInfo {
   summary: string;
 }
 
-/** 高難度 Lv.2 以上で、敵の1回の攻撃に足す攻撃力。連撃では1発あたりに分ける(切り上げ) */
-export const SECURITY_ATTACK_BONUS = 2;
-/** 高難度 Lv.5 で、ボス(第2形態がある敵)にさらに足す攻撃力 */
-export const SECURITY_BOSS_ATTACK_BONUS = 2;
+/** 高難度の1レベルぶんの強さ。値はそのレベルまでの合計(前のレベルの効果も含む) */
+export interface SecurityScale {
+  /** 全敵の最大HPにかける倍率 */
+  enemyHp: number;
+  /** 全敵の攻撃の元の値にかける倍率 */
+  enemyAttack: number;
+  /** 全敵の1回の攻撃に足す攻撃力。連撃では1発あたりに分ける(切り上げ) */
+  attackBonus: number;
+  /** 自分の最大HPにかける倍率 */
+  playerMaxHp: number;
+  /** 戦闘開始時に捨て札へ混ぜるノイズの枚数 */
+  noise: number;
+  /** ボス(第2形態がある敵)の最大HPにさらにかける倍率 */
+  bossHp: number;
+  /** ボスの1回の攻撃にさらに足す攻撃力。連撃では1発あたりに分ける(切り上げ) */
+  bossAttackBonus: number;
+}
 
-/** ACTごとの敵の強さ。最大HPと攻撃の値にかける倍率(ACT 1 は 1)。ACT 1 を越えたあとも負ける可能性を残すため */
+/** 高難度 Lv.0〜5 の強さ。上手いプレイ(先読みボット)で Lv.0 から順に下がり、Lv.5 で勝率10〜15%を目標にする */
+export const SECURITY_SCALE: SecurityScale[] = [
+  { enemyHp: 1, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.15, enemyAttack: 1, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.15, enemyAttack: 1.08, attackBonus: 0, playerMaxHp: 1, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.15, enemyAttack: 1.1, attackBonus: 0, playerMaxHp: 0.95, noise: 0, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.25, enemyAttack: 1.1, attackBonus: 0, playerMaxHp: 0.9, noise: 1, bossHp: 1, bossAttackBonus: 0 },
+  { enemyHp: 1.25, enemyAttack: 1.15, attackBonus: 0, playerMaxHp: 0.9, noise: 1, bossHp: 1.15, bossAttackBonus: 0 },
+];
+
+/** 高難度レベルの強さ(範囲外のレベルは端に寄せる) */
+export function getSecurityScale(level: number | undefined): SecurityScale {
+  const lv = Math.max(0, Math.min(SECURITY_SCALE.length - 1, Math.floor(level ?? 0)));
+  return SECURITY_SCALE[lv];
+}
+
+/**
+ * ACTごとの敵の強さ。敵の定義の最大HPと攻撃の値にかける倍率。
+ * ACT 1 は易しめにし、ACT 2・3 で強くする。ACT 1 で育てたカードが、ACT 2・3 を越える力になるようにするため
+ */
 export const ACT_ENEMY_SCALE: Record<Act, { hp: number; attack: number }> = {
+  1: { hp: 0.7, attack: 0.8 },
+  2: { hp: 0.95, attack: 1 },
+  3: { hp: 1.05, attack: 1.1 },
+  // ACT 4(禁忌領域)は BEAST との1戦だけ。BEAST の強さは forbiddenRoot.ts で決める
   4: { hp: 1, attack: 1 },
-  1: { hp: 1, attack: 1 },
-  2: { hp: 1.15, attack: 1.15 },
-  3: { hp: 1.15, attack: 1.15 },
 };
 
-export const SECURITY_LEVELS: SecurityLevelInfo[] = [
-  { level: 0, label: 'Lv.0 標準', summary: '通常の難易度。まずはここから。' },
-  { level: 1, label: 'Lv.1 警戒', summary: '全敵の最大HP +15%。' },
-  { level: 2, label: 'Lv.2 厳戒', summary: `Lv.1に加え、全敵の攻撃力 +${SECURITY_ATTACK_BONUS}(連撃は1発あたりに分ける)。` },
-  { level: 3, label: 'Lv.3 遮断', summary: 'Lv.2に加え、開始時の最大HP −10。' },
-  { level: 4, label: 'Lv.4 攪乱', summary: 'Lv.3に加え、戦闘開始時に「ノイズ」1枚が捨て札に混入。' },
-  { level: 5, label: 'Lv.5 極限', summary: `Lv.4に加え、ボスのHPさらに+20%＆攻撃力+${SECURITY_BOSS_ATTACK_BONUS}。` },
-];
+const percent = (ratio: number) => Math.round((ratio - 1) * 100);
+const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`);
+
+/** 前のレベルから増えた効果を、画面に出す文にする(数値は SECURITY_SCALE から作る) */
+export function describeSecurityChanges(level: number): string[] {
+  const now = getSecurityScale(level);
+  const prev = getSecurityScale(level - 1);
+  const lines: string[] = [];
+  if (now.enemyHp !== prev.enemyHp) lines.push(`全敵の最大HP ${signed(percent(now.enemyHp))}%`);
+  if (now.enemyAttack !== prev.enemyAttack) lines.push(`全敵の攻撃 ${signed(percent(now.enemyAttack))}%`);
+  if (now.attackBonus !== prev.attackBonus) lines.push(`全敵の攻撃力 +${now.attackBonus}(連撃は1発あたりに分ける)`);
+  if (now.playerMaxHp !== prev.playerMaxHp) lines.push(`開始時の最大HP ${signed(percent(now.playerMaxHp))}%`);
+  if (now.noise !== prev.noise) lines.push(`戦闘開始時に「ノイズ」${now.noise}枚が捨て札に混入`);
+  if (now.bossHp !== prev.bossHp) lines.push(`ボスの最大HPさらに ${signed(percent(now.bossHp))}%`);
+  if (now.bossAttackBonus !== prev.bossAttackBonus) lines.push(`ボスの攻撃力さらに +${now.bossAttackBonus}`);
+  return lines;
+}
+
+const SECURITY_LABELS = ['Lv.0 標準', 'Lv.1 警戒', 'Lv.2 厳戒', 'Lv.3 遮断', 'Lv.4 攪乱', 'Lv.5 極限'];
+
+export const SECURITY_LEVELS: SecurityLevelInfo[] = SECURITY_LABELS.map((label, level) => ({
+  level,
+  label,
+  summary: level === 0
+    ? '通常の難易度。まずはここから。'
+    : `${level >= 2 ? `Lv.${level - 1}に加え、` : ''}${describeSecurityChanges(level).join('、')}。`,
+}));
 
 export interface MysteryChoiceDef {
   id: string;

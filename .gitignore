@@ -1,6 +1,7 @@
 # Node.js (Frontend)
 node_modules/
 dist/
+.netlify/
 
 # Python (Backend)
 __pycache__/
@@ -14,3 +15,6 @@ postgres_data/
 # OS & Editor
 .DS_Store
 Thumbs.db
+
+# Video AI working keyframes & raw clips
+video-keyframes/

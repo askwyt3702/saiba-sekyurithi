@@ -440,6 +440,64 @@
   -webkit-mask: url(#db-mask-blue-attack);
 }
 
+/* 動画AIによる60fps攻撃モーションレイヤー（純黒背景をlighten透過で合成） */
+.db-fighter__avatar--video-base {
+  transition: opacity 140ms ease-out;
+}
+
+.db-fighter__avatar--video-hidden {
+  opacity: 0;
+  transition: opacity 40ms ease-in;
+}
+
+.db-fighter__avatar--video-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  mix-blend-mode: lighten;
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+  will-change: opacity;
+}
+
+.db-fighter__avatar--video-active {
+  opacity: 1;
+  transition: opacity 40ms ease-in;
+}
+
+.db-fighter__poses--video {
+  animation: none;
+  overflow: visible;
+}
+
+.db-fighter__attack-video {
+  display: block;
+  flex-shrink: 0;
+  width: auto;
+  height: 104%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+
+.db-fighter__attack-video--red {
+  height: 105%;
+  transform: translate3d(4px, 4px, 0);
+}
+
+.db-fighter__avatar--video-heavy .db-fighter__attack-video {
+  filter: brightness(1.08) drop-shadow(0 0 14px var(--fighter-aura));
+}
+
+.db-fighter__avatar--video-crit .db-fighter__attack-video {
+  filter: brightness(1.15) saturate(1.14) drop-shadow(0 0 22px var(--fighter-aura));
+}
+
 /* 攻撃時の斬撃・エネルギー波エフェクト（キャラのオーラ色に連動） */
 .db-fighter__avatar--launch::after {
   content: '';
@@ -839,6 +897,10 @@
 .db-player-side .db-fighter__avatar {
   display: block;
   height: 100%;
+}
+
+.db-player-side .db-fighter__avatar--video-layer {
+  display: flex;
 }
 
 .db-player-side .db-fighter__poses {
@@ -1658,6 +1720,13 @@
   width: 92%;
   max-height: 90%;
   overflow-y: auto;
+}
+
+/* 戦闘後に経験値を渡すカードを選ぶ欄。デッキが多くても画面に収まるよう、この中だけスクロールする */
+.db-xp-pick {
+  max-height: 330px;
+  overflow-y: auto;
+  margin: 10px 0;
 }
 
 .db-muted {

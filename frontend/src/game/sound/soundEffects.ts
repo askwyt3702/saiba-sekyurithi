@@ -6,14 +6,26 @@ export type SoundEffectType =
   | 'click'
   | 'scan'
   | 'strike'
+  | 'strikeBalanced'
+  | 'strikeBlue'
+  | 'strikeThermal'
   | 'pierce'
+  | 'pierceBlue'
+  | 'retaliate'
   | 'breach'
   | 'burn'
+  | 'burnThermal'
   | 'debuff'
   | 'extract'
   | 'recover'
   | 'healMedium'
-  | 'alert';
+  | 'enemyHit'
+  | 'enemyBeam'
+  | 'bossBeam'
+  | 'quizWrong'
+  | 'bossPhase'
+  | 'alert'
+  | 'cacheUnlock';
 
 const STORAGE_KEY = 'cyber_labyrinth_se_enabled';
 
@@ -42,24 +54,36 @@ const LAB_SAMPLE_FILES = [
   'menu2.mp3',           // メニューを開く2 (ブォン。重低音)
   'menu3.mp3',           // メニューを開く3 (ブォン。サイバー感強め)
   'gauge-recovery2.mp3', // ゲージ回復2 (エネルギーチャージ)
-  'warning2.mp3',        // 警告音2 (危機感をあおる)
+  'beep1.mp3',           // ビープ音1 (選択不可項目を押した時のエラー音)
   'cancel7.mp3',         // キャンセル7 (サイバー感強め)
-  // https://soundeffect-lab.info/sound/battle/ & machine/
+  // https://soundeffect-lab.info/sound/battle/ & machine/ & anime/
   'sword-slash3.mp3',    // 剣で斬る3
   'sword-clash3.mp3',    // 剣で打ち合う3
   'super-arts-hit1.mp3', // 必殺技ヒット (とてつもなく重い一撃)
   'kick-heavy1.mp3',     // 重いキック1 (重低音強め)
   'punch-heavy1.mp3',    // 重いパンチ1 (強烈な殴打)
   'blow6.mp3',           // 打撃6 (ドカッ)
+  'machine-hard-hit1.mp3', // ロボットを強く殴る1 (ガキン)
+  'machine-hard-hit2.mp3', // ロボットを強く殴る2 (火花が散る)
   'machine-hard-hit3.mp3', // ロボットを強く殴る3 (重い一撃)
   'bomb3.mp3',           // 爆発3 (ドゴォン)
   'magic-poison1.mp3',   // 毒魔法1 (毒を浴びる)
   'magic-poison2.mp3',   // 毒魔法2 (まとわりつく液体)
   'magic-electron3.mp3', // 雷魔法3 (電撃がほとばしる)
   'magic-flame2.mp3',    // 火炎魔法2 (強烈な火炎放射)
+  'magic-gravity1.mp3',  // 重力魔法1 (押しつぶされる)
   'magic-cure2.mp3',     // 回復魔法2 (中回復)
+  'magic-drain2.mp3',    // HP吸収魔法2 (エナジードレイン)
+  'enemy-advent1.mp3',   // 敵ユニット出現 (シミュレーションRPGなどに)
   'shield1.mp3',         // 盾で防御 (鉄壁の守り)
   'jammer1.mp3',         // 妨害電波 (ガガ…ピー)
+  'incorrect1.mp3',      // クイズ不正解1 (ブブー)
+  'beamgun1.mp3',        // ビーム砲1 (エネルギーがほとばしる)
+  'beamgun2.mp3',        // ビーム砲2 (ギュウウン)
+  'beamgun3.mp3',        // ビーム砲3 (宇宙に響く音)
+  'beamgun-shot1.mp3',   // ビームガン (ビシューン)
+  'key-in1.mp3',         // 鍵を開ける1 (カチャッ)
+  'treasure-chest1.mp3', // 宝箱を開ける (パカッ)
 ] as const;
 
 type LabSampleFile = (typeof LAB_SAMPLE_FILES)[number];
@@ -88,9 +112,28 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
   void prefetchRawBytes('sword-slash3.mp3');
   void prefetchRawBytes('sword-clash3.mp3');
   void prefetchRawBytes('punch-heavy1.mp3');
+  void prefetchRawBytes('machine-hard-hit1.mp3');
+  void prefetchRawBytes('machine-hard-hit2.mp3');
+  void prefetchRawBytes('machine-hard-hit3.mp3');
+  void prefetchRawBytes('super-arts-hit1.mp3');
+  void prefetchRawBytes('kick-heavy1.mp3');
+  void prefetchRawBytes('blow6.mp3');
+  void prefetchRawBytes('beamgun1.mp3');
+  void prefetchRawBytes('beamgun2.mp3');
+  void prefetchRawBytes('beamgun3.mp3');
+  void prefetchRawBytes('beamgun-shot1.mp3');
+  void prefetchRawBytes('incorrect1.mp3');
+  void prefetchRawBytes('beep1.mp3');
+  void prefetchRawBytes('magic-gravity1.mp3');
   void prefetchRawBytes('magic-cure2.mp3');
+  void prefetchRawBytes('magic-drain2.mp3');
+  void prefetchRawBytes('enemy-advent1.mp3');
+  void prefetchRawBytes('magic-poison1.mp3');
+  void prefetchRawBytes('magic-electron3.mp3');
   void prefetchRawBytes('decision17.mp3');
   void prefetchRawBytes('decision7.mp3');
+  void prefetchRawBytes('key-in1.mp3');
+  void prefetchRawBytes('treasure-chest1.mp3');
 }
 
 function loadLabSample(ctx: AudioContext, file: LabSampleFile): Promise<AudioBuffer | null> {
@@ -597,6 +640,16 @@ function playHighAirSnap(
   src.stop(end + 0.008);
 }
 
+/**
+ * MP3デコード前のテスト環境用フォールバック打撃再生
+ */
+function playStrikeFallback(ctx: AudioContext): void {
+  const src = ctx.createBufferSource();
+  src.buffer = getStrikeBuffer(ctx);
+  src.connect(ctx.destination);
+  src.start(ctx.currentTime);
+}
+
 function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0): void {
   const humanize = 0.965 + Math.random() * 0.07;
 
@@ -690,6 +743,53 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       break;
     }
 
+    case 'strikeBalanced': {
+      // 標準侵入者（balanced）の物理攻撃専用：
+      // 効果音ラボ（/sound/battle/）ご指定の『重力魔法1（押しつぶされる）』(magic-gravity1.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'magic-gravity1.mp3',
+        gain: 0.9,
+        rate: 1.0,
+      });
+      if (played1) break;
+
+      const src = ctx.createBufferSource();
+      src.buffer = getStrikeBuffer(ctx);
+      src.connect(ctx.destination);
+      src.start(ctx.currentTime);
+      break;
+    }
+
+    case 'strikeBlue': {
+      // ブルーチーム（blue_team）の通常攻撃専用：
+      // 効果音ラボ（/sound/battle/）ご指定の『ロボットを強く殴る2（火花が散る）』(machine-hard-hit2.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'machine-hard-hit2.mp3',
+        gain: 0.9,
+        rate: 1.0,
+        delay: delaySec,
+      });
+      if (played1) break;
+
+      playStrikeFallback(ctx);
+      break;
+    }
+
+    case 'strikeThermal': {
+      // ウイルス工作員（thermal_ops）の通常攻撃専用：
+      // 効果音ラボ（/sound/battle/）ご指定の『敵ユニット出現』(enemy-advent1.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'enemy-advent1.mp3',
+        gain: 0.9,
+        rate: 1.0,
+        delay: delaySec,
+      });
+      if (played1) break;
+
+      playStrikeFallback(ctx);
+      break;
+    }
+
     case 'pierce': {
       // 貫通ダメージを含む物理攻撃（SQLインジェクション・ゼロデイ攻撃・権限昇格など）：
       // 効果音ラボ（/sound/battle/）ご指定の『剣で打ち合う3』(sword-clash3.mp3)
@@ -705,6 +805,52 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       src.buffer = getStrikeBuffer(ctx);
       src.connect(ctx.destination);
       src.start(ctx.currentTime);
+      break;
+    }
+
+    case 'pierceBlue': {
+      // ブルーチーム（blue_team）の貫通攻撃専用：FWを叩き割る超重量の打撃音
+      const played1 = playLabSample(ctx, {
+        file: 'super-arts-hit1.mp3',
+        gain: 0.9,
+        rate: 0.96 * humanize,
+        subBoostDb: 6,
+        darkEchoSend: 0.35,
+      });
+      playLabSample(ctx, {
+        file: 'machine-hard-hit3.mp3',
+        gain: 0.65,
+        delay: 0.012,
+        rate: 0.92 * humanize,
+        subBoostDb: 6,
+        darkEchoSend: 0.42,
+      });
+      playLabSample(ctx, {
+        file: 'kick-heavy1.mp3',
+        gain: 0.5,
+        delay: 0,
+        rate: 0.95 * humanize,
+        lowpassHz: 1800,
+        subBoostDb: 5,
+      });
+      if (played1) break;
+
+      playStrikeFallback(ctx);
+      break;
+    }
+
+    case 'retaliate': {
+      // 反撃トラップ発動時専用：
+      // 効果音ラボ（/sound/battle/）ご指定の『ロボットを強く殴る1（ガキン）』(machine-hard-hit1.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'machine-hard-hit1.mp3',
+        gain: 0.9,
+        rate: 1.0,
+        delay: delaySec,
+      });
+      if (played1) break;
+
+      playStrikeFallback(ctx);
       break;
     }
 
@@ -729,6 +875,26 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
         delay: 0.01,
         maxDuration: 0.34,
         rate: 1.05,
+      });
+      if (played1) break;
+
+      playHighAirSnap(ctx, {
+        duration: 0.22,
+        gain: 0.18,
+        attack: 0.015,
+        freq: 3600,
+      });
+      break;
+    }
+
+    case 'burnThermal': {
+      // ウイルス工作員（thermal_ops）のウイルス攻撃専用：
+      // 効果音ラボ（/sound/battle/）ご指定の『HP吸収魔法2（エナジードレイン）』(magic-drain2.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'magic-drain2.mp3',
+        gain: 0.9,
+        rate: 1.0,
+        delay: delaySec,
       });
       if (played1) break;
 
@@ -810,11 +976,12 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
         file: 'shield1.mp3',
         gain: 0.54,
         rate: humanize,
+        delay: delaySec,
       });
       playLabSample(ctx, {
         file: 'gauge-recovery2.mp3',
         gain: 0.45,
-        delay: 0.035,
+        delay: delaySec + 0.035,
         rate: 1.0,
       });
       if (played1) break;
@@ -822,7 +989,7 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       playCleanPartial(ctx, {
         freq: 932.33,
         duration: 0.22,
-        delay: 0.02,
+        delay: delaySec + 0.02,
         type: 'sine',
         gain: 0.13,
         attack: 0.002,
@@ -853,30 +1020,121 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       break;
     }
 
-    case 'alert': {
-      // 効果音ラボ：/sound/button/ の warning2.mp3（警告音2：危機感をあおる）＋ blow6.mp3（打撃6：ドカッ）
+    case 'enemyHit': {
+      // 敵の攻撃がプレイヤーに命中したとき・敗北時：効果音ラボ『打撃6（ドカッ）』(blow6.mp3)
       const played1 = playLabSample(ctx, {
-        file: 'warning2.mp3',
-        gain: 0.52,
-        rate: 0.98,
-      });
-      playLabSample(ctx, {
         file: 'blow6.mp3',
-        gain: 0.58,
-        rate: 0.95,
+        gain: 0.88,
+        rate: 0.96,
         subBoostDb: 5,
-        darkEchoSend: 0.45,
+      });
+      if (played1) break;
+
+      const src = ctx.createBufferSource();
+      src.buffer = getStrikeBuffer(ctx);
+      src.connect(ctx.destination);
+      src.start(ctx.currentTime);
+      break;
+    }
+
+    case 'enemyBeam': {
+      // 通常敵の攻撃専用：効果音ラボ『ビームガン（ビシューン）』(beamgun-shot1.mp3)
+      // 軽快でシャープな小型ビーム音にして、通常敵の攻撃が過剰に重くならないよう調整
+      const played1 = playLabSample(ctx, {
+        file: 'beamgun-shot1.mp3',
+        gain: 0.72,
+        rate: humanize,
+        delay: delaySec,
+      });
+      if (played1) break;
+
+      playCleanPartial(ctx, {
+        freq: 780,
+        endFreq: 210,
+        duration: 0.22,
+        delay: delaySec,
+        type: 'triangle',
+        gain: 0.16,
+        attack: 0.002,
+      });
+      break;
+    }
+
+    case 'bossBeam': {
+      // 強敵（エリート）・ボスの攻撃専用：効果音ラボ『ビーム砲2（ギュウウン）』(beamgun2.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'beamgun2.mp3',
+        gain: 0.8,
+        rate: 0.98,
+        delay: delaySec,
+        subBoostDb: 3,
+      });
+      if (played1) break;
+
+      playCleanPartial(ctx, {
+        freq: 520,
+        endFreq: 95,
+        duration: 0.36,
+        delay: delaySec,
+        type: 'triangle',
+        gain: 0.22,
+        attack: 0.002,
+        reverbSend: 0.85,
+      });
+      break;
+    }
+
+    case 'quizWrong': {
+      // クイズ不正解時：効果音ラボ『クイズ不正解1（ブブー）』(incorrect1.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'incorrect1.mp3',
+        gain: 0.85,
+        rate: 1.0,
+      });
+      if (played1) break;
+
+      playCleanPartial(ctx, {
+        freq: 185,
+        duration: 0.28,
+        type: 'triangle',
+        gain: 0.16,
+        attack: 0.005,
+      });
+      break;
+    }
+
+    case 'bossPhase': {
+      // ボスの第2・第3形態覚醒時：効果音ラボ『爆発3（ドゴォン）』(bomb3.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'bomb3.mp3',
+        gain: 0.82,
+        rate: 0.95,
+        subBoostDb: 6,
+      });
+      if (played1) break;
+
+      const src = ctx.createBufferSource();
+      src.buffer = getStrikeBuffer(ctx);
+      src.connect(ctx.destination);
+      src.start(ctx.currentTime);
+      break;
+    }
+
+    case 'alert': {
+      // 帯域不足・使用不可・交換不可などのUIエラー音：効果音ラボ『ビープ音1（選択不可項目を押した時のエラー音）』(beep1.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'beep1.mp3',
+        gain: 0.72,
+        rate: 1.0,
       });
       if (played1) break;
 
       playCleanPartial(ctx, {
         freq: 220.0,
-        duration: 0.26,
-        delay: 0.005,
+        duration: 0.18,
         type: 'sine',
-        gain: 0.16,
+        gain: 0.14,
         attack: 0.002,
-        reverbSend: 0.7,
       });
       break;
     }
@@ -904,6 +1162,45 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
         gain: 0.14,
         attack: 0.003,
         reverbSend: 0.95,
+      });
+      break;
+    }
+
+    case 'cacheUnlock': {
+      // データキャッシュ解錠専用：鍵を開ける1（カチャッ）→ 宝箱を開ける（パカッ）の2段階シーケンス
+      const chestDelay = 0.42;
+      const played1 = playLabSample(ctx, {
+        file: 'key-in1.mp3',
+        gain: 0.92,
+        rate: 1.0,
+        delay: delaySec,
+      });
+      playLabSample(ctx, {
+        file: 'treasure-chest1.mp3',
+        gain: 0.95,
+        rate: 1.0,
+        delay: delaySec + chestDelay,
+      });
+      if (played1) break;
+
+      playCleanPartial(ctx, {
+        freq: 1960.0,
+        endFreq: 1320.0,
+        duration: 0.08,
+        delay: delaySec,
+        type: 'triangle',
+        gain: 0.14,
+        attack: 0.001,
+      });
+      playCleanPartial(ctx, {
+        freq: 880.0,
+        endFreq: 1318.51,
+        duration: 0.28,
+        delay: delaySec + chestDelay,
+        type: 'sine',
+        gain: 0.16,
+        attack: 0.003,
+        reverbSend: 0.8,
       });
       break;
     }

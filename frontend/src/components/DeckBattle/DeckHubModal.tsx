@@ -61,7 +61,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
     if (!activeReview || selectedChoiceId) return;
     const choice = activeReview.choices.find((c) => c.id === choiceId);
     if (!choice) return;
-    playSound(choice.isCorrect ? 'extract' : 'alert');
+    playSound(choice.isCorrect ? 'extract' : 'quizWrong');
     setSelectedChoiceId(choiceId);
     if (choice.isCorrect) {
       const updated = resolveWeaknessReview(profile, activeReview.id, true);

@@ -53,7 +53,8 @@ export type CardEffect =
   /** 敵の攻撃力上昇(attackBonus)を0にリセットする */
   | { type: 'clearEnemyBuff'; target: 'single' | 'all' }
   /** 現在の自分のFWを2倍にする */
-  | { type: 'doubleBlock' }
+  /** 現在の FW を2倍にする。cap があれば、増える量はその値まで */
+  | { type: 'doubleBlock'; cap?: number }
   | { type: 'recoverDiscard'; amount: number }
   | { type: 'bonusAfterAttacks'; attacks: number; amount: number; target: 'single' | 'all' }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
@@ -300,6 +301,8 @@ export interface BattleSnapshot {
 export type EnemyActionEvent = EnemyActionKind & { after: BattleSnapshot };
 
 export interface BattleState {
+  /** 高難度レベル(0 のときは省略)。戦闘中に呼び出される敵の強さを決めるのに使う */
+  securityLevel?: number;
   generatedPollution?: number;
   status: 'playing' | 'won' | 'lost';
   turn: number;
@@ -417,6 +420,8 @@ export interface RunState {
   currentBattleElite: boolean;
   /** Lv.3 の進化先を選ぶ必要があるカード(M2) */
   pendingEvolutions: string[];
+  /** 戦闘に勝ったあと、まだ選んだカードに渡していない経験値(5章)。渡したら消える */
+  pendingBattleXp?: number;
   /** このランで出題した問題(同じ問題を出さない。M3) */
   askedQuestionIds: string[];
   /** 試作用:true にすると経験値が多く入り、すぐ Lv.2/Lv.3 を試せる */
