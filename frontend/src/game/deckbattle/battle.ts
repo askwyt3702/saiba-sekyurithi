@@ -6,7 +6,10 @@ import { INJECTIONS, type InjectionId } from './injections';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
 import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
-import { BEAST_ARMOR, BEAST_ENRAGE_TURN, BEAST_ID, beastAction, beastState, learnBeast, nextBeastPhase, trackBeastCard } from './forbiddenRoot';
+import {
+  BEAST_ID, BEAST_STATS, beastAction, beastAdaptScale, beastEnrage, beastFwKeep, beastMaxHp, beastRegen, beastState, learnBeast,
+  nextBeastPhase, trackBeastCard,
+} from './forbiddenRoot';
 import { ACT_ENEMY_SCALE, getSecurityScale } from './roguelike';
 import { shuffled } from './rng';
 import { TOOL_DEFINITIONS } from './tools';
@@ -240,7 +243,7 @@ export function createBattle({
       securityBonus += sec.bossAttackBonus;
     }
     if (id === BEAST_ID) {
-      maxHp = def.maxHp + beastState(securityLevel).level * 80;
+      maxHp = beastMaxHp(securityLevel);
       securityBonus = 0;
     }
     // BEAST は高難度の強さを beastState で決めるので、高難度の攻撃倍率はかけない
@@ -252,7 +255,7 @@ export function createBattle({
       icon: def.icon,
       hp: maxHp,
       maxHp,
-      block: id === BEAST_ID ? 50 : 0,
+      block: id === BEAST_ID ? BEAST_STATS.startFw : 0,
       beast: id === BEAST_ID ? beastState(securityLevel) : undefined,
       weakness: def.weakness,
       attackBonus: 0,
@@ -546,8 +549,9 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
     rest -= absorbed;
   }
   const boss = enemy.beast;
-  if (boss?.adaptation === (virus ? 'virus' : 'attack')) rest = Math.floor(rest * (.85 - boss.level * .02));
-  const dealt = Math.min(enemy.hp, rest, boss ? Math.max(0, BEAST_ARMOR - (state.turnDamage ?? 0)) : Infinity);
+  if (boss && virus && BEAST_STATS.virusResist) rest = Math.floor(rest * (1 - BEAST_STATS.virusResist));
+  if (boss?.adaptation === (virus ? 'virus' : 'attack')) rest = Math.floor(rest * beastAdaptScale(boss));
+  const dealt = Math.min(enemy.hp, rest, boss ? Math.max(0, BEAST_STATS.armor - (state.turnDamage ?? 0)) : Infinity);
   if (boss && Math.min(enemy.hp, rest) > dealt) boss.armorPrevented += Math.min(enemy.hp, rest) - dealt;
   enemy.hp -= dealt;
   const metrics = state.metrics ??= emptyCombat();
@@ -938,7 +942,7 @@ function applyEffect(
       break;
     }
     case 'doubleBlock':
-      gainBlock(state, state.player.block);
+      gainBlock(state, Math.min(state.player.block, effect.cap ?? Infinity));
       break;
   }
 }
@@ -1171,7 +1175,7 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
 function runBeastMove(state: BattleState, enemy: EnemyState): void {
   const boss = enemy.beast!;
   const move = beastAction(enemy);
-  const recovered = Math.min(enemy.maxHp - enemy.hp, (enemy.phase >= 3 ? 15 : 12) + boss.level * 2 + (enemy.phase - 1) * 3);
+  const recovered = Math.min(enemy.maxHp - enemy.hp, beastRegen(boss, enemy.phase));
   enemy.hp += recovered;
   boss.regenerated += recovered;
   addLog(state, `${move.name} · 超速再生 +${recovered}`, 'bad', 'enemy');
@@ -1191,7 +1195,7 @@ function runBeastMove(state: BattleState, enemy: EnemyState): void {
   }
   if (move.strip) state.player.block = Math.ceil(state.player.block / 2);
   else if (boss.adaptation === 'defense' && move.amount) {
-    state.player.block = Math.ceil(state.player.block * (.90 - boss.level * .02));
+    state.player.block = Math.ceil(state.player.block * beastFwKeep(boss));
   }
   if (boss.adaptation === 'cheap' && move.amount) inflictStatus(state, 'lockout', 1, 2);
   if (boss.judgment === 1) {
@@ -1205,7 +1209,7 @@ function runBeastMove(state: BattleState, enemy: EnemyState): void {
     boss.adaptation = undefined;
     if (state.turn % 3 === 0) boss.pressure = {};
   }
-  if (state.turn >= BEAST_ENRAGE_TURN) enemy.attackBonus += (enemy.phase === 4 ? 5 : 2) + boss.level;
+  if (state.turn >= BEAST_STATS.enrageTurn) enemy.attackBonus += beastEnrage(boss, enemy.phase);
 }
 
 function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): void {

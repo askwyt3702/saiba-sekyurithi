@@ -140,7 +140,7 @@ import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../
 import { INJECTIONS, SHOP_INJECTION_COST, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
-import { BEAST_ADAPTATIONS, BEAST_ARMOR, BEAST_PHASES, beastAction, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_PHASES, BEAST_STATS, beastAction, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
 import beastIdle from '../../assets/beast-idle.png';
 import beastAttack from '../../assets/beast-attack.png';
 import beastGuard from '../../assets/beast-guard.png';
@@ -2561,7 +2561,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                         </span>
                       </span>
                       {enemy.beast && <span className="db-forbidden-meters">
-                        <span>絶対装甲 残り {Math.max(0, BEAST_ARMOR - (shown.turnDamage ?? 0))}/{BEAST_ARMOR}</span>
+                        <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
                         <span>最終審判 {enemy.beast.judgment ? `残り ${enemy.beast.judgment}ターン` : '未解禁'}</span>
                         <span>適応 {enemy.beast.adaptation ? BEAST_ADAPTATIONS[enemy.beast.adaptation] : 'なし'}</span>
                         <span>終末演算 攻撃補正 +{enemy.attackBonus}</span>
@@ -2609,9 +2609,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
             {run.act === FORBIDDEN_ROOT_ACT && <details className="db-forbidden-rules">
               <summary>BEASTの能力</summary>
-              <p>絶対装甲（ターンあたりHPダメージ200まで） · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減）</p>
-              <p>PHASE 3以降はカード4枚ごとに強制侵食。低コスト対策中は3枚。最終審判はFWで防御可能。</p>
-              <p>権限剥奪 · データ汚染 · 防衛崩壊 · 9ターン目から終末演算</p>
+              <p>絶対装甲（ターンあたりHPダメージ{BEAST_STATS.armor}まで） · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減） · ウイルス耐性（ウイルスのダメージ{Math.round(BEAST_STATS.virusResist * 100)}%減）</p>
+              <p>PHASE 3以降はカード{BEAST_EROSION_INTERVAL}枚ごとに強制侵食。低コスト対策中は{BEAST_EROSION_INTERVAL - 1}枚。最終審判はFWで防御可能。</p>
+              <p>権限剥奪 · データ汚染 · 防衛崩壊 · {BEAST_STATS.enrageTurn}ターン目から終末演算</p>
             </details>}
             <div className="db-battle-strip">
               <div className={`db-battle-status ${playback?.actor === 'enemy' ? 'db-battle-status--enemy' : ''}`} role="status">
