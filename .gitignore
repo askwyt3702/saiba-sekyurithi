@@ -3,10 +3,14 @@ node_modules/
 dist/
 .netlify/
 
-# Python (Backend)
+# Python (Backend & Desktop App)
 __pycache__/
 *.pyc
 .venv/
+.venv-desktop/
+desktop/build/
+desktop/dist/
+desktop/*.spec
 
 # Database & Environment
 postgres_data/
