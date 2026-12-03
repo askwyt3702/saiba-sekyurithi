@@ -2116,6 +2116,51 @@ test('BEAST presents distinct moves and records the roar without applying HP dam
   assert.equal(state.lastEnemyActions.length, 0);
 });
 
+test('delayed damage preview follows actual turn events, ignores FW, and leaves the input untouched', () => {
+  const state = setup([], ['scanner_bot', 'scanner_bot'], []);
+  const [first, second] = state.enemies;
+  assert.equal(battle.previewDelayedDamage(state).enemies.size, 0);
+  first.burn = { amount: 4, turns: 2 };
+  first.vulnerable = 1;
+  first.block = first.maxHp;
+  second.burn = { amount: second.hp + 2, turns: 1 };
+  state.player.block = state.player.maxHp;
+  state.player.conditions = { erosion: { amount: 4, turns: 1 } };
+  const before = JSON.stringify(state);
+  const preview = battle.previewDelayedDamage(state);
+  assert.equal(preview.player, state.player.conditions.erosion.amount);
+  assert.equal(preview.enemies.get(first.uid), Math.floor(first.burn.amount * 1.5));
+  assert.equal(preview.enemies.get(second.uid), second.hp);
+  assert.equal(JSON.stringify(state), before);
+  const resolved = battle.endTurn(state);
+  assert.deepEqual(battle.summarizeDelayedDamage(resolved.lastEnemyActions), preview);
+  const tick = resolved.lastEnemyActions.find((action) => action.kind === 'burn' && action.enemyUid === second.uid);
+  assert.equal(tick.after.enemies.find(({ uid }) => uid === second.uid).burn, undefined);
+  const erosion = resolved.lastEnemyActions.find((action) => action.kind === 'erosion');
+  assert.equal(erosion.after.playerConditions.erosion, undefined);
+
+  first.burn.amount += 2;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(first.uid), Math.floor(first.burn.amount * 1.5));
+  delete first.burn;
+  assert.equal(battle.previewDelayedDamage(state).enemies.has(first.uid), false);
+});
+
+test('BEAST delayed damage preview accounts for resistance, armor and end-of-action adaptation', () => {
+  const { state } = forbiddenChallenge();
+  const boss = state.enemies[0];
+  boss.phase = 2;
+  boss.moveIndex = 0;
+  boss.beast.pressure.virus = 2;
+  boss.burn = { amount: 100, turns: 2 };
+  const afterResistance = Math.floor(boss.burn.amount * (1 - forbidden.BEAST_STATS.virusResist));
+  const withAdaptation = Math.floor(afterResistance * forbidden.beastAdaptScale(boss.beast));
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), withAdaptation);
+  state.turnDamage = forbidden.BEAST_STATS.armor - 1;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 1);
+  state.turnDamage = forbidden.BEAST_STATS.armor;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 0);
+});
+
 test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
   const { state } = forbiddenChallenge();
   let next = state;

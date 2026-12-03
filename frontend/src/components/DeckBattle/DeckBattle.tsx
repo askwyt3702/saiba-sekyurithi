@@ -1,13 +1,16 @@
 import { GameDialog } from './GameDialog';
+import { BattleHealthBar } from './BattleHealthBar';
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsTarget,
   createBattle,
   doesCardHitWeakness,
   endTurn,
+  previewDelayedDamage,
+  summarizeDelayedDamage,
   getCardDefinition,
   getCardStats,
   getDaemonScore,
@@ -482,6 +485,8 @@ function describeIntent(
 
 function fxForEvent(ev: EnemyActionEvent): FxSpec[] {
   switch (ev.kind) {
+    case 'erosion':
+      return [{ at: 'player', icon: 'burn', text: formatDamageText(ev.damage, '侵食'), tone: 'burn', impact: 'burn', damaging: true }];
     case 'hazard':
       return [{ at: 'player', text: `−${ev.damage} HP`, tone: 'hit', impact: 'strike', damaging: true }];
     case 'attack': {
@@ -542,6 +547,8 @@ function bannerForEnemyEvent(ev: EnemyActionEvent, base: BattleState): Omit<Acti
   const name = enemy?.name ?? '敵';
   const icon: GameIconName = enemy?.icon ?? 'elite';
   switch (ev.kind) {
+    case 'erosion':
+      return { actor: 'enemy', kind: 'enemy', icon: 'burn', title: '侵食ダメージ', detail: `HP −${ev.damage}` };
     case 'hazard':
       return { actor: 'player', kind: 'utility', icon: 'energy', title: 'オーバークロック装置', detail: `反動 −${ev.damage} HP` };
     case 'attack':
@@ -723,10 +730,11 @@ function snapshotState(base: BattleState, event: { after: BattleSnapshot }): Bat
   const { after } = event;
   return {
     ...base,
+    turnDamage: after.turnDamage ?? base.turnDamage,
     player: { ...base.player, hp: after.playerHp, block: after.playerBlock, conditions: after.playerConditions ?? base.player.conditions },
     enemies: base.enemies.map((e) => {
       const snap = after.enemies.find((s) => s.uid === e.uid);
-      return snap ? { ...e, hp: snap.hp, block: snap.block } : e;
+      return snap ? { ...e, hp: snap.hp, block: snap.block, burn: snap.burn } : e;
     }),
   };
 }
@@ -736,13 +744,16 @@ function playerFrames(final: BattleState, frames: BattleSnapshot[] = []) {
   const after: BattleSnapshot = {
     playerHp: final.player.hp,
     playerBlock: final.player.block,
+    turnDamage: final.turnDamage,
+    playerConditions: final.player.conditions ?? {},
     enemies: final.enemies,
   };
   const enemyChanged = !last ||
-    after.enemies.some((enemy, i) => last.enemies[i]?.hp !== enemy.hp || last.enemies[i]?.block !== enemy.block);
+    after.enemies.some((enemy, i) => last.enemies[i]?.hp !== enemy.hp || last.enemies[i]?.block !== enemy.block ||
+      last.enemies[i]?.burn?.amount !== enemy.burn?.amount || last.enemies[i]?.burn?.turns !== enemy.burn?.turns);
   if (enemyChanged) return [...frames, after].map((snapshot) => ({ after: snapshot }));
   return frames.map((snapshot) => ({
-    after: snapshot === last ? { ...snapshot, playerHp: after.playerHp, playerBlock: after.playerBlock } : snapshot,
+    after: snapshot === last ? { ...snapshot, playerHp: after.playerHp, playerBlock: after.playerBlock, playerConditions: after.playerConditions } : snapshot,
   }));
 }
 
@@ -852,7 +863,7 @@ function computeTurn1Coach(state: BattleState, playsThisTurn: number): Turn1Coac
       step: 3,
       highlightEndTurn: true,
       title: '「ターン終了」を押して敵の行動を見よう！',
-      detail: '自分の行動が終わったら右下の「ターン終了」をクリック。次のターンに帯域（EN）は全回復します。',
+      detail: '自分の行動が終わったら右下の「ターン終了」をクリック。次のターンに帯域は全回復。青い盾はFW、HPバーの緑は次に受けるウイルス・侵食ダメージです。',
     };
   }
 
@@ -1103,9 +1114,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
     }
   }, []);
   const settling = playback !== null && playback.index === playback.events.length;
-  const shown = playback ? settling ? playback.final
+  const shown = useMemo(() => playback ? settling ? playback.final
     : playback.index >= 0 ? snapshotState(playback.base, playback.events[playback.index]) : playback.base
-    : battle;
+    : battle, [battle, playback, settling]);
   const { layer: motionLayer, launch: launchCard, discard: animateDiscard, clear: clearMotion, drawing, isDrawing } =
     useBattleMotion(shown.hand, shown.turn, `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`, phase === 'battle' && shown.status === 'playing');
   const act = run.act;
@@ -1119,6 +1130,11 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
   }, [act]);
 
   const [beastPending, setBeastPending] = useState<BeastMotionFrame>();
+  const predictiveState = playback?.actor === 'enemy' && !settling ? undefined : shown;
+  const predictedTurn = useMemo(() => predictiveState && previewDelayedDamage(predictiveState), [predictiveState]);
+  const delayedDamage = predictedTurn ?? summarizeDelayedDamage(playback?.actor === 'enemy'
+    ? playback.events.slice(playback.index + 1) : []);
+  const activePlayerFrame = playback?.actor === 'player' ? playback.events[playback.index]?.after : undefined;
   const activeEnemyAction = playback?.actor === 'enemy' ? playback.events[playback.index] : undefined;
   const actingUid = activeEnemyAction?.enemyUid;
   const beastAttacker = playback?.actor === 'enemy'
@@ -1296,7 +1312,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
         if (ev.damage === 0) playSound('recover', 0.08);
       }
       else if (ev.kind === 'hazard') playSound('enemyHit');
-      else if (ev.kind === 'burn') playSound('burn');
+      else if (ev.kind === 'burn' || ev.kind === 'erosion') playSound('burn');
       else if (ev.kind === 'retaliate') playSound('retaliate');
       else if (ev.kind === 'detect' || ev.kind === 'noise') playSound('debuff');
       else if (ev.kind === 'block') playSound('recover');
@@ -2551,13 +2567,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
                 <div className="db-player">
                   <div className={`db-player__stats ${fxAt('player').some((f) => f.tone === 'hit') ? 'db-player--hit' : ''}`}>
                     <span className="db-player__label">あなた({LOADOUT_DEFINITIONS[run.loadoutId].name})</span>
-                    <span className="db-bar db-bar--player">
-                      <span className="db-bar__fill db-bar__fill--player" style={{ width: `${hpRatio * 100}%` }} />
-                      <span className="db-bar__text">
-                        HP {player.hp} / {player.maxHp}
-                      </span>
-                    </span>
-                    {player.block > 0 && <span className="db-chip db-chip--shield"><GameIcon name="shield" /> FW {player.block}</span>}
+                    <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
+                      delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
+                      blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
                     {player.retaliate > 0 && <span className="db-chip db-chip--buff"><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
                     {getDaemonScore(player) > 0 && (
                       <span
@@ -2587,8 +2599,8 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
                     {player.energyPenalty > 0 && <span className="db-chip db-chip--bad"><GameIcon name="detect" /> 検知 −{player.energyPenalty}</span>}
                     <span className="db-zero-status">{(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
                       const condition = player.conditions?.[id];
-                      return condition && <span className="db-chip" key={`${id}-${condition.amount}-${condition.turns}`}
-                        tabIndex={0} title={STATUSES[id].description}>
+                      return condition && <span className={`db-chip${id === 'erosion' ? ' db-chip--virus' : ''}`} key={`${id}-${condition.amount}-${condition.turns}`}
+                        tabIndex={0} title={id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ · 自分のターン終了時。${STATUSES[id].description}` : STATUSES[id].description}>
                         <GameIcon name={STATUSES[id].icon} /> {STATUSES[id].name} {id === 'overload'
                           ? `${shown.playedThisTurn?.length ?? 0}/${condition.amount}` : condition.amount} · {condition.turns}T
                       </span>;
@@ -2672,7 +2684,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
                       ].join(' ')}
                       onClick={() => onEnemyClick(enemy)}
                       disabled={dead || !selectedUid || busy}
-                      aria-label={`${enemy.name}、HP ${enemy.hp}/${enemy.maxHp}${dead ? '、撃破済み' : `、次の行動 ${intent.title}、弱点 ${WEAKNESS_LABEL[enemy.weakness]}`}`}
+                      aria-label={`${enemy.name}、HP ${enemy.hp}/${enemy.maxHp}${enemy.block > 0 ? `、FW ${enemy.block}` : ''}${enemy.burn ? `、ウイルスは敵の行動後に ${delayedDamage.enemies.get(enemy.uid) ?? 0} ダメージ` : ''}${dead ? '、撃破済み' : `、次の行動 ${intent.title}、弱点 ${WEAKNESS_LABEL[enemy.weakness]}`}`}
                     >
                       <span
                         className={`db-enemy__intent-slot${turn1Coach?.highlightIntentEnemyUid === enemy.uid ? ' db-enemy__intent-slot--spotlight' : ''}`}
@@ -2729,12 +2741,10 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
                           PHASE {enemy.phase}{enemy.beast && ` · ${BEAST_PHASES[enemy.phase - 1]}`}
                         </span>}
                       </span>
-                      <span className="db-bar">
-                        <span className="db-bar__fill db-bar__fill--enemy" style={{ width: `${(enemy.hp / enemy.maxHp) * 100}%` }} />
-                        <span className="db-bar__text">
-                          {enemy.hp} / {enemy.maxHp}
-                        </span>
-                      </span>
+                      <BattleHealthBar hp={enemy.hp} maxHp={enemy.maxHp} block={enemy.block}
+                        delayedDamage={enemy.burn ? delayedDamage.enemies.get(enemy.uid) : 0}
+                        delayedHit={activeEnemyAction?.kind === 'burn' && actingUid === enemy.uid || activePlayerFrame?.damageKind === 'burn'}
+                        blockHit={Boolean(activePlayerFrame && activePlayerFrame.damageKind !== 'burn')} />
                       {enemy.beast && <span className="db-forbidden-meters">
                         <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
                         <span>最終審判 {enemy.beast.judgment ? `残り ${enemy.beast.judgment}ターン` : '未解禁'}</span>
@@ -2750,7 +2760,6 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
                         {!dead && selectedUid && battle.cards[selectedUid] && doesCardHitWeakness(getCardStats(battle.cards[selectedUid]), enemy) && (
                           <span className="db-chip db-chip--burn"><GameIcon name="target" /> WEAK ×1.5</span>
                         )}
-                        {enemy.block > 0 && <span className="db-chip db-chip--shield"><GameIcon name="shield" /> {enemy.block}</span>}
                         {enemy.attackBonus > 0 && <span className="db-chip db-chip--bad"><GameIcon name="buff" /> +{enemy.attackBonus}</span>}
                         {enemy.vulnerable && enemy.vulnerable > 0 && (
                           <span className="db-chip db-chip--burn" title="受けるダメージ1.5倍">
@@ -2763,7 +2772,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, tutoria
                           </span>
                         )}
                         {enemy.burn && (
-                          <span className="db-chip db-chip--burn">
+                          <span className="db-chip db-chip--virus" title={`ウイルス · 次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ · 敵の行動後`}>
                             <GameIcon name="burn" /> {enemy.burn.amount}・{enemy.burn.turns}T
                           </span>
                         )}

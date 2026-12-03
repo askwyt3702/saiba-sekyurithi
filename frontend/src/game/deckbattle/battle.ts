@@ -22,6 +22,7 @@ import type {
   CardEffect,
   CardInstance,
   CardStats,
+  EnemyActionEvent,
   EnemyActionKind,
   EnemyMove,
   EnemyState,
@@ -382,8 +383,8 @@ function revivePlayer(state: BattleState): boolean {
   return true;
 }
 
-function damagePlayerDirect(state: BattleState, amount: number, source: 'curseDamage' | 'statusDamage'): void {
-  if (state.status !== 'playing' || amount <= 0) return;
+function damagePlayerDirect(state: BattleState, amount: number, source: 'curseDamage' | 'statusDamage'): number {
+  if (state.status !== 'playing' || amount <= 0) return 0;
   const damage = Math.min(state.player.hp, amount);
   state.player.hp -= damage;
   const metrics = state.metrics ??= emptyCombat();
@@ -391,6 +392,7 @@ function damagePlayerDirect(state: BattleState, amount: number, source: 'curseDa
   metrics[source] = (metrics[source] ?? 0) + damage;
   addLog(state, `${source === 'curseDamage' ? '呪い' : '状態異常'}でHP−${damage}。`, 'bad', 'system', 'status');
   if (!state.player.hp && !revivePlayer(state)) state.status = 'lost';
+  return damage;
 }
 
 function hasInHand(state: BattleState, id: string): boolean {
@@ -449,6 +451,7 @@ function pollute(state: BattleState, count: number, destination: 'hand' | 'disca
 }
 
 function resolveTurnHazards(state: BattleState): void {
+  const beforeCurses = state.player.hp;
   for (const uid of state.hand) {
     if (state.status !== 'playing') break;
     const id = state.cards[uid].defId;
@@ -458,16 +461,16 @@ function resolveTurnHazards(state: BattleState): void {
     if (id === 'infected_file') pollute(state, 1, 'discard');
     if (id === 'zero_day_infection') inflictStatus(state, 'erosion', 2, 4);
   }
+  if (state.player.hp < beforeCurses) recordAction(state, { kind: 'hazard', enemyUid: '', damage: beforeCurses - state.player.hp });
   const erosion = state.player.conditions?.erosion;
-  if (erosion) {
-    damagePlayerDirect(state, erosion.amount, 'statusDamage');
-    erosion.amount -= 2;
-  }
+  const erosionDamage = erosion ? damagePlayerDirect(state, erosion.amount, 'statusDamage') : 0;
+  if (erosion) erosion.amount -= 2;
   const conditions = state.player.conditions ?? {};
   for (const id of Object.keys(conditions) as StatusId[]) {
     const condition = conditions[id];
     if (condition && (--condition.turns <= 0 || condition.amount <= 0)) delete conditions[id];
   }
+  if (erosionDamage > 0) recordAction(state, { kind: 'erosion', enemyUid: '', damage: erosionDamage });
 }
 
 function recordInjection(state: BattleState, id: InjectionId, count = 1): void {
@@ -1099,9 +1102,7 @@ export function endTurn(prev: BattleState): BattleState {
     recordInjection(state, 'residual');
   }
   state.lastEnemyActions = [];
-  const beforeHazards = state.player.hp;
   resolveTurnHazards(state);
-  if (state.player.hp < beforeHazards) recordAction(state, { kind: 'hazard', enemyUid: '', damage: beforeHazards - state.player.hp });
   state.discard.push(...state.hand.filter((uid) => state.cards[uid].injection !== 'retain'));
   state.hand = state.hand.filter((uid) => state.cards[uid].injection === 'retain');
   if (state.hand.length) recordInjection(state, 'retain', state.hand.length);
@@ -1137,10 +1138,10 @@ export function endTurn(prev: BattleState): BattleState {
     for (const enemy of livingEnemies(state)) {
       if (enemy.burn) {
         const dealt = damageEnemy(state, enemy, enemy.burn.amount, true, true);
-        recordAction(state, { kind: 'burn', enemyUid: enemy.uid, damage: dealt });
         addLog(state, `あなた → ${enemy.name}：ウイルスで${dealt}ダメージ`, 'good', 'player', 'status');
         enemy.burn.turns -= 1;
         if (enemy.burn.turns <= 0) delete enemy.burn;
+        recordAction(state, { kind: 'burn', enemyUid: enemy.uid, damage: dealt });
       }
       if (enemy.vulnerable) {
         enemy.vulnerable -= 1;
@@ -1159,6 +1160,24 @@ export function endTurn(prev: BattleState): BattleState {
   return state;
 }
 
+/** 現在の状態でターンを終えた場合の、実際の遅延ダメージイベントを使う。 */
+export function previewDelayedDamage(state: BattleState) {
+  if (state.status !== 'playing' || (!state.player.conditions?.erosion &&
+    !state.hand.some((uid) => state.cards[uid]?.defId === 'zero_day_infection') &&
+    !state.enemies.some((enemy) => enemy.hp > 0 && enemy.burn))) return summarizeDelayedDamage([]);
+  return summarizeDelayedDamage(endTurn(state).lastEnemyActions);
+}
+
+export function summarizeDelayedDamage(events: readonly EnemyActionEvent[]) {
+  const enemies = new Map<string, number>();
+  let player = 0;
+  for (const event of events) {
+    if (event.kind === 'erosion') player += event.damage;
+    if (event.kind === 'burn') enemies.set(event.enemyUid, (enemies.get(event.enemyUid) ?? 0) + event.damage);
+  }
+  return { player, enemies };
+}
+
 /** 敵のターンの出来事を、その直後の HP・FW と一緒に記録する */
 function recordAction(state: BattleState, event: EnemyActionKind): void {
   state.lastEnemyActions.push({ ...event, after: battleSnapshot(state) });
@@ -1168,8 +1187,9 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
   return {
     playerHp: Math.max(0, state.player.hp),
     playerBlock: state.player.block,
-    ...(state.enemies[0]?.beast ? { playerConditions: { ...state.player.conditions } } : {}),
-    enemies: state.enemies.map((e) => ({ uid: e.uid, hp: e.hp, block: e.block })),
+    turnDamage: state.turnDamage,
+    playerConditions: Object.fromEntries(Object.entries(state.player.conditions ?? {}).map(([id, condition]) => [id, { ...condition }])),
+    enemies: state.enemies.map((e) => ({ uid: e.uid, hp: e.hp, block: e.block, ...(e.burn ? { burn: { ...e.burn } } : {}) })),
   };
 }
 

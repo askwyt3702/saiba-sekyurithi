@@ -1,0 +1,38 @@
+.db-health { display: flex; align-items: center; width: 100%; position: relative; }
+.db-health .db-bar { min-width: 0; }
+.db-health[data-protected] .db-bar {
+  border-color: #86d9ff;
+  box-shadow: inset 0 0 0 1px #2988c4, 0 0 0 1px #369ee466;
+}
+.db-health__shield {
+  position: relative;
+  flex: 0 0 30px;
+  height: 32px;
+  margin-right: 3px;
+  color: white;
+  opacity: 0;
+  pointer-events: none;
+}
+.db-health[data-protected] .db-health__shield { opacity: 1; }
+.db-health__shield svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.db-health__shield path:first-child { fill: #12406a; stroke: #9bdfff; stroke-width: 1.5; }
+.db-health__shield path:last-child { fill: #215986; stroke: #68b7f5; }
+.db-health__shield span {
+  position: absolute;
+  inset: 0 0 3px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.db-health__pending {
+  position: absolute;
+  inset-block: 0;
+  background: repeating-linear-gradient(125deg, #2fbc62 0 5px, #228646 5px 9px);
+}
+.db-health__trail { opacity: 0; }
+.db-health .db-bar__fill { transition: none; }
+.db-health .db-bar__text { color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+
+.db-chip--virus { color: #b4f4c1; border-color: #62bd79; background: #0a281b; }

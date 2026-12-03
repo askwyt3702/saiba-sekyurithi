@@ -280,6 +280,7 @@ export interface BattleLog {
 /** 敵のターンに起きたこと1つ(画面で1つずつ再生する) */
 export type EnemyActionKind =
   | { kind: 'hazard'; enemyUid: string; damage: number }
+  | { kind: 'erosion'; enemyUid: ''; damage: number }
   | { kind: 'attack'; enemyUid: string; damage: number; blocked: number; hits: number; hit: number }
   | { kind: 'block'; enemyUid: string; amount: number }
   | { kind: 'buff'; enemyUid: string; amount: number }
@@ -293,8 +294,9 @@ export type EnemyActionKind =
 export interface BattleSnapshot {
   playerHp: number;
   playerBlock: number;
+  turnDamage?: number;
   playerConditions?: PlayerState['conditions'];
-  enemies: Array<{ uid: string; hp: number; block: number }>;
+  enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus }>;
   damageKind?: 'burn';
 }
 
