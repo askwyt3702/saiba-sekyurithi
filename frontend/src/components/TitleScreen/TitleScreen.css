@@ -8,8 +8,8 @@
   width: 100%;
   height: var(--app-h);
   overflow: hidden;
-  background-color: #020806;
-  color: #e6f7ef;
+  background-color: #0e1e34;
+  color: #f0f8ff;
   font-family: 'Chakra Petch', 'Zen Kaku Gothic New', sans-serif;
   display: flex;
   flex-direction: column;
@@ -23,11 +23,12 @@
   inset: -5%;
   z-index: 0;
   background-image:
-    radial-gradient(circle at 50% 48%, rgba(2, 18, 12, 0.35) 0%, rgba(1, 9, 6, 0.78) 65%, rgba(1, 5, 4, 0.96) 100%),
+    radial-gradient(circle at 50% 48%, rgba(16, 38, 66, 0.18) 0%, rgba(12, 28, 50, 0.48) 65%, rgba(9, 20, 38, 0.72) 100%),
     url('/title-bg.webp');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  filter: brightness(1.16) saturate(1.08);
   will-change: transform;
   animation: ts-bg-sway 16s ease-in-out infinite;
 }
@@ -57,11 +58,11 @@
       0deg,
       transparent 0px,
       transparent 3px,
-      rgba(0, 0, 0, 0.24) 3px,
-      rgba(0, 0, 0, 0.24) 4px
+      rgba(6, 16, 30, 0.07) 3px,
+      rgba(6, 16, 30, 0.07) 4px
     ),
-    linear-gradient(rgba(0, 255, 136, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 255, 136, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(56, 210, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 210, 255, 0.06) 1px, transparent 1px);
   background-size: 100% 4px, 40px 40px, 40px 40px;
   pointer-events: none;
 }
@@ -922,4 +923,18 @@ html[data-compact-landscape="true"] .ts-btn-start {
 
 html[data-compact-landscape="true"] .ts-btn-sub {
   padding: 8px 16px;
+}
+
+.ts-panel { background: linear-gradient(150deg, #183047f5, #0f1d30f5); }
+.ts-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ts-btn-start { grid-column: 1 / -1; }
+.ts-btn-setting { color: #e5f5ff; background: #20394e; min-height: 44px; }
+.ts-hud-top { justify-content: flex-end; }
+.ts-root :focus-visible { outline: 2px solid #a0eeff; outline-offset: 3px; }
+
+.ts-settings .ts-modal-header { border-radius: 10px; }
+.ts-settings .ts-modal-body { padding-inline: 0; }
+.ts-settings .ts-modal-footer { padding-inline: 0; }
+@media (prefers-color-scheme: light) {
+  .ts-settings .ts-setting-name, .ts-settings .ts-setting-desc { color: #20384e; }
 }

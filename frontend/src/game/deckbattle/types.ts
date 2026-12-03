@@ -26,7 +26,7 @@ export type CardEffect =
   | { type: 'nextCardDiscount'; amount: number }
   /** HP 回復(最大 HP を超えない) */
   | { type: 'heal'; amount: number }
-  /** 過熱:敵のターン終了時にダメージ(FW 無視)、3ターン続く */
+  /** 過熱(ウイルス):自分のターン終了時、敵の行動前にダメージ(FW 無視)、3ターン続く */
   | { type: 'burn'; amount: number }
   /** 反撃:次に受ける攻撃1回で、攻撃してきた敵にダメージ */
   | { type: 'retaliate'; amount: number }
@@ -280,6 +280,7 @@ export interface BattleLog {
 /** 敵のターンに起きたこと1つ(画面で1つずつ再生する) */
 export type EnemyActionKind =
   | { kind: 'hazard'; enemyUid: string; damage: number }
+  | { kind: 'erosion'; enemyUid: ''; damage: number }
   | { kind: 'attack'; enemyUid: string; damage: number; blocked: number; hits: number; hit: number }
   | { kind: 'block'; enemyUid: string; amount: number }
   | { kind: 'buff'; enemyUid: string; amount: number }
@@ -293,8 +294,9 @@ export type EnemyActionKind =
 export interface BattleSnapshot {
   playerHp: number;
   playerBlock: number;
+  turnDamage?: number;
   playerConditions?: PlayerState['conditions'];
-  enemies: Array<{ uid: string; hp: number; block: number }>;
+  enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus }>;
   damageKind?: 'burn';
 }
 

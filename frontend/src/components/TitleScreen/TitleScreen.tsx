@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { REWARD_CARD_IDS } from '../../game/deckbattle/cards';
+import { GameDialog } from '../DeckBattle/GameDialog';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -9,31 +9,12 @@ import './TitleScreen.css';
 interface TitleScreenProps {
   onStart: () => void;
   onHistory?: () => void;
+  onContinue?: () => void;
+  onTutorial: () => void;
+  onCodex: () => void;
 }
 
-const LEFT_STREAM_LINES = [
-  '0x7F4A  SYN_ACK  443/TCP',
-  '0x9C12  TLS_1.3  CIPHER_OK',
-  '0x3E08  SQLI_CHK PASS',
-  '0xA1B4  FW_RULE  BYPASS',
-  '0x6D20  XSS_VEC  LOADED',
-  '0xF051  IDS_EVD  99.4%',
-  '0x2A9E  ZERO_DAY READY',
-  '0x8B44  HMAC_256 VERIFIED',
-];
-
-const RIGHT_STREAM_LINES = [
-  'NODE_01  ARGUS_EYE   LOCK',
-  'NODE_02  CERBERUS    SCAN',
-  'NODE_03  PHANTOM     PING',
-  `DECK_DB  ${REWARD_CARD_IDS.length}_MODULES  SYNC`,
-  'CRYPTO   AES_256_GCM OK',
-  'SHELL    /bin/breach INIT',
-  'TRACE    0.00%       SAFE',
-  'STATUS   AWAIT_EXEC  LIVE',
-];
-
-export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
+export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onCodex }: TitleScreenProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const [bgMotion, setBgMotion] = useState(true);
   const [seEnabled, setSeEnabled] = useState(() => isSoundEnabled());
@@ -60,37 +41,7 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
       <div className="ts-grid-overlay" aria-hidden="true" />
       <div className="ts-scan-beam" aria-hidden="true" />
 
-      {/* 左右のサイバー通信ログ演出（装飾） */}
-      <aside className="ts-stream ts-stream--left" aria-hidden="true">
-        <div className="ts-stream-track">
-          {[...LEFT_STREAM_LINES, ...LEFT_STREAM_LINES].map((line, i) => (
-            <div key={i} className="ts-stream-line">{line}</div>
-          ))}
-        </div>
-      </aside>
-      <aside className="ts-stream ts-stream--right" aria-hidden="true">
-        <div className="ts-stream-track ts-stream-track--reverse">
-          {[...RIGHT_STREAM_LINES, ...RIGHT_STREAM_LINES].map((line, i) => (
-            <div key={i} className="ts-stream-line">{line}</div>
-          ))}
-        </div>
-      </aside>
-
-      {/* 上部セキュリティHUDバー */}
-      <header className="ts-hud-top">
-        <div className="ts-hud-chip">
-          <span className="ts-hud-bracket">[</span>
-          SYS://ROOT_ACCESS
-          <span className="ts-hud-bracket">]</span>
-        </div>
-        <div className="ts-hud-status">
-          <span className="ts-pulse-dot" />
-          <span>TLS 1.3 ENCRYPTED</span>
-          <span className="ts-hud-sep">//</span>
-          <span>IDS EVASION: 99.4%</span>
-          <FullscreenToggleButton />
-        </div>
-      </header>
+      <header className="ts-hud-top"><FullscreenToggleButton /></header>
 
       {/* 中央ヒーローコンテンツ */}
       <div className="ts-center">
@@ -118,11 +69,6 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
             </svg>
           </div>
 
-          <p className="ts-label">
-            <span className="ts-label-dot" />
-            CYBERSECURITY ROGUELIKE DECKBUILDER
-          </p>
-
           <h1 className="ts-title">
             <span className="ts-t-null">CYBER</span>
             <span className="ts-t-route" data-text="LABYRINTH">LABYRINTH</span>
@@ -130,27 +76,6 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
 
           <div className="ts-divider">
             <span className="ts-divider-node" />
-          </div>
-
-          <p className="ts-subtitle">
-            脆弱性を突き、システム深層を突破せよ — DECK BREACH
-          </p>
-
-          {/* 簡易セキュリティ端末ステータス */}
-          <div className="ts-terminal-box" aria-hidden="true">
-            <div className="ts-term-line">
-              <span className="ts-term-prompt">$</span>
-              <span>nmap -sV --vuln target.internal</span>
-            </div>
-            <div className="ts-term-line ts-term-line--ok">
-              <span className="ts-term-tag">[OK]</span>
-              <span>{REWARD_CARD_IDS.length} EXPLOIT &amp; FIREWALL MODULES LOADED</span>
-            </div>
-            <div className="ts-term-line ts-term-line--ready">
-              <span className="ts-term-tag">[READY]</span>
-              <span>AWAITING OPERATOR BREACH</span>
-              <span className="ts-cursor">_</span>
-            </div>
           </div>
 
           <div className="ts-menu">
@@ -163,9 +88,10 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
                 onStart();
               }}
             >
-              <span className="ts-btn-start-main">▶&nbsp;&nbsp;START BREACH</span>
-              <span className="ts-btn-start-sub">作戦司令室へ接続</span>
+              <span className="ts-btn-start-main">新規作戦開始</span>
             </button>
+            {onContinue && <button type="button" className="ts-btn-setting" onClick={onContinue}>続きから</button>}
+            <button type="button" className="ts-btn-setting" onClick={onTutorial}>チュートリアル</button>
             <button
               id="settingButton"
               type="button"
@@ -175,40 +101,23 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
                 setIsSettingOpen(true);
               }}
             >
-              <GameIcon name="settings" />&nbsp;&nbsp;SYSTEM SETTING &amp; CREDITS
+              <GameIcon name="settings" />&nbsp;&nbsp;設定
             </button>
-            {onHistory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('modalOpen'); onHistory(); }}>ラン履歴</button>}
+            <button type="button" className="ts-btn-setting" onClick={() => { playSound('modalOpen'); onCodex(); }}>図鑑</button>
+            {onHistory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('modalOpen'); onHistory(); }}>作戦記録</button>}
             {import.meta.env.DEV && <button type="button" className="ts-btn-setting"
               onClick={() => { playSound('click'); window.location.assign('?dev=act4'); }}>開発用 ACT 04</button>}
           </div>
         </div>
       </div>
 
-      {/* 下部テレメトリフッター */}
-      <footer className="ts-hud-bottom">
-        <span>CVE-SCANNER: READY</span>
-        <span className="ts-hud-sep">//</span>
-        <span>DEEP NETWORK</span>
-        <span className="ts-hud-sep">//</span>
-        <span>v1.0.0 CYBER_LABYRINTH_SYS</span>
-      </footer>
-
       {/* SETTING / CREDIT モーダル */}
       {isSettingOpen && (
-        <div
-          className="ts-modal-backdrop"
-          onClick={closeSetting}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ts-modal-title"
-        >
-          <div
-            className="ts-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <GameDialog label="設定" onClose={closeSetting}>
+          <div className="ts-settings">
             <div className="ts-modal-header">
               <h2 id="ts-modal-title" className="ts-modal-title">
-                <GameIcon name="settings" /> SYSTEM SETTING &amp; CREDITS
+                <GameIcon name="settings" /> 設定
               </h2>
               <button
                 type="button"
@@ -224,9 +133,9 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
               {/* 設定項目：サイバー効果音 */}
               <div className="ts-setting-row">
                 <div>
-                  <div className="ts-setting-name">サイバー効果音 (CYBER SE)</div>
+                  <div className="ts-setting-name">効果音</div>
                   <div className="ts-setting-desc">
-                    スキャン・侵入・IDS警告などの軽量シンセ効果音を鳴らします
+                    操作や戦闘の効果音を切り替えます
                   </div>
                 </div>
                 <button
@@ -263,7 +172,7 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
               {/* 設定項目：背景アニメーション */}
               <div className="ts-setting-row">
                 <div>
-                  <div className="ts-setting-name">背景アニメーション (BG MOTION)</div>
+                  <div className="ts-setting-name">背景アニメーション</div>
                   <div className="ts-setting-desc">
                     オフにするとノートPCでのバッテリー消費・負荷をさらに抑えます
                   </div>
@@ -278,22 +187,6 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
                 >
                   {bgMotion ? 'ON' : 'OFF'}
                 </button>
-              </div>
-
-              {/* 簡易操作ガイド */}
-              <div className="ts-modal-section">
-                <div className="ts-section-head">// OPERATION BRIEFING（基本ルール）</div>
-                <ul className="ts-guide-list">
-                  <li>
-                    <strong>1. EXPLOIT（攻撃）</strong>：敵の脆弱性（弱点）を突くカードで 1.5倍ダメージを狙おう
-                  </li>
-                  <li>
-                    <strong>2. FIREWALL（防御）</strong>：敵の頭上に表示される次の攻撃を防御カード（FW）で受け止めよう
-                  </li>
-                  <li>
-                    <strong>3. EVOLVE（進化）</strong>：使うほどカードが成長し、Lv.3で強力な分岐進化を解放できる
-                  </li>
-                </ul>
               </div>
 
               {/* クレジット */}
@@ -313,11 +206,11 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
                 className="ts-modal-ok"
                 onClick={closeSetting}
               >
-                CLOSE
+                閉じる
               </button>
             </div>
           </div>
-        </div>
+        </GameDialog>
       )}
     </main>
   );

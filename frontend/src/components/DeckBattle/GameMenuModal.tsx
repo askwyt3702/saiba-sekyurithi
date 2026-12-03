@@ -17,6 +17,7 @@ interface GameMenuModalProps {
   onSaveNow: () => string;
   onSaveAndExit: () => void;
   onAbandonRun: () => void;
+  onSkipTutorial?: () => void;
   onOpenHowToPlay: () => void;
   onAudioChanged: (anyEnabled: boolean) => void;
 }
@@ -31,6 +32,7 @@ export function GameMenuModal({
   onSaveNow,
   onSaveAndExit,
   onAbandonRun,
+  onSkipTutorial,
   onOpenHowToPlay,
   onAudioChanged,
 }: GameMenuModalProps) {
@@ -189,14 +191,25 @@ export function GameMenuModal({
                   setConfirmAbandon(true);
                 }}
               >
-                <span className="gm-btn-main"><GameIcon name="cancel" /> 途中でやめる（リタイア）</span>
-                <span className="gm-btn-sub">ABANDON RUN</span>
+                <span className="gm-btn-main">
+                  <GameIcon name="cancel" /> {run.tutorial ? 'チュートリアルを終了して本番へ' : '途中でやめる（リタイア）'}
+                </span>
+                <span className="gm-btn-sub">{run.tutorial ? 'SKIP TUTORIAL' : 'ABANDON RUN'}</span>
               </button>
             ) : (
               <div className="gm-confirm-box" role="alert">
                 <p className="gm-confirm-text">
-                  本当にこの作戦を途中でやめますか？<br />
-                  現在のセーブデータは消去され、負けとして戦績に記録されます。ビルド選択画面に戻ります。
+                  {run.tutorial ? (
+                    <>
+                      チュートリアルを終了して本番の出撃構成へ進みますか？<br />
+                      チュートリアルは出撃画面のボタンからいつでもやり直せます。
+                    </>
+                  ) : (
+                    <>
+                      本当にこの作戦を途中でやめますか？<br />
+                      現在のセーブデータは消去され、負けとして戦績に記録されます。ビルド選択画面に戻ります。
+                    </>
+                  )}
                 </p>
                 <div className="gm-confirm-actions">
                   <button
@@ -213,11 +226,12 @@ export function GameMenuModal({
                     type="button"
                     className="gm-confirm-btn gm-confirm-btn--yes"
                     onClick={() => {
-                      playSound('alert');
-                      onAbandonRun();
+                      playSound(run.tutorial ? 'click' : 'alert');
+                      if (run.tutorial && onSkipTutorial) onSkipTutorial();
+                      else onAbandonRun();
                     }}
                   >
-                    リタイアしてやり直す
+                    {run.tutorial ? '本番作戦へ進む' : 'リタイアしてやり直す'}
                   </button>
                 </div>
               </div>

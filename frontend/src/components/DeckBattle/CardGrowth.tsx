@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getCardDefinition, getCardStats } from '../../game/deckbattle/battle';
 import { getEvolutionBranches } from '../../game/deckbattle/cards';
+import { getTutorialFacilitySlides } from '../../game/deckbattle/tutorial';
 import type { CardInstance, LoadoutId } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
 import { CardArtwork } from './CardArtwork';
 import { EffectText } from './EffectText';
+import { TutorialSlideGuide } from './TutorialStepperModal';
 import './CardGrowth.css';
 
 export interface LevelUpPresentation {
@@ -234,9 +236,10 @@ function EvolutionComplete({ choice, onComplete }: { choice: EvolutionChoice; on
   );
 }
 
-export function EvolutionOverlay({ cards, loadoutId, onChoose, onOpenDeck, children }: {
+export function EvolutionOverlay({ cards, loadoutId, isTutorial = false, onChoose, onOpenDeck, children }: {
   cards: CardInstance[];
   loadoutId: LoadoutId;
+  isTutorial?: boolean;
   onChoose: (uid: string, branchId: string) => void;
   onOpenDeck: () => void;
   children?: ReactNode;
@@ -270,6 +273,12 @@ export function EvolutionOverlay({ cards, loadoutId, onChoose, onOpenDeck, child
         <section ref={selection} className="db-growth-content db-growth-content--evolve">
           <h2 className="db-growth-title">EVOLUTION READY</h2>
           <p className="db-growth-sub">Lv.3 到達 · 進化先を選択（残り{cards.length}枚）</p>
+          {isTutorial && (
+            <TutorialSlideGuide
+              guideKey={`evolve:${card.uid}`}
+              deck={getTutorialFacilitySlides('evolve')}
+            />
+          )}
           <div className="db-growth-actions">
             {groups.length > 1 && groups.map((item) => (
               <button key={item.defId} type="button" className="db-btn db-btn--ghost" aria-pressed={item === group}

@@ -194,9 +194,10 @@ function resolveMotif(defId: string): Motif {
   }
 }
 
-export function CardArtwork({ defId, kind, rarity, level = 1 }: CardArtworkProps) {
+export function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardArtworkProps) {
   const p = getPalette(kind, rarity, level);
   const motif = resolveMotif(defId);
+  const route = branchId ? Array.from(branchId).reduce((sum, part) => sum + part.codePointAt(0)!, 0) % 5 : 0;
 
   return (
     <span className={`db-art-box db-art-box--${kind} db-art-box--${rarity} db-art-box--lv${level}`} aria-hidden="true">
@@ -206,6 +207,8 @@ export function CardArtwork({ defId, kind, rarity, level = 1 }: CardArtworkProps
         <circle cx="60" cy="38" r="34" fill={p.bg1} />
         <line x1="8" y1="38" x2="112" y2="38" stroke={p.secondary} strokeWidth="0.6" strokeOpacity="0.28" strokeDasharray="3 3" />
         <line x1="60" y1="6" x2="60" y2="70" stroke={p.secondary} strokeWidth="0.6" strokeOpacity="0.28" strokeDasharray="3 3" />
+
+        {branchId && <path d={`M 13 65 H ${29 + route * 11} l 7 -6 H 104`} fill="none" stroke={p.primary} strokeWidth="2" strokeDasharray={`${3 + route * 2} 3`} />}
 
         {/* 四隅のターゲットコーナー */}
         <path d="M7 15 V7 H15 M105 7 H113 V15 M7 61 V69 H15 M105 69 H113 V61" fill="none" stroke={p.primary} strokeWidth="1.4" strokeOpacity="0.65" />

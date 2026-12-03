@@ -34,12 +34,13 @@ const battle = load(new URL('../src/game/deckbattle/battle.ts', import.meta.url)
 const run = load(new URL('../src/game/deckbattle/run.ts', import.meta.url));
 const rogue = load(new URL('../src/game/deckbattle/roguelike.ts', import.meta.url));
 const mapMod = load(new URL('../src/game/deckbattle/map.ts', import.meta.url));
+const tools = load(new URL('../src/game/deckbattle/tools.ts', import.meta.url));
 
 const allText = (pages) => pages.map((p) => [p.title, p.lead, ...p.items.map((i) => `${i.term} ${i.text}`)].join('\n')).join('\n');
 
-test('遊び方は6ページで、どのページにも説明がある', () => {
+test('遊び方は7ページで、どのページにも説明がある', () => {
   const pages = htp.buildHowToPlayPages();
-  assert.equal(pages.length, 6);
+  assert.equal(pages.length, 7);
   for (const page of pages) {
     assert.ok(page.title && page.icon && page.lead, page.title);
     assert.ok(page.items.length >= 3, page.title);
@@ -51,6 +52,8 @@ test('説明の数値はルールの定数から作られている', () => {
   const text = allText(htp.buildHowToPlayPages());
   assert.ok(text.includes(`毎ターン${battle.ENERGY_PER_TURN}に戻り`));
   assert.ok(text.includes(`毎ターン${battle.DRAW_PER_TURN}枚引く`));
+  assert.ok(text.includes(`${battle.BURN_TURNS}ターン続き`));
+  assert.ok(text.includes(`最大${tools.MAX_TOOLS}個`));
   assert.ok(text.includes(`経験値${run.XP_TO_LV2}で自動で強くなる`));
   assert.ok(text.includes(`経験値${run.XP_TO_LV3}で`));
   const hps = Object.values(rogue.LOADOUT_DEFINITIONS).map((l) => l.maxHp);
@@ -59,6 +62,9 @@ test('説明の数値はルールの定数から作られている', () => {
   assert.ok(text.includes(`各ACT ${mapMod.MAP_TOTAL_FLOORS}段`));
   assert.ok(text.includes('深層ネットワークのボス'));
   assert.ok(text.includes(`強化を${run.START_BONUS_CHOICES}つから1つ`));
+  for (const def of Object.values(tools.TOOL_DEFINITIONS)) {
+    assert.ok(text.includes(def.name), `常備ツール ${def.name} が説明に含まれる`);
+  }
 });
 
 test('マップの説明に、段の役割(起動ノード・闇市・休憩・ボス)がすべて出てくる', () => {
@@ -70,8 +76,28 @@ test('マップの説明に、段の役割(起動ノード・闇市・休憩・�
 
 test('説明に必要な用語がそろっている', () => {
   const terms = htp.buildHowToPlayPages().flatMap((p) => p.items.map((i) => i.term)).join(' ');
-  for (const word of ['帯域', 'FW', '弱点', '脆弱', 'ジャミング', 'ウイルス', '反撃', '貫通', '解析コンボ', 'ノイズ', '解析コイン', '闇市', 'カード基地']) {
-    assert.ok(terms.includes(word), word);
+  for (const word of [
+    '帯域',
+    'マナ',
+    'FW',
+    'ダメージ',
+    '弱点',
+    '脆弱',
+    'ジャミング',
+    'ウイルス',
+    'レリック',
+    '常備ツール',
+    '反撃',
+    '貫通',
+    '解析コンボ',
+    'ノイズ',
+    '呪い',
+    '操作方法',
+    '解析コイン',
+    '闇市',
+    'カード基地',
+  ]) {
+    assert.ok(terms.includes(word), `${word} が用語見出しに含まれる`);
   }
 });
 

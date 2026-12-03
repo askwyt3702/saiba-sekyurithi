@@ -240,6 +240,25 @@ test('ウイルスはFWを無視して3ターン続き、重ねると量が増�
   assert.equal(s.enemies[0].burn.turns, 3);
 });
 
+test('ウイルスは自分のターン終了後、敵が行動する前にダメージを与え、倒した敵は行動しない', () => {
+  const amount = 3;
+  let s = setup([{ defId: 'firewall' }], ['scanner_bot'], []);
+  s.enemies[0].burn = { amount, turns: battle.BURN_TURNS };
+  s = battle.endTurn(s);
+  // ウイルスが先、そのあと敵の攻撃
+  assert.equal(s.lastEnemyActions.map((a) => a.kind).slice(0, 2).join(','), 'burn,attack');
+  assert.equal(s.lastEnemyActions[0].after.playerHp, 65);
+  assert.equal(s.enemies[0].hp, hp('scanner_bot') - amount);
+
+  let k = setup([{ defId: 'firewall' }], ['scanner_bot'], []);
+  k.enemies[0].hp = amount;
+  k.enemies[0].burn = { amount, turns: battle.BURN_TURNS };
+  k = battle.endTurn(k);
+  assert.equal(k.status, 'won');
+  assert.equal(k.player.hp, 65);
+  assert.equal(k.lastEnemyActions.some((a) => a.kind === 'attack'), false);
+});
+
 test('検知されると次のターンの帯域が1減る', () => {
   const s = setup([{ defId: 'ssh_brute' }], ['ids_sensor'], []);
   s.enemies[0].moveIndex = 1;
@@ -907,6 +926,34 @@ test('高難度の各レベルは前のレベルより易しくならず、画�
   // 範囲外のレベルは端に寄せる
   assert.equal(rogue.getSecurityScale(-1), table[0]);
   assert.equal(rogue.getSecurityScale(99), table[table.length - 1]);
+});
+
+test('チュートリアルでは通常の経験値選択と分岐進化を行い、各施設を通れる', () => {
+  const trial = run.createTutorialTrialRun();
+  const fight = { ...run.createBattleForCurrentNode(trial, 42), status: 'won' };
+  let current = run.applyBattleResult(trial, fight, 42).run;
+  assert.equal(current.pendingBattleXp, run.BATTLE_XP_REWARD);
+  const { uid, defId } = current.deck[0];
+  current = run.applyBattleXpReward(current, uid).run;
+  assert.equal(current.deck[0].level, 2);
+  assert.ok(current.deck.slice(1).every((card) => card.xp === 0));
+  current = run.moveToNode(current, 'practice_rest');
+  current = run.applyRestAction(current, { type: 'upgrade', cardUid: uid }).run;
+  assert.ok(current.pendingEvolutions.includes(uid));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const [branch] = cards.getEvolutionBranches(defId, current.loadoutId);
+  current = run.chooseEvolution(current, uid, branch.id);
+  assert.equal(current.deck[0].branchId, branch.id);
+  for (const kind of ['cache', 'shop', 'event', 'mystery', 'boss']) {
+    current = run.moveToNode(current, run.getCurrentNode(current).next[0]);
+    assert.equal(run.getCurrentNode(current).kind, kind);
+    if (kind === 'cache') {
+      const opened = run.openDataCache(current);
+      assert.ok(opened.relics.length > 0);
+      assert.equal(run.openDataCache(opened), opened);
+      current = opened;
+    }
+  }
 });
 
 test('チュートリアルのランは、戦績・実績に記録されない', () => {
@@ -2086,6 +2133,52 @@ test('BEAST presents distinct moves and records the roar without applying HP dam
   assert.ok(event?.after.playerConditions.tracking);
   assert.equal(event.after.playerHp, state.player.hp);
   assert.equal(state.lastEnemyActions.length, 0);
+});
+
+test('delayed damage preview follows actual turn events, ignores FW, and leaves the input untouched', () => {
+  const state = setup([], ['scanner_bot', 'scanner_bot'], []);
+  const [first, second] = state.enemies;
+  assert.equal(battle.previewDelayedDamage(state).enemies.size, 0);
+  first.burn = { amount: 4, turns: 2 };
+  first.vulnerable = 1;
+  first.block = first.maxHp;
+  second.burn = { amount: second.hp + 2, turns: 1 };
+  state.player.block = state.player.maxHp;
+  state.player.conditions = { erosion: { amount: 4, turns: 1 } };
+  const before = JSON.stringify(state);
+  const preview = battle.previewDelayedDamage(state);
+  assert.equal(preview.player, state.player.conditions.erosion.amount);
+  assert.equal(preview.enemies.get(first.uid), Math.floor(first.burn.amount * 1.5));
+  assert.equal(preview.enemies.get(second.uid), second.hp);
+  assert.equal(JSON.stringify(state), before);
+  const resolved = battle.endTurn(state);
+  assert.deepEqual(battle.summarizeDelayedDamage(resolved.lastEnemyActions), preview);
+  const tick = resolved.lastEnemyActions.find((action) => action.kind === 'burn' && action.enemyUid === second.uid);
+  assert.equal(tick.after.enemies.find(({ uid }) => uid === second.uid).burn, undefined);
+  const erosion = resolved.lastEnemyActions.find((action) => action.kind === 'erosion');
+  assert.equal(erosion.after.playerConditions.erosion, undefined);
+
+  first.burn.amount += 2;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(first.uid), Math.floor(first.burn.amount * 1.5));
+  delete first.burn;
+  assert.equal(battle.previewDelayedDamage(state).enemies.has(first.uid), false);
+});
+
+test('BEAST delayed damage preview accounts for resistance, armor and current adaptation', () => {
+  const { state } = forbiddenChallenge();
+  const boss = state.enemies[0];
+  boss.phase = 2;
+  boss.moveIndex = 0;
+  // ウイルスは BEAST の行動より先に入るので、前の解析で決まった適応が効く
+  boss.beast.adaptation = 'virus';
+  boss.burn = { amount: 100, turns: 2 };
+  const afterResistance = Math.floor(boss.burn.amount * (1 - forbidden.BEAST_STATS.virusResist));
+  const withAdaptation = Math.floor(afterResistance * forbidden.beastAdaptScale(boss.beast));
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), withAdaptation);
+  state.turnDamage = forbidden.BEAST_STATS.armor - 1;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 1);
+  state.turnDamage = forbidden.BEAST_STATS.armor;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 0);
 });
 
 test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
