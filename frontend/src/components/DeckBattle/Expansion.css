@@ -1,13 +1,20 @@
 .db-expansion {
-  --text-h: #e7efff;
+  --text-h: #f4f9ff;
   color-scheme: dark;
   width: min(940px, 90%);
   max-height: calc(var(--app-h) - 80px);
   overflow: auto;
   padding: 26px;
-  color: #e7efff;
-  background: #111a2e;
-  border: 1px solid #527790;
+  color: #f2f8ff;
+  background: linear-gradient(180deg, #1b3458 0%, #142847 100%);
+  border: 1.5px solid #67c8f5;
+  box-shadow: 0 16px 40px rgba(4, 12, 26, 0.56);
+}
+.db-expansion h1,
+.db-expansion h2,
+.db-expansion h3,
+.db-expansion button {
+  color: #f4faff;
 }
 .db-expansion footer { display: flex; gap: 12px; margin-top: 18px; }
 .db-injection-entry.db-btn { position: fixed; right: 18px; bottom: 18px; z-index: 120; }
@@ -133,14 +140,14 @@
 }
 
 .db-shell .db-cache-stage {
-  --cache-glow: 53 200 245;
-  --cache-dark: #071426;
+  --cache-glow: 72 214 255;
+  --cache-dark: #142a48;
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 50% 48%, transparent 6%, rgb(2 6 12 / .78) 78%),
+    radial-gradient(ellipse at 50% 48%, transparent 10%, rgb(12 26 48 / .52) 78%),
     linear-gradient(90deg, transparent 17%, var(--cache-dark) 44% 56%, transparent 83%),
-    repeating-linear-gradient(90deg, #020711 0 18px, transparent 18px 89px, rgb(var(--cache-glow) / .23) 89px 91px, #020711 91px 103px),
-    repeating-linear-gradient(0deg, #101d29 0 3px, #080e18 3px 18px, rgb(var(--cache-glow) / .18) 18px 20px) var(--cache-dark);
+    repeating-linear-gradient(90deg, #10233e 0 18px, transparent 18px 89px, rgb(var(--cache-glow) / .28) 89px 91px, #10233e 91px 103px),
+    repeating-linear-gradient(0deg, #1c3658 0 3px, #132844 3px 18px, rgb(var(--cache-glow) / .22) 18px 20px) var(--cache-dark);
 }
 .db-shell .db-cache-stage[data-cache-act="2"] {
   --cache-glow: 161 117 255;

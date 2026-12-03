@@ -5,8 +5,8 @@
    ============================================= */
 
 .db-setup {
-  --setup-green: #00ff64;
-  --setup-green-rgb: 0, 255, 100;
+  --setup-green: #22f29c;
+  --setup-green-rgb: 34, 242, 156;
   --setup-mono: ui-monospace, 'Courier New', Consolas, 'Zen Kaku Gothic New', monospace;
   position: relative;
   flex: 1;
@@ -14,13 +14,13 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  background-color: #010603;
+  background-color: #102138;
   background-image:
-    radial-gradient(circle at 50% 45%, rgba(1, 10, 5, 0.42) 25%, rgba(0, 5, 3, 0.78) 82%, rgba(2, 8, 5, 0.92) 100%),
+    radial-gradient(circle at 50% 42%, rgba(26, 62, 104, 0.26) 25%, rgba(14, 30, 56, 0.56) 80%, rgba(10, 22, 42, 0.74) 100%),
     url('/mission-bg.jpg');
   background-size: cover;
   background-position: center;
-  color: #e6f5ec;
+  color: #f0f8ff;
   font-family: var(--setup-mono);
 }
 
@@ -30,9 +30,9 @@
   inset: 0;
   pointer-events: none;
   background:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.22) 3px 4px),
-    linear-gradient(rgba(var(--setup-green-rgb), 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--setup-green-rgb), 0.03) 1px, transparent 1px);
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(8, 18, 34, 0.06) 3px 4px),
+    linear-gradient(rgba(56, 210, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 210, 255, 0.05) 1px, transparent 1px);
   background-size: 100% 4px, 32px 32px, 32px 32px;
 }
 
@@ -85,7 +85,7 @@
   margin: 0;
   font-size: 12px;
   letter-spacing: 1px;
-  color: #88ab95;
+  color: #c6dff5;
 }
 
 .db-setup__back {
@@ -94,9 +94,9 @@
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: rgba(6, 22, 13, 0.85);
-  border: 1px solid rgba(var(--setup-green-rgb), 0.38);
-  color: #b7e4c7;
+  background: rgba(28, 56, 92, 0.92);
+  border: 1px solid rgba(103, 215, 255, 0.55);
+  color: #e6f4ff;
   font-family: var(--setup-mono);
   font-size: 11.5px;
   letter-spacing: 2px;
@@ -128,8 +128,8 @@
 }
 
 .db-setup-op {
-  --acc: #00ff64;
-  --acc-rgb: 0, 255, 100;
+  --acc: #22f29c;
+  --acc-rgb: 34, 242, 156;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -137,10 +137,10 @@
   min-height: 218px;
   padding: 14px 14px 12px;
   text-align: left;
-  background: rgba(2, 10, 6, 0.8);
-  border: 1px solid rgba(var(--acc-rgb), 0.34);
+  background: linear-gradient(180deg, rgba(25, 50, 84, 0.92) 0%, rgba(17, 36, 64, 0.95) 100%);
+  border: 1px solid rgba(var(--acc-rgb), 0.48);
   border-top: 2px solid var(--acc);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 8px 26px rgba(5, 14, 30, 0.45);
   color: inherit;
   font-family: var(--setup-mono);
   cursor: pointer;
@@ -166,8 +166,8 @@
 
 .db-setup-op--selected {
   border-color: var(--acc);
-  background: rgba(var(--acc-rgb), 0.08);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 22px rgba(var(--acc-rgb), 0.32);
+  background: linear-gradient(180deg, rgba(32, 66, 108, 0.96) 0%, rgba(21, 46, 80, 0.98) 100%);
+  box-shadow: 0 10px 28px rgba(5, 14, 30, 0.5), 0 0 24px rgba(var(--acc-rgb), 0.38);
 }
 
 .db-setup-op__corner {
@@ -233,7 +233,7 @@
 .db-setup-op__desc {
   font-size: 12px;
   line-height: 1.6;
-  color: #a9c7b5;
+  color: #dcebf9;
 }
 
 .db-setup-op__meta {
@@ -241,8 +241,8 @@
   flex-direction: column;
   gap: 4px;
   padding: 7px 9px;
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(var(--acc-rgb), 0.18);
+  background: rgba(13, 29, 52, 0.85);
+  border: 1px solid rgba(var(--acc-rgb), 0.32);
 }
 
 .db-setup-op__row {
@@ -301,9 +301,9 @@
 
 .db-setup__sec-pill {
   padding: 6px 13px;
-  background: rgba(6, 22, 13, 0.85);
-  border: 1px solid rgba(var(--setup-green-rgb), 0.3);
-  color: #b7e4c7;
+  background: rgba(26, 52, 86, 0.92);
+  border: 1px solid rgba(var(--setup-green-rgb), 0.45);
+  color: #e6f4ff;
   font-family: var(--setup-mono);
   font-size: 12px;
   font-weight: 700;
@@ -337,11 +337,11 @@
 
 .db-setup__sec-desc {
   margin: 0;
-  padding: 6px 10px;
-  background: rgba(var(--setup-green-rgb), 0.06);
-  border-left: 2px solid var(--setup-green);
+  padding: 7px 11px;
+  background: rgba(22, 46, 78, 0.88);
+  border-left: 3px solid var(--setup-green);
   font-size: 12px;
-  color: #cfe9d9;
+  color: #e4f2ff;
 }
 
 .db-setup__sec-tag {
@@ -366,27 +366,27 @@
 .db-setup__foot-info {
   font-size: 10.5px;
   letter-spacing: 2px;
-  color: rgba(var(--setup-green-rgb), 0.55);
+  color: #a8d4f2;
 }
 
 .db-setup__deploy {
-  padding: 10px 26px;
-  background: rgba(var(--setup-green-rgb), 0.14);
-  border: 1px solid var(--setup-green);
-  color: var(--setup-green);
+  padding: 10px 28px;
+  background: linear-gradient(95deg, #0ea572 0%, #10b981 55%, #06b6d4 100%);
+  border: 1.5px solid #6ef7c8;
+  color: #ffffff;
   font-family: var(--setup-mono);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 2px;
   cursor: pointer;
-  box-shadow: 0 0 14px rgba(var(--setup-green-rgb), 0.2);
-  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.42);
+  transition: filter 0.2s, transform 0.15s, box-shadow 0.2s;
 }
 
 .db-setup__deploy:hover {
-  background: var(--setup-green);
-  color: #020804;
-  box-shadow: 0 0 22px rgba(var(--setup-green-rgb), 0.5);
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 26px rgba(34, 242, 156, 0.58);
 }
 
 .db-setup__deploy-en {
@@ -412,9 +412,9 @@
 
 .db-setup__trial {
   padding: 10px 16px;
-  background: rgba(14, 38, 56, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  color: #7dd3fc;
+  background: rgba(26, 58, 96, 0.94);
+  border: 1px solid rgba(96, 210, 255, 0.72);
+  color: #c2ebff;
   font-family: var(--setup-mono);
   font-size: 12px;
   font-weight: 700;

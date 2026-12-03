@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(2, 6, 10, 0.82);
+  background: rgba(10, 22, 42, 0.68);
   z-index: 60;
 }
 
@@ -14,11 +14,11 @@
   flex-direction: column;
   width: 900px;
   height: 620px;
-  border: 1.5px solid #38bdf8;
+  border: 1.5px solid #67d7ff;
   border-radius: 2px;
-  background: linear-gradient(180deg, #071723, #03090f);
-  box-shadow: 0 0 40px rgba(56, 189, 248, 0.2);
-  color: #e2f5ee;
+  background: linear-gradient(180deg, #1b365a, #122745);
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.28);
+  color: #f2f8ff;
   font-family: var(--font-cyber);
 }
 
