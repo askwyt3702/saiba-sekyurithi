@@ -219,7 +219,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
             <span className="db-tutorial-hint__badge">TUTORIAL</span>
             <span>
               <strong>分岐マップの進み方：</strong>
-              本番は全{MAP_TOTAL_FLOORS}段のマップを進み、戦闘・強敵・セキュリティクイズ・闇市・休憩ルートを選びます。今は光っている次の<strong>「ボス（監視AI ARGUS 訓練機）」</strong>を押して最終訓練へ進もう！
+              本番は全{MAP_TOTAL_FLOORS}段のマップを進みます。この練習ルートでは光っている次のマス（休憩・データキャッシュ・闇市・クイズ・ハプニング・ボス）を順に選んで体験しよう！
             </span>
           </div>
         )}

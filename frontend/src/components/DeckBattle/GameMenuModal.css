@@ -7,7 +7,7 @@
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(1, 7, 11, 0.84);
+  background: rgba(10, 22, 42, 0.68);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -18,11 +18,11 @@
   position: relative;
   width: 470px;
   max-width: 100%;
-  background: linear-gradient(165deg, rgba(4, 20, 16, 0.97) 0%, rgba(2, 10, 14, 0.98) 100%);
-  border: 1.5px solid rgba(0, 255, 136, 0.42);
+  background: linear-gradient(165deg, rgba(24, 48, 82, 0.97) 0%, rgba(16, 34, 62, 0.98) 100%);
+  border: 1.5px solid rgba(96, 205, 255, 0.58);
   border-radius: 8px;
   padding: 18px 22px 14px;
-  color: #e6f7ef;
+  color: #f2f8ff;
   font-family: 'Chakra Petch', 'Zen Kaku Gothic New', sans-serif;
   display: flex;
   flex-direction: column;

@@ -1,0 +1,18 @@
+.db-ux-dialog {
+  width: min(calc(var(--app-w) - 56px), 520px);
+  max-width: none;
+  max-height: calc(var(--app-h) - 60px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #6082a5;
+  border-radius: 16px;
+  background: #162438;
+  color: #edf4ff;
+}
+.db-ux-dialog::backdrop { background: #020816b8; }
+.db-ux-dialog--wide { width: min(calc(var(--app-w) - 56px), 960px); }
+.db-ux-dialog__body { padding: 22px; }
+
+@media (prefers-color-scheme: light) {
+  .db-ux-dialog { background: #edf5ff; color: #14273a; }
+}

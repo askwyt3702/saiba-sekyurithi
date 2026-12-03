@@ -909,6 +909,34 @@ test('高難度の各レベルは前のレベルより易しくならず、画�
   assert.equal(rogue.getSecurityScale(99), table[table.length - 1]);
 });
 
+test('チュートリアルでは通常の経験値選択と分岐進化を行い、各施設を通れる', () => {
+  const trial = run.createTutorialTrialRun();
+  const fight = { ...run.createBattleForCurrentNode(trial, 42), status: 'won' };
+  let current = run.applyBattleResult(trial, fight, 42).run;
+  assert.equal(current.pendingBattleXp, run.BATTLE_XP_REWARD);
+  const { uid, defId } = current.deck[0];
+  current = run.applyBattleXpReward(current, uid).run;
+  assert.equal(current.deck[0].level, 2);
+  assert.ok(current.deck.slice(1).every((card) => card.xp === 0));
+  current = run.moveToNode(current, 'practice_rest');
+  current = run.applyRestAction(current, { type: 'upgrade', cardUid: uid }).run;
+  assert.ok(current.pendingEvolutions.includes(uid));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const [branch] = cards.getEvolutionBranches(defId, current.loadoutId);
+  current = run.chooseEvolution(current, uid, branch.id);
+  assert.equal(current.deck[0].branchId, branch.id);
+  for (const kind of ['cache', 'shop', 'event', 'mystery', 'boss']) {
+    current = run.moveToNode(current, run.getCurrentNode(current).next[0]);
+    assert.equal(run.getCurrentNode(current).kind, kind);
+    if (kind === 'cache') {
+      const opened = run.openDataCache(current);
+      assert.ok(opened.relics.length > 0);
+      assert.equal(run.openDataCache(opened), opened);
+      current = opened;
+    }
+  }
+});
+
 test('チュートリアルのランは、戦績・実績に記録されない', () => {
   const profileMod = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
   const tutorial = run.createTutorialTrialRun();

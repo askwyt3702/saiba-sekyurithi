@@ -1,16 +1,16 @@
 /* SECTOR 06 // DECK BREACH の戦闘画面。1280×720 の画面で見たときの px で書いている(vh/vw は使わない) */
 .db-shell {
-  --text-h: #e2f5ee;
-  --code-bg: rgba(2, 10, 18, 0.92);
+  --text-h: #f0f8ff;
+  --code-bg: rgba(16, 34, 58, 0.94);
   position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse at 50% 25%, rgba(56, 189, 248, 0.08), transparent 58%),
-    radial-gradient(circle at 50% 42%, #071426 0%, #02060d 86%);
-  color: #e2f5ee;
+    radial-gradient(ellipse at 50% 25%, rgba(56, 189, 248, 0.16), transparent 58%),
+    radial-gradient(circle at 50% 42%, #142a46 0%, #0d1c32 86%);
+  color: #f0f8ff;
   font-family: var(--font-cyber);
   overflow: hidden;
   user-select: none;
@@ -26,8 +26,8 @@
   min-height: 52px;
   height: 52px;
   padding: 0 14px;
-  background: rgba(4, 15, 22, 0.94);
-  border-bottom: 1px solid rgba(34, 211, 238, 0.28);
+  background: rgba(18, 37, 64, 0.96);
+  border-bottom: 1px solid rgba(72, 210, 255, 0.45);
   flex-shrink: 0;
 }
 
@@ -100,9 +100,9 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  color: #e2f5ee;
-  background: #172435;
-  border: 1px solid #52657b;
+  color: #f4fbff;
+  background: #234066;
+  border: 1px solid #6396c2;
 }
 
 .db-btn:focus-visible { outline: 2px solid #7ae4dc; outline-offset: 2px; }
@@ -113,9 +113,9 @@
 }
 
 .db-btn--ghost {
-  border: 1px solid #334155;
-  background: transparent;
-  color: #cbd5e1;
+  border: 1px solid rgba(110, 178, 230, 0.45);
+  background: rgba(24, 48, 82, 0.72);
+  color: #e6f4ff;
 }
 
 .db-btn--ghost:hover {
@@ -145,8 +145,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   background:
-    linear-gradient(180deg, rgba(3, 9, 20, 0.42) 0%, rgba(4, 13, 28, 0.16) 43%, rgba(3, 10, 22, 0.44) 64%, rgba(2, 6, 14, 0.88) 100%),
-    var(--battle-background) center bottom / cover no-repeat #071426;
+    radial-gradient(ellipse at 50% 34%, rgba(72, 188, 255, 0.14) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(16, 36, 66, 0.2) 0%, rgba(24, 52, 92, 0.04) 44%, rgba(15, 32, 58, 0.24) 68%, rgba(12, 26, 48, 0.68) 100%),
+    var(--battle-background) center bottom / cover no-repeat #132847;
 }
 
 .db-main--bg-early-1 {
@@ -200,8 +201,8 @@
   gap: 24px;
   padding: 12px 7% 14px;
   background:
-    radial-gradient(ellipse at 24% 55%, #02071180, transparent 37%),
-    radial-gradient(ellipse at 77% 50%, #02071182, transparent 43%);
+    radial-gradient(ellipse at 24% 55%, rgba(8, 22, 42, 0.28), transparent 38%),
+    radial-gradient(ellipse at 77% 50%, rgba(8, 22, 42, 0.3), transparent 44%);
 }
 
 .db-player-side {
@@ -5225,4 +5226,48 @@ html[data-compact-landscape="true"] .db-tutorial-complete__item-title {
 
 html[data-compact-landscape="true"] .db-tutorial-complete__item-desc {
   font-size: 12.5px;
+}
+
+.db-card .db-card__name { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-card--preview-large .db-card__name { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.db-event-card, .db-hub, .db-expansion { color: #edf4ff; background-color: #152238; }
+.db-event-choice { min-height: 52px; }
+.db-event-choice[aria-pressed="true"]:not(:disabled), .db-deck-pill[aria-pressed="true"],
+.db-deck-filters button[aria-pressed="true"] { outline: 2px solid #82ddff; outline-offset: -2px; }
+.db-mystery-illustration { display: inline-grid; place-items: center; font-size: 46px; color: #8ee4ff; }
+.db-cache-receipt h3 { font-size: 22px; margin: 6px 0; }
+.db-cache-receipt p { margin: 6px 0 12px; }
+.db-hub .db-art-box { display: block; width: min(100%, 174px); height: 74px; }
+.db-shop-services { margin-top: 18px; }
+.db-shop-services summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+.db-ux-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.db-ux-head h2 { margin-top: 0; }
+.db-ux-head small { color: #c4d5e8; font-weight: 500; }
+.db-deck-filters { margin-block: 12px 16px; }
+.db-deck-filters [role="group"] { display: flex; gap: 6px; flex-wrap: wrap; }
+.db-deck-filters select { font: inherit; color: #edf4ff; background: #20364d; padding: 6px; }
+.db-deck-browser { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 2fr); gap: 20px; }
+.db-deck-list { display: grid; align-content: start; gap: 6px; max-height: 390px; overflow-y: auto; }
+.db-deck-list .db-deck-pill { display: grid; gap: 4px; min-width: 0; text-align: left; }
+.db-deck-list strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.db-deck-list span, .db-tree-node span { color: #c9d8e9; }
+.db-deck-detail h3 { font-size: 21px; margin: 0; }
+.db-deck-tree { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.db-tree-node { display: grid; align-content: start; gap: 6px; padding: 10px; border: 1px solid #56708c; border-radius: 8px; background: #1d3047; overflow-wrap: anywhere; }
+.db-tree-node[data-current] { border: 2px solid #8aebff; background: #274764; }
+.db-tree-node .db-art-box { display: block; height: 58px; }
+.db-shell :focus-visible, .db-ux-dialog :focus-visible { outline: 2px solid #93e7ff; outline-offset: 2px; }
+@media (prefers-color-scheme: light) {
+  .db-ux-head small, .db-deck-list span, .db-tree-node span { color: #314e67; }
+  .db-tree-node { background: #e0ecf9; }
+  .db-tree-node[data-current] { background: #c6e7f7; border-color: #1d6988; }
+  .db-deck-list .db-deck-pill { color: #14273a; background: #d9e8f8; }
+}
+
+.db-relic-detail-link { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .db-relic-flash { display: inline-block; animation: db-relic-flash .7s ease-out; }
+  @keyframes db-relic-flash {
+    25% { color: #fff; filter: drop-shadow(0 0 7px #8fffe1); transform: scale(1.25); }
+  }
 }

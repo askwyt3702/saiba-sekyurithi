@@ -168,6 +168,7 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
   useLayoutEffect(() => () => {
     flight.current?.card.remove();
     clearDraws();
+    previous.current.visible = false;
   }, [clearDraws]);
 
   const isDrawing = useCallback(() => drawLocked.current, []);
