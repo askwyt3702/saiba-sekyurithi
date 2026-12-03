@@ -168,6 +168,14 @@ import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
 import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
+import {
+  TUTORIAL_BATTLE_SEED,
+  TUTORIAL_MASTERED_TOPICS,
+  computeTutorialCoach,
+  hasCompletedTutorial,
+  markTutorialCompleted,
+  shouldForceFirstTimeTutorial,
+} from '../../game/deckbattle/tutorial';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
@@ -819,114 +827,16 @@ function BattleLogRow({ entry }: { entry: BattleLog }) {
   );
 }
 
-interface Turn1Coach {
-  step: 1 | 2 | 3;
-  title: string;
-  detail: string;
-  highlightCardUid?: string;
-  cardBadge?: string;
-  highlightEndTurn?: boolean;
-  highlightIntentEnemyUid?: string;
-  intentBadge?: string;
-}
-
-function computeTurn1Coach(state: BattleState, playsThisTurn: number): Turn1Coach {
-  const target = livingEnemies(state)[0];
-  const affordable = state.hand
-    .map((uid) => {
-      const card = state.cards[uid];
-      const def = getCardDefinition(card.defId);
-      const stats = getCardStats(card);
-      const cost = getPlayCost(state, uid);
-      return { uid, def, stats, cost, reachedTurnLimit: hasReachedCardTurnLimit(state, card) };
-    })
-    .filter((c) => !c.def.unplayable && !c.reachedTurnLimit && c.cost <= state.player.energy);
-
-  if (affordable.length === 0 || playsThisTurn >= 2) {
-    return {
-      step: 3,
-      highlightEndTurn: true,
-      title: '「ターン終了」を押して敵の行動を見よう！',
-      detail: '自分の行動が終わったら右下の「ターン終了」をクリック。次のターンに帯域（EN）は全回復します。',
-    };
-  }
-
-  const weakAttack = target
-    ? affordable.find((c) => c.def.kind === 'attack' && doesCardHitWeakness(c.stats, target))
-    : undefined;
-  const anyAttack = affordable.find((c) => c.def.kind === 'attack');
-  const anyUtility = affordable.find((c) => c.def.kind === 'utility');
-  const anyDefense = affordable.find((c) => c.def.kind === 'defense');
-
-  if (playsThisTurn === 0) {
-    if (weakAttack) {
-      return {
-        step: 1,
-        highlightCardUid: weakAttack.uid,
-        cardBadge: '弱点 ×1.5',
-        title: '光っているカードで弱点を突こう！',
-        detail: '敵の弱点に合う攻撃は 1.5倍ダメージ！まずは光っているカードをクリックしてみよう。',
-      };
-    }
-    if (anyUtility && state.modifiers.reconCombo === 'none' && anyAttack) {
-      return {
-        step: 1,
-        highlightCardUid: anyUtility.uid,
-        cardBadge: 'コンボ始動',
-        title: '補助カードでコンボを始めよう！',
-        detail: '補助カードのあとに攻撃カードを使うと「解析コンボ」で帯域（EN）が +1 増えるよ。',
-      };
-    }
-    const pick = anyAttack ?? affordable[0];
-    return {
-      step: 1,
-      highlightCardUid: pick.uid,
-      cardBadge: 'ここをクリック',
-      title: '最初の一手を打ってみよう！',
-      detail: '光っているカードをクリックすると、帯域（EN）を使ってカードを発動できるよ。',
-    };
-  }
-
-  if (state.modifiers.reconCombo === 'ready' && (weakAttack ?? anyAttack)) {
-    const pick = weakAttack ?? anyAttack!;
-    return {
-      step: 2,
-      highlightCardUid: pick.uid,
-      cardBadge: 'コンボ発動!',
-      title: '攻撃カードで「解析コンボ」を決めよう！',
-      detail: '光っている攻撃カードをクリック！コンボ発動で帯域（EN）が +1 回復するよ。',
-    };
-  }
-  const enemyMove = target ? getEnemyIntent(target) : null;
-  const enemyAttacking = enemyMove?.type === 'attack' || enemyMove?.type === 'blockAttack';
-  if (target && enemyAttacking && state.player.block === 0 && anyDefense) {
-    const incoming =
-      enemyMove.type === 'attack' && enemyMove.hits && enemyMove.hits > 1
-        ? `${enemyMove.amount}×${enemyMove.hits}`
-        : `${enemyMove.amount}`;
-    return {
-      step: 2,
-      highlightCardUid: anyDefense.uid,
-      cardBadge: 'FWで防ごう！',
-      highlightIntentEnemyUid: target.uid,
-      intentBadge: `次の敵の攻撃（${incoming}）`,
-      title: '敵の攻撃を FW（盾）で防ごう！',
-      detail: `敵の頭上に次の攻撃（${incoming}ダメージ）が表示されているよ。光っている防御カードでFWを張って防ごう！`,
-    };
-  }
-  const nextPick = weakAttack ?? anyAttack ?? anyDefense ?? affordable[0];
-  return {
-    step: 2,
-    highlightCardUid: nextPick.uid,
-    cardBadge: '続けて使う',
-    title: 'もう1枚カードを使ってみよう！',
-    detail: '帯域（EN）が残っているうちは何枚でもカードを使えるよ。光っているカードをクリック！',
-  };
-}
-
 export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
   const forbiddenPreview = import.meta.env.DEV && previewRequested;
   const [checkpoint] = useState(() => forbiddenPreview ? null : readRunCheckpoint<SavedRunView>());
+  // 初回プレイヤーは自動的にチュートリアルランへ誘導する（中断セーブや過去ランがある場合は通常どおり）
+  const [initialTutorial] = useState(() => {
+    if (forbiddenPreview || checkpoint) return null;
+    if (!shouldForceFirstTimeTutorial({ profile: loadDeckProfile(), hasCheckpoint: false })) return null;
+    const tutorialRun = createTutorialTrialRun();
+    return { run: tutorialRun, battle: createBattleForCurrentNode(tutorialRun, TUTORIAL_BATTLE_SEED) };
+  });
   const [touchMode, setTouchMode] = useState(() => isTouchUi());
   useEffect(() => {
     const syncTouch = () => setTouchMode(isTouchUi());
@@ -936,16 +846,25 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
   const { hoverProps, previewCard, clearPreview, previewNode, hoveredUid } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
-  const [run, setRun] = useState<RunState>(() => checkpoint?.run ?? (forbiddenPreview ? createRun() : createInitialRun()));
+  const [run, setRun] = useState<RunState>(
+    () => checkpoint?.run ?? initialTutorial?.run ?? (forbiddenPreview ? createRun() : createInitialRun()),
+  );
   const [levelUps, setLevelUps] = useState<LevelUpPresentation[]>([]);
   const cardPositions = useRef(new Map<string, DOMRect>());
   // 戦闘の画面は、最初の戦闘マスに入るまで使わない。それまでの間に表示が崩れないよう、仮の戦闘を入れておく
-  const [battle, setBattle] = useState<BattleState>(() =>
-    checkpoint?.battle ?? createBattle({ deck: run.deck, playerHp: run.hp, playerMaxHp: run.maxHp, enemyIds: ['scanner_bot'], seed: 1 }),
+  const [battle, setBattle] = useState<BattleState>(
+    () =>
+      checkpoint?.battle ??
+      initialTutorial?.battle ??
+      createBattle({ deck: run.deck, playerHp: run.hp, playerMaxHp: run.maxHp, enemyIds: ['scanner_bot'], seed: 1 }),
   );
   const [showMap, setShowMap] = useState(false);
   const startBonusClaimed = useRef(false);
-  const [phase, setPhase] = useState<StagePhase>(() => checkpoint?.run.status === 'lost' || checkpoint?.view.phase === 'beast_defeat' ? 'run_result' : checkpoint?.view.phase ?? 'setup');
+  const [phase, setPhase] = useState<StagePhase>(() =>
+    checkpoint?.run.status === 'lost' || checkpoint?.view.phase === 'beast_defeat'
+      ? 'run_result'
+      : checkpoint?.view.phase ?? (initialTutorial ? 'battle' : 'setup'),
+  );
   const [postBattle, setPostBattle] = useState<PostBattleSummary | null>(checkpoint?.view.postBattle ?? null);
   const [evolveOrigin, setEvolveOrigin] = useState<SavedRunView['evolveOrigin']>(checkpoint?.view.evolveOrigin ?? 'post_battle');
   const [eventView, setEventView] = useState<EventViewState | null>(checkpoint?.view.eventView ?? null);
@@ -968,9 +887,11 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
   const [showMenu, setShowMenu] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [oracleCardReveal, setOracleCardReveal] = useState<CardInstance | null>(null);
-  // 遊び方モーダルは「遊び方」ボタンからいつでも開ける。初回戦闘の1ターン目は軽いインタラクティブガイドで誘導する
+  // 遊び方モーダルは「遊び方」ボタンからいつでも開ける。チュートリアル中は段階ガイドを表示する
   const [showHowToPlay, setShowHowToPlay] = useState(false);
-  const [turn1CoachActive, setTurn1CoachActive] = useState(() => !hasSeenHowToPlay());
+  const [turn1CoachActive, setTurn1CoachActive] = useState(() =>
+    Boolean(initialTutorial || checkpoint?.run.tutorial || !hasSeenHowToPlay()),
+  );
   const closeHowToPlay = useCallback(() => {
     markHowToPlaySeen();
     setShowHowToPlay(false);
@@ -1169,6 +1090,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         return next;
       });
       setRun(resolved.run);
+      if (resolved.run.tutorial && resolved.run.status === 'won') {
+        markTutorialCompleted();
+      }
       if (resolved.run.act === FORBIDDEN_ROOT_ACT) {
         setPhase(isBeastDefeated(run, finishedBattle) ? 'beast_defeat' : 'ending');
         return;
@@ -1369,13 +1293,18 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
   const startTutorialTrialRun = () => {
     resultRecorded.current = false;
+    actionLocked.current = false;
+    clearMotion();
+    cardPositions.current.clear();
     playSound('breach');
     const fresh = createTutorialTrialRun();
     setRunNumber((n) => n + 1);
     setRun(fresh);
-    setBattle(createBattleForCurrentNode(fresh, 42));
+    setBattle(createBattleForCurrentNode(fresh, TUTORIAL_BATTLE_SEED));
     setTurn1CoachActive(true);
     setPhase('battle');
+    setShowMap(false);
+    setShowMenu(false);
     setPostBattle(null);
     setEventView(null);
     setMysteryView(null);
@@ -1385,6 +1314,14 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     setPlayback(null);
     setFx([]);
     setBanner(null);
+  };
+
+  const handleSkipTutorial = () => {
+    markTutorialCompleted();
+    saveRunCheckpoint(null);
+    setShowMenu(false);
+    setTurn1CoachActive(false);
+    openSetupScreen();
   };
 
   const openSetupScreen = () => {
@@ -1742,7 +1679,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
   const onEndTurn = () => {
     if (busy || actionLocked.current || isDrawing()) return;
-    if (turn1CoachActive && getCurrentNode(run).kind !== 'boss' && getCurrentFloor(run) <= 2 && battle.turn === 1) {
+    if (!run.tutorial && turn1CoachActive && getCurrentNode(run).kind !== 'boss' && getCurrentFloor(run) <= 2 && battle.turn === 1) {
       dismissTurn1Coach();
     }
     actionLocked.current = true;
@@ -2029,19 +1966,22 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     const img = new Image();
     img.src = attackSrc;
   }, [run.loadoutId]);
-  const playsThisBattle = Object.values(shown.usesThisBattle).reduce((sum, n) => sum + n, 0);
   const turn1Coach =
     turn1CoachActive &&
     phase === 'battle' &&
-    !isBoss &&
-    getCurrentFloor(run) <= 2 &&
-    shown.turn === 1 &&
     shown.status === 'playing' &&
     !busy &&
     // マップ・メニュー・遊び方を開いている間は、案内を上に重ねない
     !showMap && !showMenu && !showHowToPlay
-      ? computeTurn1Coach(shown, playsThisBattle)
+      ? computeTutorialCoach(shown, {
+          isTutorialRun: Boolean(run.tutorial),
+          isBoss,
+          floor: getCurrentFloor(run),
+          touchMode,
+        })
       : null;
+  const isGuidedCoach = turn1Coach?.mode === 'guided';
+  const coachSpotlights = new Set(turn1Coach?.spotlights ?? []);
 
   if (forbiddenPreview && phase === 'beast_motion_preview') {
     return <div className="db-shell"><BeastMotionPreview onClose={exitBeastDefeatPreview} sprites={[
@@ -2122,7 +2062,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       <div className="db-reload-note">
         <span>{forbiddenPreview ? '開発用 · 通常ランのセーブと戦績には反映されません' : '進行はこのブラウザに自動保存されます。'}</span>
         {run.relics.length > 0 && (
-          <span className="db-relic-bar">
+          <span className={`db-relic-bar${isGuidedCoach && coachSpotlights.has('relic') ? ' db-relic-bar--coach-spotlight' : ''}`}>
             {run.relics.map((id) => {
               const r = RELIC_DEFINITIONS[id];
               return (
@@ -2133,6 +2073,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                 </span>
               );
             })}
+            {isGuidedCoach && coachSpotlights.has('relic') && (
+              <span className="db-relic-bar__coach-badge">◀ レリック（毎ターン自動発動中）</span>
+            )}
           </span>
         )}
         <button
@@ -2147,7 +2090,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
       {phase === 'setup' ? (
         <RunSetupScreen
-          initialLoadout={run.loadoutId}
+          initialLoadout={run.tutorial ? 'balanced' : run.loadoutId}
           initialSecurityLevel={run.securityLevel}
           onDeploy={(loadoutId, securityLevel) => startRun(loadoutId, securityLevel)}
           onStartTutorialTrial={startTutorialTrialRun}
@@ -2249,20 +2192,29 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           data-boss={isBoss ? getRunBoss(run).id : undefined}
           data-zero-entry={isBoss && run.act === FINAL_ACT && shown.turn === 1 && !shown.playedThisTurn?.length}>
           <div ref={motionLayer} className="db-motion-layer" aria-hidden="true" />
-          <section className={`db-left${turn1Coach ? ' db-left--tutorial' : ''}`}>
-            {turn1Coach && <div className="db-tutorial-dim" aria-hidden="true" />}
+          <section className={`db-left${isGuidedCoach ? ' db-left--tutorial' : ''}`}>
+            {isGuidedCoach && <div className="db-tutorial-dim" aria-hidden="true" />}
             {turn1Coach && (
-              <div className="db-coach-card" role="status" aria-live="polite">
+              <div
+                className={`db-coach-card${isGuidedCoach ? '' : ' db-coach-card--free'}`}
+                role="status"
+                aria-live="polite"
+              >
                 <div className="db-coach-card__top">
-                  <span className="db-coach-bar__step">TUTORIAL {turn1Coach.step} / 3</span>
-                  <span className="db-coach-card__dots" aria-hidden="true">
-                    {[1, 2, 3].map((n) => (
-                      <span
-                        key={n}
-                        className={`db-coach-card__dot${n <= turn1Coach.step ? ' db-coach-card__dot--on' : ''}`}
-                      />
-                    ))}
+                  <span className="db-coach-bar__step">
+                    {isGuidedCoach ? `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}` : 'TUTORIAL GUIDE'}
                   </span>
+                  <span className="db-coach-card__topic">{turn1Coach.topic}</span>
+                  {isGuidedCoach && (
+                    <span className="db-coach-card__dots" aria-hidden="true">
+                      {Array.from({ length: turn1Coach.totalSteps }, (_, idx) => idx + 1).map((n) => (
+                        <span
+                          key={n}
+                          className={`db-coach-card__dot${n <= turn1Coach.step ? ' db-coach-card__dot--on' : ''}`}
+                        />
+                      ))}
+                    </span>
+                  )}
                   <span className="db-coach-bar__actions">
                     <button
                       type="button"
@@ -2271,17 +2223,20 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                     >
                       遊び方を見る
                     </button>
-                    <button
-                      type="button"
-                      className="db-coach-bar__btn db-coach-bar__btn--skip"
-                      onClick={dismissTurn1Coach}
-                    >
-                      ✕ スキップ
-                    </button>
+                    {(!isGuidedCoach || !run.tutorial || hasCompletedTutorial()) && (
+                      <button
+                        type="button"
+                        className="db-coach-bar__btn db-coach-bar__btn--skip"
+                        onClick={dismissTurn1Coach}
+                      >
+                        {isGuidedCoach ? '✕ スキップ' : '✕ 閉じる'}
+                      </button>
+                    )}
                   </span>
                 </div>
                 <div className="db-coach-card__title">{turn1Coach.title}</div>
                 <div className="db-coach-card__detail">{turn1Coach.detail}</div>
+                {turn1Coach.tip && <div className="db-coach-card__tip">💡 {turn1Coach.tip}</div>}
               </div>
             )}
             <div
@@ -2559,7 +2514,10 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                       </span>
                     )}
                     {modifiers.reconCombo === 'ready' && (
-                      <span className="db-chip db-chip--buff" title="このターン中に攻撃カードを使うと帯域+1">
+                      <span
+                        className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('combo') ? ' db-chip--coach-spotlight' : ''}`}
+                        title="このターン中に攻撃カードを使うと帯域+1"
+                      >
                         <GameIcon name="combo" /> 解析コンボ準備中(攻撃で+1EN)
                       </span>
                     )}
@@ -2582,15 +2540,26 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                       <span className="db-tool-bar">
                         {shown.tools.map((toolId, idx) => {
                           const t = TOOL_DEFINITIONS[toolId];
+                          const isCoachTool = isGuidedCoach && turn1Coach?.highlightToolIndex === idx;
+                          const lockedToolByCoach = isGuidedCoach && !isCoachTool;
                           return (
                             <button
                               key={`${toolId}-${idx}`}
                               type="button"
-                              className="db-tool-btn"
-                              disabled={busy || Boolean(turn1Coach)}
+                              className={[
+                                'db-tool-btn',
+                                isCoachTool ? 'db-tool-btn--coach' : '',
+                                lockedToolByCoach ? 'db-tool-btn--coach-locked' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              disabled={busy || lockedToolByCoach}
                               onClick={() => onUseTool(idx)}
                               title={`帯域0で使用: ${t.description}`}
                             >
+                              {isCoachTool && turn1Coach?.toolBadge && (
+                                <span className="db-tool-btn__coach-tag">▼ {turn1Coach.toolBadge}</span>
+                              )}
                               <GameIcon name={t.icon} /> {t.name}
                             </button>
                           );
@@ -2723,9 +2692,14 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                         <span>適応 {enemy.beast.adaptation ? BEAST_ADAPTATIONS[enemy.beast.adaptation] : 'なし'}</span>
                         <span>終末演算 攻撃補正 +{enemy.attackBonus}</span>
                       </span>}
-                      <span className="db-enemy__status">
+                      <span
+                        className={`db-enemy__status${isGuidedCoach && !dead && coachSpotlights.has('weakness') ? ' db-enemy__status--spotlight' : ''}`}
+                      >
                         {!dead && (
-                          <span className="db-chip db-chip--weak" title={`弱点:${WEAKNESS_LABEL[enemy.weakness]}(1.5倍ダメージ)`}>
+                          <span
+                            className={`db-chip db-chip--weak${isGuidedCoach && coachSpotlights.has('weakness') ? ' db-chip--coach-spotlight' : ''}`}
+                            title={`弱点:${WEAKNESS_LABEL[enemy.weakness]}(1.5倍ダメージ)`}
+                          >
                             <GameIcon name="weakness" /> 弱点:{WEAKNESS_LABEL[enemy.weakness]}
                           </span>
                         )}
@@ -2784,14 +2758,24 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
             </div>
 
             <div className="db-table">
-              <div className={`db-energy${yourTurnCue ? ' db-energy--restored' : ''}`} title="帯域:カードを使うのに必要">
+              <div
+                className={`db-energy${yourTurnCue ? ' db-energy--restored' : ''}${isGuidedCoach && coachSpotlights.has('energy') ? ' db-energy--coach-spotlight' : ''}`}
+                title="帯域(マナ/EN):カードを使うのに必要"
+              >
+                {isGuidedCoach && coachSpotlights.has('energy') && (
+                  <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
+                )}
                 <span className="db-energy__value">
                   {player.energy}
                   <small>/{player.maxEnergy + player.turnEnergyBonus}</small>
                 </span>
                 <span className="db-energy__label">帯域</span>
               </div>
-              <div className="db-pile" title="山札" data-battle-anchor="draw">
+              <div
+                className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
+                title="山札"
+                data-battle-anchor="draw"
+              >
                 <span className="db-pile__count">{shown.drawPile.length}</span>
                 <span>山札</span>
               </div>
@@ -2816,8 +2800,8 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                     const turnLimit = hasReachedCardTurnLimit(shown, card);
                     const affordable = !unplayable && !turnLimit && cost <= player.energy;
                     const xpProg = getXpProgress(card);
-                    const isCoachCard = turn1Coach?.highlightCardUid === uid;
-                    const lockedByCoach = Boolean(turn1Coach) && !isCoachCard;
+                    const isCoachCard = isGuidedCoach && turn1Coach?.highlightCardUid === uid;
+                    const lockedByCoach = isGuidedCoach && !isCoachCard;
                     const centerOffset = handIndex - (shown.hand.length - 1) / 2;
                     const maxTilt = shown.hand.length <= 3 ? 1.4 : shown.hand.length <= 5 ? 1.8 : 1.5;
                     const tiltDeg = Number((centerOffset * maxTilt).toFixed(2));
@@ -2868,7 +2852,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                           </span>
                         )}
                         {isCoachCard && turn1Coach?.cardBadge && !(touchMode && selectedUid === uid) && (
-                          <span className="db-card__coach-tag">▼ {touchMode ? 'ここをタップ' : turn1Coach.cardBadge}</span>
+                          <span className="db-card__coach-tag">▼ {turn1Coach.cardBadge}</span>
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
                         <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
@@ -2884,17 +2868,21 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                 </div>
               </div>
 
-              <div className="db-pile" title="捨て札" data-battle-anchor="discard">
+              <div
+                className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
+                title="捨て札"
+                data-battle-anchor="discard"
+              >
                 <span className="db-pile__count">{shown.discard.length}</span>
                 <span>捨て札</span>
               </div>
               <button
                 type="button"
-                className={`db-btn db-btn--end${turn1Coach?.highlightEndTurn ? ' db-btn--coach-pulse' : ''}${turn1Coach && !turn1Coach.highlightEndTurn ? ' db-btn--coach-locked' : ''}`}
+                className={`db-btn db-btn--end${isGuidedCoach && turn1Coach?.highlightEndTurn ? ' db-btn--coach-pulse' : ''}${isGuidedCoach && !turn1Coach?.highlightEndTurn ? ' db-btn--coach-locked' : ''}`}
                 onClick={onEndTurn}
-                disabled={busy || Boolean(turn1Coach && !turn1Coach.highlightEndTurn)}
+                disabled={busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn)}
               >
-                {turn1Coach?.highlightEndTurn && (
+                {isGuidedCoach && turn1Coach?.highlightEndTurn && (
                   <span className="db-btn__coach-tag">▼ ここを押す！</span>
                 )}
                 ターン終了
@@ -2937,10 +2925,20 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       )}
 
       {phase === 'run_result' && (
-        <ReviewModal label="作戦結果報告" onClose={onBackToTitle}>
-          <OperationReport run={run} endedAt={endedAt}
-            onRetry={openSetupScreen} onBack={onBackToTitle} onHistory={() => setShowRunHistory(true)} />
-        </ReviewModal>
+        run.tutorial ? (
+          <TutorialCompleteOverlay
+            won={run.status === 'won'}
+            onStartRealRun={openSetupScreen}
+            onRetryTutorial={startTutorialTrialRun}
+            onOpenHowToPlay={() => setShowHowToPlay(true)}
+            onBackToTitle={onBackToTitle}
+          />
+        ) : (
+          <ReviewModal label="作戦結果報告" onClose={onBackToTitle}>
+            <OperationReport run={run} endedAt={endedAt}
+              onRetry={openSetupScreen} onBack={onBackToTitle} onHistory={() => setShowRunHistory(true)} />
+          </ReviewModal>
+        )
       )}
       {phase === 'cache' && (
         <div className="db-overlay db-cache-stage" data-cache-act={cacheAct(run.act)}>
@@ -3032,6 +3030,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           onSaveNow={handleSaveNow}
           onSaveAndExit={handleSaveAndExit}
           onAbandonRun={handleAbandonRun}
+          onSkipTutorial={run.tutorial ? handleSkipTutorial : undefined}
           onOpenHowToPlay={() => {
             setShowMenu(false);
             setShowHowToPlay(true);
@@ -3084,6 +3083,75 @@ function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClos
   );
 }
 
+function TutorialCompleteOverlay({
+  won,
+  onStartRealRun,
+  onRetryTutorial,
+  onOpenHowToPlay,
+  onBackToTitle,
+}: {
+  won: boolean;
+  onStartRealRun: () => void;
+  onRetryTutorial: () => void;
+  onOpenHowToPlay: () => void;
+  onBackToTitle: () => void;
+}) {
+  return (
+    <div className="db-overlay" role="dialog" aria-modal="true" aria-labelledby="tutorial-complete-title">
+      <div className="db-tutorial-complete">
+        <div className="db-tutorial-complete__head">
+          <span className="db-tutorial-complete__kicker">
+            {won ? '✦ TUTORIAL COMPLETE // 基礎訓練完了' : '⚠ TRAINING INTERRUPTED // 訓練未完了'}
+          </span>
+          <h2 id="tutorial-complete-title" className="db-tutorial-complete__title">
+            {won ? 'チュートリアル完了！本番作戦へ出撃できます' : 'もう一度チュートリアルに挑戦しよう'}
+          </h2>
+          <p className="db-tutorial-complete__sub">
+            {won
+              ? 'ここで覚えた基本ルールを活かして、オペレーターを選んで最深層を目指そう！'
+              : '敵の攻撃予告を見てFWで守り、解析コンボと弱点×1.5・常備ツールを活かすと突破できます。'}
+          </p>
+        </div>
+
+        <div className="db-tutorial-complete__grid">
+          {TUTORIAL_MASTERED_TOPICS.map((topic) => (
+            <div key={topic.title} className="db-tutorial-complete__item">
+              <div className="db-tutorial-complete__item-title">
+                <GameIcon name={topic.icon} /> {topic.title}
+              </div>
+              <p className="db-tutorial-complete__item-desc">{topic.summary}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="db-tutorial-complete__actions">
+          {won ? (
+            <button type="button" className="db-tutorial-complete__cta" onClick={onStartRealRun}>
+              ▶ 本番作戦へ進む（オペレーター選択）
+            </button>
+          ) : (
+            <button type="button" className="db-tutorial-complete__cta" onClick={onRetryTutorial}>
+              ▶ チュートリアルをやり直す
+            </button>
+          )}
+          <button type="button" className="db-btn db-btn--ghost" onClick={onOpenHowToPlay}>
+            <GameIcon name="help" /> 遊び方マニュアルを見る
+          </button>
+          {won ? (
+            <button type="button" className="db-btn db-btn--ghost" onClick={onRetryTutorial}>
+              もう一度チュートリアル
+            </button>
+          ) : (
+            <button type="button" className="db-btn db-btn--ghost" onClick={onBackToTitle}>
+              タイトルへ戻る
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PostBattleOverlay({
   run,
   summary,
@@ -3105,6 +3173,16 @@ function PostBattleOverlay({
           システムを突破した！{summary.healed > 0 ? `（回線耐久 +${summary.healed} 回復 → ${run.hp}/${run.maxHp}）` : ''}
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
+
+        {run.tutorial && (
+          <div className="db-tutorial-hint" role="status">
+            <span className="db-tutorial-hint__badge">TUTORIAL</span>
+            <span>
+              <strong>カードの成長と進化：</strong>
+              戦闘に勝つと選んだ1枚に経験値が入ります！経験値がたまると<strong>Lv.2へ自動強化</strong>され、さらに<strong>Lv.3で2〜3種類の分岐進化</strong>を選べます。好きなカードを1枚選ぼう！
+            </span>
+          </div>
+        )}
 
         {choosing && (
           <div className="db-event-reward-box db-xp-pick">
@@ -3190,7 +3268,7 @@ function PostBattleOverlay({
               : run.pendingEvolutions.length > 0
                 ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
                 : run.status === 'won'
-                  ? '最終結果を見る'
+                  ? run.tutorial ? 'チュートリアル完了へ' : '最終結果を見る'
                   : '報酬を選ぶ'}
           </button>
         </div>
@@ -3325,6 +3403,15 @@ function RewardOverlay({
     <div className="db-overlay" role="dialog" aria-modal="true">
       <div className="db-result db-result--wide db-result--won">
         <div className="db-result__title">REWARD DRAFT</div>
+        {run.tutorial && (
+          <div className="db-tutorial-hint" role="status">
+            <span className="db-tutorial-hint__badge">TUTORIAL</span>
+            <span>
+              <strong>報酬ドラフトとデッキ圧縮：</strong>
+              新しいカードを1枚デッキに加えるか、あえて不要なカードを1枚削除して<strong>強いカードを引きやすくする（デッキ圧縮）</strong>こともできます。好きな方を選んで次へ進もう！
+            </span>
+          </div>
+        )}
         {!compressMode ? (
           <>
             <p className="db-result__sub">デッキに加えるカードを1枚選んでください（代わりに不要カード1枚削除・スキップも可）。</p>

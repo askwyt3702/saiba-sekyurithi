@@ -191,7 +191,8 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
       ))}
       <section className="rm-panel rm-map-panel">
         <header className="rm-head">
-          <h2 className="rm-label">{run.act === 3 ? 'ACT 03 // ZERO CORE · 零域中枢'
+          <h2 className="rm-label">{run.tutorial ? 'TUTORIAL // 訓練ルートマップ'
+            : run.act === 3 ? 'ACT 03 // ZERO CORE · 零域中枢'
             : run.act === 2 ? 'ACT 02 // DEEP NETWORK · 深層ネットワーク' : 'ACT 01 // ルートマップ'}</h2>
           <strong className="rm-floor">FLOOR {current.floor + 1} / {run.map.floorCount}</strong>
           <button type="button" className="db-btn db-btn--ghost" onClick={() => reveal(current.floor)}>
@@ -213,6 +214,15 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           )}
           {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={onClose}>閉じる</button>}
         </header>
+        {run.tutorial && !readOnly && (
+          <div className="db-tutorial-hint" role="status">
+            <span className="db-tutorial-hint__badge">TUTORIAL</span>
+            <span>
+              <strong>分岐マップの進み方：</strong>
+              本番は全{MAP_TOTAL_FLOORS}段のマップを進み、戦闘・強敵・セキュリティクイズ・闇市・休憩ルートを選びます。今は光っている次の<strong>「ボス（監視AI ARGUS 訓練機）」</strong>を押して最終訓練へ進もう！
+            </span>
+          </div>
+        )}
         <details className="rm-boss-brief">
           <summary><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
           <p><BossCore id={boss.id} />{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</p>

@@ -162,14 +162,14 @@ export function createCardInstance(defId: string, uid: string): CardInstance {
   return { uid, defId, level: 1, xp: 0 };
 }
 
-/** チュートリアルマップ(1戦目で1Tガイド＆弱点×1.5、2戦目でボスARGUS演出を確認できる2マス構成) */
+/** チュートリアルマップ(1戦目で基本・マナ・コンボ・ウイルス・レリック・ツール・FW・貫通を実戦学習、2戦目でボスARGUS戦を体験) */
 export function createTutorialTrialRun(): RunState {
   const trialDeckIds = [
     'thermal_spike', 'thermal_spike',
     'port_scan', 'port_scan',
-    'firewall', 'firewall', 'firewall',
+    'firewall', 'firewall',
+    'sql_injection', 'sql_injection',
     'ssh_brute', 'ssh_brute',
-    'sql_injection',
   ];
   const deck = createStarterDeck(trialDeckIds, 'thermal_ops');
   const t1: RunNode = { id: 't1', floor: 0, col: 3, kind: 'battle', next: ['t2'], enemyIds: ['scanner_bot'] };
@@ -190,8 +190,8 @@ export function createTutorialTrialRun(): RunState {
     currentNodeId: 't1',
     visitedNodeIds: ['t1'],
     startBonusChoices: [],
-    relics: [],
-    tools: ['hotfix', 'overclock'],
+    relics: ['encrypted_vpn'],
+    tools: ['overclock', 'hotfix'],
     reconCoins: STARTING_RECON_COINS,
     currentBattleElite: false,
     pendingEvolutions: [],

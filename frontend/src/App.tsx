@@ -3,7 +3,9 @@ import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard/MobileLandscapeGuard';
 import { TitleScreen } from './components/TitleScreen/TitleScreen';
+import { loadDeckProfile } from './game/deckbattle/profile';
 import { readRunCheckpoint } from './game/deckbattle/runCheckpoint';
+import { shouldForceFirstTimeTutorial } from './game/deckbattle/tutorial';
 import { RunHistory } from './components/DeckBattle/OperationReport';
 
 type Screen = 'title' | 'mission' | 'deckbattle';
@@ -27,9 +29,16 @@ function App() {
   }
 
   if (screen === 'title') {
+    const handleStart = () => {
+      const needsTutorial = shouldForceFirstTimeTutorial({
+        profile: loadDeckProfile(),
+        hasCheckpoint: Boolean(readRunCheckpoint()),
+      });
+      setScreen(needsTutorial ? 'deckbattle' : 'mission');
+    };
     return (
       <>
-        <TitleScreen onStart={() => setScreen('mission')} onHistory={() => setHistoryOpen(true)} />
+        <TitleScreen onStart={handleStart} onHistory={() => setHistoryOpen(true)} />
         {historyOpen && <RunHistory onClose={() => setHistoryOpen(false)} />}
         <MobileLandscapeGuard />
       </>
