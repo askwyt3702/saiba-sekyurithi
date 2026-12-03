@@ -4,6 +4,7 @@ import { BOSS_BRIEFINGS, bossDisplayName, describeEnemyGroup } from '../../game/
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
 import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '../../game/deckbattle/run';
+import { getTutorialMapGuide } from '../../game/deckbattle/tutorial';
 import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { BossCore } from './BossCore';
@@ -216,11 +217,15 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
         </header>
         {run.tutorial && !readOnly && (
           <div className="db-tutorial-hint" role="status">
-            <span className="db-tutorial-hint__badge">TUTORIAL</span>
-            <span>
-              <strong>分岐マップの進み方：</strong>
-              本番は全{MAP_TOTAL_FLOORS}段のマップを進みます。この練習ルートでは光っている次のマス（休憩・データキャッシュ・闇市・クイズ・ハプニング・ボス）を順に選んで体験しよう！
-            </span>
+            <span className="db-tutorial-hint__badge">TUTORIAL // マップ</span>
+            <div className="db-tutorial-hint__content">
+              <div className="db-tutorial-hint__title">
+                練習ルート案内（FLOOR {current.floor + 1} / {run.map.floorCount}）
+              </div>
+              <div className="db-tutorial-hint__body">
+                {getTutorialMapGuide(getNextNodes(run)[0]?.kind, MAP_TOTAL_FLOORS)}
+              </div>
+            </div>
           </div>
         )}
         <details className="rm-boss-brief">

@@ -33,6 +33,9 @@ const tutorial = load(new URL('../src/game/deckbattle/tutorial.ts', import.meta.
 const battle = load(new URL('../src/game/deckbattle/battle.ts', import.meta.url));
 const run = load(new URL('../src/game/deckbattle/run.ts', import.meta.url));
 const htp = load(new URL('../src/game/deckbattle/howToPlay.ts', import.meta.url));
+const enemies = load(new URL('../src/game/deckbattle/enemies.ts', import.meta.url));
+const rogue = load(new URL('../src/game/deckbattle/roguelike.ts', import.meta.url));
+const mapMod = load(new URL('../src/game/deckbattle/map.ts', import.meta.url));
 
 function memoryStorage() {
   const map = new Map();
@@ -153,7 +156,68 @@ test('チュートリアル1戦目1Tは全6ステップ(マナ/コンボ/ウイ�
   assert.equal(turn2Guide.highlightCardUid, undefined);
 
   // ボス戦(2戦目)も暗転なしの free モードガイドを返す
-  const bossGuide = tutorial.computeTutorialCoach(state, { ...opts, isBoss: true, floor: 2 });
+  const bossGuide = tutorial.computeTutorialCoach(state, { ...opts, isBoss: true, floor: 7 });
   assert.equal(bossGuide.mode, 'free');
   assert.ok(bossGuide.detail.includes('ARGUS'));
+});
+
+test('チュートリアルの全施設(休憩・進化・キャッシュ・闇市・クイズ・ハプニング)とマップに固有の説明がある', () => {
+  const trial = run.createTutorialTrialRun();
+  const keys = ['rest', 'evolve', 'cache', 'shop', 'event', 'mystery', 'post_battle', 'reward'];
+  for (const key of keys) {
+    const guide = tutorial.getTutorialFacilityGuide(key);
+    assert.ok(guide.badge && guide.title && guide.body, `${key} の施設ガイドが空ではない`);
+  }
+  const cacheBefore = tutorial.getTutorialFacilityGuide('cache', { cacheOpened: false });
+  const cacheAfter = tutorial.getTutorialFacilityGuide('cache', { cacheOpened: true });
+  assert.notEqual(cacheBefore.title, cacheAfter.title, 'データキャッシュは開封前後でガイドが切り替わる');
+
+  // チュートリアルマップ上の全次ノード種別に対してマップ案内が出る
+  const seenKinds = new Set();
+  for (const node of Object.values(trial.map.nodes)) {
+    for (const nextId of node.next) {
+      const nextKind = trial.map.nodes[nextId].kind;
+      seenKinds.add(nextKind);
+      const mapText = tutorial.getTutorialMapGuide(nextKind, mapMod.MAP_TOTAL_FLOORS);
+      assert.ok(mapText.length > 15, `${nextKind} のマップ案内文がある`);
+    }
+  }
+  for (const expected of ['rest', 'cache', 'shop', 'event', 'mystery', 'boss']) {
+    assert.ok(seenKinds.has(expected), `チュートリアルマップに ${expected} が含まれる`);
+  }
+});
+
+test('チュートリアルボス(ARGUS訓練機)はACT1補正後も3ターン以上戦える十分なHPを持ち、PHASE 2形態変化とノイズをガイドする', () => {
+  const trial = run.createTutorialTrialRun();
+  const bossRun = { ...trial, currentNodeId: trial.map.bossId };
+  const bossBattle = run.createBattleForCurrentNode(bossRun, tutorial.TUTORIAL_BATTLE_SEED);
+  const boss = bossBattle.enemies[0];
+  const expectedHp = Math.round(enemies.ENEMY_DEFINITIONS.argus_tutorial.maxHp * rogue.ACT_ENEMY_SCALE[1].hp);
+  assert.equal(boss.maxHp, expectedHp);
+  assert.ok(boss.maxHp >= 100, `ACT1補正後HP(${boss.maxHp})が3ターン以上戦える水準である`);
+
+  // PHASE 1 ガイド
+  const p1 = tutorial.computeTutorialCoach(bossBattle, { isTutorialRun: true, isBoss: true, floor: 7 });
+  assert.equal(p1.mode, 'free');
+  assert.equal(p1.tone, 'normal');
+  assert.ok(p1.detail.includes('PHASE 2'), 'PHASE 1のうちから形態変化を予告する');
+
+  // HP半分以下で PHASE 2 突入 → warning トーンの形態変化ガイドへ切替
+  const phase2Battle = {
+    ...bossBattle,
+    enemies: [{ ...boss, hp: Math.floor(boss.maxHp * 0.45), phase: 2 }],
+  };
+  const p2 = tutorial.computeTutorialCoach(phase2Battle, { isTutorialRun: true, isBoss: true, floor: 7 });
+  assert.equal(p2.mode, 'free');
+  assert.equal(p2.tone, 'warning');
+  assert.ok(p2.title.includes('PHASE 2'), 'PHASE 2形態変化を見出しで明示する');
+
+  // 手札にノイズがあるときはノイズ対処ヒントを表示する
+  const withNoise = {
+    ...phase2Battle,
+    cards: { ...phase2Battle.cards, n_test: { uid: 'n_test', defId: 'noise', level: 1, xp: 0 } },
+    hand: [...phase2Battle.hand, 'n_test'],
+  };
+  const p2Noise = tutorial.computeTutorialCoach(withNoise, { isTutorialRun: true, isBoss: true, floor: 7 });
+  assert.ok(p2Noise.tip.includes('ノイズ'), 'ノイズ混入時の対処ヒントが出る');
 });

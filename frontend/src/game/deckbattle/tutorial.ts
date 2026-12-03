@@ -17,7 +17,7 @@ import { markHowToPlaySeen } from './howToPlay';
 import type { DeckProfile, StorageLike } from './profile';
 import { RELIC_DEFINITIONS } from './relics';
 import { MAX_TOOLS, TOOL_DEFINITIONS } from './tools';
-import type { BattleState } from './types';
+import type { BattleState, RunNodeKind } from './types';
 import type { GameIconName } from './icons';
 
 export const TUTORIAL_COMPLETED_KEY = 'cyber_mystery_deck_tutorial_completed_v1';
@@ -41,6 +41,8 @@ export type TutorialSpotlightArea =
 export interface TutorialCoach {
   /** guided: 周囲暗転＋指定ボタンのみ操作可 / free: 暗転なしの補助バナー */
   mode: 'guided' | 'free';
+  /** warning: ボスPHASE 2形態変化など重要な状態変化の強調 */
+  tone?: 'normal' | 'warning';
   step: number;
   totalSteps: number;
   topic: string;
@@ -55,6 +57,113 @@ export interface TutorialCoach {
   highlightIntentEnemyUid?: string;
   intentBadge?: string;
   spotlights?: TutorialSpotlightArea[];
+}
+
+export type TutorialFacilityKey =
+  | 'rest'
+  | 'evolve'
+  | 'cache'
+  | 'shop'
+  | 'event'
+  | 'mystery'
+  | 'post_battle'
+  | 'reward';
+
+export interface TutorialFacilityGuide {
+  badge: string;
+  title: string;
+  body: string;
+  tip?: string;
+}
+
+export function getTutorialFacilityGuide(
+  key: TutorialFacilityKey,
+  options: { cacheOpened?: boolean; restHealPercent?: number; maxQuizStreak?: number } = {},
+): TutorialFacilityGuide {
+  const healPct = options.restHealPercent ?? 35;
+  const maxStreak = options.maxQuizStreak ?? 3;
+  switch (key) {
+    case 'rest':
+      return {
+        badge: 'TUTORIAL // 休憩・保守',
+        title: '休憩マス：次の戦いに備えて3択から1つ整備！',
+        body: `①回線メンテ（最大HPの${healPct}%回復）、②カード即チューニング（好きな1枚を即レベルアップ！Lv.2なら即Lv.3分岐進化へ）、③不要カード削除（デッキ圧縮）から1つ選べます。`,
+        tip: '1戦目でLv.2にしたカードを「即チューニング」すると、ここでLv.3分岐進化を体験できます！本番でもボス直前に必ず休憩マスがあります。',
+      };
+    case 'evolve':
+      return {
+        badge: 'TUTORIAL // Lv.3 分岐進化',
+        title: 'Lv.3 分岐進化：同じカードでも別性能へ進化！',
+        body: '経験値が最大までたまると、2〜3種類の進化先から好きなルートを選べます。火力特化・防御寄り・ウイルス強化など、戦い方に合わせて選ぼう！',
+        tip: '同じ名前のカードを2枚持っていても、1枚ずつ別々のルートに進化させることができます。',
+      };
+    case 'cache':
+      return options.cacheOpened
+        ? {
+            badge: 'TUTORIAL // データキャッシュ',
+            title: '宝箱を回収！追加の「封印取引」や「改造」にも注目',
+            body: '手に入れたレリックは画面上バーに並び、今後の戦闘でずっと自動発動します。追加で「封印取引（呪いと引き換えに解析コイン+3）」や「カード改造」が出たときはリスクを見て判断しよう！',
+            tip: '「呪い」は戦闘後もデッキに残るマイナスカードですが、闇市で解析コイン2枚を使えば削除（浄化）できます。取引せずマップへ戻ってもOK！',
+          }
+        : {
+            badge: 'TUTORIAL // データキャッシュ',
+            title: 'データキャッシュ（宝箱）：レリックを回収できる保管領域！',
+            body: '「宝箱を開ける」を押すと、毎戦闘自動で発動する強力装備「レリック（常駐ツール）」を獲得できます。まれに解析コイン・常備ツール・レアカードも追加ドロップします！',
+            tip: '獲得したレリックは画面上バーに追加され、クリックすると効果の詳細をいつでも確認できます。',
+          };
+    case 'shop':
+      return {
+        badge: 'TUTORIAL // 闇市',
+        title: '闇市：解析コインでデッキと装備を仕上げよう！',
+        body: '解析コインを使って、HP回復（1枚）・常備ツール補充（1枚）・レリック購入（3枚）・カード購入/変換・不要カード削除＆呪い浄化（2枚）ができます。',
+        tip: '無理に全部使い切らなくてもOK（次のクイズでヒントを出す「事前調査」用に1枚残すのも有効）。用が済んだら「闇市を出る」で進もう！',
+      };
+    case 'event':
+      return {
+        badge: 'TUTORIAL // クイズ',
+        title: 'セキュリティクイズ：連続正解で報酬がどんどん豪華に！',
+        body: `セキュリティ知識の3択クイズです。正解すると最大${maxStreak}問まで連続挑戦でき、1問目：カード経験値 → 2問目：HP回復/カード追加/削除 → 3問目：レリックまたはレアカードが手に入ります！`,
+        tip: '迷ったら右上の「事前調査（解析コイン1枚）」で不正解を1つ除外＋ヒント表示！本番の「脆弱性診断」は不正解でHP-5、この「パッチ適用」はノーリスクです。',
+      };
+    case 'mystery':
+      return {
+        badge: 'TUTORIAL // ハプニング',
+        title: 'ハプニング：リスクとリターンを見極めて選択！',
+        body: 'ランダムな出来事が発生します。HPやコインを差し出して大きな強化を狙うか、安全に進むか、今の残HPやデッキと相談して選ぼう！',
+        tip: 'このマスを抜けるといよいよ最終訓練「ボス戦（監視AI ARGUS）」です。HPに余裕を残しておくと安心！',
+      };
+    case 'post_battle':
+      return {
+        badge: 'TUTORIAL // カード成長',
+        title: 'カードの成長：勝利経験値で1枚を強化しよう！',
+        body: '戦闘に勝つと選んだ1枚に経験値が入ります！経験値がたまるとLv.2へ自動強化され、さらにLv.3で2〜3種類の分岐進化を選べます。好きなカードを1枚選ぼう！',
+      };
+    case 'reward':
+      return {
+        badge: 'TUTORIAL // 報酬ドラフト',
+        title: '報酬ドラフトとデッキ圧縮：追加か削除かを選べる！',
+        body: '新しいカードを1枚デッキに加えるか、あえて不要なカードを1枚削除して「強いカードを引きやすくする（デッキ圧縮）」こともできます。好きな方を選んで進もう！',
+      };
+  }
+}
+
+export function getTutorialMapGuide(nextNodeKind: RunNodeKind | undefined, totalMainFloors: number): string {
+  switch (nextNodeKind) {
+    case 'rest':
+      return `本番は全${totalMainFloors}段の分岐マップを進みます。次は光っている「休憩」マスへ進もう！HP回復・カード即LvUP（Lv.3分岐進化）・カード削除の3択を体験できます。`;
+    case 'cache':
+      return '次は光っている「データキャッシュ（宝箱）」マス！毎戦闘ずっと自動発動する「レリック」や追加報酬を回収できます。';
+    case 'shop':
+      return '次は光っている「闇市」マス！解析コインを使って回復・常備ツール・レリック・カード購入や削除を体験しよう。';
+    case 'event':
+      return '次は光っている「クイズ」マス！セキュリティ3択クイズに連続正解すると、経験値やレア報酬が手に入ります。';
+    case 'mystery':
+      return '次は光っている「ハプニング」マス！ランダムイベントでリスク＆リターンの選択を体験しよう。';
+    case 'boss':
+      return '次はいよいよ最終訓練「ボス（監視AI ARGUS 訓練機）」！弱点「貫通 ×1.5」と、HP半分以下での形態変化（PHASE 2）に備えて挑もう！';
+    default:
+      return `本番は全${totalMainFloors}段の分岐マップを進みます。光っている次のマスを選んで練習ルートを進もう！`;
+  }
 }
 
 export interface TutorialCoachOptions {
@@ -176,19 +285,41 @@ export function computeTutorialCoach(
 ): TutorialCoach | null {
   if (state.status !== 'playing') return null;
 
-  // チュートリアル2戦目（ボス訓練）は暗転なしの自由操作ガイド
+  // チュートリアル最終戦（ボス訓練）は PHASE 1 / PHASE 2（形態変化） / ノイズ混入に合わせて動的ガイド
   if (isTutorialRun && isBoss) {
     const boss = livingEnemies(state)[0];
     const weaknessName = boss ? WEAKNESS_LABEL[boss.weakness] : '貫通';
+    const hasNoiseInHand = state.hand.some((uid) => Boolean(getCardDefinition(state.cards[uid]?.defId ?? '').unplayable));
+
+    if (boss && boss.phase >= 2) {
+      return {
+        mode: 'free',
+        tone: 'warning',
+        step: 2,
+        totalSteps: 2,
+        topic: 'ボス形態変化 // PHASE 2 突入！',
+        title: 'ボスの状態が変化（PHASE 2）！攻撃パターンが激化します！',
+        detail:
+          'HPが半分（50%）以下になるとボスは本気モード（PHASE 2）へ移行し、カットインとともに行動が強化されます！ARGUSは「連撃（2ヒット攻撃）」や「高火力バースト」「ノイズ混入」を使うようになるので、頭上の予告を見て大ダメージのターンはFWでしっかり守ろう！',
+        tip: hasNoiseInHand
+          ? '手札に「ノイズ」が入りました！使えず手札を1枠ふさぎますが、ターン終了で捨て札へ行き戦闘後に消滅します。残りの手札と貫通×1.5で押し切ろう！'
+          : `弱点「${weaknessName}（SQLインジェクション）」はPHASE 2でも1.5倍！ウイルス・解析コンボ・常備ツールを総動員して撃破しよう！`,
+      };
+    }
+
     return {
       mode: 'free',
+      tone: 'normal',
       step: 1,
-      totalSteps: 1,
-      topic: 'ボス訓練 // 監視AI ARGUS',
-      title: `弱点「${weaknessName} ×1.5」を突いてボスを撃破しよう！`,
-      detail:
-        'ARGUSは「SQLインジェクション（FW貫通）」が1.5倍の弱点！HP50%以下でPHASE 2へ移行し、使えないお邪魔カード「ノイズ」も混ぜてきます。コンボ・ウイルス・FW・常備ツールを活かして撃破しよう！',
-      tip: '行動予告を見て、大ダメージが来るときはFWでガード。勝てばチュートリアル完了です！',
+      totalSteps: 2,
+      topic: hasNoiseInHand ? 'ボス訓練 // ノイズ対処＆弱点×1.5' : 'ボス訓練 // PHASE 1（監視AI ARGUS）',
+      title: hasNoiseInHand
+        ? '「ノイズ」は使えないお邪魔カード！気にせず攻めよう'
+        : `弱点「${weaknessName} ×1.5」を突き、HP半分以下の形態変化に備えよう！`,
+      detail: hasNoiseInHand
+        ? 'ボスの妨害で手札に「ノイズ」が混入しました。ノイズは使用不可で手札を1枠ふさぎますが、ターン終了時に流れ戦闘後に消えます。敵HPを半分以下にすると「PHASE 2（形態変化）」へ移行するので防御準備も忘れずに！'
+        : `ARGUSの弱点は「${weaknessName}」（SQLインジェクションで1.5倍！）。敵がFWを張るターンも貫通やウイルスならHPを直接削れます。HPを半分以下まで削ると「PHASE 2」へ状態変化し行動パターンが変わります！`,
+      tip: '休憩・データキャッシュ・闇市で強化したLv.3進化カードやレリック・常備ツールをフル活用しよう！',
     };
   }
 

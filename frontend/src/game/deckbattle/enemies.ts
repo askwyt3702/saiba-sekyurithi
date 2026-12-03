@@ -119,18 +119,18 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     id: 'argus_tutorial',
     name: '監視AI ARGUS（訓練機）',
     icon: 'argus',
-    maxHp: 70,
+    maxHp: 150,
     weakness: 'pierce',
     pattern: [
       { type: 'attack', amount: 6 },
-      { type: 'block', amount: 8 },
+      { type: 'block', amount: 10 },
       { type: 'noise', count: 1 },
     ],
     phase2: {
       hpRatio: 0.5,
       pattern: [
-        { type: 'attack', amount: 4, hits: 2 },
-        { type: 'attack', amount: 10 },
+        { type: 'attack', amount: 5, hits: 2 },
+        { type: 'attack', amount: 11 },
         { type: 'noise', count: 1 },
       ],
     },
