@@ -153,22 +153,27 @@ class StoryAudioEngine {
     this.music.gain.linearRampToValueAtTime(MUSIC_VOLUME, t + 3.2);
   }
 
-  /** 文字送りの音。とても小さく、鳴らしすぎないよう間引く */
+  /** 文字送りの音。「ダダダ」と低く短く打ち込む音(高いピコピコ音にしない)。1文字ごとに鳴らす */
   tick(): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfx || !isSoundEnabled()) return;
     const now = performance.now();
-    if (now - this.lastTick < 70) return;
+    if (now - this.lastTick < 40) return;
     this.lastTick = now;
     const t = ctx.currentTime;
+    // 低い打音:音程をすぐ下げて「ダッ」という短い芯を作る(毎回少しだけ高さを変えて機械的に聞こえないようにする)
+    const base = 150 + Math.random() * 25;
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(1500 + Math.random() * 120, t);
-    this.envelope(gain, t, 0.05, 0.035);
-    osc.connect(gain).connect(this.sfx);
+    const body = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(base, t);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.55, t + 0.035);
+    this.envelope(body, t, 0.22, 0.045, 0.002);
+    osc.connect(body).connect(this.sfx);
     osc.start(t);
-    osc.stop(t + 0.05);
+    osc.stop(t + 0.06);
+    // 打ち込みの手ざわり:こもったノイズをごく短く重ねる
+    this.noiseBurst(ctx, t, 0.03, 'lowpass', 1100, 0.12);
   }
 
   play(effect: StorySfx): void {
