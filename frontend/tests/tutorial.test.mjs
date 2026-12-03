@@ -1,4 +1,4 @@
-// 初回強制チュートリアル＆インタラクティブ戦闘ガイド(game/deckbattle/tutorial.ts)のテスト。
+// 初回強制チュートリアル＆インタラクティブ戦闘ガイド・段階式ポップアップ解説(game/deckbattle/tutorial.ts)のテスト。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -52,18 +52,15 @@ test('初回プレイヤーは自動でチュートリアルへ誘導され、�
     tutorial.shouldForceFirstTimeTutorial({ storage, profile: emptyProfile, hasCheckpoint: false }),
     true,
   );
-  // 中断セーブがあるときは再開を優先
   assert.equal(
     tutorial.shouldForceFirstTimeTutorial({ storage, profile: emptyProfile, hasCheckpoint: true }),
     false,
   );
-  // 既に通常ランを遊んだユーザーは強制誘導しない
   assert.equal(
     tutorial.shouldForceFirstTimeTutorial({ storage, profile: veteranProfile, hasCheckpoint: false }),
     false,
   );
 
-  // 完了後はチュートリアル完了＆遊び方確認済みになり、二度と強制されない
   tutorial.markTutorialCompleted(storage);
   assert.equal(tutorial.hasCompletedTutorial(storage), true);
   assert.equal(htp.hasSeenHowToPlay(storage), true);
@@ -88,98 +85,135 @@ test('チュートリアル初期構成はレリック・常備ツール・5種�
   assert.ok(state.player.block > 0, 'レリック暗号化VPNにより1T開始時点でFWが付与される');
 });
 
-test('チュートリアル1戦目1Tは全6ステップ(マナ/コンボ/ウイルス/常備ツール/レリック&FW/FW貫通/ターン終了)を順に案内する', () => {
+test('チュートリアル1戦目1Tは全9ステップへ短文分割され、1トピックずつスポットライト案内する', () => {
   const trial = run.createTutorialTrialRun();
   let state = run.createBattleForCurrentNode(trial, tutorial.TUTORIAL_BATTLE_SEED);
-  const opts = { isTutorialRun: true, isBoss: false, floor: 1, touchMode: false };
+  let ackStep = 0;
+  const baseOpts = { isTutorialRun: true, isBoss: false, floor: 1, touchMode: false };
+  const stepOpts = () => ({ ...baseOpts, ackStep });
 
-  // STEP 1: マナ(帯域) & 解析コンボ始動 (port_scan)
-  const s1 = tutorial.computeTutorialCoach(state, opts);
+  // STEP 1: マナ(帯域) 説明 (次へ)
+  const s1 = tutorial.computeTutorialCoach(state, stepOpts());
   assert.equal(s1.mode, 'guided');
+  assert.equal(s1.actionType, 'next');
   assert.equal(s1.step, 1);
-  assert.equal(s1.totalSteps, 6);
-  assert.equal(state.cards[s1.highlightCardUid].defId, 'port_scan');
+  assert.equal(s1.totalSteps, 9);
   assert.ok(s1.spotlights.includes('energy'));
-  state = battle.playCard(state, s1.highlightCardUid).state;
+  assert.ok(s1.detail.length <= 90, '1ステップの本文が短く読みやすい');
+  ackStep++;
 
-  // STEP 2: 解析コンボ発動 + ウイルス + 弱点×1.5 (thermal_spike)
-  const s2 = tutorial.computeTutorialCoach(state, opts);
-  assert.equal(s2.mode, 'guided');
+  // STEP 2: 解析コンボ始動 (port_scan)
+  const s2 = tutorial.computeTutorialCoach(state, stepOpts());
   assert.equal(s2.step, 2);
-  assert.equal(state.cards[s2.highlightCardUid].defId, 'thermal_spike');
-  assert.ok(s2.spotlights.includes('combo'));
-  assert.ok(s2.spotlights.includes('weakness'));
-  state = battle.playCard(state, s2.highlightCardUid, state.enemies[0].uid).state;
+  assert.equal(s2.actionType, 'card');
+  assert.equal(state.cards[s2.highlightCardUid].defId, 'port_scan');
+  state = battle.playCard(state, s2.highlightCardUid).state;
+
+  // STEP 3: 解析コンボ発動 + 弱点×1.5 (thermal_spike)
+  const s3 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(s3.step, 3);
+  assert.equal(s3.actionType, 'card');
+  assert.equal(state.cards[s3.highlightCardUid].defId, 'thermal_spike');
+  assert.ok(s3.spotlights.includes('combo'));
+  assert.ok(s3.spotlights.includes('weakness'));
+  state = battle.playCard(state, s3.highlightCardUid, state.enemies[0].uid).state;
   assert.ok(state.enemies[0].burn && state.enemies[0].burn.amount > 0, 'ウイルスが付与された');
 
-  // STEP 3: 常備ツール (帯域ブースト / overclock) を0ENで発動
-  const s3 = tutorial.computeTutorialCoach(state, opts);
-  assert.equal(s3.mode, 'guided');
-  assert.equal(s3.step, 3);
-  assert.equal(state.tools[s3.highlightToolIndex], 'overclock');
-  assert.ok(s3.spotlights.includes('tool'));
+  // STEP 4: ウイルス 説明 (次へ)
+  const s4 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(s4.step, 4);
+  assert.equal(s4.actionType, 'next');
+  assert.ok(s4.spotlights.includes('burn'));
+  ackStep++;
+
+  // STEP 5: 常備ツール (帯域ブースト / overclock) を0ENで発動
+  const s5 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(s5.step, 5);
+  assert.equal(s5.actionType, 'tool');
+  assert.equal(state.tools[s5.highlightToolIndex], 'overclock');
   const energyBeforeTool = state.player.energy;
-  state = battle.activateBattleTool(state, s3.highlightToolIndex).state;
+  state = battle.activateBattleTool(state, s5.highlightToolIndex).state;
   assert.ok(state.player.energy > energyBeforeTool, '常備ツールで帯域が増えた');
 
-  // STEP 4: レリック + 敵攻撃予告 + FW防御 (firewall)
-  const s4 = tutorial.computeTutorialCoach(state, opts);
-  assert.equal(s4.mode, 'guided');
-  assert.equal(s4.step, 4);
-  assert.equal(state.cards[s4.highlightCardUid].defId, 'firewall');
-  assert.equal(s4.highlightIntentEnemyUid, state.enemies[0].uid);
-  assert.ok(s4.spotlights.includes('relic'));
-  assert.ok(s4.spotlights.includes('intent'));
-  state = battle.playCard(state, s4.highlightCardUid).state;
-
-  // STEP 5: ダメージ & FW貫通 (sql_injection)
-  const s5 = tutorial.computeTutorialCoach(state, opts);
-  assert.equal(s5.mode, 'guided');
-  assert.equal(s5.step, 5);
-  assert.equal(state.cards[s5.highlightCardUid].defId, 'sql_injection');
-  state = battle.playCard(state, s5.highlightCardUid, state.enemies[0].uid).state;
-
-  // STEP 6: ターン終了 + 山札/捨て札 + ウイルス発動
-  const s6 = tutorial.computeTutorialCoach(state, opts);
-  assert.equal(s6.mode, 'guided');
+  // STEP 6: レリック 説明 (次へ)
+  const s6 = tutorial.computeTutorialCoach(state, stepOpts());
   assert.equal(s6.step, 6);
-  assert.equal(s6.highlightEndTurn, true);
-  assert.ok(s6.spotlights.includes('piles'));
+  assert.equal(s6.actionType, 'next');
+  assert.ok(s6.spotlights.includes('relic'));
+  assert.ok(s6.spotlights.includes('playerFw'));
+  ackStep++;
+
+  // STEP 7: 敵攻撃予告 + FW防御 (firewall)
+  const s7 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(s7.step, 7);
+  assert.equal(s7.actionType, 'card');
+  assert.equal(state.cards[s7.highlightCardUid].defId, 'firewall');
+  assert.equal(s7.highlightIntentEnemyUid, state.enemies[0].uid);
+  state = battle.playCard(state, s7.highlightCardUid).state;
+
+  // STEP 8: ダメージ & FW貫通 (sql_injection)
+  const s8 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(s8.step, 8);
+  assert.equal(s8.actionType, 'card');
+  assert.equal(state.cards[s8.highlightCardUid].defId, 'sql_injection');
+  state = battle.playCard(state, s8.highlightCardUid, state.enemies[0].uid).state;
+
+  // STEP 9: ターン終了 + 山札/捨て札 + ウイルス発動
+  const s9 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(s9.step, 9);
+  assert.equal(s9.actionType, 'endTurn');
+  assert.equal(s9.highlightEndTurn, true);
+  assert.ok(s9.spotlights.includes('piles'));
   const enemyHpBeforeEnd = state.enemies[0].hp;
   state = battle.endTurn(state);
   assert.equal(state.player.hp, state.player.maxHp, 'レリック+FWで1T目の敵攻撃を完封');
   assert.ok(state.enemies[0].hp < enemyHpBeforeEnd, 'ターン終了時にウイルスダメージが入った');
 
   // 2ターン目以降は暗転なしの free モードガイドへ切替
-  const turn2Guide = tutorial.computeTutorialCoach(state, opts);
+  const turn2Guide = tutorial.computeTutorialCoach(state, stepOpts());
   assert.equal(turn2Guide.mode, 'free');
   assert.equal(turn2Guide.highlightCardUid, undefined);
-
-  // ボス戦(2戦目)も暗転なしの free モードガイドを返す
-  const bossGuide = tutorial.computeTutorialCoach(state, { ...opts, isBoss: true, floor: 7 });
-  assert.equal(bossGuide.mode, 'free');
-  assert.ok(bossGuide.detail.includes('ARGUS'));
 });
 
-test('チュートリアルの全施設(休憩・進化・キャッシュ・闇市・クイズ・ハプニング)とマップに固有の説明がある', () => {
+test('全施設・マップのチュートリアル説明は複数ページの短文スライドに分割されている', () => {
   const trial = run.createTutorialTrialRun();
-  const keys = ['rest', 'evolve', 'cache', 'shop', 'event', 'mystery', 'post_battle', 'reward'];
+  const keys = [
+    'battle_free',
+    'post_battle',
+    'reward',
+    'rest',
+    'evolve',
+    'cache',
+    'shop',
+    'event',
+    'mystery',
+    'boss_p1',
+    'boss_p2',
+  ];
   for (const key of keys) {
-    const guide = tutorial.getTutorialFacilityGuide(key);
-    assert.ok(guide.badge && guide.title && guide.body, `${key} の施設ガイドが空ではない`);
+    const deck = tutorial.getTutorialFacilitySlides(key);
+    assert.ok(deck.badge && deck.reopenLabel && deck.ctaLabel, `${key} のメタ情報が揃っている`);
+    assert.ok(deck.slides.length >= 2, `${key} は2ページ以上に分けて説明されている`);
+    for (const slide of deck.slides) {
+      assert.ok(slide.title && slide.body, `${key} の各スライドにタイトルと本文がある`);
+      assert.ok(slide.body.length <= 85, `${key} のスライド本文(${slide.body.length}文字)が1画面で読みやすい長さ`);
+    }
   }
-  const cacheBefore = tutorial.getTutorialFacilityGuide('cache', { cacheOpened: false });
-  const cacheAfter = tutorial.getTutorialFacilityGuide('cache', { cacheOpened: true });
-  assert.notEqual(cacheBefore.title, cacheAfter.title, 'データキャッシュは開封前後でガイドが切り替わる');
+  assert.equal(tutorial.getTutorialFacilitySlides('event').slides.length, 3, 'クイズは3ページ構成');
+  assert.equal(tutorial.getTutorialFacilitySlides('boss_p2').tone, 'warning', 'ボスPHASE 2は警戒トーン');
 
-  // チュートリアルマップ上の全次ノード種別に対してマップ案内が出る
+  const cacheBefore = tutorial.getTutorialFacilitySlides('cache', { cacheOpened: false });
+  const cacheAfter = tutorial.getTutorialFacilitySlides('cache', { cacheOpened: true });
+  assert.notEqual(cacheBefore.slides[0].title, cacheAfter.slides[0].title, 'キャッシュ開封前後でスライドが切り替わる');
+
+  // チュートリアルマップ上の全次ノード種別に対してマップ案内スライドが出る
   const seenKinds = new Set();
   for (const node of Object.values(trial.map.nodes)) {
     for (const nextId of node.next) {
       const nextKind = trial.map.nodes[nextId].kind;
       seenKinds.add(nextKind);
-      const mapText = tutorial.getTutorialMapGuide(nextKind, mapMod.MAP_TOTAL_FLOORS);
-      assert.ok(mapText.length > 15, `${nextKind} のマップ案内文がある`);
+      const mapDeck = tutorial.getTutorialMapSlides(nextKind, mapMod.MAP_TOTAL_FLOORS);
+      assert.ok(mapDeck.slides.length >= 1 && mapDeck.slides[0].body.length <= 85, `${nextKind} のマップ案内が簡潔`);
     }
   }
   for (const expected of ['rest', 'cache', 'shop', 'event', 'mystery', 'boss']) {
@@ -196,13 +230,10 @@ test('チュートリアルボス(ARGUS訓練機)はACT1補正後も3ターン�
   assert.equal(boss.maxHp, expectedHp);
   assert.ok(boss.maxHp >= 100, `ACT1補正後HP(${boss.maxHp})が3ターン以上戦える水準である`);
 
-  // PHASE 1 ガイド
   const p1 = tutorial.computeTutorialCoach(bossBattle, { isTutorialRun: true, isBoss: true, floor: 7 });
   assert.equal(p1.mode, 'free');
   assert.equal(p1.tone, 'normal');
-  assert.ok(p1.detail.includes('PHASE 2'), 'PHASE 1のうちから形態変化を予告する');
 
-  // HP半分以下で PHASE 2 突入 → warning トーンの形態変化ガイドへ切替
   const phase2Battle = {
     ...bossBattle,
     enemies: [{ ...boss, hp: Math.floor(boss.maxHp * 0.45), phase: 2 }],
@@ -210,14 +241,12 @@ test('チュートリアルボス(ARGUS訓練機)はACT1補正後も3ターン�
   const p2 = tutorial.computeTutorialCoach(phase2Battle, { isTutorialRun: true, isBoss: true, floor: 7 });
   assert.equal(p2.mode, 'free');
   assert.equal(p2.tone, 'warning');
-  assert.ok(p2.title.includes('PHASE 2'), 'PHASE 2形態変化を見出しで明示する');
 
-  // 手札にノイズがあるときはノイズ対処ヒントを表示する
   const withNoise = {
     ...phase2Battle,
     cards: { ...phase2Battle.cards, n_test: { uid: 'n_test', defId: 'noise', level: 1, xp: 0 } },
     hand: [...phase2Battle.hand, 'n_test'],
   };
   const p2Noise = tutorial.computeTutorialCoach(withNoise, { isTutorialRun: true, isBoss: true, floor: 7 });
-  assert.ok(p2Noise.tip.includes('ノイズ'), 'ノイズ混入時の対処ヒントが出る');
+  assert.ok(p2Noise.title.includes('ノイズ'), 'ノイズ混入時の対処ヒントが出る');
 });

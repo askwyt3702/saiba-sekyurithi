@@ -178,12 +178,13 @@ import {
   TUTORIAL_BATTLE_SEED,
   TUTORIAL_MASTERED_TOPICS,
   computeTutorialCoach,
-  getTutorialFacilityGuide,
+  getTutorialFacilitySlides,
   hasCompletedTutorial,
   markTutorialCompleted,
   shouldForceFirstTimeTutorial,
   type TutorialFacilityKey,
 } from '../../game/deckbattle/tutorial';
+import { TutorialSlideGuide } from './TutorialStepperModal';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
@@ -847,26 +848,20 @@ function BattleLogRow({ entry }: { entry: BattleLog }) {
 
 function TutorialHintBanner({
   kind,
+  nodeId,
   cacheOpened,
 }: {
   kind: TutorialFacilityKey;
+  nodeId?: string;
   cacheOpened?: boolean;
 }) {
-  const guide = getTutorialFacilityGuide(kind, {
+  const deck = getTutorialFacilitySlides(kind, {
     cacheOpened,
     restHealPercent: Math.round(REST_HEAL_RATIO * 100),
     maxQuizStreak: MAX_EVENT_STREAK,
   });
-  return (
-    <div className="db-tutorial-hint" role="status">
-      <span className="db-tutorial-hint__badge">{guide.badge}</span>
-      <div className="db-tutorial-hint__content">
-        <div className="db-tutorial-hint__title">{guide.title}</div>
-        <div className="db-tutorial-hint__body">{guide.body}</div>
-        {guide.tip && <div className="db-tutorial-hint__tip">💡 {guide.tip}</div>}
-      </div>
-    </div>
-  );
+  const guideKey = `${kind}:${nodeId ?? 'tutorial'}:${cacheOpened ? 'opened' : 'closed'}`;
+  return <TutorialSlideGuide guideKey={guideKey} deck={deck} />;
 }
 
 export function DeckBattle({
@@ -946,6 +941,7 @@ export function DeckBattle({
   const [turn1CoachActive, setTurn1CoachActive] = useState(() =>
     Boolean(initialTutorial || tutorialOnly || checkpoint?.run.tutorial || !hasSeenHowToPlay()),
   );
+  const [coachAckStep, setCoachAckStep] = useState(0);
   const [dismissedFreeCoachKey, setDismissedFreeCoachKey] = useState<string | null>(null);
   const closeHowToPlay = useCallback(() => {
     markHowToPlaySeen();
@@ -1362,6 +1358,7 @@ export function DeckBattle({
     setRun(fresh);
     setBattle(createBattleForCurrentNode(fresh, TUTORIAL_BATTLE_SEED));
     setTurn1CoachActive(true);
+    setCoachAckStep(0);
     setDismissedFreeCoachKey(null);
     setPhase('battle');
     setShowMap(false);
@@ -2048,11 +2045,34 @@ export function DeckBattle({
           isBoss,
           floor: getCurrentFloor(run),
           touchMode,
+          ackStep: coachAckStep,
         })
       : null;
   const turn1Coach = rawCoach?.mode === 'free' && dismissedFreeCoachKey === freeCoachKey ? null : rawCoach;
   const isGuidedCoach = turn1Coach?.mode === 'guided';
   const coachSpotlights = new Set(turn1Coach?.spotlights ?? []);
+  const battleSlideGuide =
+    run.tutorial &&
+    turn1CoachActive &&
+    phase === 'battle' &&
+    shown.status === 'playing' &&
+    !busy &&
+    !bossPhaseCutin &&
+    !showMap && !showMenu && !showHowToPlay
+      ? isBoss
+        ? {
+            guideKey: `${bossPhase >= 2 ? 'boss_p2' : 'boss_p1'}:${runNumber}:${run.currentNodeId}`,
+            deck: getTutorialFacilitySlides(bossPhase >= 2 ? 'boss_p2' : 'boss_p1', {
+              bossWeakness: livingEnemies(shown)[0] ? WEAKNESS_LABEL[livingEnemies(shown)[0].weakness] : '貫通',
+            }),
+          }
+        : shown.turn >= 2
+          ? {
+              guideKey: `battle_free:${runNumber}:${run.currentNodeId}`,
+              deck: getTutorialFacilitySlides('battle_free'),
+            }
+          : null
+      : null;
 
   if (forbiddenPreview && phase === 'beast_motion_preview') {
     return <div className="db-shell"><BeastMotionPreview onClose={exitBeastDefeatPreview} sprites={[
@@ -2316,7 +2336,29 @@ export function DeckBattle({
                 <div className="db-coach-card__title">{turn1Coach.title}</div>
                 <div className="db-coach-card__detail">{turn1Coach.detail}</div>
                 {turn1Coach.tip && <div className="db-coach-card__tip">💡 {turn1Coach.tip}</div>}
+                {isGuidedCoach && turn1Coach.actionType === 'next' && (
+                  <div className="db-coach-card__footer">
+                    <span className="db-coach-card__hint">光っている場所を確認したら押そう</span>
+                    <button
+                      type="button"
+                      className="db-coach-card__next-btn"
+                      onClick={() => {
+                        playSound('click');
+                        setCoachAckStep((prev) => prev + 1);
+                      }}
+                    >
+                      次へ ({turn1Coach.step}/{turn1Coach.totalSteps}) →
+                    </button>
+                  </div>
+                )}
               </div>
+            )}
+            {battleSlideGuide && (
+              <TutorialSlideGuide
+                guideKey={battleSlideGuide.guideKey}
+                deck={battleSlideGuide.deck}
+                hideReopenBar
+              />
             )}
             <div
               data-beast-crimson={beastCrimson || undefined}
@@ -2573,7 +2615,7 @@ export function DeckBattle({
                     {player.retaliate > 0 && <span className="db-chip db-chip--buff"><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
                     {getDaemonScore(player) > 0 && (
                       <span
-                        className="db-chip db-chip--buff"
+                        className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('playerFw') ? ' db-chip--coach-spotlight' : ''}`}
                         title={[
                           player.turnBlockBonus > 0 ? `毎ターンFW+${player.turnBlockBonus}` : '',
                           player.turnAttackBonus > 0 ? `毎ターン攻撃+${player.turnAttackBonus}` : '',
@@ -2766,7 +2808,7 @@ export function DeckBattle({
                         <span>終末演算 攻撃補正 +{enemy.attackBonus}</span>
                       </span>}
                       <span
-                        className={`db-enemy__status${isGuidedCoach && !dead && coachSpotlights.has('weakness') ? ' db-enemy__status--spotlight' : ''}`}
+                        className={`db-enemy__status${isGuidedCoach && !dead && (coachSpotlights.has('weakness') || coachSpotlights.has('burn')) ? ' db-enemy__status--spotlight' : ''}`}
                       >
                         {!dead && (
                           <span
@@ -2791,7 +2833,13 @@ export function DeckBattle({
                           </span>
                         )}
                         {enemy.burn && (
-                          <span className="db-chip db-chip--virus" title={`ウイルス · 次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ · 敵の行動後`}>
+                          <span
+                            className={`db-chip db-chip--virus${isGuidedCoach && !dead && coachSpotlights.has('burn') ? ' db-chip--coach-spotlight' : ''}`}
+                            title={`ウイルス · 次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ · 敵の行動後`}
+                          >
+                            {isGuidedCoach && !dead && coachSpotlights.has('burn') && (
+                              <span className="db-chip__coach-tag">▼ ウイルス付与中！</span>
+                            )}
                             <GameIcon name="burn" /> {enemy.burn.amount}・{enemy.burn.turns}T
                           </span>
                         )}
@@ -3020,6 +3068,7 @@ export function DeckBattle({
             {run.tutorial && (
               <TutorialHintBanner
                 kind="cache"
+                nodeId={run.currentNodeId}
                 cacheOpened={Boolean(run.claimedExpansionRewards?.[expansionRewardKey(run, 'loot')])}
               />
             )}
@@ -3284,7 +3333,7 @@ function PostBattleOverlay({
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
 
-        {run.tutorial && <TutorialHintBanner kind="post_battle" />}
+        {run.tutorial && <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} />}
 
         {choosing && (
           <div className="db-event-reward-box db-xp-pick">
@@ -3506,7 +3555,7 @@ function RewardOverlay({
     <div className="db-overlay" role="dialog" aria-modal="true">
       <div className="db-result db-result--wide db-result--won">
         <div className="db-result__title">REWARD DRAFT</div>
-        {run.tutorial && <TutorialHintBanner kind="reward" />}
+        {run.tutorial && <TutorialHintBanner kind="reward" nodeId={run.currentNodeId} />}
         {!compressMode ? (
           <>
             <p className="db-result__sub">デッキに加えるカードを1枚選んでください（代わりに不要カード1枚削除・スキップも可）。</p>
@@ -3631,7 +3680,7 @@ function EventScreen({
   return (
     <main className="db-event-wrap">
       <section className="db-event-card">
-        {run.tutorial && <TutorialHintBanner kind="event" />}
+        {run.tutorial && <TutorialHintBanner kind="event" nodeId={run.currentNodeId} />}
         <div className="db-event-head">
           <div className="db-event-head__left">
             <span className="db-event-pill db-event-pill--type">
@@ -4073,7 +4122,7 @@ function CoinShopScreen({
         </div>
 
         {notice && <p className={`db-notice${notice.startsWith('浄化完了') ? ' db-curse-cleansed' : ''}`} role="status">{notice}</p>}
-        {run.tutorial && <TutorialHintBanner kind="shop" />}
+        {run.tutorial && <TutorialHintBanner kind="shop" nodeId={run.currentNodeId} />}
         {curseTrade && <button type="button" className="db-btn db-curse-warning" onClick={onCursedTrade}>封印取引 · {curseTrade}</button>}
         {curseReceipt && <p className="db-curse-warning" role="status">{curseReceipt}</p>}
 
@@ -4413,7 +4462,7 @@ function MysteryScreen({
           </span>
         </div>
 
-        {run.tutorial && <TutorialHintBanner kind="mystery" />}
+        {run.tutorial && <TutorialHintBanner kind="mystery" nodeId={run.currentNodeId} />}
 
         <div className="db-event-question-box">
           <span className="db-mystery-illustration" aria-hidden="true"><GameIcon name={def.icon} /></span>
@@ -4495,7 +4544,7 @@ function RestScreen({
           </span>
         </div>
 
-        {run.tutorial && <TutorialHintBanner kind="rest" />}
+        {run.tutorial && <TutorialHintBanner kind="rest" nodeId={run.currentNodeId} />}
 
         <div className="db-event-question-box">
           <p className="db-event-cat">セーフハウス接続完了</p>

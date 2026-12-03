@@ -4,10 +4,11 @@ import { BOSS_BRIEFINGS, bossDisplayName, describeEnemyGroup } from '../../game/
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
 import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '../../game/deckbattle/run';
-import { getTutorialMapGuide } from '../../game/deckbattle/tutorial';
+import { getTutorialMapSlides } from '../../game/deckbattle/tutorial';
 import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { BossCore } from './BossCore';
+import { TutorialSlideGuide } from './TutorialStepperModal';
 import './RunMap.css';
 
 const NODE_INFO: Record<RunNodeKind, { icon: GameIconName; label: string; detail: string; reward: string }> = {
@@ -216,17 +217,10 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={onClose}>閉じる</button>}
         </header>
         {run.tutorial && !readOnly && (
-          <div className="db-tutorial-hint" role="status">
-            <span className="db-tutorial-hint__badge">TUTORIAL // マップ</span>
-            <div className="db-tutorial-hint__content">
-              <div className="db-tutorial-hint__title">
-                練習ルート案内（FLOOR {current.floor + 1} / {run.map.floorCount}）
-              </div>
-              <div className="db-tutorial-hint__body">
-                {getTutorialMapGuide(getNextNodes(run)[0]?.kind, MAP_TOTAL_FLOORS)}
-              </div>
-            </div>
-          </div>
+          <TutorialSlideGuide
+            guideKey={`map:${current.id}`}
+            deck={getTutorialMapSlides(getNextNodes(run)[0]?.kind, MAP_TOTAL_FLOORS)}
+          />
         )}
         <details className="rm-boss-brief">
           <summary><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
