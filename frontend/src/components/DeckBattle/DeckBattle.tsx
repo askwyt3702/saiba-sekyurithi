@@ -168,6 +168,8 @@ import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
 import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
+import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
+import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
@@ -925,7 +927,13 @@ function computeTurn1Coach(state: BattleState, playsThisTurn: number): Turn1Coac
 export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackToMissions, onBackToTitle = onBackToMissions }: DeckBattleProps) {
   const forbiddenPreview = import.meta.env.DEV && previewRequested;
   const [checkpoint] = useState(() => forbiddenPreview ? null : readRunCheckpoint<SavedRunView>());
-  const { hoverProps, previewNode, hoveredUid } = useCardHoverPreview();
+  const [touchMode, setTouchMode] = useState(() => isTouchUi());
+  useEffect(() => {
+    const syncTouch = () => setTouchMode(isTouchUi());
+    window.addEventListener(UI_SCALE_EVENT, syncTouch);
+    return () => window.removeEventListener(UI_SCALE_EVENT, syncTouch);
+  }, []);
+  const { hoverProps, previewCard, clearPreview, previewNode, hoveredUid } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
   const [run, setRun] = useState<RunState>(() => checkpoint?.run ?? (forbiddenPreview ? createRun() : createInitialRun()));
@@ -1647,16 +1655,64 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     });
   };
 
-  const onCardClick = (uid: string) => {
+  const onCardClick = (uid: string, targetEl?: HTMLElement | null) => {
     if (busy || actionLocked.current || isDrawing()) return;
-    if (selectedUid === uid) {
-      setSelectedUid(null);
+    const card = battle.cards[uid];
+    if (!card) return;
+    const def = getCardDefinition(card.defId);
+    const stats = getCardStats(card);
+    const cost = getPlayCost(battle, uid);
+    const unplayable = Boolean(def.unplayable);
+    const turnLimit = hasReachedCardTurnLimit(battle, card);
+    const affordable = !unplayable && !turnLimit && cost <= battle.player.energy;
+    const needsTarget = cardNeedsTarget(stats) && livingEnemies(battle).length > 1;
+
+    // タッチ操作時はホバーが無いため、1タップ目で拡大確認＋用語解説を出し、2タップ目（または敵タップ）で使用する
+    if (touchMode) {
+      if (!affordable) {
+        playSound('click');
+        setSelectedUid(null);
+        previewCard(card, targetEl ?? null, cost);
+        setNotice(
+          unplayable
+            ? `${stats.name} は使用できません。`
+            : turnLimit
+              ? `${stats.name} はこのターン使用済みです。`
+              : `帯域が足りません(必要 ${cost} / 残り ${battle.player.energy})。`,
+        );
+        return;
+      }
+      if (selectedUid !== uid) {
+        playSound('click');
+        setSelectedUid(uid);
+        previewCard(card, targetEl ?? null, cost);
+        setNotice(
+          needsTarget
+            ? '攻撃する敵をタップしてください（別の場所をタップで解除）'
+            : 'もう一度カードをタップで使用（別の場所をタップで解除）',
+        );
+        return;
+      }
+      if (needsTarget) {
+        setSelectedUid(null);
+        clearPreview();
+        setNotice(null);
+        return;
+      }
+      clearPreview();
+      tryPlay(uid);
       return;
     }
-    const stats = getCardStats(battle.cards[uid]);
-    if (cardNeedsTarget(stats) && livingEnemies(battle).length > 1) {
-      if (getPlayCost(battle, uid) > battle.player.energy) {
-        setNotice(`帯域が足りません(必要 ${getPlayCost(battle, uid)} / 残り ${battle.player.energy})。`);
+
+    if (!affordable) return;
+    if (selectedUid === uid) {
+      setSelectedUid(null);
+      clearPreview();
+      return;
+    }
+    if (needsTarget) {
+      if (cost > battle.player.energy) {
+        setNotice(`帯域が足りません(必要 ${cost} / 残り ${battle.player.energy})。`);
         playSound('alert');
         return;
       }
@@ -1665,11 +1721,22 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       setNotice('攻撃する敵をクリックしてください(Esc でやめる)。');
       return;
     }
+    clearPreview();
     tryPlay(uid);
   };
 
   const onEnemyClick = (enemy: EnemyState) => {
     if (busy || !selectedUid || enemy.hp <= 0) return;
+    const selCard = battle.cards[selectedUid];
+    if (!selCard) return;
+    const selStats = getCardStats(selCard);
+    if (!cardNeedsTarget(selStats)) {
+      setSelectedUid(null);
+      clearPreview();
+      setNotice(null);
+      return;
+    }
+    clearPreview();
     tryPlay(selectedUid, enemy.uid);
   };
 
@@ -2048,6 +2115,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           >
             <GameIcon name="settings" /> メニュー
           </button>
+          <FullscreenToggleButton />
         </div>
       </header>
 
@@ -2218,9 +2286,20 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
             )}
             <div
               data-beast-crimson={beastCrimson || undefined}
+              onClick={(e) => {
+                if (!touchMode) return;
+                if ((e.target as HTMLElement).closest('button')) return;
+                if (selectedUid || hoveredUid) {
+                  setSelectedUid(null);
+                  clearPreview();
+                  setNotice(null);
+                }
+              }}
               className={[
                 'db-arena',
-                selectedUid ? 'db-arena--targeting' : '',
+                selectedUid && (!touchMode || (battle.cards[selectedUid] && cardNeedsTarget(getCardStats(battle.cards[selectedUid]))))
+                  ? 'db-arena--targeting'
+                  : '',
                 banner?.power === 'crit' ? 'db-arena--shake-crit' : banner?.power === 'heavy' ? 'db-arena--shake-heavy' : '',
               ]
                 .filter(Boolean)
@@ -2765,9 +2844,10 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                         ]
                           .filter(Boolean)
                           .join(' ')}
-                        {...(lockedByCoach ? {} : hoverProps(card, cost))}
-                        onClick={() => {
-                          if (!lockedByCoach && affordable) onCardClick(uid);
+                        {...(lockedByCoach || touchMode ? {} : hoverProps(card, cost))}
+                        onClick={(e) => {
+                          if (lockedByCoach) return;
+                          if (touchMode || affordable) onCardClick(uid, e.currentTarget);
                         }}
                         disabled={busy || lockedByCoach}
                         aria-disabled={!affordable || lockedByCoach}
@@ -2782,8 +2862,13 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                               : undefined
                         }
                       >
-                        {isCoachCard && turn1Coach?.cardBadge && (
-                          <span className="db-card__coach-tag">▼ {turn1Coach.cardBadge}</span>
+                        {touchMode && selectedUid === uid && affordable && (
+                          <span className="db-card__touch-cue">
+                            {cardNeedsTarget(stats) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
+                          </span>
+                        )}
+                        {isCoachCard && turn1Coach?.cardBadge && !(touchMode && selectedUid === uid) && (
+                          <span className="db-card__coach-tag">▼ {touchMode ? 'ここをタップ' : turn1Coach.cardBadge}</span>
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
                         <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
@@ -3180,6 +3265,13 @@ function FloatingCardPreview({ card, side, cost }: { card: CardInstance; side: '
   return <CardPreviewPanel card={card} cost={cost} className={`db-card-preview-float db-card-preview-float--${side}`} />;
 }
 
+function previewSideForElement(target: HTMLElement | null): 'left' | 'right' {
+  if (!target || typeof window === 'undefined') return 'right';
+  const rect = target.getBoundingClientRect();
+  const mid = window.innerWidth / 2;
+  return rect.left + rect.width / 2 > mid ? 'left' : 'right';
+}
+
 function useCardHoverPreview(resetKey?: string | number | boolean) {
   const [hovered, setHovered] = useState<{
     card: CardInstance;
@@ -3189,20 +3281,22 @@ function useCardHoverPreview(resetKey?: string | number | boolean) {
     key: string | number | boolean | undefined;
   } | null>(null);
 
+  const previewCard = useCallback((card: CardInstance, target: HTMLElement | null, cost?: number) => {
+    setHovered({ card, side: previewSideForElement(target), cost, target, key: resetKey });
+  }, [resetKey]);
+
   const hoverProps = (card: CardInstance, cost?: number) => ({
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const mid = typeof window !== 'undefined' ? window.innerWidth / 2 : 640;
-      const side: 'left' | 'right' = rect.left + rect.width / 2 > mid ? 'left' : 'right';
-      setHovered({ card, side, cost, target: e.currentTarget, key: resetKey });
+      previewCard(card, e.currentTarget, cost);
     },
     onMouseLeave: () => setHovered((prev) => (prev?.card.uid === card.uid ? null : prev)),
-    onFocus: (e: React.FocusEvent<HTMLElement>) =>
-      setHovered({ card, side: 'right', cost, target: e.currentTarget, key: resetKey }),
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      previewCard(card, e.currentTarget, cost);
+    },
     onBlur: () => setHovered((prev) => (prev?.card.uid === card.uid ? null : prev)),
   });
 
-  const clearPreview = () => setHovered(null);
+  const clearPreview = useCallback(() => setHovered(null), []);
   const activeHovered =
     hovered && hovered.key === resetKey && (!hovered.target || hovered.target.isConnected)
       ? hovered
@@ -3210,7 +3304,7 @@ function useCardHoverPreview(resetKey?: string | number | boolean) {
   const previewNode = activeHovered ? (
     <FloatingCardPreview card={activeHovered.card} side={activeHovered.side} cost={activeHovered.cost} />
   ) : null;
-  return { hoverProps, clearPreview, previewNode, hoveredUid: activeHovered?.card.uid };
+  return { hoverProps, previewCard, clearPreview, previewNode, hoveredUid: activeHovered?.card.uid };
 }
 
 function RewardOverlay({
@@ -3685,10 +3779,15 @@ function DeckModal({ deck, onClose }: { deck: CardInstance[]; onClose: () => voi
                   key={card.uid}
                   className={`db-deck-pill${isActive ? ' db-deck-pill--active' : ''}`}
                   tabIndex={0}
+                  onClick={() => setHoveredCard(card)}
                   onMouseEnter={() => setHoveredCard(card)}
-                  onMouseLeave={() => setHoveredCard((prev) => (prev?.uid === card.uid ? null : prev))}
+                  onMouseLeave={() => {
+                    if (!isTouchUi()) setHoveredCard((prev) => (prev?.uid === card.uid ? null : prev));
+                  }}
                   onFocus={() => setHoveredCard(card)}
-                  onBlur={() => setHoveredCard((prev) => (prev?.uid === card.uid ? null : prev))}
+                  onBlur={() => {
+                    if (!isTouchUi()) setHoveredCard((prev) => (prev?.uid === card.uid ? null : prev));
+                  }}
                 >
                   <span>
                     <GameIcon name={KIND_ICON[def.kind]} /> {stats.name} ({card.uid}) · {isCurse(card.defId) ? '呪い・使用不可' : `${stats.cost}EN`}
@@ -3716,7 +3815,7 @@ function DeckModal({ deck, onClose }: { deck: CardInstance[]; onClose: () => voi
             <div className="db-deck-preview-empty" aria-hidden="true">
               <div className="db-deck-preview-empty__tag">CARD PREVIEW</div>
               <div className="db-deck-preview-empty__text">
-                カードにカーソルを合わせると
+                カードを選ぶと
                 <br />
                 ここに拡大表示されます
               </div>

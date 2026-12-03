@@ -12,6 +12,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background-color: #010603;
   background-image:
     radial-gradient(circle at 50% 45%, rgba(1, 10, 5, 0.42) 25%, rgba(0, 5, 3, 0.78) 82%, rgba(2, 8, 5, 0.92) 100%),
@@ -38,7 +40,11 @@
   position: relative;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 10px 28px 12px;
+  padding:
+    max(10px, calc(var(--safe-t, 0px) + 6px))
+    max(28px, calc(var(--safe-r, 0px) + 14px))
+    max(12px, calc(var(--safe-b, 0px) + 8px))
+    max(28px, calc(var(--safe-l, 0px) + 14px));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -494,4 +500,73 @@
 .db-setup-op__desc {
   font-size: 11px;
   line-height: 1.48;
+}
+
+/* スマホ横画面ではスクロールなしで4オペレーター＋難易度＋出撃ボタンまで1画面に収める */
+html[data-compact-landscape="true"] .db-setup__inner {
+  padding-top: max(6px, calc(var(--safe-t, 0px) + 4px));
+  padding-bottom: max(8px, calc(var(--safe-b, 0px) + 4px));
+  gap: 5px;
+}
+
+html[data-compact-landscape="true"] .db-setup__title {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 4px;
+}
+
+html[data-compact-landscape="true"] .db-setup__sub {
+  display: none;
+}
+
+html[data-compact-landscape="true"] .db-setup__label {
+  margin-top: 0;
+  padding-bottom: 2px;
+  font-size: 11.5px;
+}
+
+html[data-compact-landscape="true"] .db-setup-op {
+  min-height: 224px;
+  padding: 8px 10px 7px;
+  gap: 5px;
+}
+
+html[data-compact-landscape="true"] .db-setup-op__portrait {
+  height: 108px;
+}
+
+html[data-compact-landscape="true"] .db-setup-op__name {
+  font-size: 14px;
+}
+
+html[data-compact-landscape="true"] .db-setup-op__desc {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+html[data-compact-landscape="true"] .db-setup-op__foot {
+  padding: 4px 8px;
+}
+
+html[data-compact-landscape="true"] .db-setup__sec {
+  gap: 4px;
+}
+
+html[data-compact-landscape="true"] .db-setup__sec-pill {
+  padding: 5px 12px;
+}
+
+html[data-compact-landscape="true"] .db-setup__sec-desc {
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+
+html[data-compact-landscape="true"] .db-setup__foot {
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
+html[data-compact-landscape="true"] .db-setup__deploy,
+html[data-compact-landscape="true"] .db-setup__trial {
+  padding: 8px 18px;
 }

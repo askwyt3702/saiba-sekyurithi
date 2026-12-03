@@ -166,10 +166,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 28px;
+  padding: 12px max(28px, calc(var(--safe-r, 0px) + 12px)) 12px max(28px, calc(var(--safe-l, 0px) + 12px));
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11px;
   letter-spacing: 2px;
+}
+
+.ts-hud-bottom {
+  padding-bottom: max(12px, calc(var(--safe-b, 0px) + 6px));
 }
 
 .ts-hud-top {
@@ -850,15 +854,15 @@
   }
 }
 
-/* ---- レスポンシブ ---- */
+/* ---- レスポンシブ（横画面スマホはPCと同じ1280×720比率を維持する） ---- */
 
-@media (max-width: 960px) {
+@media (max-width: 960px) and (orientation: portrait) {
   .ts-stream {
     display: none;
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 560px) and (orientation: portrait) {
   .ts-panel {
     padding: 22px 18px;
   }
@@ -872,4 +876,50 @@
     letter-spacing: 5px;
     padding-left: 5px;
   }
+}
+
+/* スマホ横画面ではタイトルパネル〜下部フッターまで1画面(720px基準)に完全収容し縦スクロールを無くす */
+html[data-compact-landscape="true"] .ts-hud-top,
+html[data-compact-landscape="true"] .ts-hud-bottom {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+html[data-compact-landscape="true"] .ts-panel {
+  padding: 16px 34px 16px;
+}
+
+html[data-compact-landscape="true"] .ts-emblem {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 6px;
+}
+
+html[data-compact-landscape="true"] .ts-label {
+  margin-bottom: 4px;
+}
+
+html[data-compact-landscape="true"] .ts-divider {
+  margin: 8px 0;
+}
+
+html[data-compact-landscape="true"] .ts-subtitle {
+  margin-bottom: 10px;
+}
+
+html[data-compact-landscape="true"] .ts-console {
+  padding: 8px 14px;
+  margin-bottom: 12px;
+}
+
+html[data-compact-landscape="true"] .ts-actions {
+  gap: 7px;
+}
+
+html[data-compact-landscape="true"] .ts-btn-start {
+  padding: 11px 20px;
+}
+
+html[data-compact-landscape="true"] .ts-btn-sub {
+  padding: 8px 16px;
 }

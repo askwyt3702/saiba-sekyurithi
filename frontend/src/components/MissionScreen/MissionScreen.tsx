@@ -11,6 +11,7 @@ import { DeckHubModal } from '../DeckBattle/DeckHubModal';
 import { HowToPlayModal } from '../DeckBattle/HowToPlayModal';
 import { usePlayerSync } from '../DeckBattle/usePlayerSync';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { PlayerPanel } from './PlayerPanel';
 import './MissionScreen.css';
 
@@ -94,6 +95,7 @@ export function MissionScreen({ onSelectMission, onBack }: MissionScreenProps) {
               <span className="ms-status-dot" />
               <span>STEALTH LINK: ACTIVE</span>
             </div>
+            <FullscreenToggleButton />
           </div>
         </header>
 

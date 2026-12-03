@@ -1,6 +1,7 @@
 /* SECTOR 06 // DECK BREACH の戦闘画面。1280×720 の画面で見たときの px で書いている(vh/vw は使わない) */
 .db-shell {
   --text-h: #e2f5ee;
+  --code-bg: rgba(2, 10, 18, 0.92);
   position: relative;
   width: 100%;
   height: 100%;
@@ -2653,17 +2654,25 @@
   font-size: 20px;
 }
 
-.db-hand .db-card__name { font-size: 16px; }
+.db-hand .db-card__name {
+  font-size: 15px;
+  line-height: 1.2;
+}
 .db-hand .db-card__band,
-.db-hand .db-card__level { font-size: 12px; }
+.db-hand .db-card__level { font-size: 11.5px; }
+
+.db-hand .db-card .db-art-box {
+  flex: 0 1 44px;
+  min-height: 26px;
+}
 
 .db-hand .db-card__desc {
   display: -webkit-box;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  padding-bottom: 0;
-  font-size: 14px;
-  line-height: 1.3;
+  padding-bottom: 2px;
+  font-size: 13.5px;
+  line-height: 1.28;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -2673,7 +2682,9 @@
   position: static;
   display: block;
   flex-shrink: 0;
-  margin: auto 7px 0;
+  margin: 0 7px;
+  padding-top: 2px;
+  line-height: 1.15;
   text-align: right;
 }
 
@@ -2772,8 +2783,22 @@
   flex: 1 1 760px;
   max-width: 780px;
   width: auto;
-  max-height: 650px;
+  max-height: min(650px, calc(var(--app-h, 720px) * 0.9));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.db-result--deck .db-deck-grid {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  padding-right: 4px;
+}
+
+.db-result--deck .db-result__actions {
+  flex-shrink: 0;
+  padding-top: 8px;
 }
 
 .db-deck-pill--active {
@@ -3839,7 +3864,7 @@
   color: #cbd5e1;
 }
 
-/* 戦闘中はカードの横に出す(下に出すと手札に重なるため) */
+/* 戦闘中は中央上に並べる(43%中央基準なので右側に用語解説を置いても画面内に収まる) */
 .db-main .db-card-preview-float .db-glossary {
   position: absolute;
   top: 0;
@@ -4498,7 +4523,8 @@
   font-family: ui-monospace, 'Courier New', Consolas, monospace;
   font-size: 10.5px;
   line-height: 1.4;
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
   text-align: left;
   box-sizing: border-box;
 }
@@ -4698,7 +4724,10 @@
 .db-oracle-reveal__cmd code {
   font-size: 11.5px;
   color: #a7ffda;
-  word-break: break-all;
+  background: transparent;
+  padding: 0;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 
 .db-oracle-reveal__lore {
@@ -4745,4 +4774,178 @@
   .db-oracle-reveal__card::after {
     animation: none;
   }
+}
+
+/* ==========================================================================
+   スマホ横画面・タッチ操作最適化（PC標準サイズには影響させない）
+   ========================================================================== */
+
+/* タッチ選択中のカード上に出す操作ガイドバッジ */
+.db-card__touch-cue {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border: 1.5px solid #fde68a;
+  background: linear-gradient(180deg, rgba(180, 83, 9, 0.96), rgba(120, 53, 15, 0.96));
+  color: #fffbeb;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72), 0 0 14px rgba(251, 191, 36, 0.55);
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* ノッチ・ダイナミックアイランド・ホームバー回避 */
+.db-topbar {
+  padding-left: max(14px, calc(var(--safe-l, 0px) + 8px));
+  padding-right: max(14px, calc(var(--safe-r, 0px) + 8px));
+}
+
+.db-reload-note {
+  padding-left: max(16px, calc(var(--safe-l, 0px) + 8px));
+  padding-right: max(16px, calc(var(--safe-r, 0px) + 8px));
+}
+
+.db-table {
+  padding-left: max(24px, calc(var(--safe-l, 0px) + 12px));
+  padding-right: max(24px, calc(var(--safe-r, 0px) + 12px));
+  padding-bottom: max(8px, calc(var(--safe-b, 0px) + 4px));
+}
+
+/* モーダル・一覧のタッチ慣性スクロール */
+.db-deck-grid,
+.db-result,
+.db-event-wrap,
+.db-overlay,
+.db-log__list {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ホバー非対応端末（スマホ）でカードタップ後のホバー残留を防止 */
+@media (hover: none) {
+  .db-card:hover:not(:disabled):not(.db-card--selected) {
+    transform: translateY(var(--card-arc, 0px)) rotate(var(--card-tilt, 0deg));
+  }
+}
+
+/* スマホ横画面（data-compact-landscape）では小画面でもPC同等にくっきり読めるよう文字コントラスト・タップ領域を強化 */
+html[data-compact-landscape="true"] .db-topbar {
+  min-height: 54px;
+  height: 54px;
+}
+
+html[data-compact-landscape="true"] .db-topbar__right .db-btn,
+html[data-compact-landscape="true"] .db-map-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+html[data-compact-landscape="true"] .db-topbar .db-chip {
+  font-size: 13px;
+  padding: 4px 9px;
+}
+
+html[data-compact-landscape="true"] .db-table {
+  padding-left: max(24px, calc(var(--safe-l, 0px) + 12px), calc((var(--app-w, 1280px) - 1380px) / 2));
+  padding-right: max(24px, calc(var(--safe-r, 0px) + 12px), calc((var(--app-w, 1280px) - 1380px) / 2));
+}
+
+html[data-compact-landscape="true"] .db-arena {
+  padding-left: max(7%, calc(var(--safe-l, 0px) + 20px), calc((var(--app-w, 1280px) - 1220px) / 2));
+  padding-right: max(7%, calc(var(--safe-r, 0px) + 20px), calc((var(--app-w, 1280px) - 1220px) / 2));
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card {
+  flex: 0 1 148px;
+  width: 148px;
+  height: 196px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card .db-art-box {
+  flex: 0 1 42px;
+  min-height: 24px;
+}
+
+html[data-compact-landscape="true"] .db-card__cost {
+  width: 34px;
+  height: 34px;
+  font-size: 18px;
+}
+
+html[data-compact-landscape="true"] .db-card__band {
+  font-size: 11.5px;
+  letter-spacing: 1.2px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__desc {
+  font-size: 13.5px;
+  line-height: 1.28;
+  color: #e2f5ee;
+  -webkit-line-clamp: 4;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__level {
+  font-size: 11.5px;
+}
+
+html[data-compact-landscape="true"] .db-card--selected {
+  transform: translateY(-24px) scale(1.09);
+}
+
+html[data-compact-landscape="true"] .db-btn--end {
+  min-height: 46px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+html[data-compact-landscape="true"] .db-bar__text {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+html[data-compact-landscape="true"] .db-intent {
+  font-size: 13.5px;
+  padding: 4px 10px;
+}
+
+html[data-compact-landscape="true"] .db-enemy__name,
+html[data-compact-landscape="true"] .db-player__label {
+  font-size: 14px;
+}
+
+html[data-compact-landscape="true"] .db-battle-status {
+  font-size: 13.5px;
+}
+
+/* 戦闘画面の拡大プレビューは中央上(43%基準)を維持して左右切れを防ぎ、モーダル側のみセーフエリア配慮 */
+html[data-compact-landscape="true"] .db-main .db-card-preview-float {
+  top: 8px;
+  left: 43%;
+  right: auto;
+  width: 266px;
+  transform: translateX(-50%);
+}
+
+html[data-compact-landscape="true"] .db-overlay .db-card-preview-float--right {
+  right: max(22px, calc(var(--safe-r, 0px) + 12px));
+}
+
+html[data-compact-landscape="true"] .db-overlay .db-card-preview-float--left {
+  left: max(22px, calc(var(--safe-l, 0px) + 12px));
+}
+
+html[data-compact-landscape="true"] .db-glossary {
+  font-size: 13px;
+  line-height: 1.5;
 }

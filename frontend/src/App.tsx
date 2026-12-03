@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
+import { MobileLandscapeGuard } from './components/MobileLandscapeGuard/MobileLandscapeGuard';
 import { TitleScreen } from './components/TitleScreen/TitleScreen';
 import { readRunCheckpoint } from './game/deckbattle/runCheckpoint';
 import { RunHistory } from './components/DeckBattle/OperationReport';
@@ -17,26 +18,42 @@ function App() {
       url.searchParams.delete('dev');
       window.location.assign(url);
     };
-    return <DeckBattle forbiddenPreview onBackToMissions={exitPreview} />;
+    return (
+      <>
+        <DeckBattle forbiddenPreview onBackToMissions={exitPreview} />
+        <MobileLandscapeGuard />
+      </>
+    );
   }
 
   if (screen === 'title') {
-    return <>
-      <TitleScreen onStart={() => setScreen('mission')} onHistory={() => setHistoryOpen(true)} />
-      {historyOpen && <RunHistory onClose={() => setHistoryOpen(false)} />}
-    </>;
+    return (
+      <>
+        <TitleScreen onStart={() => setScreen('mission')} onHistory={() => setHistoryOpen(true)} />
+        {historyOpen && <RunHistory onClose={() => setHistoryOpen(false)} />}
+        <MobileLandscapeGuard />
+      </>
+    );
   }
 
   if (screen === 'mission') {
     return (
-      <MissionScreen
-        onSelectMission={() => setScreen('deckbattle')}
-        onBack={() => setScreen('title')}
-      />
+      <>
+        <MissionScreen
+          onSelectMission={() => setScreen('deckbattle')}
+          onBack={() => setScreen('title')}
+        />
+        <MobileLandscapeGuard />
+      </>
     );
   }
 
-  return <DeckBattle onBackToMissions={() => setScreen('mission')} onBackToTitle={() => setScreen('title')} />;
+  return (
+    <>
+      <DeckBattle onBackToMissions={() => setScreen('mission')} onBackToTitle={() => setScreen('title')} />
+      <MobileLandscapeGuard />
+    </>
+  );
 }
 
 export default App;

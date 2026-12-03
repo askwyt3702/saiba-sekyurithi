@@ -3,6 +3,7 @@ import { REWARD_CARD_IDS } from '../../game/deckbattle/cards';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import './TitleScreen.css';
 
 interface TitleScreenProps {
@@ -82,6 +83,7 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
           <span>TLS 1.3 ENCRYPTED</span>
           <span className="ts-hud-sep">//</span>
           <span>IDS EVASION: 99.4%</span>
+          <FullscreenToggleButton />
         </div>
       </header>
 
