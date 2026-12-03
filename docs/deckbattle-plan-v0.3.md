@@ -166,6 +166,14 @@ M1(1回の戦闘)・M2(成長・進化)・M3(ラン)は、ひととおり遊べ�
 - Lv.3 に届いたカードがあると、進化先を選ぶ画面に進む。選び終わるまで次のマスに進めない。
 - 報酬は、カード3枚から1枚をもらう、デッキのカード1枚を削除する、スキップの3つから選ぶ。
 
+### オープニング(SECTOR 06 // DECK BREACH)
+
+- 初めて「新規作戦開始」を押したときだけ、オープニング(絵のある6場面+タイトル表示の全7場面)を流してから、今までの流れ(初回チュートリアルまたは作戦選択)へ進む。2回目以降と「続きから」では流さない。タイトル画面の「ストーリーを見る」でいつでも見直せ、見終わるとタイトルに戻る。
+- 第4層の BEAST の名前・姿・能力は出さない。何かが封印されていることだけを示す。
+- クリック・Enter・Space で、文字送り中なら全文表示、全文表示後なら次の場面へ。右上に AUTO(自動送り、約60秒)とスキップ。
+- 見たかどうかは `deck-breach:story-intro-seen-v1`、AUTO は `deck-breach:story-auto-v1` に保存する(ランやカード基地の保存データとは別)。再生中にリロードすると、同じ場面から再開する(sessionStorage)。
+- 絵は仮素材(`frontend/public/assets/story/intro/` の SVG を 256×144 のドット絵として表示)。BGM と効果音も Web Audio API で作った仮の音で、設定の BGM・効果音の ON/OFF に従う。完成素材ができたら `introStoryData.ts` の `image` を差し替え、`placeholder` と `pixelWidth` を外す。
+
 ## 4. 戦闘ルール
 
 1ターンは「カードを使う → ターン終了 → 敵が予告どおり行動 → 次のターン」。
@@ -573,7 +581,8 @@ EN = 帯域、FW = ファイアウォール。「貫通」は敵の FW を無視
 | 再現できる乱数 | `frontend/src/game/deckbattle/rng.ts` |
 | 画面 | `frontend/src/components/DeckBattle/`(`DeckBattle.tsx`・`RunMapView.tsx`(マップ)・`DeckHubModal.tsx`) |
 | 問題集 | `frontend/src/game/data/securityLearningData.ts` |
-| テスト | `frontend/tests/deckBattle.test.mjs`・`map.test.mjs`・`playerSync.test.mjs` |
+| オープニング | `frontend/src/game/story/`(文章・間・閲覧状態)・`frontend/src/components/StoryIntro/`(画面)・`frontend/src/game/sound/storyAudio.ts`(音) |
+| テスト | `frontend/tests/deckBattle.test.mjs`・`map.test.mjs`・`playerSync.test.mjs`・`story.test.mjs` |
 | バックエンド(保存の API) | `backend/main.py`・`backend/models.py`、テストは `backend/tests/` |
 
 - ルールは画面に依存しない純粋な関数で書き、`node --test` でテストする。ルールを変えたらテストも足す。

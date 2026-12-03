@@ -11,10 +11,11 @@ interface TitleScreenProps {
   onHistory?: () => void;
   onContinue?: () => void;
   onTutorial: () => void;
+  onStory?: () => void;
   onCodex: () => void;
 }
 
-export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onCodex }: TitleScreenProps) {
+export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStory, onCodex }: TitleScreenProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const [bgMotion, setBgMotion] = useState(true);
   const [seEnabled, setSeEnabled] = useState(() => isSoundEnabled());
@@ -92,6 +93,7 @@ export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onCode
             </button>
             {onContinue && <button type="button" className="ts-btn-setting" onClick={onContinue}>続きから</button>}
             <button type="button" className="ts-btn-setting" onClick={onTutorial}>チュートリアル</button>
+            {onStory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('click'); onStory(); }}>ストーリーを見る</button>}
             <button
               id="settingButton"
               type="button"

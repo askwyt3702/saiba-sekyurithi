@@ -2,6 +2,7 @@
 // 閲覧済みIDはバックエンドの DeckProfile 契約(api-contract.md)に影響しないよう専用の localStorage キーで保持する。
 import type { GameIconName } from './icons';
 import type { StorageLike } from './profile';
+import { hasSeenIntro } from '../story/storySettings';
 
 export const STORY_ARCHIVE_STORAGE_KEY = 'cyber_mystery_story_archive_v1';
 
@@ -336,22 +337,25 @@ function browserStorage(): StorageLike | null {
 
 export function loadSeenStoryIds(storage: StorageLike | null = browserStorage()): StoryChapterId[] {
   if (!storage) return [];
+  const seen = new Set<StoryChapterId>();
+  if (hasSeenIntro(storage)) seen.add('opening');
   try {
     const raw = storage.getItem(STORY_ARCHIVE_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const valid = new Set<string>(ALL_STORY_CHAPTER_IDS);
-    const seen = new Set<StoryChapterId>();
-    for (const item of parsed) {
-      if (typeof item === 'string' && valid.has(item)) {
-        seen.add(item as StoryChapterId);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const valid = new Set<string>(ALL_STORY_CHAPTER_IDS);
+        for (const item of parsed) {
+          if (typeof item === 'string' && valid.has(item)) {
+            seen.add(item as StoryChapterId);
+          }
+        }
       }
     }
-    return ALL_STORY_CHAPTER_IDS.filter((id) => seen.has(id));
   } catch {
-    return [];
+    // 破損データは無視し、閲覧済みのオープニング状態だけ引き継ぐ
   }
+  return ALL_STORY_CHAPTER_IDS.filter((id) => seen.has(id));
 }
 
 export function hasSeenStory(id: StoryChapterId, storage: StorageLike | null = browserStorage()): boolean {
@@ -375,7 +379,7 @@ export function markStorySeen(
   return next;
 }
 
-/** 通常ラン初回のみオープニングを自動再生すべきか判定する */
+/** 通常ラン初回のみオープニングを自動再生すべきか判定する（一枚絵オープニング閲覧済みなら二重再生しない） */
 export function shouldAutoPlayOpening({
   isTutorial = false,
   isForbiddenPreview = false,
@@ -386,5 +390,6 @@ export function shouldAutoPlayOpening({
   storage?: StorageLike | null;
 } = {}): boolean {
   if (isTutorial || isForbiddenPreview) return false;
+  if (hasSeenIntro(storage)) return false;
   return !hasSeenStory('opening', storage);
 }

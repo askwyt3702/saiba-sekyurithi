@@ -1,0 +1,265 @@
+/* オープニング。1280×720 のデザインを #root の zoom で拡大・縮小する(100vh/100vw は使わない) */
+.si-root {
+  position: relative;
+  width: var(--app-w, 1280px);
+  height: var(--app-h, 720px);
+  overflow: hidden;
+  background: #000;
+  color: #efe3c8;
+  color-scheme: dark;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  --si-serif: 'Yu Mincho', 'YuMincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Zen Kaku Gothic New', serif;
+}
+
+/* 右上:自動送り・スキップ */
+.si-controls {
+  position: absolute;
+  top: calc(18px + var(--safe-t, 0px));
+  right: calc(22px + var(--safe-r, 0px));
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+}
+
+.si-control {
+  padding: 6px 14px;
+  border: 1px solid #efe3c840;
+  border-radius: 4px;
+  background: #00000080;
+  color: #efe3c8b0;
+  font: 600 13px/1.2 var(--si-serif);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.si-control:hover,
+.si-control:focus-visible {
+  color: #efe3c8;
+  border-color: #efe3c8a0;
+  outline: none;
+}
+
+.si-control.is-on {
+  color: #f6e7b8;
+  border-color: #d9b866;
+}
+
+/* 1つの場面:上に一枚絵、下に文章。文章の位置と高さは全場面で同じ */
+.si-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: si-fade-in var(--si-fade-in, 900ms) ease-out forwards;
+}
+
+.si-scene.is-out {
+  animation: si-fade-out var(--si-fade-out, 700ms) ease-in forwards;
+}
+
+@keyframes si-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 絵と文章は 1280×720 の枠に置き、16:9 以外の画面では上下・左右の中央に寄せる */
+.si-stage {
+  position: absolute;
+  top: calc((var(--app-h, 720px) - 720px) / 2);
+  left: calc((var(--app-w, 1280px) - 1280px) / 2);
+  width: 1280px;
+  height: 720px;
+}
+@keyframes si-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.si-picture {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  width: 768px;
+  height: 432px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  background: #000;
+}
+
+.si-picture__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.si-picture.is-ready .si-picture__canvas { opacity: 1; }
+
+/* 古い記録映像のような、薄い走査線と周辺減光 */
+.si-picture__fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 55%, #000000b0 100%),
+    repeating-linear-gradient(0deg, #00000022 0 1px, transparent 1px 3px);
+}
+
+.si-scene[data-tone='sepia'] .si-picture__canvas { filter: sepia(0.2) contrast(1.03); animation: si-flicker 5s ease-in-out infinite; }
+.si-scene[data-tone='dim'] .si-picture__canvas { filter: sepia(0.25) brightness(0.8) contrast(1.05); }
+.si-scene[data-tone='seal'] .si-picture__canvas { filter: contrast(1.05); }
+.si-scene[data-tone='alert'] .si-picture__canvas { animation: si-glitch 4.2s steps(1) infinite; }
+.si-scene[data-tone='awaken'] .si-picture__canvas { animation: si-awaken 7s ease-in-out 0.6s both; }
+
+/* 封印扉:隙間から漏れる赤い光が、ゆっくり明滅する */
+.si-scene[data-tone='seal'] .si-picture__fx::after,
+.si-scene[data-tone='alert'] .si-picture__fx::after,
+.si-scene[data-tone='awaken'] .si-picture__fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.si-scene[data-tone='seal'] .si-picture__fx::after {
+  background: radial-gradient(ellipse 18% 70% at 50% 45%, #e0523a55, transparent 70%);
+  animation: si-breathe 3.6s ease-in-out infinite;
+}
+
+/* 異変:赤い警告灯がゆっくり点滅する(激しい点滅はしない) */
+.si-scene[data-tone='alert'] .si-picture__fx::after {
+  background: radial-gradient(ellipse at 50% 0%, #e0523a40, transparent 65%);
+  animation: si-warning 1.8s ease-in-out infinite;
+}
+
+/* 作戦開始:ゲートが光り、セピアから現在の青・シアンへ移る */
+.si-scene[data-tone='awaken'] .si-picture__fx::after {
+  background: radial-gradient(ellipse 30% 55% at 50% 40%, #4fc3e844, transparent 70%);
+  opacity: 0;
+  animation: si-gate 7s ease-in-out 0.6s forwards;
+}
+
+@keyframes si-flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.94; } }
+@keyframes si-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes si-warning { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.85; } }
+@keyframes si-gate { to { opacity: 1; } }
+@keyframes si-awaken {
+  from { filter: sepia(1) saturate(0.55) brightness(0.85); }
+  to { filter: none; }
+}
+@keyframes si-glitch {
+  0%, 100% { transform: none; filter: none; }
+  92% { transform: translateX(3px); filter: hue-rotate(-12deg) contrast(1.2); }
+  94% { transform: translateX(-2px); filter: none; }
+  96% { transform: none; }
+}
+
+.si-text {
+  position: absolute;
+  top: 506px;
+  left: 256px;
+  width: 768px;
+  height: 190px;
+  font: 500 24px/1.65 var(--si-serif);
+  letter-spacing: 0.06em;
+  white-space: pre-wrap;
+  text-shadow: 0 0 6px #000;
+}
+
+/* 段落の間は半行分だけ空ける(3段落でも画面からはみ出さないように) */
+.si-text__p { margin: 0; }
+.si-text__p + .si-text__p { margin-top: 14px; }
+
+/* まだ出ていない文字も場所だけは取っておき、文字送りで行が動かないようにする */
+.si-text__rest { visibility: hidden; }
+
+.si-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 右下:次へ進む操作の案内 */
+.si-hint {
+  position: absolute;
+  right: calc(34px + var(--safe-r, 0px));
+  bottom: calc(26px + var(--safe-b, 0px));
+  font: 500 14px/1 var(--si-serif);
+  letter-spacing: 0.08em;
+  color: #efe3c899;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.si-hint.is-visible { opacity: 1; }
+.si-hint.is-visible .si-hint__arrow { display: inline-block; animation: si-bob 1.4s ease-in-out infinite; }
+@keyframes si-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+
+/* タイトル表示 */
+.si-finale {
+  position: absolute;
+  inset: 0;
+  animation: si-fade-in 900ms ease-out both;
+}
+
+.si-finale__line {
+  position: absolute;
+  top: 300px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font: 500 26px/1.6 var(--si-serif);
+  letter-spacing: 0.12em;
+  transition: opacity 1s, transform 1s;
+}
+
+.si-finale__system {
+  position: absolute;
+  top: 360px;
+  left: 50%;
+  width: 420px;
+  transform: translateX(-50%);
+  font: 600 16px/1.9 var(--mono);
+  letter-spacing: 0.12em;
+  color: #7fd8f2;
+  transition: opacity 1s;
+}
+
+.si-finale__system > div { animation: si-fade-in 0.5s ease-out both; }
+.si-finale__system > .is-final { color: #bff3ff; text-shadow: 0 0 10px #38bdf8aa; }
+
+.si-finale__title {
+  position: absolute;
+  top: 236px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  font-family: var(--heading);
+  color: #e6fbff;
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 1.6s ease-out, transform 2.4s ease-out;
+  pointer-events: none;
+}
+
+.si-finale__title > span { display: block; line-height: 1.15; }
+.si-finale__title-0 { font-size: 82px; font-weight: 700; letter-spacing: 0.22em; text-shadow: 0 0 22px #38bdf8aa, 0 0 2px #fff; }
+.si-finale__title-1 { font-size: 34px; font-weight: 600; letter-spacing: 0.3em; color: #7fd8f2; }
+
+.si-finale.is-titled .si-finale__title { opacity: 1; transform: none; }
+.si-finale.is-titled .si-finale__line { opacity: 0; transform: translateY(-16px); }
+.si-finale.is-titled .si-finale__system { opacity: 0.35; top: 440px; transition: opacity 1s, top 1.2s; }
+
+/* 動きを減らす設定:明滅・揺れ・浮き沈みを止める(フェードと色の変化だけ残す) */
+@media (prefers-reduced-motion: reduce) {
+  .si-scene[data-tone] .si-picture__canvas,
+  .si-scene[data-tone] .si-picture__fx::after,
+  .si-hint.is-visible .si-hint__arrow { animation: none; }
+  .si-scene[data-tone='awaken'] .si-picture__fx::after { opacity: 1; }
+  .si-finale__title { transform: none; }
+}
