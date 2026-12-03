@@ -545,10 +545,10 @@ export function computeTutorialCoach(
   state: BattleState,
   { isTutorialRun, isBoss, floor, touchMode = false, ackStep = 0 }: TutorialCoachOptions,
 ): TutorialCoach | null {
-  if (state.status !== 'playing') return null;
+  if (!isTutorialRun || state.status !== 'playing') return null;
 
   // ボス戦・2ターン目以降は段階ポップアップ（TutorialStepperModal）＋コンパクトな1行ガイドで案内する
-  if (isTutorialRun && isBoss) {
+  if (isBoss) {
     const boss = livingEnemies(state)[0];
     const weaknessName = boss ? WEAKNESS_LABEL[boss.weakness] : '貫通';
     const hasNoiseInHand = state.hand.some((uid) => Boolean(getCardDefinition(state.cards[uid]?.defId ?? '').unplayable));
@@ -580,7 +580,7 @@ export function computeTutorialCoach(
     };
   }
 
-  if (isTutorialRun && !isBoss && state.turn >= 2) {
+  if (state.turn >= 2) {
     return {
       mode: 'free',
       step: 1,
@@ -634,13 +634,13 @@ export function computeTutorialCoach(
         : `${enemyMove.amount}`
       : null;
 
-  const totalSteps = isTutorialRun ? 9 : 3;
+  const totalSteps = 9;
   const controlTip = touchMode
     ? 'スマホ操作：1回タップで確認、もう1回タップで発動'
     : 'PC操作：カーソルで詳細拡大、クリックで発動';
 
-  // STEP 1 (チュートリアル専用・説明のみ): マナ（帯域 EN）
-  if (isTutorialRun && playsThisTurn === 0 && ackStep < 1) {
+  // STEP 1 (説明のみ): マナ（帯域 EN）
+  if (playsThisTurn === 0 && ackStep < 1) {
     return {
       mode: 'guided',
       actionType: 'next',
@@ -659,7 +659,7 @@ export function computeTutorialCoach(
       return {
         mode: 'guided',
         actionType: 'card',
-        step: isTutorialRun ? 2 : 1,
+        step: 2,
         totalSteps,
         topic: '解析コンボ（始動）',
         highlightCardUid: anyUtility.uid,
@@ -675,7 +675,7 @@ export function computeTutorialCoach(
       return {
         mode: 'guided',
         actionType: 'card',
-        step: isTutorialRun ? 2 : 1,
+        step: 2,
         totalSteps,
         topic: 'カードを使う',
         highlightCardUid: pick.uid,
@@ -695,7 +695,7 @@ export function computeTutorialCoach(
     return {
       mode: 'guided',
       actionType: 'card',
-      step: isTutorialRun ? 3 : 2,
+      step: 3,
       totalSteps,
       topic: hitsWeak ? '解析コンボ ＆ 弱点×1.5' : '解析コンボ発動',
       highlightCardUid: pick.uid,
@@ -710,8 +710,8 @@ export function computeTutorialCoach(
     };
   }
 
-  // STEP 4 (チュートリアル専用・説明のみ): ウイルス（FW無視DoT）
-  if (isTutorialRun && playsThisTurn >= 2 && enemyHasBurn && ackStep < 2) {
+  // STEP 4 (説明のみ): ウイルス（FW無視DoT）
+  if (playsThisTurn >= 2 && enemyHasBurn && ackStep < 2) {
     return {
       mode: 'guided',
       actionType: 'next',
@@ -724,8 +724,8 @@ export function computeTutorialCoach(
     };
   }
 
-  // STEP 5 (チュートリアル専用): 常備ツール（0EN即時発動）
-  if (isTutorialRun && playsThisTurn >= 2 && overclockIdx >= 0) {
+  // STEP 5: 常備ツール（0EN即時発動）
+  if (playsThisTurn >= 2 && overclockIdx >= 0) {
     const tool = TOOL_DEFINITIONS.overclock;
     return {
       mode: 'guided',
@@ -742,8 +742,8 @@ export function computeTutorialCoach(
     };
   }
 
-  // STEP 6 (チュートリアル専用・説明のみ): レリック（自動発動）
-  if (isTutorialRun && playsThisTurn >= 2 && overclockIdx < 0 && !playedDefense && state.relics.length > 0 && ackStep < 3) {
+  // STEP 6 (説明のみ): レリック（自動発動）
+  if (playsThisTurn >= 2 && overclockIdx < 0 && !playedDefense && state.relics.length > 0 && ackStep < 3) {
     const starterRelic = RELIC_DEFINITIONS[state.relics[0]];
     return {
       mode: 'guided',
@@ -762,7 +762,7 @@ export function computeTutorialCoach(
     return {
       mode: 'guided',
       actionType: 'card',
-      step: isTutorialRun ? 7 : 2,
+      step: 7,
       totalSteps,
       topic: '敵の予告 ＆ FW（防御）',
       highlightCardUid: anyDefense.uid,
@@ -775,8 +775,8 @@ export function computeTutorialCoach(
     };
   }
 
-  // STEP 8 (チュートリアル専用): ダメージ ＆ FW貫通
-  if (isTutorialRun && !playedPierce && pierceAttack && playsThisTurn < 4) {
+  // STEP 8: ダメージ ＆ FW貫通
+  if (!playedPierce && pierceAttack && playsThisTurn < 4) {
     return {
       mode: 'guided',
       actionType: 'card',
@@ -788,23 +788,6 @@ export function computeTutorialCoach(
       spotlights: ['energy'],
       title: `「${pierceAttack.stats.name}」は敵の盾を無視！`,
       detail: '「FW貫通」は敵のFWを無視してHPに直接ダメージ！余った帯域で攻め切ろう。',
-    };
-  }
-
-  // 非チュートリアル1T目の追加1枚
-  if (!isTutorialRun && playsThisTurn < 2 && affordable.length > 0) {
-    const nextPick = weakAttack ?? anyAttack ?? anyDefense ?? affordable[0];
-    return {
-      mode: 'guided',
-      actionType: 'card',
-      step: 2,
-      totalSteps,
-      topic: '帯域を使い切る',
-      highlightCardUid: nextPick.uid,
-      cardBadge: '続けて使う',
-      spotlights: ['energy'],
-      title: 'もう1枚カードを使ってみよう！',
-      detail: '余った帯域（マナ）は次ターンに持ち越されないので使い切ろう！',
     };
   }
 

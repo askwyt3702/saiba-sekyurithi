@@ -260,3 +260,24 @@ test('一度閉じたチュートリアルポップアップは再マウント�
   tutorial.clearSeenTutorialSlides();
   assert.equal(tutorial.hasSeenTutorialSlide(key), false);
 });
+
+test('通常ステージではチュートリアル戦闘ガイドは一切表示されない', () => {
+  const normalRun = run.createRun();
+  const battleNodeId = Object.values(normalRun.map.nodes).find((n) => n.kind === 'battle').id;
+  const normalBattle = run.createBattleForCurrentNode({ ...normalRun, currentNodeId: battleNodeId }, 42);
+  assert.equal(
+    tutorial.computeTutorialCoach(normalBattle, { isTutorialRun: false, isBoss: false, floor: 1 }),
+    null,
+    '通常ステージ1T目でガイドが出ない',
+  );
+  assert.equal(
+    tutorial.computeTutorialCoach({ ...normalBattle, turn: 2 }, { isTutorialRun: false, isBoss: false, floor: 1 }),
+    null,
+    '通常ステージ2T目以降でガイドが出ない',
+  );
+  assert.equal(
+    tutorial.computeTutorialCoach(normalBattle, { isTutorialRun: false, isBoss: true, floor: 10 }),
+    null,
+    '通常ステージのボス戦でガイドが出ない',
+  );
+});

@@ -173,7 +173,7 @@ import { cacheAct, showsBattleBackground } from './stageBackground';
 import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './CardGrowth';
-import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
+import { markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
 import {
   TUTORIAL_BATTLE_SEED,
   TUTORIAL_MASTERED_TOPICS,
@@ -942,7 +942,7 @@ export function DeckBattle({
   // 遊び方モーダルは「遊び方」ボタンからいつでも開ける。チュートリアル中は段階ガイドを表示する
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [turn1CoachActive, setTurn1CoachActive] = useState(() =>
-    Boolean(initialTutorial || tutorialOnly || checkpoint?.run.tutorial || !hasSeenHowToPlay()),
+    Boolean(initialTutorial || tutorialOnly || checkpoint?.run.tutorial),
   );
   const [coachAckStep, setCoachAckStep] = useState(0);
   const [dismissedFreeCoachKey, setDismissedFreeCoachKey] = useState<string | null>(null);
@@ -1402,6 +1402,9 @@ export function DeckBattle({
     const fresh = createRunWithProfileCoins(fastGrowth, loadoutId, securityLevel);
     updateProfile((p) => recordDiscovery(p, fresh.deck.map((c) => c.defId), []));
     setRun(fresh);
+    setTurn1CoachActive(false);
+    setCoachAckStep(0);
+    setDismissedFreeCoachKey(null);
     // 起動ノードで出発前の強化を選んでから、マップで最初のマスを選ぶ
     setPhase('start_bonus');
     setShowMap(false);
@@ -1457,6 +1460,10 @@ export function DeckBattle({
     actionLocked.current = false;
     clearMotion();
     playSound('click');
+    setTurn1CoachActive(false);
+    setCoachAckStep(0);
+    setDismissedFreeCoachKey(null);
+    if (run.tutorial) setRun(createInitialRun());
     setPhase('setup');
     setPostBattle(null);
     setEventView(null);
@@ -1821,9 +1828,6 @@ export function DeckBattle({
 
   const onEndTurn = () => {
     if (busy || actionLocked.current || isDrawing()) return;
-    if (!run.tutorial && turn1CoachActive && getCurrentNode(run).kind !== 'boss' && getCurrentFloor(run) <= 2 && battle.turn === 1) {
-      dismissTurn1Coach();
-    }
     actionLocked.current = true;
     playSound('click');
     if (battle.hand.length > 0) playSound('cardDiscard', 0.06);
@@ -2118,6 +2122,7 @@ export function DeckBattle({
   const bossPhase = shown.enemies.reduce((max, enemy) => Math.max(max, enemy.phase), 1);
   const freeCoachKey = `${runNumber}:${run.currentNodeId}:p${bossPhase}`;
   const rawCoach =
+    run.tutorial &&
     turn1CoachActive &&
     phase === 'battle' &&
     shown.status === 'playing' &&
@@ -2125,7 +2130,7 @@ export function DeckBattle({
     // マップ・メニュー・遊び方を開いている間は、案内を上に重ねない
     !showMap && !showMenu && !showHowToPlay
       ? computeTutorialCoach(shown, {
-          isTutorialRun: Boolean(run.tutorial),
+          isTutorialRun: true,
           isBoss,
           floor: getCurrentFloor(run),
           touchMode,
