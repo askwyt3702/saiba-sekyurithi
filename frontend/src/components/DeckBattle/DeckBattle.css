@@ -4225,13 +4225,6 @@
   position: relative;
 }
 
-.db-tutorial-dim {
-  position: absolute;
-  inset: 0;
-  z-index: 15;
-  background: rgba(2, 6, 14, 0.58);
-  pointer-events: none;
-}
 
 .db-left--tutorial .db-coach-bar {
   position: relative;
@@ -4948,4 +4941,50 @@ html[data-compact-landscape="true"] .db-overlay .db-card-preview-float--left {
 html[data-compact-landscape="true"] .db-glossary {
   font-size: 13px;
   line-height: 1.5;
+}
+
+.db-left--tutorial .db-card--coach-locked { opacity: .52; }
+.db-left--tutorial .db-card--coach { outline: 3px solid #7ceafb; outline-offset: 3px; }
+.db-card .db-card__name { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-card--preview-large .db-card__name { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.db-event-card, .db-hub, .db-expansion { color: #edf4ff; background-color: #152238; }
+.db-event-choice { min-height: 52px; }
+.db-event-choice[aria-pressed="true"]:not(:disabled), .db-deck-pill[aria-pressed="true"],
+.db-deck-filters button[aria-pressed="true"] { outline: 2px solid #82ddff; outline-offset: -2px; }
+.db-mystery-illustration { display: inline-grid; place-items: center; font-size: 46px; color: #8ee4ff; }
+.db-cache-receipt h3 { font-size: 22px; margin: 6px 0; }
+.db-cache-receipt p { margin: 6px 0 12px; }
+.db-hub .db-art-box { display: block; width: min(100%, 174px); height: 74px; }
+.db-shop-services { margin-top: 18px; }
+.db-shop-services summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+.db-ux-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.db-ux-head h2 { margin-top: 0; }
+.db-ux-head small { color: #c4d5e8; font-weight: 500; }
+.db-deck-filters { margin-block: 12px 16px; }
+.db-deck-filters [role="group"] { display: flex; gap: 6px; flex-wrap: wrap; }
+.db-deck-filters select { font: inherit; color: #edf4ff; background: #20364d; padding: 6px; }
+.db-deck-browser { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 2fr); gap: 20px; }
+.db-deck-list { display: grid; align-content: start; gap: 6px; max-height: 390px; overflow-y: auto; }
+.db-deck-list .db-deck-pill { display: grid; gap: 4px; min-width: 0; text-align: left; }
+.db-deck-list strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.db-deck-list span, .db-tree-node span { color: #c9d8e9; }
+.db-deck-detail h3 { font-size: 21px; margin: 0; }
+.db-deck-tree { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.db-tree-node { display: grid; align-content: start; gap: 6px; padding: 10px; border: 1px solid #56708c; border-radius: 8px; background: #1d3047; overflow-wrap: anywhere; }
+.db-tree-node[data-current] { border: 2px solid #8aebff; background: #274764; }
+.db-tree-node .db-art-box { display: block; height: 58px; }
+.db-shell :focus-visible, .db-ux-dialog :focus-visible { outline: 2px solid #93e7ff; outline-offset: 2px; }
+@media (prefers-color-scheme: light) {
+  .db-ux-head small, .db-deck-list span, .db-tree-node span { color: #314e67; }
+  .db-tree-node { background: #e0ecf9; }
+  .db-tree-node[data-current] { background: #c6e7f7; border-color: #1d6988; }
+  .db-deck-list .db-deck-pill { color: #14273a; background: #d9e8f8; }
+}
+
+.db-relic-detail-link { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .db-relic-flash { display: inline-block; animation: db-relic-flash .7s ease-out; }
+  @keyframes db-relic-flash {
+    25% { color: #fff; filter: drop-shadow(0 0 7px #8fffe1); transform: scale(1.25); }
+  }
 }

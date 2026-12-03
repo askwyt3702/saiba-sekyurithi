@@ -923,3 +923,17 @@ html[data-compact-landscape="true"] .ts-btn-start {
 html[data-compact-landscape="true"] .ts-btn-sub {
   padding: 8px 16px;
 }
+
+.ts-panel { background: linear-gradient(150deg, #183047f5, #0f1d30f5); }
+.ts-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ts-btn-start { grid-column: 1 / -1; }
+.ts-btn-setting { color: #e5f5ff; background: #20394e; min-height: 44px; }
+.ts-hud-top { justify-content: flex-end; }
+.ts-root :focus-visible { outline: 2px solid #a0eeff; outline-offset: 3px; }
+
+.ts-settings .ts-modal-header { border-radius: 10px; }
+.ts-settings .ts-modal-body { padding-inline: 0; }
+.ts-settings .ts-modal-footer { padding-inline: 0; }
+@media (prefers-color-scheme: light) {
+  .ts-settings .ts-setting-name, .ts-settings .ts-setting-desc { color: #20384e; }
+}

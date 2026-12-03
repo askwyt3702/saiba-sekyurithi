@@ -172,8 +172,15 @@ export function createTutorialTrialRun(): RunState {
     'sql_injection',
   ];
   const deck = createStarterDeck(trialDeckIds, 'thermal_ops');
-  const t1: RunNode = { id: 't1', floor: 0, col: 3, kind: 'battle', next: ['t2'], enemyIds: ['scanner_bot'] };
-  const t2: RunNode = { id: 't2', floor: 1, col: 3, kind: 'boss', next: [], enemyIds: ['argus_tutorial'] };
+  const lessonNodes: RunNode[] = [
+    { id: 't1', floor: 0, col: 3, kind: 'battle', next: ['practice_rest'], enemyIds: ['scanner_bot'] },
+    { id: 'practice_rest', floor: 1, col: 3, kind: 'rest', next: ['practice_cache'] },
+    { id: 'practice_cache', floor: 2, col: 3, kind: 'cache', next: ['practice_shop'] },
+    { id: 'practice_shop', floor: 3, col: 3, kind: 'shop', next: ['practice_quiz'] },
+    { id: 'practice_quiz', floor: 4, col: 3, kind: 'event', eventId: 'patch', next: ['practice_mystery'] },
+    { id: 'practice_mystery', floor: 5, col: 3, kind: 'mystery', next: ['t2'] },
+    { id: 't2', floor: 6, col: 3, kind: 'boss', next: [], enemyIds: ['argus_tutorial'] },
+  ];
   return {
     status: 'playing',
     act: 1,
@@ -182,10 +189,10 @@ export function createTutorialTrialRun(): RunState {
     hp: PLAYER_MAX_HP,
     maxHp: PLAYER_MAX_HP,
     map: {
-      nodes: { t1, t2 },
+      nodes: Object.fromEntries(lessonNodes.map((node) => [node.id, node])),
       startId: 't1',
       bossId: 't2',
-      floorCount: 2,
+      floorCount: lessonNodes.length,
     },
     currentNodeId: 't1',
     visitedNodeIds: ['t1'],
@@ -196,7 +203,7 @@ export function createTutorialTrialRun(): RunState {
     currentBattleElite: false,
     pendingEvolutions: [],
     askedQuestionIds: [],
-    fastGrowth: true,
+    fastGrowth: false,
     loadoutId: 'thermal_ops',
     securityLevel: 0,
     seenMysteryIds: [],

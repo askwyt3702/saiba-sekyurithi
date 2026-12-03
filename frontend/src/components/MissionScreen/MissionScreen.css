@@ -1251,3 +1251,7 @@ html[data-compact-landscape="true"] .ms-telemetry-card {
 html[data-compact-landscape="true"] .ms-footer {
   padding-top: 6px;
 }
+
+.ms-op-card--brief { cursor: default; max-width: 760px; background: #172d42; }
+.ms-op-card--brief .ms-op-body { padding: 26px; }
+.ms-op-card--brief .ms-op-desc { margin: 12px 0 20px; color: #e3efff; }

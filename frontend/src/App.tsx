@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DeckHubModal } from './components/DeckBattle/DeckHubModal';
 import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard/MobileLandscapeGuard';
@@ -6,11 +7,12 @@ import { TitleScreen } from './components/TitleScreen/TitleScreen';
 import { readRunCheckpoint } from './game/deckbattle/runCheckpoint';
 import { RunHistory } from './components/DeckBattle/OperationReport';
 
-type Screen = 'title' | 'mission' | 'deckbattle';
+type Screen = 'title' | 'mission' | 'deckbattle' | 'tutorial' | 'new';
 
 function App() {
-  const [screen, setScreen] = useState<Screen>(() => readRunCheckpoint() ? 'deckbattle' : 'title');
+  const [screen, setScreen] = useState<Screen>('title');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
 
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev') === 'act4') {
     const exitPreview = () => {
@@ -29,7 +31,14 @@ function App() {
   if (screen === 'title') {
     return (
       <>
-        <TitleScreen onStart={() => setScreen('mission')} onHistory={() => setHistoryOpen(true)} />
+        <TitleScreen
+          onStart={() => setScreen('mission')}
+          onContinue={readRunCheckpoint() ? () => setScreen('deckbattle') : undefined}
+          onTutorial={() => setScreen('tutorial')}
+          onHistory={() => setHistoryOpen(true)}
+          onCodex={() => setCodexOpen(true)}
+        />
+        {codexOpen && <DeckHubModal onClose={() => setCodexOpen(false)} />}
         {historyOpen && <RunHistory onClose={() => setHistoryOpen(false)} />}
         <MobileLandscapeGuard />
       </>
@@ -40,7 +49,7 @@ function App() {
     return (
       <>
         <MissionScreen
-          onSelectMission={() => setScreen('deckbattle')}
+          onSelectMission={() => setScreen('new')}
           onBack={() => setScreen('title')}
         />
         <MobileLandscapeGuard />
@@ -50,7 +59,13 @@ function App() {
 
   return (
     <>
-      <DeckBattle onBackToMissions={() => setScreen('mission')} onBackToTitle={() => setScreen('title')} />
+      <DeckBattle
+        key={screen}
+        tutorialOnly={screen === 'tutorial'}
+        startFresh={screen === 'new'}
+        onBackToMissions={() => setScreen(screen === 'tutorial' ? 'title' : 'mission')}
+        onBackToTitle={() => setScreen('title')}
+      />
       <MobileLandscapeGuard />
     </>
   );
