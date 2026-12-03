@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { getCardStats } from '../../game/deckbattle/battle';
 import { INJECTIONS, injectionIssue, type InjectionId } from '../../game/deckbattle/injections';
 import type { RunState } from '../../game/deckbattle/types';
+import { playSound } from '../../game/sound/soundEffects';
 import { ReviewCard } from './ReviewCard';
 import { ReviewModal } from './ReviewModal';
 import { isCurse } from '../../game/deckbattle/curses';
@@ -50,7 +51,7 @@ export function InjectionDialog({ run, offer, onConfirm, onClose }: {
               {run.deck.map((item) => {
                 const reason = injectionIssue(item, offer);
                 return <button className="db-btn db-review-inject-card" type="button" key={item.uid} disabled={Boolean(reason)}
-                  aria-pressed={selected === item.uid} onClick={() => select(item.uid)}>
+                  aria-pressed={selected === item.uid} onClick={() => { playSound('uiTab'); select(item.uid); }}>
                   <ReviewCard card={item} />
                   <span className="db-review-muted">{isCurse(item.defId) ? '改造不可 · 呪いカード' :
                     reason ? `改造不可 · ${reason}` : selected === item.uid ? '選択中' : '改造可能'}</span>
@@ -74,11 +75,12 @@ export function InjectionDialog({ run, offer, onConfirm, onClose }: {
           </div>
         )}
         <footer className="db-review-footer">
-          {!complete && <button type="button" className="db-btn" onClick={onClose}>キャンセル</button>}
-          {complete ? <button type="button" className="db-btn db-review-primary" onClick={onClose}>演出を終了して戻る</button>
+          {!complete && <button type="button" className="db-btn" onClick={() => { playSound('uiCancel'); onClose(); }}>キャンセル</button>}
+          {complete ? <button type="button" className="db-btn db-review-primary" onClick={() => { playSound('click'); onClose(); }}>演出を終了して戻る</button>
             : <button type="button" className="db-btn db-review-primary" disabled={!eligible} onClick={() => {
             if (!eligible || !card || confirmed.current) return;
             confirmed.current = true;
+            playSound('codeInject');
             onConfirm(card.uid);
             setComplete(true);
           }}>改造を確定</button>}

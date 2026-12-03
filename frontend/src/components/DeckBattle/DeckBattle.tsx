@@ -276,6 +276,7 @@ interface ActionBanner {
   sound?: SoundEffectType;
   hasHeal?: boolean;
   hasVulnerable?: boolean;
+  hitsWeakness?: boolean;
 }
 
 const hasVulnerableEffect = (effects: CardStats['effects']): boolean =>
@@ -1135,6 +1136,64 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     (beastFrame?.stage === 'impact' && !beastFrame.last || beastFrame?.stage === 'windup' && beastFrame.hit > 1));
   const busy = playback !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
+  const enemyTurnCue = playback?.actor === 'enemy' && playback.index < 0;
+
+  const prevPhaseRef = useRef(phase);
+  useEffect(() => {
+    if (prevPhaseRef.current === phase) return;
+    prevPhaseRef.current = phase;
+    const delayMs = phase === 'forbidden_entry' ? 250 : 16;
+    const sound: SoundEffectType | null =
+      phase === 'act_clear'
+        ? 'actClear'
+        : phase === 'forbidden_entry'
+          ? 'forbiddenEntry'
+          : phase === 'ending'
+            ? run.forbiddenRoot?.outcome === 'won'
+              ? 'trueClear'
+              : run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'lost'
+                ? 'forbiddenEntry'
+                : 'actClear'
+            : null;
+    if (!sound) return;
+    const timer = window.setTimeout(() => playSound(sound), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [phase, run.act, run.forbiddenRoot?.outcome]);
+
+  const prevEnemyCueRef = useRef(false);
+  const prevYourTurnCueRef = useRef(false);
+  useEffect(() => {
+    const timers: number[] = [];
+    if (enemyTurnCue && !prevEnemyCueRef.current) {
+      timers.push(window.setTimeout(() => playSound('turnEnemy'), 120));
+    }
+    if (yourTurnCue && !prevYourTurnCueRef.current) {
+      timers.push(window.setTimeout(() => playSound('turnPlayer'), 16));
+    }
+    prevEnemyCueRef.current = enemyTurnCue;
+    prevYourTurnCueRef.current = Boolean(yourTurnCue);
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [enemyTurnCue, yourTurnCue]);
+
+  const relicStateRef = useRef({ key: '', total: 0 });
+  useEffect(() => {
+    if (phase !== 'battle') return;
+    const battleKey = `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`;
+    const total = Object.values(battle.relicActivations ?? {}).reduce((sum, n) => sum + n, 0);
+    if (relicStateRef.current.key !== battleKey) {
+      relicStateRef.current = { key: battleKey, total };
+      if (total > 0) {
+        const timer = window.setTimeout(() => playSound('relicTrigger'), 280);
+        return () => window.clearTimeout(timer);
+      }
+      return;
+    }
+    if (total > relicStateRef.current.total) {
+      relicStateRef.current = { key: battleKey, total };
+      const timer = window.setTimeout(() => playSound('relicTrigger'), 160);
+      return () => window.clearTimeout(timer);
+    }
+  }, [phase, battle.relicActivations, runNumber, run.act, run.currentNodeId]);
 
   const showLevelUps = useCallback((nextRun: RunState) => {
     const previousCards = new Map(run.deck.map((card) => [card.uid, card]));
@@ -1271,6 +1330,9 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         if (finalFrame && action.hasVulnerable && hitSound !== 'armorBreak') {
           playSound('armorBreak', getPostAttackDelaySec(hitSound));
         }
+        if (next === 0 && frame.damageKind !== 'burn' && action.hitsWeakness && damage.some((spec) => spec.damaging)) {
+          playSound('weakAccent', 0.05);
+        }
         const title = frame.damageKind === 'burn' ? 'ウイルスダメージ'
           : events.length > 1 ? `${action.title} · ${next + 1}/${events.length}` : action.title;
         showBanner({ ...action, title, power }, finalFrame && action.command ? 1850 : events.length > 1 ? HIT_STEP_MS : FX_MS);
@@ -1322,18 +1384,23 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (selectedUid) {
+          playSound('uiCancel');
           setSelectedUid(null);
           setNotice(null);
         } else if (showHowToPlay) {
           closeHowToPlay();
         } else if (showDeckModal) {
+          playSound('uiCancel');
           setShowDeckModal(false);
         } else if (showMap) {
+          playSound('uiCancel');
           setShowMap(false);
         } else if (showMenu) {
+          playSound('uiCancel');
           setShowMenu(false);
         } else if (!document.querySelector('[role="dialog"][aria-modal="true"]')) {
           // 進化の選択・カード獲得演出などの画面が開いているときは、メニューを上に重ねない
+          playSound('modalOpen');
           setShowMenu(true);
         }
       }
@@ -1526,6 +1593,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       return;
     }
     setBattle(createBattleForCurrentNode(nextRun, randomSeed()));
+    playSound(node.kind === 'boss' ? 'bossIntro' : 'battleStart', node.kind === 'boss' ? 0.12 : 0.10);
     setPhase('battle');
   };
 
@@ -1620,6 +1688,14 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     const kind = def.kind;
     const isAoe = stats.effects.some((e) => 'target' in e && e.target === 'all');
     const telemetry = getCardTelemetry(card.defId);
+    const targetEnemy = targetUid
+      ? battle.enemies.find((e) => e.uid === targetUid && e.hp > 0)
+      : livingEnemies(battle)[0];
+    const hitsWeakness = kind === 'attack' && (
+      isAoe
+        ? battle.enemies.some((e) => e.hp > 0 && doesCardHitWeakness(stats, e))
+        : Boolean(targetEnemy && doesCardHitWeakness(stats, targetEnemy))
+    );
     const banner: Omit<ActionBanner, 'id'> = {
       actor: 'player',
       kind: kind === 'curse' ? 'utility' : kind,
@@ -1633,6 +1709,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       sound: soundForCard(kind, stats, run.loadoutId),
       hasHeal: stats.effects.some((e) => e.type === 'heal' || e.type === 'drainDamage'),
       hasVulnerable: hasVulnerableEffect(stats.effects),
+      hitsWeakness,
     };
     launchCard(uid, kind === 'attack' ? 'discard' : 'player');
     if (kind === 'attack') {
@@ -1694,6 +1771,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         return;
       }
       if (needsTarget) {
+        playSound('uiCancel');
         setSelectedUid(null);
         clearPreview();
         setNotice(null);
@@ -1706,6 +1784,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
 
     if (!affordable) return;
     if (selectedUid === uid) {
+      playSound('uiCancel');
       setSelectedUid(null);
       clearPreview();
       return;
@@ -1731,6 +1810,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     if (!selCard) return;
     const selStats = getCardStats(selCard);
     if (!cardNeedsTarget(selStats)) {
+      playSound('uiCancel');
       setSelectedUid(null);
       clearPreview();
       setNotice(null);
@@ -1747,6 +1827,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
     }
     actionLocked.current = true;
     playSound('click');
+    if (battle.hand.length > 0) playSound('cardDiscard', 0.06);
     const final = endTurn(battle);
     const base: BattleState = { ...battle, hand: [], discard: [...battle.discard, ...battle.hand] };
     setSelectedUid(null);
@@ -2072,7 +2153,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
         </div>
 
         {phase !== 'setup' && phase !== 'map' && phase !== 'start_bonus' && phase !== 'act_clear' && phase !== 'echo' && (
-          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => setShowMap(true)} title="マップを見る">
+          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => { playSound('modalOpen'); setShowMap(true); }} title="マップを見る">
             <GameIcon name="map" /> マップを見る
           </button>
         )}
@@ -2098,10 +2179,10 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           >
             {audioOn ? '🔊' : '🔇'}
           </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => setShowDeckModal(true)}>
+          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowDeckModal(true); }}>
             デッキ ({run.deck.length})
           </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => setShowHowToPlay(true)} title="遊び方と用語の説明">
+          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }} title="遊び方と用語の説明">
             <GameIcon name="help" /> 遊び方
           </button>
           <button
@@ -2166,6 +2247,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           <p>{run.act === 2 ? '深層ネットワークを突破した。零域中枢から通信が届いている。'
             : '第一防衛層を突破した。深層ネットワークから通信が届いている。'}</p>
           <button type="button" className="db-btn" onClick={() => {
+            playSound('click');
             const seed = randomSeed();
             setRun((previous) => previous.intermission?.step === 'cleared'
               ? (previous.act === 2 ? arriveAtGenesis(previous, seed) : arriveAtEcho(previous, seed)) : previous);
@@ -2194,7 +2276,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           <p>禁忌領域</p>
           <p>BEAST // THE ABSOLUTE · 絶対的支配者</p>
           <p>回線耐久を全回復。最終防衛機構は1体。</p>
-          <button type="button" className="db-btn" onClick={() => setPhase('battle')}>BEASTに接続する</button>
+          <button type="button" className="db-btn" onClick={() => { playSound('forbiddenConnect'); setPhase('battle'); }}>BEASTに接続する</button>
         </main>
       ) : phase === 'ending' ? (
         <main className="echo-scene echo-scene--genesis db-zero-ending db-act-clear">
@@ -2207,6 +2289,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
             <p>ROOT AUTHORITY: UNIDENTIFIED · THREAT LEVEL: UNMEASURABLE</p>
             <p>ACT 04への接続が可能です。ACT 03のクリア記録を保持したまま、超高難易度のボス戦に挑戦できます。</p>
             <button type="button" className="db-btn" onClick={() => {
+              playSound('forbiddenConnect');
               const next = enterForbiddenRoot(run);
               setBattle(createBattleForCurrentNode(next, randomSeed()));
               setRun(next);
@@ -2214,7 +2297,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
               setPhase('forbidden_entry');
             }}>ACT 04に挑戦する</button>
           </>}
-          <button type="button" className="db-btn" onClick={() => setPhase('run_result')}>
+          <button type="button" className="db-btn" onClick={() => { playSound('click'); setPhase('run_result'); }}>
             {canChallengeForbiddenRoot(run) ? 'ACT 03クリアで終了する' : '作戦報告へ'}
           </button>
         </main>
@@ -2267,14 +2350,14 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                     <button
                       type="button"
                       className="db-coach-bar__btn"
-                      onClick={() => setShowHowToPlay(true)}
+                      onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }}
                     >
                       遊び方を見る
                     </button>
                     <button
                       type="button"
                       className="db-coach-bar__btn db-coach-bar__btn--skip"
-                      onClick={dismissTurn1Coach}
+                      onClick={() => { playSound('uiCancel'); dismissTurn1Coach(); }}
                     >
                       ✕ スキップ
                     </button>
@@ -2776,6 +2859,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
               </div>
               {(playback || drawing) && phase === 'battle' && (
                 <button type="button" className="db-btn db-btn--ghost db-motion-skip" onClick={() => {
+                  playSound('uiCancel');
                   if (playback) completePlayback(playback, true);
                   else clearMotion();
                 }}>演出をスキップ</button>
@@ -2848,6 +2932,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
                         onClick={(e) => {
                           if (lockedByCoach) return;
                           if (touchMode || affordable) onCardClick(uid, e.currentTarget);
+                          else playSound('alert');
                         }}
                         disabled={busy || lockedByCoach}
                         aria-disabled={!affordable || lockedByCoach}
@@ -2949,7 +3034,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
             <span className="db-data-cache__device" aria-hidden="true"><GameIcon name="cache" /></span>
             {run.claimedExpansionRewards?.[expansionRewardKey(run, 'loot')] ? <>
               <p className="db-injection__complete" role="status">{run.claimedExpansionRewards[expansionRewardKey(run, 'loot')]}</p>
-              {curseOffer && <button type="button" className="db-btn db-curse-warning" onClick={() => setRun(claimCursedOffer)}>
+              {curseOffer && <button type="button" className="db-btn db-curse-warning" onClick={() => { playSound('curseSeal'); setRun(claimCursedOffer); }}>
                 封印を解除 · コイン+3 / 呪い「{CURSES[curseOffer][0]}」 · {CURSES[curseOffer][1]}
               </button>}
               {curseReceipt && <p className="db-curse-warning" role="status">{curseReceipt}</p>}
@@ -2986,7 +3071,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
           onBuy={onBuyCoinShop}
           curseTrade={curseOffer && `コイン+3 / 呪い「${CURSES[curseOffer][0]}」 · ${CURSES[curseOffer][1]}`}
           curseReceipt={curseReceipt}
-          onCursedTrade={() => setRun(claimCursedOffer)}
+          onCursedTrade={() => { playSound('curseSeal'); setRun(claimCursedOffer); }}
           onContinue={() => {
             playSound('click');
             goToMap(run);
@@ -3003,7 +3088,7 @@ export function DeckBattle({ forbiddenPreview: previewRequested = false, onBackT
       {availableInjection && injectionSource && !selectedInjection && (
         <button className="db-btn db-injection-entry" type="button"
           disabled={injectionSource === 'shop' && run.reconCoins < SHOP_INJECTION_COST}
-          onClick={() => setSelectedInjection({ id: availableInjection, source: injectionSource })}>
+          onClick={() => { playSound('modalOpen'); setSelectedInjection({ id: availableInjection, source: injectionSource }); }}>
           ◆ {INJECTIONS[availableInjection][0]}{injectionSource === 'shop' && ` · コイン${SHOP_INJECTION_COST}枚`}
         </button>
       )}
@@ -3351,7 +3436,7 @@ function RewardOverlay({
             </div>
             <div className="db-result__actions">
               {run.deck.length > 1 && (
-                <button type="button" className="db-btn db-btn--end" onClick={() => setCompressMode(true)}>
+                <button type="button" className="db-btn db-btn--end" onClick={() => { playSound('uiTab'); setCompressMode(true); }}>
                   カードを1枚削除して圧縮する
                 </button>
               )}
@@ -3386,7 +3471,7 @@ function RewardOverlay({
               })}
             </div>
             <div className="db-result__actions">
-              <button type="button" className="db-btn db-btn--ghost" onClick={() => setCompressMode(false)}>
+              <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); setCompressMode(false); }}>
                 カード選択に戻る
               </button>
             </div>
@@ -3764,8 +3849,12 @@ function EventScreen({
 
 function DeckModal({ deck, onClose }: { deck: CardInstance[]; onClose: () => void }) {
   const [hoveredCard, setHoveredCard] = useState<CardInstance | null>(null);
+  const handleClose = () => {
+    playSound('uiCancel');
+    onClose();
+  };
   return (
-    <div className="db-overlay" role="dialog" aria-modal="true" onClick={onClose}>
+    <div className="db-overlay" role="dialog" aria-modal="true" onClick={handleClose}>
       <div className="db-deck-stage">
         <div className="db-result db-result--wide db-result--deck" onClick={(e) => e.stopPropagation()}>
           <div className="db-result__title">現在のデッキ ({deck.length}枚 · 呪い{deck.filter((card) => isCurse(card.defId)).length}枚)</div>
@@ -3779,7 +3868,7 @@ function DeckModal({ deck, onClose }: { deck: CardInstance[]; onClose: () => voi
                   key={card.uid}
                   className={`db-deck-pill${isActive ? ' db-deck-pill--active' : ''}`}
                   tabIndex={0}
-                  onClick={() => setHoveredCard(card)}
+                  onClick={() => { playSound('uiTab'); setHoveredCard(card); }}
                   onMouseEnter={() => setHoveredCard(card)}
                   onMouseLeave={() => {
                     if (!isTouchUi()) setHoveredCard((prev) => (prev?.uid === card.uid ? null : prev));
@@ -3803,7 +3892,7 @@ function DeckModal({ deck, onClose }: { deck: CardInstance[]; onClose: () => voi
             })}
           </div>
           <div className="db-result__actions">
-            <button type="button" className="db-btn db-btn--ghost" onClick={onClose}>
+            <button type="button" className="db-btn db-btn--ghost" onClick={handleClose}>
               閉じる
             </button>
           </div>
@@ -3957,7 +4046,7 @@ function CoinShopScreen({
           </h3>
           {!cardServiceUsed && (
             <button type="button" className="db-btn db-btn--ghost" aria-pressed={transformMode}
-              onClick={() => setTransformMode(!transformMode)}>
+              onClick={() => { playSound('uiTab'); setTransformMode(!transformMode); }}>
               {transformMode ? 'カード削除に戻る' : 'カード変換を選ぶ'}
             </button>
           )}
@@ -4037,7 +4126,7 @@ function RunSetupScreen({
               ? 'オペレーター、難易度、開始形態を選んでBEAST戦を確認する。手札の初期シードは固定。'
               : '初期ビルド(オペレーター)と難易度を選んで出撃する。'}</p>
           </div>
-          <button type="button" className="db-setup__back" onClick={onBack}>
+          <button type="button" className="db-setup__back" onClick={() => { playSound('uiCancel'); onBack(); }}>
             <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'RETURN (ミッション選択へ)'}
           </button>
         </header>
@@ -4136,10 +4225,10 @@ function RunSetupScreen({
           </span>
           <div className="db-setup__foot-actions">
             {onForbiddenPreview ? <>
-              <button type="button" className="db-setup__trial" onClick={onDefeatPreview}>撃破演出を試す</button>
-              <button type="button" className="db-setup__trial" onClick={onMotionPreview}>戦闘モーションを試す</button>
+              <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onDefeatPreview?.(); }}>撃破演出を試す</button>
+              <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onMotionPreview?.(); }}>戦闘モーションを試す</button>
               <label className="db-setup__trial">開始形態{' '}
-                <select value={previewStart} onChange={(event) => setPreviewStart(event.target.value as ForbiddenPreviewStart)}>
+                <select value={previewStart} onChange={(event) => { playSound('uiTab'); setPreviewStart(event.target.value as ForbiddenPreviewStart); }}>
                   <option value="normal">通常形態（HP満タン）</option>
                   <option value="crimson">紅蓮形態（HP50%未満）</option>
                   <option value="final">最終フェーズ（HP25%以下）</option>
@@ -4358,6 +4447,7 @@ function RestScreen({
                 type="button"
                 className="db-btn db-btn--ghost"
                 onClick={() => {
+                  playSound('uiCancel');
                   clearPreview();
                   setMode('menu');
                 }}

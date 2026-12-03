@@ -76,8 +76,13 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
     setSelectedChoiceId(null);
   };
 
+  const handleClose = () => {
+    playSound('uiCancel');
+    onClose();
+  };
+
   return (
-    <div className="db-overlay" role="dialog" aria-modal="true" aria-label="カード基地" onClick={onClose}>
+    <div className="db-overlay" role="dialog" aria-modal="true" aria-label="カード基地" onClick={handleClose}>
       <div className="db-result db-result--wide db-hub" onClick={(e) => e.stopPropagation()}>
         <div className="db-hub__head">
           <div>
@@ -88,22 +93,22 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
               図鑑・進化ツリー・弱点ノート復習・戦績・実績（次回開始コインボーナス: <GameIcon name="coin" /> {profile.bonusStartCoins} / {MAX_BONUS_START_COINS}）
             </p>
           </div>
-          <button type="button" className="db-btn db-btn--ghost" onClick={onClose}>
+          <button type="button" className="db-btn db-btn--ghost" onClick={handleClose}>
             閉じる
           </button>
         </div>
 
         <div className="db-hub__tabs" role="tablist">
-          <button type="button" className={`db-hub__tab ${tab === 'codex' ? 'db-hub__tab--active' : ''}`} onClick={() => setTab('codex')}>
+          <button type="button" className={`db-hub__tab ${tab === 'codex' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('codex'); }}>
             <GameIcon name="layers" /> 図鑑・進化 ({profile.seenCardIds.length}/{REWARD_CARD_IDS.length})
           </button>
-          <button type="button" className={`db-hub__tab ${tab === 'weakness' ? 'db-hub__tab--active' : ''}`} onClick={() => setTab('weakness')}>
+          <button type="button" className={`db-hub__tab ${tab === 'weakness' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('weakness'); }}>
             <GameIcon name="book" /> 弱点ノート ({weaknessList.length})
           </button>
-          <button type="button" className={`db-hub__tab ${tab === 'stats' ? 'db-hub__tab--active' : ''}`} onClick={() => setTab('stats')}>
+          <button type="button" className={`db-hub__tab ${tab === 'stats' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('stats'); }}>
             <GameIcon name="stats" /> 戦績
           </button>
-          <button type="button" className={`db-hub__tab ${tab === 'achievements' ? 'db-hub__tab--active' : ''}`} onClick={() => setTab('achievements')}>
+          <button type="button" className={`db-hub__tab ${tab === 'achievements' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('achievements'); }}>
             <GameIcon name="trophy" /> 実績 ({profile.achievements.length}/{ACHIEVEMENTS.length})
           </button>
         </div>
@@ -205,7 +210,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
           <div className="db-hub__body">
             {activeReview ? (
               <div>
-                <button type="button" className="db-btn db-btn--ghost" style={{ marginBottom: 10 }} onClick={() => setActiveReview(null)}>
+                <button type="button" className="db-btn db-btn--ghost" style={{ marginBottom: 10 }} onClick={() => { playSound('uiCancel'); setActiveReview(null); }}>
                   ← 問題一覧に戻る
                 </button>
                 <div className="db-event-card" style={{ padding: 14 }}>
@@ -289,11 +294,11 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                         </p>
                         <div className="db-result__actions" style={{ marginTop: 10 }}>
                           {!isReviewOk && (
-                            <button type="button" className="db-btn db-btn--end" onClick={() => setSelectedChoiceId(null)}>
+                            <button type="button" className="db-btn db-btn--end" onClick={() => { playSound('click'); setSelectedChoiceId(null); }}>
                               もう一度この問題に挑戦する
                             </button>
                           )}
-                          <button type="button" className="db-btn db-btn--ghost" onClick={() => setActiveReview(null)}>
+                          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); setActiveReview(null); }}>
                             問題一覧に戻る
                           </button>
                         </div>

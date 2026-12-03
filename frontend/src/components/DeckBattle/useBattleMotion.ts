@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { playSound } from '../../game/sound/soundEffects';
 
 export const CARD_TRAVEL_MS = 210;
 export const CARD_DISCARD_MS = 180;
@@ -35,6 +36,7 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
   const flight = useRef<{ card: HTMLElement; arrival: string } | null>(null);
   const draws = useRef<Animation[]>([]);
   const drawGhosts = useRef<HTMLElement[]>([]);
+  const drawSoundTimers = useRef<number[]>([]);
   const drawLocked = useRef(false);
   const skipNextDraw = useRef(false);
   const [drawing, setDrawing] = useState(false);
@@ -81,6 +83,7 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
     const { card, arrival } = current;
     const scale = overlay.getBoundingClientRect().width / overlay.offsetWidth;
     if (!scale) return;
+    playSound('cardDiscard');
     const { x, y } = centerOffset(card.getBoundingClientRect(), destination.getBoundingClientRect(), scale);
     const animation = card.animate([
       { transform: `translate(0, 0) ${arrival}` },
@@ -93,6 +96,8 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
   }, []);
 
   const clearDraws = useCallback(() => {
+    for (const timer of drawSoundTimers.current) window.clearTimeout(timer);
+    drawSoundTimers.current = [];
     for (const draw of draws.current) draw.cancel();
     for (const ghost of drawGhosts.current) ghost.remove();
     draws.current = [];
@@ -152,6 +157,10 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
       return [slide, land];
     });
     if (!animations.length) return;
+    for (const timer of drawSoundTimers.current) window.clearTimeout(timer);
+    drawSoundTimers.current = destinations.slice(0, 5).map((_, index) =>
+      window.setTimeout(() => playSound('cardDraw'), Math.max(16, index * 48)),
+    );
     draws.current = animations;
     drawGhosts.current = ghosts;
     drawLocked.current = true;

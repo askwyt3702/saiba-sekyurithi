@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { playSound, type SoundEffectType } from '../../game/sound/soundEffects';
 import './BeastDefeatSequence.css';
 
 interface BeastDefeatSequenceProps {
@@ -53,6 +54,28 @@ export function BeastDefeatSequence({ sprite, onDone, preview = false }: BeastDe
     return () => window.clearTimeout(timer);
   }, [finish, finished, reduced, speed, take]);
 
+  useEffect(() => {
+    if (finished) return;
+    const timers: number[] = [];
+    const at = (sec: number, effect: SoundEffectType) => {
+      timers.push(window.setTimeout(() => playSound(effect), Math.max(16, (sec * 1000) / speed)));
+    };
+    if (reduced) {
+      at(preview ? 0 : 0.12, 'beastDefeatFatal');
+      at(0.2, 'trueClear');
+    } else {
+      at(preview ? CUES.fatal : CUES.fatal + 0.12, 'beastDefeatFatal');
+      for (const offset of [0, 0.2, 0.4, 0.62, 0.86, 1.12]) {
+        at(CUES.chain + offset, 'beastDefeatChain');
+      }
+      at(CUES.charge, 'beastCharge');
+      at(CUES.blast, 'beastDefeatBlast');
+      at(CUES.dissolve, 'beastDefeatDissolve');
+      at(CUES.complete, 'trueClear');
+    }
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [finished, preview, reduced, speed, take]);
+
   const restart = () => {
     setFinished(false);
     setTake((value) => value + 1);
@@ -91,18 +114,18 @@ export function BeastDefeatSequence({ sprite, onDone, preview = false }: BeastDe
       <div className="beast-victory__controls">
         {preview && <>
           <label>再生速度{' '}
-            <select value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); restart(); }}>
+            <select value={speed} onChange={(event) => { playSound('uiTab'); setSpeed(Number(event.target.value)); restart(); }}>
               <option value={.5}>0.5×</option>
               <option value={1}>1×</option>
               <option value={2}>2×</option>
             </select>
           </label>
-          <button type="button" className="db-btn" onClick={restart}>最初から再生</button>
+          <button type="button" className="db-btn" onClick={() => { playSound('click'); restart(); }}>最初から再生</button>
         </>}
-        <button type="button" autoFocus className="db-btn" onClick={finish} disabled={finished}>
+        <button type="button" autoFocus className="db-btn" onClick={() => { playSound('uiCancel'); finish(); }} disabled={finished}>
           撃破演出をスキップ
         </button>
-        {preview && <button type="button" className="db-btn" onClick={onDone}>ACT 04設定へ</button>}
+        {preview && <button type="button" className="db-btn" onClick={() => { playSound('uiCancel'); onDone(); }}>ACT 04設定へ</button>}
       </div>
     </main>
   );

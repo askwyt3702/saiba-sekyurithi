@@ -4,6 +4,7 @@ import { getCardStats } from '../../game/deckbattle/battle';
 import { injectionIssue } from '../../game/deckbattle/injections';
 import { getEvolutionBranches } from '../../game/deckbattle/cards';
 import type { RelicId, RunState } from '../../game/deckbattle/types';
+import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import './EchoEncounter.css';
 
@@ -34,6 +35,8 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
   const [ready, setReady] = useState(() => reduced() || accepted);
   const locked = useRef(false);
   const continueRef = useRef(onContinue);
+  const appearPlayed = useRef(false);
+  const introAudioDone = useRef(false);
   useEffect(() => { continueRef.current = onContinue; }, [onContinue]);
   useEffect(() => {
     if (accepted && !genesis) {
@@ -46,9 +49,37 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
     }
   }, [accepted, genesis, ready]);
 
+  useEffect(() => {
+    if (accepted) return;
+    const timers: number[] = [];
+    if (!appearPlayed.current) {
+      timers.push(window.setTimeout(() => {
+        appearPlayed.current = true;
+        playSound(genesis ? 'genesisAppear' : 'aiAppear');
+      }, 16));
+    }
+    if (!ready && !introAudioDone.current && !reduced()) {
+      const lineCount = (genesis ? GENESIS_LINES : LINES).length;
+      for (let i = 1; i < lineCount; i++) {
+        timers.push(window.setTimeout(() => playSound('aiSpeak'), i * 370));
+      }
+      if (run.hp > (mid?.previousHp ?? run.hp)) {
+        timers.push(window.setTimeout(() => playSound('healMedium'), 450));
+      }
+      timers.push(window.setTimeout(() => {
+        introAudioDone.current = true;
+      }, 2150));
+    }
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [accepted, genesis, mid?.previousHp, ready, run.hp]);
+
   return (
     <main className={`echo-scene${genesis ? ' echo-scene--genesis' : ''}${accepted ? ' echo-scene--accepted' : ''}${ready ? ' echo-scene--ready' : ''}`} aria-labelledby="echo-label">
-      <button type="button" className="db-btn db-btn--ghost echo-skip" onClick={() => accepted ? onContinue() : setReady(true)}
+      <button type="button" className="db-btn db-btn--ghost echo-skip" onClick={() => {
+        playSound('uiCancel');
+        if (accepted) onContinue();
+        else setReady(true);
+      }}
         hidden={ready && (!accepted || genesis)}>演出をスキップ</button>
       <div className="echo-core" aria-hidden="true"><span /><span /><strong /><i /><i /><i /></div>
       <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理者' : '残響する管理AI'}</small></h1>
@@ -66,11 +97,14 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
         <>
           <p className="echo-accepted" role="status"><GameIcon name="check" /> 権限獲得 · {RELIC_DEFINITIONS[mid.relicId].name}</p>
           {Boolean(cards && cards.length) && <div className="genesis-cards" aria-label={`残り${mid.remaining}枚選択可能`}>
-            {cards && cards.map((card) => <button type="button" className="db-btn" key={card.uid} onClick={() => onSelectCard?.(card.uid)}>
+            {cards && cards.map((card) => <button type="button" className="db-btn" key={card.uid} onClick={() => {
+              playSound(mid.relicId === 'genesis_rebuild' ? 'codeInject' : 'levelUp');
+              onSelectCard?.(card.uid);
+            }}>
               {getCardStats(card).name} ({card.uid}) · Lv.{card.level}
             </button>)}
           </div>}
-          {genesis && <button type="button" className="db-btn" onClick={onContinue}>
+          {genesis && <button type="button" className="db-btn" onClick={() => { playSound('click'); onContinue(); }}>
             {run.pendingEvolutions.length ? '分岐進化を選ぶ' : '零域中枢へ進む'}
           </button>}
         </>

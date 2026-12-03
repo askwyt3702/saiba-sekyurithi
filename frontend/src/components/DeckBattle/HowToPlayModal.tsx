@@ -1,5 +1,5 @@
 // 遊び方の説明画面。内容は game/deckbattle/howToPlay.ts。
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { buildHowToPlayPages } from '../../game/deckbattle/howToPlay';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -15,6 +15,11 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
   const page = pages[index];
   const isLast = index === pages.length - 1;
 
+  const handleClose = useCallback(() => {
+    playSound('uiCancel');
+    onClose();
+  }, [onClose]);
+
   const go = (next: number) => {
     playSound('click');
     setIndex(Math.max(0, Math.min(pages.length - 1, next)));
@@ -23,20 +28,26 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
   // Esc で閉じる、左右キーでページを移る
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') setIndex((i) => Math.min(pages.length - 1, i + 1));
-      if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1));
+      if (e.key === 'Escape') handleClose();
+      if (e.key === 'ArrowRight' && index < pages.length - 1) {
+        playSound('uiTab');
+        setIndex(index + 1);
+      }
+      if (e.key === 'ArrowLeft' && index > 0) {
+        playSound('uiTab');
+        setIndex(index - 1);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, pages.length]);
+  }, [handleClose, index, pages.length]);
 
   return (
-    <div className="htp-overlay" role="dialog" aria-modal="true" aria-labelledby="htp-title" onClick={onClose}>
+    <div className="htp-overlay" role="dialog" aria-modal="true" aria-labelledby="htp-title" onClick={handleClose}>
       <div className="htp-box" onClick={(e) => e.stopPropagation()}>
         <header className="htp-head">
           <span className="htp-tag">HOW TO PLAY // 遊び方</span>
-          <button type="button" className="htp-close" onClick={onClose} aria-label="遊び方を閉じる">
+          <button type="button" className="htp-close" onClick={handleClose} aria-label="遊び方を閉じる">
             <GameIcon name="cross" />
           </button>
         </header>
@@ -79,7 +90,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
               ← 前へ
             </button>
             {isLast ? (
-              <button type="button" className="htp-btn" onClick={onClose}>
+              <button type="button" className="htp-btn" onClick={() => { playSound('click'); onClose(); }}>
                 はじめる
               </button>
             ) : (

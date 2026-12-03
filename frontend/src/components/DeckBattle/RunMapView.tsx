@@ -5,6 +5,7 @@ import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
 import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '../../game/deckbattle/run';
 import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbattle/types';
+import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { BossCore } from './BossCore';
 import './RunMap.css';
@@ -146,6 +147,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     setSelectedId(nodeId);
     setHoveredId(null);
     if (inspectOnly || !reachable.has(nodeId)) {
+      playSound('uiTab');
       setInfoOpen(true);
       return;
     }
@@ -173,6 +175,8 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
         if (!onClose) return;
         if (event.key === 'Escape') {
           event.stopPropagation();
+          event.nativeEvent.stopPropagation();
+          playSound('uiCancel');
           onClose();
         }
         if (event.key === 'Tab') {
@@ -194,27 +198,28 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           <h2 className="rm-label">{run.act === 3 ? 'ACT 03 // ZERO CORE · 零域中枢'
             : run.act === 2 ? 'ACT 02 // DEEP NETWORK · 深層ネットワーク' : 'ACT 01 // ルートマップ'}</h2>
           <strong className="rm-floor">FLOOR {current.floor + 1} / {run.map.floorCount}</strong>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => reveal(current.floor)}>
+          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiTab'); reveal(current.floor); }}>
             <GameIcon name="target" /> 現在地へ戻る
           </button>
           <button type="button" className="db-btn db-btn--ghost" aria-expanded={infoOpen} aria-controls={infoId}
-            onClick={() => setInfoOpen(!infoOpen)}>
+            onClick={() => { playSound('uiTab'); setInfoOpen(!infoOpen); }}>
             {infoOpen ? '詳細をたたむ' : '詳細を開く'}
           </button>
           {canChoose && (
             <button type="button" className="db-btn db-btn--ghost rm-inspect-toggle"
               aria-pressed={inspectOnly} disabled={moving !== null}
               onClick={() => {
+                playSound('uiTab');
                 setInspectOnly(!inspectOnly);
                 if (!inspectOnly) setInfoOpen(true);
               }}>
               詳細モード
             </button>
           )}
-          {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={onClose}>閉じる</button>}
+          {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); onClose(); }}>閉じる</button>}
         </header>
         <details className="rm-boss-brief">
-          <summary><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
+          <summary onClick={() => playSound('uiTab')}><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
           <p><BossCore id={boss.id} />{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</p>
         </details>
         <div className="rm-overview">
@@ -224,7 +229,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
                 <button type="button" aria-current={floor === current.floor ? 'step' : undefined}
                   className={floor < current.floor ? 'rm-progress__passed' : undefined}
                   aria-label={`${floor + 1}階層 ${FLOOR_LABELS[floorLabel(floor)]}を表示`}
-                  onClick={() => reveal(floor)}>{floor + 1}</button>
+                  onClick={() => { playSound('uiTab'); reveal(floor); }}>{floor + 1}</button>
               </li>
             ))}
           </ol>

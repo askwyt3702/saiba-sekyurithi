@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getCardDefinition, getCardStats } from '../../game/deckbattle/battle';
 import { bossDisplayName } from '../../game/deckbattle/enemies';
 import { INJECTIONS, type InjectionId } from '../../game/deckbattle/injections';
@@ -8,6 +8,7 @@ import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
 import { LOADOUT_DEFINITIONS } from '../../game/deckbattle/roguelike';
 import type { RunState } from '../../game/deckbattle/types';
 import { CACHE_RELICS } from '../../game/deckbattle/cacheRelics';
+import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { ReviewCard } from './ReviewCard';
@@ -49,6 +50,11 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    if (!onRetry) return;
+    const timer = window.setTimeout(() => playSound('reportOpen'), 16);
+    return () => window.clearTimeout(timer);
+  }, [onRetry]);
   const report = run.report ?? emptyReport();
   const forbiddenCombat = run.forbiddenRoot && report.battles.at(-1)?.metrics;
   const route = [...report.route, routeEntry(run)];
@@ -88,6 +94,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
         </p>
         <nav aria-label="報告書の項目">{TABS.map((name) =>
           <button className="db-btn" type="button" key={name} aria-pressed={tab === name} onClick={() => {
+            playSound('uiTab');
             setTab(name);
             body.current?.scrollTo(0, 0);
           }}>{name}</button>)}</nav>
@@ -139,7 +146,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
           </dl>
         </>}
         {tab === '最終デッキ' && <>
-          <label>並べ替え <select value={sort} onChange={(event) => setSort(event.target.value)}>
+          <label>並べ替え <select value={sort} onChange={(event) => { playSound('uiTab'); setSort(event.target.value); }}>
             {SORTS.map((name) => <option key={name}>{name}</option>)}
           </select></label>
           <div className="db-operation__cards">
@@ -152,7 +159,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
               if (sort === 'レアリティ') return ['rare', 'uncommon', 'common'].indexOf(da.rarity) -
                 ['rare', 'uncommon', 'common'].indexOf(db.rarity);
               return getCardStats(a).cost - getCardStats(b).cost;
-            }).map((card) => <details key={card.uid}><summary><ReviewCard card={card}
+            }).map((card) => <details key={card.uid}><summary onClick={() => playSound('uiTab')}><ReviewCard card={card}
               plays={isCurse(card.defId) ? undefined : run.report ? cards[card.uid]?.plays ?? 0 : '未計測'} /></summary>
               <ReviewCard card={card} artwork /></details>)}
           </div>
@@ -169,7 +176,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
             const rarity = CACHE_RELICS[id as keyof typeof CACHE_RELICS]?.[2];
             const label = id.startsWith('echo_') || id.startsWith('genesis_') ? 'ACT移行権限'
               : rarity === 'common' ? '通常' : rarity === 'uncommon' ? '上級' : rarity === 'rare' ? '希少' : '記録なし';
-            return relic && <details key={id} className="db-review-relic"><summary>
+            return relic && <details key={id} className="db-review-relic"><summary onClick={() => playSound('uiTab')}>
               <GameIcon name={relic.icon} /> <strong>{relic.name}</strong> · <span className="db-review-muted">{label}</span>
             </summary><p>{relic.description}</p>
               <p>発動回数 · {counts.length ? `${counts.reduce((sum, count) => sum + count, 0)}回` : '未計測'}</p>
@@ -191,7 +198,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
             <div className="db-review-quiz-bar" key={name}><label>{name} · {entry.correct}/{entry.total}問 · {rate(entry.correct, entry.total)}
               <progress value={entry.correct} max={entry.total} /></label></div>)}
           {report.quizzes.filter((quiz) => !quiz.correct).map((quiz, index) =>
-            <details key={`${quiz.id}-${index}`}><summary>{quiz.category} · {quiz.prompt}</summary>
+            <details key={`${quiz.id}-${index}`}><summary onClick={() => playSound('uiTab')}>{quiz.category} · {quiz.prompt}</summary>
               <p>正解 · {quiz.answer}</p><p>{quiz.explanation}</p></details>)}
           <p>次回の復習分野 · {[...quizzes.byCategory].filter(([, entry]) => entry.correct < entry.total)
             .map(([name]) => name).join('、') || '—'}</p>
@@ -209,8 +216,8 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
       </section>}
       <footer className="db-review-footer">
         {onRetry && <button className="db-btn" type="button" onClick={onRetry}>もう一度挑戦</button>}
-        {onHistory && <button className="db-btn" type="button" onClick={onHistory}>ラン履歴</button>}
-        <button className="db-btn db-review-primary" type="button" onClick={onBack}>{onRetry ? 'タイトルへ戻る' : '履歴へ戻る'}</button>
+        {onHistory && <button className="db-btn" type="button" onClick={() => { playSound('modalOpen'); onHistory(); }}>ラン履歴</button>}
+        <button className="db-btn db-review-primary" type="button" onClick={() => { playSound('uiCancel'); onBack(); }}>{onRetry ? 'タイトルへ戻る' : '履歴へ戻る'}</button>
       </footer>
     </section>
   );
@@ -284,7 +291,7 @@ export function RunHistory({ onClose }: { onClose: () => void }) {
     list.current.scrollTop = scroll.current;
     lastRow.current?.focus({ preventScroll: true });
   }, [entry]);
-  return <ReviewModal label={entry ? '作戦結果報告' : '作戦履歴'} onClose={entry ? () => select(undefined) : onClose}>
+  return <ReviewModal label={entry ? '作戦結果報告' : '作戦履歴'} onClose={entry ? () => { playSound('uiCancel'); select(undefined); } : () => { playSound('uiCancel'); onClose(); }}>
     <section className="db-review-layout db-history" hidden={Boolean(entry)}>
       <header className="db-review-head">
         <h2>OPERATION HISTORY // 作戦履歴</h2>
@@ -297,20 +304,20 @@ export function RunHistory({ onClose }: { onClose: () => void }) {
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
         <div className="db-history-controls">
-          <label>結果 <select value={resultFilter} onChange={(event) => setResult(event.target.value)}>
+          <label>結果 <select value={resultFilter} onChange={(event) => { playSound('uiTab'); setResult(event.target.value); }}>
             <option value="">すべて</option>{Object.entries(OUTCOMES).map(([id, data]) => <option key={id} value={id}>{data.label}</option>)}
           </select></label>
-          <label>オペレーター <select value={operator} onChange={(event) => setOperator(event.target.value)}>
+          <label>オペレーター <select value={operator} onChange={(event) => { playSound('uiTab'); setOperator(event.target.value); }}>
             <option value="">すべて</option>{Object.values(LOADOUT_DEFINITIONS).map((op) => <option key={op.id} value={op.id}>{op.name}</option>)}
           </select></label>
-          <label>難易度 <select value={level} onChange={(event) => setLevel(event.target.value)}>
+          <label>難易度 <select value={level} onChange={(event) => { playSound('uiTab'); setLevel(event.target.value); }}>
             <option value="">すべて</option>{[0, 1, 2, 3, 4, 5].map((lv) => <option key={lv} value={lv}>Lv.{lv}</option>)}
           </select></label>
-          <label>並べ替え <select value={sort} onChange={(event) => setSort(event.target.value)}>
+          <label>並べ替え <select value={sort} onChange={(event) => { playSound('uiTab'); setSort(event.target.value); }}>
             <option value="new">新しい順</option><option value="old">古い順</option><option value="floor">到達階層順</option>
             <option value="level">難易度順</option><option value="duration">プレイ時間順</option>
           </select></label>
-          <button className="db-btn" type="button" onClick={() => { setResult(''); setOperator(''); setLevel(''); setSort('new'); }}>リセット</button>
+          <button className="db-btn" type="button" onClick={() => { playSound('uiCancel'); setResult(''); setOperator(''); setLevel(''); setSort('new'); }}>リセット</button>
         </div>
       </header>
       <div ref={list} className="db-review-body db-history-list">
@@ -321,6 +328,7 @@ export function RunHistory({ onClose }: { onClose: () => void }) {
           const type = outcome(run);
           const result = OUTCOMES[type];
           return <button className="db-btn db-history-card" type="button" key={entries.indexOf(item)} onClick={(event) => {
+            playSound('reportOpen');
             scroll.current = list.current?.scrollTop ?? 0;
             lastRow.current = event.currentTarget;
             select(item);
@@ -339,7 +347,7 @@ export function RunHistory({ onClose }: { onClose: () => void }) {
           </button>;
         })}
       </div>
-      <footer className="db-review-footer"><button className="db-btn" type="button" onClick={onClose}>履歴を閉じる</button></footer>
+      <footer className="db-review-footer"><button className="db-btn" type="button" onClick={() => { playSound('uiCancel'); onClose(); }}>履歴を閉じる</button></footer>
     </section>
     {entry && <OperationReport {...entry} onBack={() => select(undefined)} />}
   </ReviewModal>;

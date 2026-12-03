@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { playSound, type SoundEffectType } from '../../game/sound/soundEffects';
 import { BEAST_MOTION_TIMING, type BeastMotionFrame, type BeastMotionKind } from './beastMotion';
 import './BeastAttackEffects.css';
 
@@ -13,11 +14,30 @@ function spritePoint(image: HTMLImageElement | null, fallback: Element, x: numbe
   return { x: box.left + (box.width - width) / 2 + width * x, y: box.top + (box.height - height) / 2 + height * y };
 }
 
-export function BeastAttackEffects({ frame, light = false, high = false, shake = true, debug = false, speed = 1 }: {
-  frame: BeastMotionFrame; light?: boolean; high?: boolean; shake?: boolean; debug?: boolean; speed?: number;
+export function BeastAttackEffects({ frame, light = false, high = false, shake = true, debug = false, speed = 1, audible = true }: {
+  frame: BeastMotionFrame; light?: boolean; high?: boolean; shake?: boolean; debug?: boolean; speed?: number; audible?: boolean;
 }) {
   const layer = useRef<SVGSVGElement>(null);
   const [points, setPoints] = useState<{ width: number; height: number; from: Point; to: Point }>();
+  useEffect(() => {
+    if (!audible) return;
+    if (frame.stage !== 'windup' && frame.stage !== 'release') return;
+    if (frame.stage === 'windup' && frame.hit !== 1) return;
+    const timer = window.setTimeout(() => {
+      if (frame.stage === 'windup') {
+        playSound(frame.kind === 'judgment' ? 'beastCharge' : 'beastWindup');
+        return;
+      }
+      playSound(
+        frame.kind === 'roar'
+          ? 'beastRoar'
+          : frame.kind === 'fracture' || frame.kind === 'eruption'
+            ? 'beastGround'
+            : 'beastRelease',
+      );
+    }, 16);
+    return () => window.clearTimeout(timer);
+  }, [audible, frame.hit, frame.id, frame.kind, frame.stage]);
   useLayoutEffect(() => {
     const svg = layer.current;
     const field = svg?.parentElement;
@@ -128,6 +148,7 @@ export function BeastMotionPreview({ sprites, onClose }: {
   const [elapsed, setElapsed] = useState(0);
   const clock = useRef(0);
   const [take, setTake] = useState(0);
+  const playedTakeRef = useRef({ impact: 0, special: 0 });
   const kind = PREVIEW_KINDS.find((value) => value === choice);
   const timing = kind ? BEAST_MOTION_TIMING[kind] : undefined;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -162,31 +183,50 @@ export function BeastMotionPreview({ sprites, onClose }: {
   const active = elapsed < duration;
   const stage = !timing ? undefined : elapsed < timing.release && !reduced ? 'windup'
     : elapsed < timing.impact && !reduced ? 'release' : 'impact';
+  useEffect(() => {
+    if (!playing || take === 0 || !kind || stage !== 'impact' || playedTakeRef.current.impact === take) return;
+    const timer = window.setTimeout(() => {
+      playedTakeRef.current.impact = take;
+      playSound(kind === 'roar' ? 'debuff' : 'bossBeam');
+    }, 16);
+    return () => window.clearTimeout(timer);
+  }, [kind, playing, stage, take]);
+  useEffect(() => {
+    if (!playing || take === 0 || kind || playedTakeRef.current.special === take) return;
+    if (choice !== 'transform' && choice !== 'guard' && choice !== 'hurt') return;
+    const sound: SoundEffectType =
+      choice === 'transform' ? 'beastTransform' : choice === 'guard' ? 'recover' : 'enemyHit';
+    const timer = window.setTimeout(() => {
+      playedTakeRef.current.special = take;
+      playSound(sound);
+    }, 16);
+    return () => window.clearTimeout(timer);
+  }, [choice, kind, playing, take]);
   const pose = !active ? 'idle' : !kind ? (choice === 'guard' || choice === 'hurt' ? choice : 'idle')
     : stage === 'windup' || elapsed === 0 ? 'idle' : 'attack';
   const displayCrimson = choice === 'transform' && active ? elapsed >= 300 : crimson;
   const art = sprites[Number(displayCrimson)];
   return <main className="db-beast-preview" style={{ '--preview-animation': playing ? 'running' : 'paused' } as CSSProperties}>
     <header className="db-beast-preview__controls">
-      <button type="button" className="db-btn" onClick={onClose}>ACT 04設定へ</button>
-      <label>形態 <select value={Number(crimson)} onChange={(event) => { setCrimson(event.target.value === '1'); start(); }}>
+      <button type="button" className="db-btn" onClick={() => { playSound('uiCancel'); onClose(); }}>ACT 04設定へ</button>
+      <label>形態 <select value={Number(crimson)} onChange={(event) => { playSound('uiTab'); setCrimson(event.target.value === '1'); start(); }}>
         <option value="0">第一形態</option><option value="1">第二形態</option>
       </select></label>
-      <label>モーション <select value={choice} onChange={(event) => { setChoice(event.target.value as typeof choice); start(); }}>
+      <label>モーション <select value={choice} onChange={(event) => { playSound('uiTab'); setChoice(event.target.value as typeof choice); start(); }}>
         {PREVIEW_KINDS.map((value, i) => <option key={value} value={value}>{PREVIEW_LABELS[i]}</option>)}
         <option value="transform">形態移行</option><option value="idle">待機</option><option value="guard">防御</option><option value="hurt">被ダメージ</option>
       </select></label>
-      <button type="button" className="db-btn" onClick={start}>最初から再生</button>
-      <button type="button" className="db-btn" onClick={() => elapsed >= duration ? start() : setPlaying(!playing)}>{playing ? '一時停止' : '再生'}</button>
-      <button type="button" className="db-btn" onClick={() => { setPlaying(false); setElapsed(duration); }}>停止</button>
-      <label>速度 <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+      <button type="button" className="db-btn" onClick={() => { playSound('click'); start(); }}>最初から再生</button>
+      <button type="button" className="db-btn" onClick={() => { playSound('click'); if (elapsed >= duration) start(); else setPlaying(!playing); }}>{playing ? '一時停止' : '再生'}</button>
+      <button type="button" className="db-btn" onClick={() => { playSound('uiCancel'); setPlaying(false); setElapsed(duration); }}>停止</button>
+      <label>速度 <select value={speed} onChange={(event) => { playSound('uiTab'); setSpeed(Number(event.target.value)); }}>
         <option value=".5">0.5×</option><option value="1">1×</option><option value="2">2×</option>
       </select></label>
-      <label>品質 <select value={quality} onChange={(event) => setQuality(event.target.value)}>
+      <label>品質 <select value={quality} onChange={(event) => { playSound('uiTab'); setQuality(event.target.value); }}>
         <option value="high">高品質</option><option value="standard">標準</option><option value="light">軽量</option>
       </select></label>
-      <label><input type="checkbox" checked={shake} onChange={(event) => setShake(event.target.checked)} /> 振動</label>
-      <label><input type="checkbox" checked={debug} onChange={(event) => setDebug(event.target.checked)} /> 座標</label>
+      <label><input type="checkbox" checked={shake} onChange={(event) => { playSound('uiTab'); setShake(event.target.checked); }} /> 振動</label>
+      <label><input type="checkbox" checked={debug} onChange={(event) => { playSound('uiTab'); setDebug(event.target.checked); }} /> 座標</label>
     </header>
     <div className="db-beast-preview__arena">
       <div className="db-beast-preview__target" data-battle-anchor="player"><span /></div>
@@ -195,7 +235,7 @@ export function BeastMotionPreview({ sprites, onClose }: {
       </div>
       {kind && stage && active && (take > 0 || debug) && <BeastAttackEffects
         key={`${take}-${stage}`} frame={{ id: take, kind, stage, crimson, hit: 1, last: true }}
-        light={quality === 'light' || reduced} high={quality === 'high'} shake={shake} debug={debug} speed={speed} />}
+        light={quality === 'light' || reduced} high={quality === 'high'} shake={shake} debug={debug} speed={speed} audible={playing && take > 0} />}
     </div>
   </main>;
 }

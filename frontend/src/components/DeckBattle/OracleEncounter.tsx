@@ -30,6 +30,11 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
   const firstChoice = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => playSound('aiAppear'), 16);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     if (selection) skipButton.current?.focus({ preventScroll: true });
   }, [selection]);
 
@@ -52,6 +57,7 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
   };
 
   const skip = () => {
+    playSound('uiCancel');
     if (chosen.current) {
       if (sent.current) return;
       sent.current = true;

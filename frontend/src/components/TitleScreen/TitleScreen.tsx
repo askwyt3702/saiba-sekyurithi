@@ -48,6 +48,11 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
     }
   };
 
+  const closeSetting = () => {
+    playSound('uiCancel');
+    setIsSettingOpen(false);
+  };
+
   return (
     <main className={`ts-root ${bgMotion ? '' : 'is-motion-paused'}`}>
       {/* 背景レイヤー（設定でON/OFF切り替え可能） */}
@@ -172,9 +177,9 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
             >
               <GameIcon name="settings" />&nbsp;&nbsp;SYSTEM SETTING &amp; CREDITS
             </button>
-            {onHistory && <button type="button" className="ts-btn-setting" onClick={onHistory}>ラン履歴</button>}
+            {onHistory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('modalOpen'); onHistory(); }}>ラン履歴</button>}
             {import.meta.env.DEV && <button type="button" className="ts-btn-setting"
-              onClick={() => window.location.assign('?dev=act4')}>開発用 ACT 04</button>}
+              onClick={() => { playSound('click'); window.location.assign('?dev=act4'); }}>開発用 ACT 04</button>}
           </div>
         </div>
       </div>
@@ -192,7 +197,7 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
       {isSettingOpen && (
         <div
           className="ts-modal-backdrop"
-          onClick={() => setIsSettingOpen(false)}
+          onClick={closeSetting}
           role="dialog"
           aria-modal="true"
           aria-labelledby="ts-modal-title"
@@ -208,7 +213,7 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
               <button
                 type="button"
                 className="ts-modal-close"
-                onClick={() => setIsSettingOpen(false)}
+                onClick={closeSetting}
                 aria-label="閉じる"
               >
                 <GameIcon name="cross" />
@@ -306,7 +311,7 @@ export function TitleScreen({ onStart, onHistory }: TitleScreenProps) {
               <button
                 type="button"
                 className="ts-modal-ok"
-                onClick={() => setIsSettingOpen(false)}
+                onClick={closeSetting}
               >
                 CLOSE
               </button>

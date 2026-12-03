@@ -26,7 +26,40 @@ export type SoundEffectType =
   | 'quizWrong'
   | 'bossPhase'
   | 'alert'
-  | 'cacheUnlock';
+  | 'cacheUnlock'
+  | 'uiTab'
+  | 'uiCancel'
+  | 'modalOpen'
+  | 'reportOpen'
+  | 'cardDraw'
+  | 'cardDiscard'
+  | 'battleStart'
+  | 'bossIntro'
+  | 'turnPlayer'
+  | 'turnEnemy'
+  | 'weakAccent'
+  | 'relicTrigger'
+  | 'levelUp'
+  | 'evolveComplete'
+  | 'codeInject'
+  | 'curseSeal'
+  | 'aiAppear'
+  | 'genesisAppear'
+  | 'aiSpeak'
+  | 'actClear'
+  | 'trueClear'
+  | 'forbiddenEntry'
+  | 'forbiddenConnect'
+  | 'beastWindup'
+  | 'beastCharge'
+  | 'beastRoar'
+  | 'beastRelease'
+  | 'beastGround'
+  | 'beastTransform'
+  | 'beastDefeatFatal'
+  | 'beastDefeatChain'
+  | 'beastDefeatBlast'
+  | 'beastDefeatDissolve';
 
 const STORAGE_KEY = 'cyber_labyrinth_se_enabled';
 
@@ -88,6 +121,42 @@ const LAB_SAMPLE_FILES = [
   'springin-monster-summon.mp3', // モンスター召喚 (Springin' Sound Stock)
   'key-in1.mp3',         // 鍵を開ける1 (カチャッ)
   'treasure-chest1.mp3', // 宝箱を開ける (パカッ)
+  'warning2.mp3',        // 警告音2 (危機感をあおる)
+  // 追加：未設定箇所向けの厳格審査基準サウンド（ボタン・演出・ACT 04）
+  'cursor1.mp3',
+  'cancel4.mp3',
+  'menu4.mp3',
+  'data-display1.mp3',
+  'data-display3.mp3',
+  'success1.mp3',
+  'message-display2.mp3',
+  'encount1.mp3',
+  'base-siren1.mp3',
+  'beam-gun-charge1.mp3',
+  'magic-charge1.mp3',
+  'dragon-cry2.mp3',
+  'magic-quake2.mp3',
+  'magic-wind1.mp3',
+  'big-explosion1.mp3',
+  'bomb1.mp3',
+  'magic-worp1.mp3',
+  'ko1.mp3',
+  'magic-statusup1.mp3',
+  'magic-statusup2.mp3',
+  'magic-circle1.mp3',
+  'magic-reflection1.mp3',
+  'data-analysis1.mp3',
+  'dissonance1.mp3',
+  'approaching-fear1.mp3',
+  'solemnity1.mp3',
+  'text-impact2.mp3',
+  'metal-logo2.mp3',
+  'kira2.mp3',
+  'robot-startup1.mp3',
+  'robot-startup2.mp3',
+  'machine-deformation1.mp3',
+  'card-turn-over1.mp3',
+  'card-put1.mp3',
 ] as const;
 
 type LabSampleFile = (typeof LAB_SAMPLE_FILES)[number];
@@ -141,6 +210,16 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
   void prefetchRawBytes('springin-monster-summon.mp3');
   void prefetchRawBytes('key-in1.mp3');
   void prefetchRawBytes('treasure-chest1.mp3');
+  void prefetchRawBytes('cursor1.mp3');
+  void prefetchRawBytes('cancel4.mp3');
+  void prefetchRawBytes('menu4.mp3');
+  void prefetchRawBytes('card-turn-over1.mp3');
+  void prefetchRawBytes('card-put1.mp3');
+  void prefetchRawBytes('encount1.mp3');
+  void prefetchRawBytes('warning2.mp3');
+  void prefetchRawBytes('metal-logo2.mp3');
+  void prefetchRawBytes('data-analysis1.mp3');
+  void prefetchRawBytes('kira2.mp3');
 }
 
 function loadLabSample(ctx: AudioContext, file: LabSampleFile): Promise<AudioBuffer | null> {
@@ -655,6 +734,39 @@ function playStrikeFallback(ctx: AudioContext): void {
   src.buffer = getStrikeBuffer(ctx);
   src.connect(ctx.destination);
   src.start(ctx.currentTime);
+}
+
+function playArpFallback(
+  ctx: AudioContext,
+  freqs: number[],
+  delaySec: number,
+  gain = 0.12,
+  reverbSend = 0.8,
+): void {
+  freqs.forEach((freq, i) => {
+    playCleanPartial(ctx, {
+      freq,
+      duration: 0.18 + i * 0.04,
+      delay: delaySec + i * 0.065,
+      type: 'sine',
+      gain,
+      attack: 0.003,
+      reverbSend,
+    });
+  });
+}
+
+function playSampleLayered(
+  ctx: AudioContext,
+  layers: LabPlayOptions[],
+  fallback: () => void,
+): void {
+  const [primary, ...rest] = layers;
+  const played = primary ? playLabSample(ctx, primary) : false;
+  for (const layer of rest) {
+    playLabSample(ctx, layer);
+  }
+  if (!played) fallback();
 }
 
 function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0): void {
@@ -1242,6 +1354,332 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
         gain: 0.16,
         attack: 0.003,
         reverbSend: 0.8,
+      });
+      break;
+    }
+
+    case 'uiTab': {
+      playSampleLayered(ctx, [
+        { file: 'cursor1.mp3', gain: 0.34, rate: humanize, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 1860, duration: 0.025, delay: delaySec, type: 'sine', gain: 0.06, attack: 0.001 });
+      });
+      break;
+    }
+
+    case 'uiCancel': {
+      playSampleLayered(ctx, [
+        { file: 'cancel4.mp3', gain: 0.38, rate: 1.0, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 520, endFreq: 340, duration: 0.06, delay: delaySec, type: 'sine', gain: 0.08, attack: 0.001 });
+      });
+      break;
+    }
+
+    case 'modalOpen': {
+      playSampleLayered(ctx, [
+        { file: 'menu4.mp3', gain: 0.42, rate: 1.02, highpassHz: 120, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 480, endFreq: 740, duration: 0.08, delay: delaySec, type: 'sine', gain: 0.08, attack: 0.002 });
+      });
+      break;
+    }
+
+    case 'reportOpen': {
+      playSampleLayered(ctx, [
+        { file: 'data-display1.mp3', gain: 0.42, rate: 1.02, lowpassHz: 4200, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 660, endFreq: 990, duration: 0.12, delay: delaySec, type: 'sine', gain: 0.09, attack: 0.002 });
+      });
+      break;
+    }
+
+    case 'cardDraw': {
+      playSampleLayered(ctx, [
+        { file: 'card-turn-over1.mp3', gain: 0.34, rate: 0.98 + Math.random() * 0.1, highpassHz: 320, delay: delaySec },
+      ], () => {
+        playHighAirSnap(ctx, { duration: 0.035, gain: 0.08, freq: 3800, delay: delaySec });
+      });
+      break;
+    }
+
+    case 'cardDiscard': {
+      playSampleLayered(ctx, [
+        { file: 'card-put1.mp3', gain: 0.30, rate: 0.95 * humanize, lowpassHz: 3200, delay: delaySec },
+      ], () => {
+        playHighAirSnap(ctx, { duration: 0.03, gain: 0.07, freq: 3000, delay: delaySec });
+      });
+      break;
+    }
+
+    case 'battleStart': {
+      playSampleLayered(ctx, [
+        { file: 'encount1.mp3', gain: 0.50, rate: 1.0, lowpassHz: 5200, delay: delaySec },
+        { file: 'metal-logo2.mp3', gain: 0.26, delay: delaySec + 0.06, lowpassHz: 3400 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 440, endFreq: 660, duration: 0.2, delay: delaySec, type: 'triangle', gain: 0.12, attack: 0.003 });
+      });
+      break;
+    }
+
+    case 'bossIntro': {
+      playSampleLayered(ctx, [
+        { file: 'warning2.mp3', gain: 0.36, rate: 0.96, lowpassHz: 2600, maxDuration: 0.85, delay: delaySec },
+        { file: 'text-impact2.mp3', gain: 0.48, delay: delaySec + 0.08, subBoostDb: 3, lowpassHz: 3000 },
+        { file: 'base-siren1.mp3', gain: 0.22, delay: delaySec + 0.14, lowpassHz: 1800, maxDuration: 0.95 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 220, endFreq: 140, duration: 0.38, delay: delaySec, type: 'triangle', gain: 0.16, attack: 0.004 });
+      });
+      break;
+    }
+
+    case 'turnPlayer': {
+      playSampleLayered(ctx, [
+        { file: 'metal-logo2.mp3', gain: 0.34, rate: 1.12, highpassHz: 400, maxDuration: 0.42, delay: delaySec },
+        { file: 'data-analysis1.mp3', gain: 0.22, delay: delaySec + 0.03, rate: 1.08, maxDuration: 0.32 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 587, endFreq: 880, duration: 0.14, delay: delaySec, type: 'sine', gain: 0.09, attack: 0.002 });
+      });
+      break;
+    }
+
+    case 'turnEnemy': {
+      playSampleLayered(ctx, [
+        { file: 'metal-logo2.mp3', gain: 0.34, rate: 0.78, lowpassHz: 2000, maxDuration: 0.45, delay: delaySec },
+        { file: 'warning2.mp3', gain: 0.20, delay: delaySec + 0.04, rate: 0.88, lowpassHz: 2200, maxDuration: 0.32 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 330, endFreq: 220, duration: 0.16, delay: delaySec, type: 'triangle', gain: 0.10, attack: 0.003 });
+      });
+      break;
+    }
+
+    case 'weakAccent': {
+      playSampleLayered(ctx, [
+        { file: 'kira2.mp3', gain: 0.30, rate: 1.05, highpassHz: 1200, delay: delaySec },
+        { file: 'magic-reflection1.mp3', gain: 0.20, rate: 1.22, highpassHz: 1600, maxDuration: 0.28, delay: delaySec + 0.02 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 1318, endFreq: 1760, duration: 0.12, delay: delaySec, type: 'sine', gain: 0.09, attack: 0.001 });
+      });
+      break;
+    }
+
+    case 'relicTrigger': {
+      playSampleLayered(ctx, [
+        { file: 'kira2.mp3', gain: 0.26, rate: 0.94, highpassHz: 900, delay: delaySec },
+        { file: 'cursor1.mp3', gain: 0.22, rate: 1.25, delay: delaySec + 0.04 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 1046, endFreq: 1318, duration: 0.1, delay: delaySec, type: 'sine', gain: 0.08, attack: 0.002 });
+      });
+      break;
+    }
+
+    case 'levelUp': {
+      playSampleLayered(ctx, [
+        { file: 'magic-statusup1.mp3', gain: 0.56, rate: 1.02, delay: delaySec },
+        { file: 'success1.mp3', gain: 0.34, rate: 1.0, delay: delaySec + 0.34 },
+        { file: 'kira2.mp3', gain: 0.34, delay: delaySec + 0.42 },
+      ], () => {
+        playArpFallback(ctx, [523.25, 659.25, 783.99], delaySec);
+      });
+      break;
+    }
+
+    case 'evolveComplete': {
+      playSampleLayered(ctx, [
+        { file: 'magic-statusup2.mp3', gain: 0.58, rate: 0.98, delay: delaySec },
+        { file: 'text-impact2.mp3', gain: 0.42, delay: delaySec + 0.42, subBoostDb: 3, lowpassHz: 3400 },
+        { file: 'robot-startup2.mp3', gain: 0.36, delay: delaySec + 0.50 },
+        { file: 'kira2.mp3', gain: 0.32, delay: delaySec + 0.56 },
+      ], () => {
+        playArpFallback(ctx, [523.25, 783.99, 1046.5], delaySec, 0.13, 0.9);
+      });
+      break;
+    }
+
+    case 'codeInject': {
+      playSampleLayered(ctx, [
+        { file: 'data-analysis1.mp3', gain: 0.48, rate: 1.04, delay: delaySec },
+        { file: 'machine-deformation1.mp3', gain: 0.40, rate: 1.10, delay: delaySec + 0.14, lowpassHz: 3400, maxDuration: 0.68 },
+        { file: 'robot-startup2.mp3', gain: 0.34, delay: delaySec + 0.42, maxDuration: 0.55 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 620, endFreq: 930, duration: 0.22, delay: delaySec, type: 'sine', gain: 0.11, attack: 0.002 });
+      });
+      break;
+    }
+
+    case 'curseSeal': {
+      playSampleLayered(ctx, [
+        { file: 'dissonance1.mp3', gain: 0.48, rate: 0.92, lowpassHz: 2600, maxDuration: 1.05, darkEchoSend: 0.45, delay: delaySec },
+        { file: 'glass-crack1.mp3', gain: 0.46, rate: 0.86, delay: delaySec + 0.06, subBoostDb: 3 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 233, endFreq: 155, duration: 0.35, delay: delaySec, type: 'triangle', gain: 0.14, attack: 0.004, reverbSend: 0.8 });
+      });
+      break;
+    }
+
+    case 'aiAppear': {
+      playSampleLayered(ctx, [
+        { file: 'magic-circle1.mp3', gain: 0.44, rate: 1.06, lowpassHz: 3600, maxDuration: 1.15, delay: delaySec },
+        { file: 'robot-startup1.mp3', gain: 0.36, delay: delaySec + 0.10, rate: 1.02, maxDuration: 0.95 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 440, endFreq: 880, duration: 0.32, delay: delaySec, type: 'sine', gain: 0.12, attack: 0.005, reverbSend: 0.85 });
+      });
+      break;
+    }
+
+    case 'genesisAppear': {
+      playSampleLayered(ctx, [
+        { file: 'solemnity1.mp3', gain: 0.48, rate: 0.96, lowpassHz: 2600, maxDuration: 1.6, delay: delaySec },
+        { file: 'magic-circle1.mp3', gain: 0.40, delay: delaySec + 0.12, rate: 0.92, lowpassHz: 3200, maxDuration: 1.25 },
+        { file: 'robot-startup1.mp3', gain: 0.30, delay: delaySec + 0.22, rate: 0.90, maxDuration: 0.95 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 220, endFreq: 440, duration: 0.48, delay: delaySec, type: 'sine', gain: 0.14, attack: 0.008, reverbSend: 0.9 });
+      });
+      break;
+    }
+
+    case 'aiSpeak': {
+      playSampleLayered(ctx, [
+        { file: 'message-display2.mp3', gain: 0.22, rate: 0.94 + Math.random() * 0.1, lowpassHz: 3000, maxDuration: 0.14, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 1180, duration: 0.03, delay: delaySec, type: 'sine', gain: 0.05, attack: 0.001 });
+      });
+      break;
+    }
+
+    case 'actClear': {
+      playSampleLayered(ctx, [
+        { file: 'data-display3.mp3', gain: 0.50, rate: 1.0, delay: delaySec },
+        { file: 'robot-startup2.mp3', gain: 0.40, delay: delaySec + 0.10, lowpassHz: 4200 },
+        { file: 'success1.mp3', gain: 0.44, delay: delaySec + 0.24 },
+      ], () => {
+        playArpFallback(ctx, [523.25, 659.25, 1046.5], delaySec, 0.12, 0.85);
+      });
+      break;
+    }
+
+    case 'trueClear': {
+      playSampleLayered(ctx, [
+        { file: 'solemnity1.mp3', gain: 0.46, rate: 1.04, maxDuration: 1.8, delay: delaySec },
+        { file: 'data-display3.mp3', gain: 0.48, delay: delaySec + 0.14 },
+        { file: 'success1.mp3', gain: 0.46, delay: delaySec + 0.34 },
+        { file: 'kira2.mp3', gain: 0.34, delay: delaySec + 0.54 },
+      ], () => {
+        playArpFallback(ctx, [440.0, 659.25, 880.0], delaySec, 0.13, 0.9);
+      });
+      break;
+    }
+
+    case 'forbiddenEntry': {
+      playSampleLayered(ctx, [
+        { file: 'approaching-fear1.mp3', gain: 0.44, rate: 0.96, lowpassHz: 2400, maxDuration: 1.5, delay: delaySec },
+        { file: 'base-siren1.mp3', gain: 0.24, delay: delaySec + 0.18, rate: 0.86, lowpassHz: 1800, maxDuration: 1.1 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 165, endFreq: 110, duration: 0.45, delay: delaySec, type: 'triangle', gain: 0.14, attack: 0.008 });
+      });
+      break;
+    }
+
+    case 'forbiddenConnect': {
+      playSampleLayered(ctx, [
+        { file: 'text-impact2.mp3', gain: 0.56, rate: 0.90, subBoostDb: 4, lowpassHz: 2800, delay: delaySec },
+        { file: 'machine-deformation1.mp3', gain: 0.40, delay: delaySec + 0.08, rate: 0.86, lowpassHz: 2600, maxDuration: 0.85 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 260, endFreq: 95, duration: 0.3, delay: delaySec, type: 'triangle', gain: 0.15, attack: 0.003 });
+      });
+      break;
+    }
+
+    case 'beastWindup': {
+      playSampleLayered(ctx, [
+        { file: 'magic-charge1.mp3', gain: 0.42, rate: 0.92, lowpassHz: 2600, maxDuration: 0.38, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 240, endFreq: 480, duration: 0.2, delay: delaySec, type: 'sine', gain: 0.10, attack: 0.005 });
+      });
+      break;
+    }
+
+    case 'beastCharge': {
+      playSampleLayered(ctx, [
+        { file: 'beam-gun-charge1.mp3', gain: 0.48, rate: 0.88, lowpassHz: 2800, maxDuration: 1.35, subBoostDb: 2, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 180, endFreq: 620, duration: 0.45, delay: delaySec, type: 'sine', gain: 0.12, attack: 0.008 });
+      });
+      break;
+    }
+
+    case 'beastRoar': {
+      playSampleLayered(ctx, [
+        { file: 'dragon-cry2.mp3', gain: 0.48, rate: 0.86, lowpassHz: 2200, darkEchoSend: 0.45, maxDuration: 0.95, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 190, endFreq: 85, duration: 0.38, delay: delaySec, type: 'triangle', gain: 0.14, attack: 0.006 });
+      });
+      break;
+    }
+
+    case 'beastRelease': {
+      playSampleLayered(ctx, [
+        { file: 'magic-wind1.mp3', gain: 0.44, rate: 0.90, lowpassHz: 3200, maxDuration: 0.45, delay: delaySec },
+      ], () => {
+        playHighAirSnap(ctx, { duration: 0.16, gain: 0.12, freq: 3200, delay: delaySec });
+      });
+      break;
+    }
+
+    case 'beastGround': {
+      playSampleLayered(ctx, [
+        { file: 'magic-quake2.mp3', gain: 0.50, rate: 0.92, lowpassHz: 2400, subBoostDb: 4, maxDuration: 0.70, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 140, endFreq: 60, duration: 0.34, delay: delaySec, type: 'triangle', gain: 0.15, attack: 0.005 });
+      });
+      break;
+    }
+
+    case 'beastTransform': {
+      playSampleLayered(ctx, [
+        { file: 'machine-deformation1.mp3', gain: 0.52, rate: 0.84, lowpassHz: 2800, subBoostDb: 4, darkEchoSend: 0.40, delay: delaySec },
+        { file: 'dragon-cry2.mp3', gain: 0.34, delay: delaySec + 0.24, rate: 0.82, lowpassHz: 2000, maxDuration: 0.70 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 220, endFreq: 110, duration: 0.4, delay: delaySec, type: 'triangle', gain: 0.14, attack: 0.005 });
+      });
+      break;
+    }
+
+    case 'beastDefeatFatal': {
+      playSampleLayered(ctx, [
+        { file: 'ko1.mp3', gain: 0.62, rate: 0.94, lowpassHz: 3200, subBoostDb: 4, darkEchoSend: 0.45, delay: delaySec },
+        { file: 'text-impact2.mp3', gain: 0.46, delay: delaySec + 0.04, lowpassHz: 2600 },
+      ], () => {
+        playStrikeFallback(ctx);
+      });
+      break;
+    }
+
+    case 'beastDefeatChain': {
+      playSampleLayered(ctx, [
+        { file: 'bomb1.mp3', gain: 0.38, rate: 0.92 + Math.random() * 0.22, lowpassHz: 2400, subBoostDb: 2, maxDuration: 0.46, delay: delaySec },
+      ], () => {
+        playCleanPartial(ctx, { freq: 160, endFreq: 65, duration: 0.18, delay: delaySec, type: 'triangle', gain: 0.12, attack: 0.002 });
+      });
+      break;
+    }
+
+    case 'beastDefeatBlast': {
+      playSampleLayered(ctx, [
+        { file: 'big-explosion1.mp3', gain: 0.58, rate: 0.94, lowpassHz: 2600, subBoostDb: 5, darkEchoSend: 0.40, maxDuration: 1.65, delay: delaySec },
+        { file: 'text-impact2.mp3', gain: 0.42, delay: delaySec + 0.02, subBoostDb: 4, lowpassHz: 2400 },
+      ], () => {
+        playStrikeFallback(ctx);
+      });
+      break;
+    }
+
+    case 'beastDefeatDissolve': {
+      playSampleLayered(ctx, [
+        { file: 'magic-worp1.mp3', gain: 0.46, rate: 0.84, lowpassHz: 3200, darkEchoSend: 0.50, maxDuration: 1.35, delay: delaySec },
+        { file: 'data-analysis1.mp3', gain: 0.24, delay: delaySec + 0.15, rate: 0.78, lowpassHz: 2400, maxDuration: 0.85 },
+      ], () => {
+        playCleanPartial(ctx, { freq: 520, endFreq: 160, duration: 0.4, delay: delaySec, type: 'sine', gain: 0.11, attack: 0.005, reverbSend: 0.9 });
       });
       break;
     }

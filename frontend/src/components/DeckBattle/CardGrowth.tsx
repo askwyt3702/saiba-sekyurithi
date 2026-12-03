@@ -157,8 +157,12 @@ function LevelUpStep({ upgrade, onNext, onSkip, remaining }: {
   const skipButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     skipButton.current?.focus({ preventScroll: true });
+    const seTimer = window.setTimeout(() => playSound('levelUp'), 16);
     const timer = window.setTimeout(() => setReady(true), FLIGHT_MS);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(seTimer);
+      window.clearTimeout(timer);
+    };
   }, []);
   const finish = (callback: () => void) => {
     if (completed.current) return;
@@ -172,8 +176,8 @@ function LevelUpStep({ upgrade, onNext, onSkip, remaining }: {
       <GrowthFlight {...upgrade} />
       <StatsComparison {...upgrade} />
       <div className="db-growth-actions">
-        <button ref={skipButton} type="button" className="db-btn db-btn--ghost" onClick={() => finish(onSkip)}>強化演出をスキップ</button>
-        <button type="button" className="db-btn" disabled={!ready} onClick={() => finish(onNext)}>
+        <button ref={skipButton} type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); finish(onSkip); }}>強化演出をスキップ</button>
+        <button type="button" className="db-btn" disabled={!ready} onClick={() => { playSound('click'); finish(onNext); }}>
           {remaining > 1 ? `次のカード（残り${remaining - 1}枚）` : '続ける'}
         </button>
       </div>
@@ -199,6 +203,10 @@ function EvolutionComplete({ choice, onComplete }: { choice: EvolutionChoice; on
   const skipButton = useRef<HTMLButtonElement>(null);
   useEffect(() => skipButton.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
+    const seTimer = window.setTimeout(() => playSound('evolveComplete'), 120);
+    return () => window.clearTimeout(seTimer);
+  }, []);
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       if (completed.current) return;
       completed.current = true;
@@ -218,6 +226,7 @@ function EvolutionComplete({ choice, onComplete }: { choice: EvolutionChoice; on
         <button ref={skipButton} type="button" className="db-btn db-btn--ghost" onClick={() => {
           if (completed.current) return;
           completed.current = true;
+          playSound('uiCancel');
           onComplete();
         }}>進化演出をスキップ</button>
       </div>
@@ -264,11 +273,11 @@ export function EvolutionOverlay({ cards, loadoutId, onChoose, onOpenDeck, child
           <div className="db-growth-actions">
             {groups.length > 1 && groups.map((item) => (
               <button key={item.defId} type="button" className="db-btn db-btn--ghost" aria-pressed={item === group}
-                onClick={() => setSelectedDefId(item.defId)}>
+                onClick={() => { playSound('uiTab'); setSelectedDefId(item.defId); }}>
                 {getCardDefinition(item.defId).name} ×{item.cards.length}
               </button>
             ))}
-            <button ref={deckButton} type="button" className="db-btn db-btn--ghost" onClick={onOpenDeck}>デッキを見る</button>
+            <button ref={deckButton} type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); onOpenDeck(); }}>デッキを見る</button>
           </div>
           <div className={`db-growth-branches db-growth-branches--${branches.length}`} key={card.uid}>
             <div className="db-growth-original">

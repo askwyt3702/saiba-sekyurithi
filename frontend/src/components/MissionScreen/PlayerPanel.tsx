@@ -34,6 +34,7 @@ export function PlayerPanel() {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
+      playSound('alert');
       setError('名前を入力してください。');
       return;
     }
@@ -74,7 +75,7 @@ export function PlayerPanel() {
       )}
 
       {open && (
-        <div className="ms-modal" role="dialog" aria-modal="true" aria-labelledby="ms-register-title" onClick={() => !busy && setOpen(false)}>
+        <div className="ms-modal" role="dialog" aria-modal="true" aria-labelledby="ms-register-title" onClick={() => { if (!busy) { playSound('uiCancel'); setOpen(false); } }}>
           <form className="ms-modal__box" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
             <h2 id="ms-register-title" className="ms-modal__title">プレイヤー登録</h2>
             <p className="ms-modal__text">
@@ -97,7 +98,7 @@ export function PlayerPanel() {
               </p>
             )}
             <div className="ms-modal__actions">
-              <button type="button" className="ms-modal__btn ms-modal__btn--ghost" onClick={() => setOpen(false)} disabled={busy}>
+              <button type="button" className="ms-modal__btn ms-modal__btn--ghost" onClick={() => { playSound('uiCancel'); setOpen(false); }} disabled={busy}>
                 あとで
               </button>
               <button type="submit" className="ms-modal__btn" disabled={busy}>
