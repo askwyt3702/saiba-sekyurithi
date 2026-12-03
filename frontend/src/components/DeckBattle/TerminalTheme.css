@@ -12,25 +12,26 @@
 .db-shell,
 .db-event-wrap,
 .db-overlay {
-  --term-green: #00ff64;
-  --term-green-rgb: 0, 255, 100;
-  --term-amber: #ff9924;
-  --term-red: #ff4d6a;
-  --term-text: #e6f5ec;
-  --term-muted: #93b5a0;
-  --term-panel: rgba(2, 10, 6, 0.9);
+  --term-green: #22f29c;
+  --term-green-rgb: 34, 242, 156;
+  --term-cyan: #38bdf8;
+  --term-amber: #ffad33;
+  --term-red: #ff5c77;
+  --term-text: #f2f8ff;
+  --term-muted: #c2daf0;
+  --term-panel: rgba(21, 42, 72, 0.95);
   --term-mono: ui-monospace, 'Courier New', Consolas, 'Zen Kaku Gothic New', monospace;
 }
 
 /* ---- 背景 ---- */
 .db-event-wrap {
   --event-background: url('../../assets/battle-background.webp');
-  background-color: #02060d;
+  background-color: #10243e;
   background-image:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.18) 3px 4px),
-    linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px),
-    radial-gradient(circle at 50% 42%, rgba(4, 14, 28, 0.35) 25%, rgba(2, 8, 18, 0.72) 82%, rgba(2, 6, 14, 0.88) 100%),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(8, 20, 40, 0.05) 3px 4px),
+    linear-gradient(rgba(72, 210, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(72, 210, 255, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, rgba(24, 58, 102, 0.18) 25%, rgba(14, 34, 62, 0.44) 82%, rgba(11, 26, 48, 0.64) 100%),
     var(--event-background);
   background-size: 100% 4px, 32px 32px, 32px 32px, cover, cover;
   background-position: center bottom;
@@ -39,8 +40,8 @@
 
 .db-overlay {
   background:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.2) 3px 4px),
-    rgba(1, 6, 3, 0.84);
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(8, 20, 40, 0.06) 3px 4px),
+    rgba(11, 24, 46, 0.7);
 }
 
 /* ---- 枠(パネル) ---- */
@@ -48,9 +49,9 @@
 .db-event-wrap .db-result,
 .db-overlay .db-result {
   background: var(--term-panel);
-  border: 1px solid rgba(var(--term-green-rgb), 0.35);
+  border: 1px solid rgba(96, 205, 255, 0.48);
   border-top: 2px solid var(--term-green);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 24px rgba(var(--term-green-rgb), 0.08);
+  box-shadow: 0 14px 36px rgba(4, 12, 26, 0.52), 0 0 26px rgba(56, 189, 248, 0.14);
   color: var(--term-text);
 }
 
@@ -139,32 +140,33 @@
 
 /* ---- 問題・説明の箱 ---- */
 .db-event-wrap .db-event-question-box {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(var(--term-green-rgb), 0.22);
+  background: rgba(14, 30, 54, 0.88);
+  border: 1px solid rgba(96, 205, 255, 0.36);
   border-left: 3px solid var(--term-green);
 }
 
 .db-event-wrap .db-event-cat {
   font-family: var(--term-mono);
   letter-spacing: 1.5px;
-  color: var(--term-green);
+  color: #5ef5c2;
 }
 
 .db-event-wrap .db-event-prompt {
-  color: #f4fff8;
+  color: #ffffff;
 }
 
 /* ---- 選択肢 ---- */
 .db-event-wrap .db-event-choice {
-  background: rgba(6, 22, 13, 0.85);
-  border: 1px solid rgba(var(--term-green-rgb), 0.25);
-  color: var(--term-text);
+  background: rgba(30, 60, 98, 0.94);
+  border: 1.5px solid rgba(96, 205, 255, 0.48);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(5, 14, 30, 0.28);
 }
 
 .db-event-wrap .db-event-choice:hover:not(:disabled) {
-  background: rgba(var(--term-green-rgb), 0.1);
+  background: rgba(40, 82, 130, 0.98);
   border-color: var(--term-green);
-  box-shadow: 0 0 12px rgba(var(--term-green-rgb), 0.18);
+  box-shadow: 0 0 16px rgba(34, 242, 156, 0.32);
 }
 
 .db-event-wrap .db-event-choice__num {
@@ -176,36 +178,38 @@
 
 /* ---- 報酬などの箱 ---- */
 .db-event-wrap .db-event-reward-box {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(var(--term-green-rgb), 0.22);
+  background: rgba(15, 34, 60, 0.88);
+  border: 1px solid rgba(96, 205, 255, 0.36);
 }
 
 .db-overlay .db-xp-row,
 .db-event-wrap .db-xp-row {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(var(--term-green-rgb), 0.16);
+  background: rgba(24, 50, 84, 0.88);
+  border: 1px solid rgba(96, 205, 255, 0.32);
 }
 
 /* ---- 選べるカード型のボタン(進化先・闇市の品物・休憩の選択肢など) ---- */
 .db-event-wrap .db-evo-card,
 .db-overlay .db-evo-card {
-  background: rgba(2, 10, 6, 0.85);
-  border: 1px solid rgba(var(--term-green-rgb), 0.3);
-  border-top: 2px solid rgba(var(--term-green-rgb), 0.75);
-  color: var(--term-text);
+  background: rgba(29, 58, 96, 0.94);
+  border: 1px solid rgba(96, 205, 255, 0.48);
+  border-top: 2px solid var(--term-green);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(5, 14, 30, 0.32);
 }
 
 .db-event-wrap .db-evo-card:hover:not(:disabled),
 .db-overlay .db-evo-card:hover:not(:disabled) {
+  background: rgba(38, 76, 122, 0.98);
   border-color: var(--term-green);
-  box-shadow: 0 0 16px rgba(var(--term-green-rgb), 0.22);
+  box-shadow: 0 0 18px rgba(34, 242, 156, 0.32);
 }
 
 .db-event-wrap .db-evo-card--elite,
 .db-overlay .db-evo-card--elite {
-  border-color: rgba(255, 153, 36, 0.4);
+  border-color: rgba(255, 173, 51, 0.62);
   border-top-color: var(--term-amber);
-  background: rgba(30, 14, 2, 0.85);
+  background: rgba(58, 38, 22, 0.94);
 }
 
 .db-event-wrap .db-evo-card--elite:hover:not(:disabled),
@@ -243,29 +247,31 @@
 /* ---- デッキのカード一覧 ---- */
 .db-event-wrap .db-deck-pill,
 .db-overlay .db-deck-pill {
-  background: rgba(6, 22, 13, 0.82);
-  border: 1px solid rgba(var(--term-green-rgb), 0.22);
+  background: rgba(28, 56, 92, 0.92);
+  border: 1px solid rgba(96, 205, 255, 0.42);
+  color: #f4fbff;
 }
 
 .db-event-wrap .db-deck-pill:hover:not(:disabled),
 .db-overlay .db-deck-pill:hover:not(:disabled) {
+  background: rgba(38, 76, 122, 0.98);
   border-color: var(--term-green);
-  box-shadow: 0 0 12px rgba(var(--term-green-rgb), 0.18);
+  box-shadow: 0 0 14px rgba(34, 242, 156, 0.28);
 }
 
 /* ---- カード基地のタブ ---- */
 .db-overlay .db-hub__tab {
-  background: rgba(6, 22, 13, 0.85);
-  border-color: rgba(var(--term-green-rgb), 0.28);
-  color: #b7e4c7;
+  background: rgba(26, 52, 86, 0.92);
+  border-color: rgba(96, 205, 255, 0.4);
+  color: #d4e8fa;
   font-family: var(--term-mono);
   letter-spacing: 1px;
 }
 
 .db-overlay .db-hub__tab--active {
-  background: rgba(var(--term-green-rgb), 0.16);
+  background: rgba(34, 242, 156, 0.22);
   border-color: var(--term-green);
-  color: #f4fff8;
+  color: #ffffff;
 }
 
 /* ---- ボタン ---- */
@@ -276,42 +282,43 @@
 
 .db-event-wrap .db-btn--end,
 .db-overlay .db-btn--end {
-  background: rgba(var(--term-green-rgb), 0.14);
-  border: 1px solid var(--term-green);
-  color: var(--term-green);
-  box-shadow: 0 0 14px rgba(var(--term-green-rgb), 0.2);
-  text-shadow: none;
+  background: linear-gradient(95deg, #0ea572 0%, #10b981 55%, #06b6d4 100%);
+  border: 1.5px solid #6ef7c8;
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.36);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 .db-event-wrap .db-btn--end:hover:not(:disabled),
 .db-overlay .db-btn--end:hover:not(:disabled) {
-  background: var(--term-green);
-  color: #020804;
-  box-shadow: 0 0 22px rgba(var(--term-green-rgb), 0.5);
+  filter: brightness(1.12);
+  box-shadow: 0 6px 24px rgba(34, 242, 156, 0.52);
 }
 
 /* ---- 図鑑のカード・進化先の欄 ---- */
 .db-overlay .db-codex-card,
 .db-event-wrap .db-codex-card {
-  background: rgba(2, 10, 6, 0.85);
-  border-color: rgba(var(--term-green-rgb), 0.22);
+  background: rgba(24, 48, 82, 0.92);
+  border-color: rgba(96, 205, 255, 0.38);
 }
 
 .db-overlay .db-codex-branch,
 .db-event-wrap .db-codex-branch {
-  background: rgba(0, 0, 0, 0.5);
-  border-color: rgba(var(--term-green-rgb), 0.18);
+  background: rgba(16, 34, 60, 0.88);
+  border-color: rgba(96, 205, 255, 0.32);
 }
 
 /* 普通のボタン(閉じる・戻るなど)の地の色 */
 .db-event-wrap .db-btn:not(.db-btn--end),
 .db-overlay .db-btn:not(.db-btn--end) {
-  background: rgba(6, 22, 13, 0.85);
+  background: rgba(30, 60, 98, 0.94);
+  border-color: rgba(110, 196, 250, 0.5);
+  color: #f4fbff;
 }
 
 .db-overlay .db-stat-box {
-  background: rgba(0, 0, 0, 0.5);
-  border-color: rgba(var(--term-green-rgb), 0.22);
+  background: rgba(26, 52, 86, 0.88);
+  border-color: rgba(96, 205, 255, 0.36);
 }
 
 /* ---- クイズのスキャンログ・タグ・コマンド行(カード基地の弱点ノートでも使う) ---- */
@@ -340,9 +347,9 @@
 
 /* ---- 上のバー ---- */
 .db-shell .db-topbar {
-  background: rgba(2, 10, 6, 0.95);
-  border-bottom: 1px solid rgba(var(--term-green-rgb), 0.3);
-  box-shadow: 0 1px 0 rgba(var(--term-green-rgb), 0.08), 0 6px 18px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(90deg, rgba(18, 38, 66, 0.96) 0%, rgba(22, 46, 78, 0.96) 100%);
+  border-bottom: 1px solid rgba(96, 205, 255, 0.45);
+  box-shadow: 0 1px 0 rgba(96, 205, 255, 0.14), 0 6px 18px rgba(4, 12, 26, 0.42);
 }
 
 .db-shell .db-brand,
@@ -351,24 +358,24 @@
 }
 
 .db-shell .db-brand__progress {
-  color: var(--term-green);
-  border-color: rgba(var(--term-green-rgb), 0.4);
+  color: #5ef5c2;
+  border-color: rgba(56, 224, 194, 0.55);
 }
 
 .db-shell .db-reload-note {
-  background: rgba(1, 6, 3, 0.88);
-  border-color: rgba(var(--term-green-rgb), 0.14);
-  color: #6f8f7c;
+  background: rgba(15, 32, 56, 0.92);
+  border-color: rgba(96, 205, 255, 0.28);
+  color: #b4d2ec;
   font-family: var(--term-mono);
 }
 
 .db-shell .db-chip {
-  background: rgba(2, 10, 6, 0.85);
+  background: rgba(25, 52, 86, 0.92);
 }
 
-/* マスの印:種類ごとの色は残し、地を暗い緑に。今いるマスは緑に光らせる */
+/* マスの印:種類ごとの色は残し、地を明るめのブルーネイビーに。今いるマスは光らせる */
 .db-shell .db-route-node {
-  background: rgba(6, 22, 13, 0.85);
+  background: rgba(25, 52, 86, 0.92);
 }
 
 .db-shell .db-route-node__label {
@@ -378,62 +385,64 @@
 
 .db-shell .db-route-node[aria-current='step'] {
   border-color: var(--term-green);
-  box-shadow: 0 0 0 1px var(--term-green), 0 0 12px rgba(var(--term-green-rgb), 0.45);
+  box-shadow: 0 0 0 1px var(--term-green), 0 0 12px rgba(var(--term-green-rgb), 0.48);
 }
 
-/* ---- 戦闘の場所の色味(ダークネイビー＆薄青・シアンのネットワーク背景を活かす透過フィルター) ---- */
+/* ---- 戦闘の場所の色味(明るめのブルーネイビー透過フィルターで背景イラストをクリアに見せる) ---- */
 .db-shell .db-main {
   background:
-    linear-gradient(180deg, rgba(3, 9, 20, 0.42) 0%, rgba(4, 13, 28, 0.16) 43%, rgba(3, 10, 22, 0.44) 64%, rgba(2, 6, 14, 0.88) 100%),
-    var(--battle-background) center bottom / cover no-repeat;
+    radial-gradient(ellipse at 50% 34%, rgba(72, 188, 255, 0.14) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(16, 36, 66, 0.2) 0%, rgba(24, 52, 92, 0.04) 44%, rgba(15, 32, 58, 0.24) 68%, rgba(12, 26, 48, 0.68) 100%),
+    var(--battle-background) center bottom / cover no-repeat #132847;
 }
 
 /* ---- 戦闘の状況の帯と戦闘ログ ---- */
 .db-shell .db-battle-strip {
-  background: rgba(2, 10, 6, 0.92);
-  border-color: rgba(var(--term-green-rgb), 0.25);
+  background: rgba(20, 42, 72, 0.94);
+  border-color: rgba(96, 205, 255, 0.42);
 }
 
 .db-shell .db-battle-status {
-  color: var(--term-green);
-  border-color: rgba(var(--term-green-rgb), 0.6);
+  color: #5ef5c2;
+  border-color: rgba(52, 245, 168, 0.72);
   font-family: var(--term-mono);
   letter-spacing: 1px;
 }
 
 .db-shell .db-battle-status--enemy {
-  color: #ff8fa3;
-  border-color: rgba(255, 77, 106, 0.6);
+  color: #ff9eb0;
+  border-color: rgba(255, 92, 119, 0.72);
 }
 
 .db-shell .db-log__summary {
-  background: rgba(6, 22, 13, 0.9);
-  border-color: rgba(var(--term-green-rgb), 0.3);
-  color: #cfe9d9;
+  background: rgba(28, 58, 96, 0.94);
+  border-color: rgba(96, 205, 255, 0.48);
+  color: #eef7ff;
   font-family: var(--term-mono);
 }
 
 .db-shell .db-log__list {
-  background: rgba(2, 10, 6, 0.95);
-  border-color: rgba(var(--term-green-rgb), 0.3);
+  background: rgba(20, 42, 72, 0.97);
+  border-color: rgba(96, 205, 255, 0.48);
 }
 
 /* ---- 使い捨てツール・山札と捨て札・帯域 ---- */
 .db-shell .db-tool-btn {
-  background: rgba(6, 22, 13, 0.88);
-  border-color: rgba(var(--term-green-rgb), 0.5);
-  color: #b7f5cf;
+  background: rgba(28, 58, 96, 0.94);
+  border-color: rgba(52, 245, 168, 0.62);
+  color: #e4fff3;
 }
 
 .db-shell .db-tool-btn:hover:not(:disabled) {
+  background: rgba(36, 76, 122, 0.98);
   border-color: var(--term-green);
-  box-shadow: 0 0 10px rgba(var(--term-green-rgb), 0.3);
+  box-shadow: 0 0 12px rgba(var(--term-green-rgb), 0.38);
 }
 
 .db-shell .db-pile {
-  background: repeating-linear-gradient(45deg, #04140b 0 6px, #020c06 6px 12px);
-  border-color: rgba(var(--term-green-rgb), 0.28);
-  color: #7fa58e;
+  background: repeating-linear-gradient(45deg, #1b385e 0 6px, #142c4c 6px 12px);
+  border-color: rgba(96, 205, 255, 0.45);
+  color: #d0e6f9;
   font-family: var(--term-mono);
 }
 
@@ -453,23 +462,23 @@
 
 /* ---- カードにカーソルを合わせたときの拡大表示 ---- */
 .db-shell .db-card-preview-panel {
-  border-color: rgba(var(--term-green-rgb), 0.6);
-  background: rgba(2, 10, 6, 0.96);
-  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.85), 0 0 22px rgba(var(--term-green-rgb), 0.2);
+  border-color: rgba(96, 210, 255, 0.72);
+  background: rgba(20, 42, 72, 0.98);
+  box-shadow: 0 20px 46px rgba(4, 12, 26, 0.7), 0 0 24px rgba(56, 189, 248, 0.26);
 }
 
 .db-shell .db-card-preview-float__tag {
-  color: var(--term-green);
+  color: #5ef5c2;
   font-family: var(--term-mono);
 }
 
 .db-shell .db-glossary {
-  background: rgba(2, 10, 6, 0.96);
-  border-color: rgba(var(--term-green-rgb), 0.35);
+  background: rgba(20, 42, 72, 0.97);
+  border-color: rgba(96, 205, 255, 0.48);
 }
 
 .db-shell .db-card-preview-float__next,
 .db-overlay .db-card-preview-float__next {
-  background: rgba(2, 10, 6, 0.92);
-  border-color: rgba(var(--term-green-rgb), 0.34);
+  background: rgba(24, 48, 82, 0.96);
+  border-color: rgba(96, 205, 255, 0.46);
 }

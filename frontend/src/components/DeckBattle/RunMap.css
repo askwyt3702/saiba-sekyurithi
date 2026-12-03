@@ -16,11 +16,11 @@
     max(12px, calc(var(--safe-b, 0px) + 8px))
     max(16px, calc(var(--safe-l, 0px) + 10px));
   overflow: hidden;
-  color: #e2f1ff;
+  color: #f0f8ff;
   background:
-    radial-gradient(ellipse at 18% 20%, rgba(56, 189, 248, 0.09), transparent 52%),
-    radial-gradient(ellipse at 82% 75%, rgba(34, 211, 238, 0.08), transparent 55%),
-    linear-gradient(180deg, #030814 0%, #050d1e 52%, #02060e 100%);
+    radial-gradient(ellipse at 18% 20%, rgba(56, 189, 248, 0.2), transparent 52%),
+    radial-gradient(ellipse at 82% 75%, rgba(34, 211, 238, 0.16), transparent 55%),
+    linear-gradient(180deg, #10243e 0%, #162f50 52%, #0e2038 100%);
 }
 
 .rm-wrap--sidebar {
@@ -38,12 +38,12 @@
   min-width: 0;
   padding: 12px;
   background:
-    linear-gradient(180deg, rgba(8, 20, 40, 0.88) 0%, rgba(5, 13, 28, 0.92) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.26);
-  border-top: 2px solid rgba(56, 189, 248, 0.68);
+    linear-gradient(180deg, rgba(24, 48, 82, 0.92) 0%, rgba(17, 36, 64, 0.95) 100%);
+  border: 1px solid rgba(103, 215, 255, 0.45);
+  border-top: 2px solid rgba(56, 210, 255, 0.9);
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(125, 211, 252, 0.12);
+    0 12px 28px rgba(5, 14, 30, 0.46),
+    inset 0 1px 0 rgba(186, 230, 253, 0.2);
 }
 
 .rm-map-panel {
@@ -114,9 +114,9 @@
   width: 29px;
   min-height: 25px;
   padding: 0;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  background: rgba(8, 21, 42, 0.85);
-  color: #94a3b8;
+  border: 1px solid rgba(96, 195, 255, 0.42);
+  background: rgba(24, 50, 84, 0.92);
+  color: #cbdcf0;
   font: 700 12px var(--rm-mono);
   cursor: pointer;
 }
@@ -150,16 +150,16 @@
   overflow: auto;
   overflow-anchor: none;
   scrollbar-gutter: stable;
-  scrollbar-color: #2563eb #071326;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  background-color: #030917;
+  scrollbar-color: #38bdf8 #132847;
+  border: 1px solid rgba(96, 195, 255, 0.42);
+  background-color: #10243e;
   background-image:
-    radial-gradient(circle at 50% 35%, rgba(14, 116, 144, 0.14) 0%, rgba(3, 9, 23, 0.82) 72%, rgba(2, 6, 15, 0.94) 100%),
+    radial-gradient(circle at 50% 35%, rgba(34, 138, 182, 0.24) 0%, rgba(15, 34, 62, 0.56) 72%, rgba(11, 26, 48, 0.72) 100%),
     url('../../assets/battle-background.webp');
   background-size: cover, cover;
   background-position: center, center;
   background-attachment: local;
-  box-shadow: inset 0 0 36px rgba(2, 6, 16, 0.85);
+  box-shadow: inset 0 0 28px rgba(8, 20, 40, 0.5);
 }
 
 .rm-graph {
@@ -182,21 +182,21 @@
   pointer-events: none;
 }
 
-.rm-band:nth-child(odd) { background: rgba(15, 36, 68, 0.16); }
+.rm-band:nth-child(odd) { background: rgba(34, 72, 118, 0.24); }
 .rm-band--current {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18) 0%, rgba(34, 211, 238, 0.08) 60%, rgba(56, 189, 248, 0.14) 100%) !important;
-  border-block-color: rgba(56, 189, 248, 0.32);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.28) 0%, rgba(34, 211, 238, 0.14) 60%, rgba(56, 189, 248, 0.22) 100%) !important;
+  border-block-color: rgba(96, 210, 255, 0.52);
 }
 .rm-band span {
   display: grid;
   gap: 1px;
   padding-left: 12px;
-  color: #7da2c4;
+  color: #b4d4f2;
   font-size: 11px;
 }
 
 .rm-band strong {
-  color: #cbd5e1;
+  color: #eaf4ff;
   font: 700 19px var(--rm-mono);
 }
 
@@ -214,7 +214,7 @@
   pointer-events: none;
 }
 
-.rm-edge--future { stroke: rgba(100, 148, 190, 0.42); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.rm-edge--future { stroke: rgba(148, 197, 242, 0.58); stroke-width: 1.6; stroke-dasharray: 4 5; }
 .rm-edge--taken { stroke: #60a5fa; stroke-width: 2.5; filter: drop-shadow(0 0 4px rgba(96, 165, 250, 0.45)); }
 .rm-edge--next { stroke: #38bdf8; stroke-width: 3; stroke-dasharray: 8 3; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55)); }
 
@@ -243,10 +243,10 @@
   gap: 4px;
   transform: translate(-50%, -50%);
   padding: 2px 4px;
-  border: 1px solid rgba(96, 165, 250, 0.35);
-  background: rgba(10, 24, 48, 0.92);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-  color: #cbd5e1;
+  border: 1px solid rgba(125, 196, 255, 0.52);
+  background: rgba(24, 50, 86, 0.94);
+  box-shadow: 0 4px 14px rgba(4, 12, 26, 0.45);
+  color: #eaf4ff;
   text-align: center;
   font-family: inherit;
   cursor: default;
@@ -263,19 +263,19 @@
 
 .rm-node__type { font-size: 13px; font-weight: 800; line-height: 17px; }
 .rm-node__type .game-icon { color: var(--k); width: 16px; height: 16px; }
-.rm-node__status { color: #94a3b8; font-size: 11px; line-height: 14px; }
+.rm-node__status { color: #bdd6ee; font-size: 11px; line-height: 14px; }
 .rm-node__status .game-icon { width: 13px; height: 13px; }
-.rm-node--future { border-style: dashed; border-color: rgba(100, 148, 190, 0.32); background: rgba(6, 15, 32, 0.86); }
-.rm-node--future .rm-node__type .game-icon { opacity: .75; }
-.rm-node--visited { border-color: rgba(96, 165, 250, 0.65); background: rgba(12, 31, 62, 0.92); }
+.rm-node--future { border-style: dashed; border-color: rgba(132, 184, 232, 0.48); background: rgba(18, 38, 68, 0.88); }
+.rm-node--future .rm-node__type .game-icon { opacity: .88; }
+.rm-node--visited { border-color: rgba(110, 185, 255, 0.78); background: rgba(26, 56, 98, 0.95); }
 .rm-node--visited .rm-node__status { color: var(--rm-green); }
 
 .rm-node--current,
 .rm-node--next {
-  color: #f0f9ff;
-  border: 2px solid var(--rm-cyan);
-  background: rgba(12, 42, 78, 0.95);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+  color: #ffffff;
+  border: 2px solid #56d8ff;
+  background: linear-gradient(180deg, rgba(32, 82, 134, 0.98) 0%, rgba(22, 62, 108, 0.98) 100%);
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.48);
 }
 
 .rm-node--current {
@@ -299,7 +299,7 @@
   animation: rm-connect-line 180ms linear both;
 }
 .rm-node--inspected:not(.rm-node--current) { box-shadow: 0 0 0 2px #abc8bd; }
-.rm-node--next:hover { background: #1b4a3d; box-shadow: 0 0 14px #7bf5ed45; }
+.rm-node--next:hover { background: linear-gradient(180deg, #256f9e 0%, #1d5784 100%); box-shadow: 0 0 22px rgba(103, 232, 249, 0.65); }
 .rm-node:focus-visible,
 .rm-progress button:focus-visible { outline: 2px solid #ecfff9; outline-offset: 3px; }
 
@@ -331,7 +331,7 @@
 
 .rm-focus {
   margin-top: 12px;
-  color: #c6ded1;
+  color: #dcebf9;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -388,10 +388,10 @@
   gap: 4px;
   width: min(310px, 45%);
   padding: 9px 12px;
-  border: 1px solid #547d6a;
-  background: #0c2118;
-  box-shadow: 0 6px 14px #0008;
-  color: #daeee2;
+  border: 1px solid #67c8f5;
+  background: #1a3558;
+  box-shadow: 0 8px 20px rgba(4, 12, 26, 0.55);
+  color: #f0f8ff;
   font-size: 12px;
   pointer-events: none;
 }
