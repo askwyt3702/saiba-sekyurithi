@@ -1185,12 +1185,24 @@
   width: 54px;
   height: 72px;
   margin-bottom: 44px;
+  padding: 0;
   border: 1px solid #334155;
   border-radius: 6px;
   background: repeating-linear-gradient(45deg, #0b1b29 0 6px, #08131d 6px 12px);
   color: #94a3b8;
+  font: inherit;
   font-size: 12px;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.db-pile:hover,
+.db-pile:focus-visible {
+  border-color: #60cdff;
+  color: #f0f9ff;
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.32);
+  transform: translateY(-2px);
 }
 
 .db-pile__count {
@@ -5563,7 +5575,10 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-event-card, .db-hub, .db-expansion { color: #edf4ff; background-color: #152238; }
 .db-event-choice { min-height: 52px; }
 .db-event-choice[aria-pressed="true"]:not(:disabled), .db-deck-pill[aria-pressed="true"],
-.db-deck-filters button[aria-pressed="true"] { outline: 2px solid #82ddff; outline-offset: -2px; }
+.db-deck-filters button[aria-pressed="true"],
+.db-pile-tabs button[aria-selected="true"] { outline: 2px solid #82ddff; outline-offset: -2px; }
+.db-pile-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; }
+.db-pile-note { margin: 4px 0 0; font-size: 12px; color: #93c5fd; }
 .db-mystery-illustration { display: inline-grid; place-items: center; font-size: 46px; color: #8ee4ff; }
 .db-cache-receipt h3 { font-size: 22px; margin: 6px 0; }
 .db-cache-receipt p { margin: 6px 0 12px; }
@@ -5589,6 +5604,7 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-shell :focus-visible, .db-ux-dialog :focus-visible { outline: 2px solid #93e7ff; outline-offset: 2px; }
 @media (prefers-color-scheme: light) {
   .db-ux-head small, .db-deck-list span, .db-tree-node span { color: #314e67; }
+  .db-pile-note { color: #1d4e73; }
   .db-tree-node { background: #e0ecf9; }
   .db-tree-node[data-current] { background: #c6e7f7; border-color: #1d6988; }
   .db-deck-list .db-deck-pill { color: #14273a; background: #d9e8f8; }
