@@ -166,10 +166,11 @@
 
 .oracle-line {
   width: fit-content;
-  margin: 6px auto 0;
+  max-width: min(780px, 100%);
+  margin: 5px auto 0;
   color: #e8e9ff;
-  font-size: 17px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.5;
   animation: oracle-type 980ms 550ms steps(24, end) both;
 }
 

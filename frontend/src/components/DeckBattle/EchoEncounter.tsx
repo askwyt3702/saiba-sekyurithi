@@ -3,25 +3,15 @@ import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
 import { getCardStats } from '../../game/deckbattle/battle';
 import { injectionIssue } from '../../game/deckbattle/injections';
 import { getEvolutionBranches } from '../../game/deckbattle/cards';
+import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import type { RelicId, RunState } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import './EchoEncounter.css';
 
-const LINES = [
-  '第一防衛層の突破を確認した。',
-  '損傷したシステムを修復する。',
-  'ここから先は、従来の権限では生き残れない。',
-  '新たな権限をひとつ選択せよ。',
-];
+const LINES = getChapterLines('act2_echo');
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GENESIS_LINES = [
-  'ここまで到達した侵入者は、君が初めてではない。',
-  'だが、最深部から帰還した者は存在しない。',
-  '損傷したシステムを修復する。',
-  '最後の権限を授けよう。',
-  '選択するのは君だ。',
-];
+const GENESIS_LINES = getChapterLines('act3_genesis');
 
 export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
   run: RunState; onChoose: (id: RelicId) => void; onContinue: () => void; onSelectCard?: (uid: string) => void;
@@ -48,6 +38,10 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
       return () => window.clearTimeout(timer);
     }
   }, [accepted, genesis, ready]);
+
+  useEffect(() => {
+    markStorySeen(genesis ? 'act3_genesis' : 'act2_echo');
+  }, [genesis]);
 
   useEffect(() => {
     if (accepted) return;
@@ -82,7 +76,7 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
       }}
         hidden={ready && (!accepted || genesis)}>演出をスキップ</button>
       <div className="echo-core" aria-hidden="true"><span /><span /><strong /><i /><i /><i /></div>
-      <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理者' : '残響する管理AI'}</small></h1>
+      <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理AI' : '記憶を失ったAI'}</small></h1>
       <div className="echo-dialogue">
         {(genesis ? GENESIS_LINES : LINES).map((line, index) => <p key={line} style={{ '--echo-line-delay': `${index * 370}ms` } as CSSProperties}>「{line}」</p>)}
       </div>

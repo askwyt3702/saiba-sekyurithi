@@ -14,16 +14,23 @@ import {
   saveDeckProfile,
   unlockAllCodexEntries,
 } from '../../game/deckbattle/profile';
+import {
+  ALL_STORY_CHAPTER_IDS,
+  STORY_CHAPTERS,
+  loadSeenStoryIds,
+  type StoryChapterId,
+} from '../../game/deckbattle/story';
 import { playSound } from '../../game/sound/soundEffects';
 import { CardArtwork } from './CardArtwork';
 import { EnemyArtwork } from './EnemyArtwork';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { CARD_KIND_ICON as KIND_ICON } from '../../game/deckbattle/icons';
 import { EffectText } from './EffectText';
+import { StoryOverlay } from './StoryOverlay';
 import './DeckBattle.css';
 import './TerminalTheme.css';
 
-type HubTab = 'codex' | 'weakness' | 'stats' | 'achievements';
+type HubTab = 'codex' | 'weakness' | 'story' | 'stats' | 'achievements';
 
 interface DeckHubModalProps {
   onClose: () => void;
@@ -38,6 +45,11 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
   const codexProfile = previewAllCodex ? unlockAllCodexEntries(profile) : profile;
   const [activeReview, setActiveReview] = useState<DeckQuizQuestion | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
+  const [seenStories] = useState<StoryChapterId[]>(() => loadSeenStoryIds());
+  const [previewAllStories, setPreviewAllStories] = useState(false);
+  const [replayStoryId, setReplayStoryId] = useState<StoryChapterId | null>(null);
+  const visibleStories = previewAllStories ? ALL_STORY_CHAPTER_IDS : seenStories;
+  const allStoriesUnlocked = seenStories.length >= STORY_CHAPTERS.length;
 
   const weaknessList = getWeaknessQuestions(profile.wrongQuestionIds);
   const winRate =
@@ -104,6 +116,9 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
           </button>
           <button type="button" className={`db-hub__tab ${tab === 'weakness' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('weakness'); }}>
             <GameIcon name="book" /> 弱点ノート ({weaknessList.length})
+          </button>
+          <button type="button" className={`db-hub__tab ${tab === 'story' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('story'); }}>
+            <GameIcon name="forensics" /> 記録 ({seenStories.length}/{STORY_CHAPTERS.length})
           </button>
           <button type="button" className={`db-hub__tab ${tab === 'stats' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('stats'); }}>
             <GameIcon name="stats" /> 戦績
@@ -336,6 +351,84 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
           </div>
         )}
 
+        {tab === 'story' && (
+          <div className="db-hub__body">
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+                marginBottom: 10,
+              }}
+            >
+              <div className="db-muted">
+                閲覧済みストーリー・機密記録：{seenStories.length} / {STORY_CHAPTERS.length} 件（いつでも再生できます）
+              </div>
+              <button
+                type="button"
+                className={`db-btn db-fast-toggle ${previewAllStories ? 'db-fast-toggle--on' : ''}`}
+                disabled={allStoriesUnlocked}
+                onClick={() => {
+                  playSound('click');
+                  setPreviewAllStories((prev) => !prev);
+                }}
+                title="試作用：未解放のストーリーも含めてすべて再生できます（記録には残りません）"
+              >
+                <GameIcon name={allStoriesUnlocked ? 'check' : 'flask'} />{' '}
+                {allStoriesUnlocked
+                  ? '全ストーリー解放済み'
+                  : previewAllStories
+                    ? '試用全表示中(記録には残らない)'
+                    : '試用：全ストーリーを表示'}
+              </button>
+            </div>
+            <div className="story-archive-grid">
+              {STORY_CHAPTERS.map((chapter) => {
+                const unlocked = visibleStories.includes(chapter.id);
+                return (
+                  <div
+                    key={chapter.id}
+                    className={`story-archive-card${unlocked ? '' : ' story-archive-card--locked'}`}
+                  >
+                    <div className="story-archive-card__head">
+                      <span>{chapter.actLabel}</span>
+                      <span>
+                        {unlocked ? (
+                          <>
+                            閲覧可 <GameIcon name="check" />
+                          </>
+                        ) : (
+                          <>
+                            <GameIcon name="lock" /> LOCKED
+                          </>
+                        )}
+                      </span>
+                    </div>
+                    <h3 className="story-archive-card__title">
+                      {unlocked ? chapter.title : '未解読の記録'}
+                    </h3>
+                    <p className="story-archive-card__desc">
+                      {unlocked ? chapter.subtitle : `解放条件：${chapter.unlockHint}`}
+                    </p>
+                    {unlocked && (
+                      <button
+                        type="button"
+                        className="db-btn"
+                        style={{ justifySelf: 'start', marginTop: 4 }}
+                        onClick={() => setReplayStoryId(chapter.id)}
+                      >
+                        ▶ 再生する
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {tab === 'stats' && (
           <div className="db-hub__body">
             <div className="db-stats-grid">
@@ -396,6 +489,14 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
           </div>
         )}
       </div>
+      {replayStoryId && (
+        <StoryOverlay
+          chapterId={replayStoryId}
+          persistSeen={false}
+          replayMode
+          onClose={() => setReplayStoryId(null)}
+        />
+      )}
     </div>
   );
 }

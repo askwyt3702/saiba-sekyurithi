@@ -186,6 +186,13 @@ import {
   type TutorialFacilityKey,
 } from '../../game/deckbattle/tutorial';
 import { TutorialSlideGuide } from './TutorialStepperModal';
+import {
+  TRUE_ENDING_QUOTE,
+  markStorySeen,
+  shouldAutoPlayOpening,
+  type StoryChapterId,
+} from '../../game/deckbattle/story';
+import { StoryInlineLog, StoryOverlay } from './StoryOverlay';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
@@ -978,9 +985,26 @@ export function DeckBattle({
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
+  const [activeStoryId, setActiveStoryId] = useState<StoryChapterId | null>(null);
+  const beastCrimsonSpokenRef = useRef(false);
   const fxId = useRef(1);
   const bannerTimer = useRef<number | null>(null);
   const phaseCutinTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (run.tutorial || forbiddenPreview) return;
+    if (phase === 'act_clear') {
+      markStorySeen(run.act === 2 ? 'act2_log' : 'act1_log');
+    } else if (phase === 'forbidden_entry') {
+      markStorySeen('act4_entry');
+    } else if (phase === 'ending') {
+      if (run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') {
+        markStorySeen('true_ending');
+      } else if (run.act === FINAL_ACT && run.status === 'won') {
+        markStorySeen('normal_ending');
+      }
+    }
+  }, [forbiddenPreview, phase, run.act, run.forbiddenRoot?.outcome, run.status, run.tutorial]);
 
   const maybeTriggerBossPhase2 = useCallback((before: BattleState, after: BattleState) => {
     const awakened = after.enemies.find((enemy) => {
@@ -988,6 +1012,13 @@ export function DeckBattle({
       return prev && prev.phase < enemy.phase && enemy.hp > 0;
     });
     if (!awakened) return;
+    const prevEnemy = before.enemies.find((p) => p.uid === awakened.uid);
+    // BEAST が紅蓮形態(PHASE 3 / HP50%未満)へ移行した瞬間に第二形態専用セリフを表示する
+    if (awakened.beast && prevEnemy && prevEnemy.phase < 3 && awakened.phase >= 3 && !beastCrimsonSpokenRef.current) {
+      beastCrimsonSpokenRef.current = true;
+      setActiveStoryId('beast_crimson');
+      return;
+    }
     playSound('bossPhase');
     if (phaseCutinTimer.current !== null) window.clearTimeout(phaseCutinTimer.current);
     const id = fxId.current++;
@@ -1405,6 +1436,10 @@ export function DeckBattle({
     setTurn1CoachActive(false);
     setCoachAckStep(0);
     setDismissedFreeCoachKey(null);
+    beastCrimsonSpokenRef.current = false;
+    setActiveStoryId(
+      shouldAutoPlayOpening({ isTutorial: false, isForbiddenPreview: forbiddenPreview }) ? 'opening' : null,
+    );
     // 起動ノードで出発前の強化を選んでから、マップで最初のマスを選ぶ
     setPhase('start_bonus');
     setShowMap(false);
@@ -1433,6 +1468,8 @@ export function DeckBattle({
     setTurn1CoachActive(true);
     setCoachAckStep(0);
     setDismissedFreeCoachKey(null);
+    beastCrimsonSpokenRef.current = false;
+    setActiveStoryId(null);
     setPhase('battle');
     setShowMap(false);
     setShowMenu(false);
@@ -1463,6 +1500,8 @@ export function DeckBattle({
     setTurn1CoachActive(false);
     setCoachAckStep(0);
     setDismissedFreeCoachKey(null);
+    beastCrimsonSpokenRef.current = false;
+    setActiveStoryId(null);
     if (run.tutorial) setRun(createInitialRun());
     setPhase('setup');
     setPostBattle(null);
@@ -1487,12 +1526,14 @@ export function DeckBattle({
     setRun(next.run);
     setBattle(next.battle);
     setTurn1CoachActive(false);
+    beastCrimsonSpokenRef.current = false;
+    setActiveStoryId(null);
     setEndedAt(undefined);
     setPhase('battle');
     playSound('breach');
   };
 
-  const finishBeastDefeat = useCallback(() => setPhase('run_result'), []);
+  const finishBeastDefeat = useCallback(() => setPhase('ending'), []);
   const exitBeastDefeatPreview = useCallback(() => setPhase('setup'), []);
   const canSaveActiveRun = !forbiddenPreview && !tutorialOnly && !run.tutorial && shouldKeepRunCheckpoint(phase, run);
 
@@ -1559,6 +1600,7 @@ export function DeckBattle({
 
   const enterNode = (nextRun: RunState) => {
     actionLocked.current = false;
+    beastCrimsonSpokenRef.current = false;
     clearMotion();
     cardPositions.current.clear();
     const node = getCurrentNode(nextRun);
@@ -2287,12 +2329,17 @@ export function DeckBattle({
       ) : phase === 'map' ? (
         <RunMapView run={run} onChoose={onChooseMapNode} />
       ) : phase === 'start_bonus' ? (
-        <OracleEncounter choices={run.startBonusChoices} onComplete={onChooseStartBonus} />
+        activeStoryId === 'opening' ? (
+          <main className="oracle-scene" aria-hidden="true" />
+        ) : (
+          <OracleEncounter choices={run.startBonusChoices} onComplete={onChooseStartBonus} />
+        )
       ) : phase === 'act_clear' ? (
         <main className="echo-scene db-act-clear">
           <h1>ACT 0{run.act ?? 1} CLEAR</h1>
           <p>{run.act === 2 ? '深層ネットワークを突破した。零域中枢から通信が届いている。'
             : '第一防衛層を突破した。深層ネットワークから通信が届いている。'}</p>
+          <StoryInlineLog chapterId={run.act === 2 ? 'act2_log' : 'act1_log'} variant="amber" />
           <button type="button" className="db-btn" onClick={() => {
             playSound('click');
             const seed = randomSeed();
@@ -2320,23 +2367,36 @@ export function DeckBattle({
       ) : phase === 'forbidden_entry' ? (
         <main className="echo-scene db-act-clear db-forbidden-entry">
           <h1>ACT 04 // THE FORBIDDEN ROOT</h1>
-          <p>禁忌領域</p>
-          <p>BEAST // THE ABSOLUTE · 絶対的支配者</p>
-          <p>回線耐久を全回復。最終防衛機構は1体。</p>
+          <p>禁忌領域 · BEAST // THE ABSOLUTE（回線耐久を全回復・最終ボス1体）</p>
+          <StoryInlineLog chapterId="act4_entry" variant="crimson" />
           <button type="button" className="db-btn" onClick={() => { playSound('forbiddenConnect'); setPhase('battle'); }}>BEASTに接続する</button>
         </main>
       ) : phase === 'ending' ? (
         <main className="echo-scene echo-scene--genesis db-zero-ending db-act-clear">
           <h1>{run.forbiddenRoot?.outcome === 'won' ? 'TRUE OPERATION COMPLETE' : 'OPERATION COMPLETE'}</h1>
-          {run.act === FORBIDDEN_ROOT_ACT
-            ? <p>{run.forbiddenRoot?.outcome === 'won' ? 'ABSOLUTE ROOT DESTROYED' : 'ACT 04 CHALLENGE FAILED'}</p>
-            : <p>{bossDisplayName(getRunBoss(run).id)} 撃破</p>}
+          {run.act === FORBIDDEN_ROOT_ACT ? (
+            run.forbiddenRoot?.outcome === 'won' ? (
+              <>
+                <p>禁忌領域 完全攻略 · ABSOLUTE ROOT DESTROYED</p>
+                <StoryInlineLog chapterId="true_ending" variant="gold" maxBeats={2} />
+                <blockquote className="story-quote-box">{TRUE_ENDING_QUOTE}</blockquote>
+              </>
+            ) : (
+              <p>ACT 04 CHALLENGE FAILED（ACT 03 クリア記録は保持されています）</p>
+            )
+          ) : (
+            <>
+              <p>作戦完了 ― {bossDisplayName(getRunBoss(run).id)} 撃破</p>
+              <StoryInlineLog chapterId="normal_ending" variant="amber" />
+            </>
+          )}
           {canChallengeForbiddenRoot(run) && <>
             <strong>UNKNOWN SIGNAL DETECTED</strong>
             <p>ROOT AUTHORITY: UNIDENTIFIED · THREAT LEVEL: UNMEASURABLE</p>
             <p>ACT 04への接続が可能です。ACT 03のクリア記録を保持したまま、超高難易度のボス戦に挑戦できます。</p>
             <button type="button" className="db-btn" onClick={() => {
               playSound('forbiddenConnect');
+              beastCrimsonSpokenRef.current = false;
               const next = enterForbiddenRoot(run);
               setBattle(createBattleForCurrentNode(next, randomSeed()));
               setRun(next);
@@ -3253,6 +3313,13 @@ export function DeckBattle({
           onConfirm={(uid) => setRun((previous) => recordResources(previous, claimInjection(previous, selectedInjection.source, uid)))} />
       )}
       {showHowToPlay && <HowToPlayModal onClose={closeHowToPlay} />}
+      {activeStoryId && (
+        <StoryOverlay
+          chapterId={activeStoryId}
+          persistSeen={!forbiddenPreview}
+          onClose={() => setActiveStoryId(null)}
+        />
+      )}
       {oracleCardReveal && (
         <OracleCardRevealOverlay
           card={oracleCardReveal}

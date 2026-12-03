@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { START_BONUS_DEFINITIONS } from '../../game/deckbattle/run';
+import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import { playSound } from '../../game/sound/soundEffects';
 import type { StartBonusId } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
 import './OracleEncounter.css';
+
+const ORACLE_LINES = getChapterLines('act1_oracle');
 
 const BONUS_ICONS: Record<StartBonusId, GameIconName> = {
   relic: 'scanner',
@@ -30,6 +33,7 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
   const firstChoice = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    markStorySeen('act1_oracle');
     const timer = window.setTimeout(() => playSound('aiAppear'), 16);
     return () => window.clearTimeout(timer);
   }, []);
@@ -93,8 +97,10 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
         </div>
 
         <header className="oracle-dialogue">
-          <h1 id="oracle-title"><span>管理AI</span> ORACLE</h1>
-          <p className="oracle-line">「侵入者を認識。出発プロトコルをひとつ選べ。」</p>
+          <h1 id="oracle-title"><span>観測支援AI</span> ORACLE</h1>
+          {ORACLE_LINES.map((line) => (
+            <p key={line} className="oracle-line">「{line}」</p>
+          ))}
           {selection && <p className="oracle-accepted" role="status">PROTOCOL ACCEPTED</p>}
         </header>
 

@@ -1,0 +1,409 @@
+.story-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 10, 24, 0.84);
+  backdrop-filter: blur(6px);
+  animation: story-fade 200ms ease-out both;
+}
+
+.story-card {
+  --story-accent: #38bdf8;
+  --story-accent-soft: rgba(56, 189, 248, 0.16);
+  --story-glow: rgba(56, 189, 248, 0.28);
+  width: min(680px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+  color: #f1f5f9;
+  background: linear-gradient(155deg, rgba(14, 24, 52, 0.97), rgba(8, 14, 34, 0.98));
+  border: 2px solid var(--story-accent);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 28px var(--story-glow);
+}
+
+.story-card--teal {
+  --story-accent: #2dd4bf;
+  --story-accent-soft: rgba(45, 212, 191, 0.16);
+  --story-glow: rgba(45, 212, 191, 0.28);
+}
+
+.story-card--amber {
+  --story-accent: #fbbf24;
+  --story-accent-soft: rgba(251, 191, 36, 0.16);
+  --story-glow: rgba(251, 191, 36, 0.28);
+}
+
+.story-card--violet {
+  --story-accent: #a78bfa;
+  --story-accent-soft: rgba(167, 139, 250, 0.18);
+  --story-glow: rgba(167, 139, 250, 0.3);
+}
+
+.story-card--gold {
+  --story-accent: #fde047;
+  --story-accent-soft: rgba(253, 224, 71, 0.16);
+  --story-glow: rgba(253, 224, 71, 0.3);
+}
+
+.story-card--crimson {
+  --story-accent: #fb7185;
+  --story-accent-soft: rgba(244, 63, 94, 0.2);
+  --story-glow: rgba(244, 63, 94, 0.42);
+  background: linear-gradient(155deg, rgba(44, 10, 26, 0.97), rgba(18, 6, 16, 0.98));
+}
+
+.story-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.story-head__meta {
+  display: grid;
+  gap: 4px;
+}
+
+.story-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--story-accent);
+}
+
+.story-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  color: #f8fafc;
+}
+
+.story-head__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.story-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.story-skip {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.story-skip:hover,
+.story-skip:focus-visible {
+  color: #ffffff;
+  border-color: var(--story-accent);
+  background: var(--story-accent-soft);
+}
+
+.story-speaker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--story-accent-soft);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 4px solid var(--story-accent);
+  border-radius: 8px;
+}
+
+.story-speaker__icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  color: var(--story-accent);
+  background: rgba(10, 16, 36, 0.72);
+  border: 1px solid var(--story-accent);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.story-speaker__info {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.story-speaker__name {
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+}
+
+.story-speaker__role {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.story-dots {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.story-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.35);
+  transition: width 160ms ease, background-color 160ms ease;
+}
+
+.story-dot--done {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.story-dot--active {
+  width: 20px;
+  background: var(--story-accent);
+}
+
+.story-body {
+  min-height: 92px;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 6px 4px;
+  animation: story-beat-in 180ms ease-out both;
+}
+
+.story-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #f8fafc;
+  white-space: pre-line;
+}
+
+.story-sub {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--story-accent);
+  background: rgba(10, 16, 36, 0.62);
+  border-left: 3px solid var(--story-accent);
+  border-radius: 6px;
+}
+
+.story-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.story-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.story-btn {
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.story-btn--ghost {
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.story-btn--ghost:hover,
+.story-btn--ghost:focus-visible {
+  border-color: var(--story-accent);
+}
+
+.story-btn--primary {
+  color: #06101f;
+  background: var(--story-accent);
+  box-shadow: 0 0 18px var(--story-glow);
+}
+
+.story-btn--primary:hover,
+.story-btn--primary:focus-visible {
+  filter: brightness(1.08);
+}
+
+/* 機密記録・エンディング用のインラインストーリーカード */
+.story-inline-log {
+  width: min(680px, 100%);
+  margin: 10px auto 14px;
+  padding: 14px 18px;
+  text-align: left;
+  background: rgba(9, 17, 38, 0.84);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  border-left: 4px solid #fbbf24;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  display: grid;
+  gap: 8px;
+}
+
+.story-inline-log--crimson {
+  border-color: rgba(251, 113, 133, 0.65);
+  border-left-color: #fb7185;
+  background: rgba(34, 8, 22, 0.86);
+}
+
+.story-inline-log--gold {
+  border-color: rgba(253, 224, 71, 0.65);
+  border-left-color: #fde047;
+  background: rgba(22, 18, 8, 0.82);
+}
+
+.story-inline-log__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fde047;
+}
+
+.story-inline-log--crimson .story-inline-log__head {
+  color: #fda4af;
+}
+
+.story-inline-log__beat {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #f1f5f9;
+}
+
+.story-inline-log__speaker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.story-quote-box {
+  width: min(620px, 100%);
+  margin: 12px auto 16px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(25, 34, 68, 0.86), rgba(14, 18, 40, 0.92));
+  border: 1px solid rgba(253, 224, 71, 0.6);
+  box-shadow: 0 0 26px rgba(253, 224, 71, 0.22);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.85;
+  color: #fef9c3;
+  white-space: pre-line;
+}
+
+/* カード基地のストーリーアーカイブカード */
+.story-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.story-archive-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  background: rgba(15, 25, 52, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  color: #f1f5f9;
+}
+
+.story-archive-card--locked {
+  opacity: 0.65;
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(12, 18, 36, 0.68);
+}
+
+.story-archive-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.story-archive-card__title {
+  margin: 0;
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.story-archive-card__desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+@keyframes story-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes story-beat-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (max-height: 540px) {
+  .story-card {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .story-body {
+    min-height: 64px;
+  }
+  .story-text {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-backdrop,
+  .story-body {
+    animation: none !important;
+  }
+}
