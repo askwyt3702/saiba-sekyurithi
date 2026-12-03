@@ -177,6 +177,7 @@ import { hasSeenHowToPlay, markHowToPlaySeen } from '../../game/deckbattle/howTo
 import {
   TUTORIAL_BATTLE_SEED,
   TUTORIAL_MASTERED_TOPICS,
+  clearSeenTutorialSlides,
   computeTutorialCoach,
   getTutorialFacilitySlides,
   hasCompletedTutorial,
@@ -882,6 +883,7 @@ export function DeckBattle({
     const forceTutorial =
       tutorialOnly || (!startFresh && shouldForceFirstTimeTutorial({ profile: loadDeckProfile(), hasCheckpoint: false }));
     if (!forceTutorial) return null;
+    clearSeenTutorialSlides();
     const tutorialRun = createTutorialTrialRun();
     return { run: tutorialRun, battle: createBattleForCurrentNode(tutorialRun, TUTORIAL_BATTLE_SEED) };
   });
@@ -1419,6 +1421,7 @@ export function DeckBattle({
     actionLocked.current = false;
     clearMotion();
     cardPositions.current.clear();
+    clearSeenTutorialSlides();
     playSound('breach');
     const fresh = createTutorialTrialRun();
     setRunNumber((n) => n + 1);

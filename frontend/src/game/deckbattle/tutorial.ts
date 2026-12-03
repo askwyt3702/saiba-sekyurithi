@@ -22,6 +22,21 @@ import type { GameIconName } from './icons';
 
 export const TUTORIAL_COMPLETED_KEY = 'cyber_mystery_deck_tutorial_completed_v1';
 
+/** 同じセッション内で既に閉じた段階式ポップアップのキーを記憶し、演出中の再マウントで再表示されるのを防ぐ */
+const seenTutorialSlides = new Set<string>();
+
+export function hasSeenTutorialSlide(key: string): boolean {
+  return seenTutorialSlides.has(key);
+}
+
+export function markTutorialSlideSeen(key: string): void {
+  seenTutorialSlides.add(key);
+}
+
+export function clearSeenTutorialSlides(): void {
+  seenTutorialSlides.clear();
+}
+
 /**
  * チュートリアル1戦目の固定シード。
  * 初期デッキ(10枚)から1ターン目に必ず

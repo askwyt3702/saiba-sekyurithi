@@ -250,3 +250,13 @@ test('チュートリアルボス(ARGUS訓練機)はACT1補正後も3ターン�
   const p2Noise = tutorial.computeTutorialCoach(withNoise, { isTutorialRun: true, isBoss: true, floor: 7 });
   assert.ok(p2Noise.title.includes('ノイズ'), 'ノイズ混入時の対処ヒントが出る');
 });
+
+test('一度閉じたチュートリアルポップアップは再マウントされても自動で再表示されない', () => {
+  tutorial.clearSeenTutorialSlides();
+  const key = 'battle_free:0:t1';
+  assert.equal(tutorial.hasSeenTutorialSlide(key), false);
+  tutorial.markTutorialSlideSeen(key);
+  assert.equal(tutorial.hasSeenTutorialSlide(key), true);
+  tutorial.clearSeenTutorialSlides();
+  assert.equal(tutorial.hasSeenTutorialSlide(key), false);
+});
