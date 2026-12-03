@@ -1116,6 +1116,20 @@ export function endTurn(prev: BattleState): BattleState {
     }
   }
 
+  if (state.status === 'playing') {
+    // ウイルス:自分のターンの終わり、敵が行動する前にダメージ(FW 無視)、3ターンで消える
+    for (const enemy of livingEnemies(state)) {
+      if (!enemy.burn) continue;
+      const dealt = damageEnemy(state, enemy, enemy.burn.amount, true, true);
+      addLog(state, `あなた → ${enemy.name}：ウイルスで${dealt}ダメージ`, 'good', 'player', 'status');
+      enemy.burn.turns -= 1;
+      if (enemy.burn.turns <= 0) delete enemy.burn;
+      recordAction(state, { kind: 'burn', enemyUid: enemy.uid, damage: dealt });
+    }
+    updatePhases(state);
+    checkVictory(state);
+  }
+
   for (const enemy of [...state.enemies]) {
     if (enemy.hp <= 0 || state.status !== 'playing') continue;
     // 敵のファイアウォールは、その敵の次の行動の前に消える
@@ -1134,15 +1148,7 @@ export function endTurn(prev: BattleState): BattleState {
   }
 
   if (state.status === 'playing') {
-    // 過熱:敵のターンの終わりにダメージ(FW 無視)、3ターンで消える
     for (const enemy of livingEnemies(state)) {
-      if (enemy.burn) {
-        const dealt = damageEnemy(state, enemy, enemy.burn.amount, true, true);
-        addLog(state, `あなた → ${enemy.name}：ウイルスで${dealt}ダメージ`, 'good', 'player', 'status');
-        enemy.burn.turns -= 1;
-        if (enemy.burn.turns <= 0) delete enemy.burn;
-        recordAction(state, { kind: 'burn', enemyUid: enemy.uid, damage: dealt });
-      }
       if (enemy.vulnerable) {
         enemy.vulnerable -= 1;
         if (enemy.vulnerable <= 0) delete enemy.vulnerable;

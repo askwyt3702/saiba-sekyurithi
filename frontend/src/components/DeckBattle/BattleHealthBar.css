@@ -2,7 +2,8 @@
 .db-health .db-bar { min-width: 0; }
 .db-health[data-protected] .db-bar {
   border-color: #86d9ff;
-  box-shadow: inset 0 0 0 1px #2988c4, 0 0 0 1px #369ee466;
+  /* FWがあるときは青い枠を太く(外側に描くのでバーの中身の大きさは変わらない) */
+  box-shadow: inset 0 0 0 1px #2988c4, 0 0 0 3px #86d9ff, 0 0 8px 3px #369ee488;
 }
 .db-health__shield {
   position: relative;

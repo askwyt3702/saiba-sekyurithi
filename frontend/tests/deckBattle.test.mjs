@@ -240,6 +240,25 @@ test('ウイルスはFWを無視して3ターン続き、重ねると量が増�
   assert.equal(s.enemies[0].burn.turns, 3);
 });
 
+test('ウイルスは自分のターン終了後、敵が行動する前にダメージを与え、倒した敵は行動しない', () => {
+  const amount = 3;
+  let s = setup([{ defId: 'firewall' }], ['scanner_bot'], []);
+  s.enemies[0].burn = { amount, turns: battle.BURN_TURNS };
+  s = battle.endTurn(s);
+  // ウイルスが先、そのあと敵の攻撃
+  assert.equal(s.lastEnemyActions.map((a) => a.kind).slice(0, 2).join(','), 'burn,attack');
+  assert.equal(s.lastEnemyActions[0].after.playerHp, 65);
+  assert.equal(s.enemies[0].hp, hp('scanner_bot') - amount);
+
+  let k = setup([{ defId: 'firewall' }], ['scanner_bot'], []);
+  k.enemies[0].hp = amount;
+  k.enemies[0].burn = { amount, turns: battle.BURN_TURNS };
+  k = battle.endTurn(k);
+  assert.equal(k.status, 'won');
+  assert.equal(k.player.hp, 65);
+  assert.equal(k.lastEnemyActions.some((a) => a.kind === 'attack'), false);
+});
+
 test('検知されると次のターンの帯域が1減る', () => {
   const s = setup([{ defId: 'ssh_brute' }], ['ids_sensor'], []);
   s.enemies[0].moveIndex = 1;
@@ -2145,12 +2164,13 @@ test('delayed damage preview follows actual turn events, ignores FW, and leaves 
   assert.equal(battle.previewDelayedDamage(state).enemies.has(first.uid), false);
 });
 
-test('BEAST delayed damage preview accounts for resistance, armor and end-of-action adaptation', () => {
+test('BEAST delayed damage preview accounts for resistance, armor and current adaptation', () => {
   const { state } = forbiddenChallenge();
   const boss = state.enemies[0];
   boss.phase = 2;
   boss.moveIndex = 0;
-  boss.beast.pressure.virus = 2;
+  // ウイルスは BEAST の行動より先に入るので、前の解析で決まった適応が効く
+  boss.beast.adaptation = 'virus';
   boss.burn = { amount: 100, turns: 2 };
   const afterResistance = Math.floor(boss.burn.amount * (1 - forbidden.BEAST_STATS.virusResist));
   const withAdaptation = Math.floor(afterResistance * forbidden.beastAdaptScale(boss.beast));
