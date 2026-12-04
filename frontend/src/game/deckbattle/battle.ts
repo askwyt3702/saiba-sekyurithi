@@ -1,3 +1,4 @@
+import { ELITE_PATTERNS, TRAP_LABEL, eliteChoice, eliteIntent, eliteRoll, eliteTrap } from './act1Elites';
 // 戦闘のルール(docs/deckbattle-plan-v0.3.md の4章・7章・8章)。
 // すべて「今の状態を受け取って、新しい状態を返す」純粋な関数。画面からもテストからも同じように呼ぶ。
 import { CARD_DEFINITIONS } from './cards';
@@ -141,7 +142,7 @@ export function doesCardHitWeakness(stats: Pick<CardStats, 'effects'>, enemy: Pi
 }
 
 /** 敵が次のターンに行う行動(予告)。攻撃力の上乗せ・ジャミングも反映した値 */
-export function getEnemyIntent(enemy: EnemyState): EnemyMove {
+export function getEnemyIntent(enemy: EnemyState, enemies: readonly EnemyState[] = []): EnemyMove {
   if (enemy.beast) {
     const move = beastAction(enemy);
     if (move.amount) return { type: 'attack', amount: move.amount, hits: move.hits };
@@ -151,7 +152,7 @@ export function getEnemyIntent(enemy: EnemyState): EnemyMove {
     return { type: 'status', id: move.statuses?.[0] ?? 'tracking', amount: 1, turns: 2 };
   }
   const pattern = currentPattern(enemy);
-  const move = pattern[enemy.moveIndex % pattern.length];
+  const move = eliteIntent(enemy, enemies) ?? pattern[enemy.moveIndex % pattern.length];
   const factor = enemy.jammed && enemy.jammed > 0 ? 0.7 : 1;
   // ACTによる倍率は行動の元の値にだけかける(強化・高難度の上乗せはそのまま足す)
   const base = (amount: number) => Math.round(amount * (enemy.attackScale ?? 1));
@@ -161,8 +162,9 @@ export function getEnemyIntent(enemy: EnemyState): EnemyMove {
   }
   if (move.type === 'attack' || move.type === 'mirror') {
     // 高難度の上乗せは連撃の各ヒットに分配する。
+    const gauge = enemy.defId === 'overdrive' && enemy.act1Elite?.gauge !== 6 ? enemy.act1Elite?.gauge ?? 0 : 0;
     const security = Math.ceil(enemy.securityBonus / (move.type === 'attack' ? move.hits ?? 1 : 1));
-    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + security) * factor) };
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + security + (gauge >= 5 ? 2 : Number(gauge >= 3))) * factor) };
   }
   if (move.type === 'status' && move.damage) {
     return { ...move, damage: Math.floor((base(move.damage) + enemy.attackBonus + enemy.securityBonus) * factor) };
@@ -262,6 +264,9 @@ export function createBattle({
       maxHp,
       block: id === BEAST_ID ? BEAST_STATS.startFw : 0,
       beast: id === BEAST_ID ? beastState(securityLevel) : undefined,
+      act1Elite: ELITE_PATTERNS[id] && (id !== 'zero_trust_gate' || act === 1)
+        ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0), gauge: 0, armor: id === 'breaker' ? 20 : 0 }
+        : undefined,
       weakness: def.weakness,
       attackBonus: 0,
       securityBonus,
@@ -552,12 +557,24 @@ function startPlayerTurn(state: BattleState): void {
 }
 
 /** 敵にダメージ(脆弱1.5倍・FW から先に削る)。実際に HP が減った量を返す */
-function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, ignoreBlock = false, virus = false): number {
+function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, ignoreBlock = false, virus = false, retaliating = false): number {
+  if (enemy.hp <= 0) return 0;
   let rest = enemy.vulnerable && enemy.vulnerable > 0 ? Math.floor(amount * 1.5) : amount;
   if (!ignoreBlock) {
     const absorbed = Math.min(enemy.block, rest);
     enemy.block -= absorbed;
     rest -= absorbed;
+  }
+  const elite = enemy.act1Elite;
+  if (elite && elite.armor > 0 && rest > 0) {
+    const piercing = ignoreBlock && !virus;
+    elite.armor = Math.max(0, elite.armor - Math.floor(rest * (piercing ? 1.5 : 1)));
+    if (!elite.armor) {
+      enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 2);
+      addLog(state, `${enemy.name} // 装甲破壊 · 脆弱2`, 'good', 'player', 'status');
+    } else if (!piercing && !virus && !retaliating) {
+      rest = Math.floor(rest * 0.75);
+    }
   }
   const boss = enemy.beast;
   if (boss && virus && BEAST_STATS.virusResist) rest = Math.floor(rest * (1 - BEAST_STATS.virusResist));
@@ -565,6 +582,10 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
   const dealt = Math.min(enemy.hp, rest, boss ? Math.max(0, BEAST_STATS.armor - (state.turnDamage ?? 0)) : Infinity);
   if (boss && Math.min(enemy.hp, rest) > dealt) boss.armorPrevented += Math.min(enemy.hp, rest) - dealt;
   enemy.hp -= dealt;
+  if (!enemy.hp && enemy.defId === 'hive') {
+    for (const ally of state.enemies) if (ally.defId === 'hive_drone') ally.hp = 0;
+    addLog(state, 'HIVE // 指揮系統停止', 'good', 'system', 'status');
+  }
   const metrics = state.metrics ??= emptyCombat();
   metrics.damage += dealt;
   state.turnDamage = (state.turnDamage ?? 0) + dealt;
@@ -679,7 +700,7 @@ function applyEffect(
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       let dealt = 0;
       for (const enemy of targets) {
-        if (!enemy.burn) continue;
+        if (enemy.hp <= 0 || !enemy.burn) continue;
         const consumed = Math.min(enemy.burn.amount, effect.amount);
         // FWへの変換はウイルスを減らさない(減らすと毎ターンのダメージを捨てることになり、使うほど損になるため)。ダメージへの変換だけ消費する
         if (effect.result === 'damage') {
@@ -1110,6 +1131,15 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
 
   metrics.healed += Math.max(0, state.player.hp - hpAfterEffects);
   metrics.fw += Math.max(0, state.player.block - blockAfterEffects);
+  for (const enemy of livingEnemies(state)) {
+    const elite = enemy.act1Elite;
+    if (elite?.trap !== def.kind) continue;
+    delete elite.trap;
+    if (def.kind === 'attack') enemy.block += 5;
+    if (def.kind === 'defense') state.player.block = Math.max(0, state.player.block - 4);
+    if (def.kind === 'utility') pollute(state, 1, 'discard');
+    addLog(state, `${enemy.name} // ${TRAP_LABEL[def.kind]} 発動`, 'bad', 'enemy', 'status');
+  }
   const use = metrics.cards[uid] ??= { defId: card.defId, plays: 0, damage: 0 };
   use.plays += 1;
   use.damage += metrics.damage - damageBefore;
@@ -1181,16 +1211,21 @@ export function endTurn(prev: BattleState): BattleState {
     checkVictory(state);
   }
 
-  for (const enemy of [...state.enemies]) {
+  const hiveEncounter = state.enemies.some((enemy) => enemy.defId === 'hive');
+  const actors = hiveEncounter ? livingEnemies(state) : [...state.enemies];
+  if (hiveEncounter) for (const enemy of actors) enemy.block = 0;
+  for (const enemy of actors) {
     if (enemy.hp <= 0 || state.status !== 'playing') continue;
     // 敵のファイアウォールは、その敵の次の行動の前に消える
-    enemy.block = 0;
+    if (!hiveEncounter) enemy.block = 0;
     const phase = enemy.phase;
-    const move = getEnemyIntent(enemy);
-    if (enemy.beast) runBeastMove(state, enemy);
+    const move = getEnemyIntent(enemy, state.enemies);
+    if (enemy.act1Elite) runAct1EliteMove(state, enemy, move);
+    else if (enemy.beast) runBeastMove(state, enemy);
     else runEnemyMove(state, enemy, move);
     const pattern = currentPattern(enemy);
     if (enemy.phase === phase) enemy.moveIndex = enemy.beast ? enemy.moveIndex + 1 : (enemy.moveIndex + 1) % pattern.length;
+    if (enemy.act1Elite) checkVictory(state);
     if (state.player.hp <= 0) {
       state.player.hp = 0;
       state.status = 'lost';
@@ -1246,7 +1281,7 @@ function battleSnapshot(state: BattleState): BattleSnapshot {
     playerBlock: state.player.block,
     turnDamage: state.turnDamage,
     playerConditions: Object.fromEntries(Object.entries(state.player.conditions ?? {}).map(([id, condition]) => [id, { ...condition }])),
-    enemies: state.enemies.map((e) => ({ uid: e.uid, hp: e.hp, block: e.block, ...(e.burn ? { burn: { ...e.burn } } : {}) })),
+    enemies: state.enemies.map((e) => ({ uid: e.uid, hp: e.hp, block: e.block, ...(e.act1Elite ? { act1Elite: { ...e.act1Elite } } : {}), ...(e.burn ? { burn: { ...e.burn } } : {}) })),
   };
 }
 
@@ -1289,6 +1324,79 @@ function runBeastMove(state: BattleState, enemy: EnemyState): void {
     if (state.turn % 3 === 0) boss.pressure = {};
   }
   if (state.turn >= BEAST_STATS.enrageTurn) enemy.attackBonus += beastEnrage(boss, enemy.phase);
+}
+
+function runAct1EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove): void {
+  const elite = enemy.act1Elite!;
+  const step = elite.step % ELITE_PATTERNS[enemy.defId].length;
+  addLog(state, `${enemy.name} // ${move.label}`, 'bad', 'enemy');
+  switch (enemy.defId) {
+    case 'overdrive': {
+      if (elite.cooling) {
+        enemy.hp = Math.max(0, enemy.hp - 8);
+        enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 3);
+        elite.gauge = 0;
+        elite.cooling = false;
+        recordAction(state, { kind: 'elite', enemyUid: enemy.uid, label: '強制冷却' });
+        return;
+      }
+      if (elite.gauge === 6) {
+        elite.cooling = true;
+        runEnemyMove(state, enemy, move);
+        return;
+      }
+      const choice = eliteChoice(enemy);
+      elite.gauge = Math.min(6, elite.gauge + (choice % 2 === 0 ? 1 : 2));
+      elite.lastNormal = choice;
+      elite.rng = eliteRoll(elite.rng);
+      break;
+    }
+    case 'breaker':
+      if (step === 3 && elite.repairPlanned) {
+        elite.armor = Math.min(20, elite.armor + 10);
+        elite.repaired = true;
+      } else if (step === 3 || step === 5) enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 2);
+      break;
+    case 'trapper':
+      delete elite.trap;
+      if (step === 0 || step === 2) {
+        elite.trap = eliteTrap(enemy);
+        elite.lastTrap = elite.trap;
+        elite.rng = eliteRoll(elite.rng);
+      }
+      break;
+    case 'hive':
+      if (move.type === 'block' && move.amount === 0) {
+        const drones = state.enemies.filter((ally) => ally.defId === 'hive_drone');
+        if (step === 4) {
+          const drone = drones.find((ally) => ally.hp === 0);
+          if (drone) {
+            drone.hp = Math.ceil(drone.maxHp / 2);
+            drone.block = 0;
+            delete drone.burn;
+            delete drone.vulnerable;
+            delete drone.jammed;
+            elite.revived = true;
+          }
+        } else {
+          const live = drones.filter((ally) => ally.hp > 0);
+          if (live.some((ally) => ally.hp < ally.maxHp)) {
+            for (const drone of live) drone.hp = Math.min(drone.maxHp, drone.hp + 5);
+          } else {
+            for (const drone of live) drone.block += 6;
+          }
+
+        }
+      }
+      break;
+    case 'zero_trust_gate':
+      if (step === 5) enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 3);
+      break;
+  }
+  elite.step++;
+  if (move.type === 'block' && !move.amount) recordAction(state, { kind: 'elite', enemyUid: enemy.uid, label: move.label ?? '' });
+  else runEnemyMove(state, enemy, move);
+  if (enemy.defId === 'breaker' && step === 2) elite.repairPlanned = !elite.repaired && elite.armor <= 10;
 }
 
 function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): void {
@@ -1421,7 +1529,7 @@ function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits
 
   // 反撃:次に受ける攻撃1回で、攻撃してきた敵にダメージ(FW で全部防いでも発動する)
   if (state.player.retaliate > 0 && enemy.hp > 0) {
-    const dealt = damageEnemy(state, enemy, state.player.retaliate);
+    const dealt = damageEnemy(state, enemy, state.player.retaliate, false, false, true);
     recordAction(state, { kind: 'retaliate', enemyUid: enemy.uid, damage: dealt });
     addLog(state, `反撃で ${enemy.name} に${dealt}ダメージ。`, 'good', 'player');
     state.player.retaliate = 0;

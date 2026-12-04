@@ -578,11 +578,11 @@ test('パッシブ装備(暗号化VPN・ゼロトラスト鍵・パケットキ�
   assert.equal(s.modifiers.nextAttackBonus, 3);
 });
 
-test('エリートルート(ゼロトラストゲート)は渡せる経験値が多く、レアカード確定報酬になる', () => {
+test('エリートルートは渡せる経験値が多く、レアカード確定報酬になる', () => {
   const r = atNode(run.createRun({ fastGrowth: false }), isKind('elite'));
   assert.equal(r.currentBattleElite, true);
   const b = run.createBattleForCurrentNode(r, 5);
-  assert.equal(b.enemies[0].defId, 'zero_trust_gate');
+  assert.equal(b.enemies[0].defId, r.map.nodes[r.currentNodeId].enemyIds[0]);
   b.status = 'won';
   b.usesThisBattle = { c1: 1 };
   const res = run.applyBattleResult(r, b, 15);
@@ -2817,4 +2817,131 @@ test('クイズ正解の経験値を渡す画面は、applyQuizXpReward と同�
   const target = allMaxed.deck[0];
   assert.equal(picker.canPickQuizXpCard(allMaxed, target.uid), true);
   assert.equal(picker.quizXpPreview(allMaxed, target.uid).mode, 'xp');
+});
+
+const eliteModule = load(new URL('../src/game/deckbattle/act1Elites.ts', import.meta.url));
+const act1Battle = (enemyIds, deck = []) => battle.createBattle({ deck, playerHp: 1000, playerMaxHp: 1000, enemyIds, seed: 601, act: 1 });
+
+test('OVERDRIVE: 固定初動、予告と4ヒット、冷却、保存復元', () => {
+  let state = act1Battle(['overdrive']);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(battle.getEnemyIntent(state.enemies[0]).label, eliteModule.ELITE_PATTERNS.overdrive[i].label);
+    state = battle.endTurn(state);
+  }
+  const intent = battle.getEnemyIntent(state.enemies[0]);
+  const restored = JSON.parse(JSON.stringify(state));
+  assert.equal(battle.getEnemyIntent(restored.enemies[0]).label, intent.label);
+  state = battle.endTurn(restored);
+  assert.equal(state.lastEnemyActions.filter((action) => action.kind === 'attack').length, intent.hits);
+  const hpBefore = state.enemies[0].hp;
+  state = battle.endTurn(state);
+  assert.ok(state.enemies[0].hp < hpBefore);
+  assert.equal(state.enemies[0].act1Elite.gauge, 0);
+  assert.equal(state.enemies[0].vulnerable, 2);
+});
+
+test('BREAKER: FWを先に処理し、装甲破壊ヒットは軽減なし、補修は一度', () => {
+  const deck = [{ uid: 'c1', defId: 'ssh_brute', level: 1, xp: 0 }];
+  let state = act1Battle(['breaker'], deck);
+  const enemy = state.enemies[0];
+  const attack = battle.getCardStats(deck[0]).effects[0].amount;
+  enemy.block = 1;
+  const armoured = play(state, 'c1');
+  assert.equal(enemy.hp - armoured.enemies[0].hp, Math.floor((attack - 1) * 0.75));
+  enemy.act1Elite.armor = 1;
+  state = play(state, 'c1');
+  assert.equal(enemy.hp - state.enemies[0].hp, attack - 1);
+  assert.equal(state.enemies[0].act1Elite.armor, 0);
+  for (let i = 0; i < 4; i++) state = battle.endTurn(state);
+  assert.equal(state.enemies[0].act1Elite.repaired, true);
+  state.enemies[0].act1Elite.armor = 0;
+  for (let i = 0; i < 6; i++) state = battle.endTurn(state);
+  assert.equal(state.enemies[0].act1Elite.armor, 0);
+});
+
+test('TRAPPER: 予告の罠を設置し、該当カードの効果後に一回だけ発動', () => {
+  const deck = [{ uid: 'c1', defId: 'firewall', level: 1, xp: 0 }];
+  const state = act1Battle(['trapper'], deck);
+  const predicted = eliteModule.eliteTrap(state.enemies[0]);
+  const next = battle.endTurn(state);
+  assert.equal(next.enemies[0].act1Elite.trap, predicted);
+  assert.notEqual(eliteModule.eliteTrap(next.enemies[0]), predicted);
+  next.enemies[0].act1Elite.trap = 'defense';
+  const result = play(next, 'c1');
+  assert.equal(result.enemies[0].act1Elite.trap, undefined);
+  assert.equal(result.player.block, battle.getCardStats(deck[0]).effects[0].amount - 4);
+});
+
+test('HIVE: 護衛復活は一度だけで復活ターンは行動せず、本体撃破で停止', () => {
+  const deck = [{ uid: 'c1', defId: 'ssh_brute', level: 1, xp: 0 }];
+  let state = act1Battle(eliteModule.act1EliteFormation('hive', ''), deck);
+  const [hive, drone] = state.enemies;
+  hive.act1Elite.step = 4;
+  drone.hp = 0;
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[1].hp, Math.ceil(drone.maxHp / 2));
+  assert.equal(state.enemies[1].act1Elite.step, drone.act1Elite.step);
+  state.enemies[1].hp = 0;
+  state.enemies[0].act1Elite.step = 4;
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[1].hp, 0);
+  state.enemies[0].hp = 1;
+  state.hand = ['c1'];
+  state = play(state, 'c1', hive.uid);
+  assert.equal(state.status, 'won');
+  assert.ok(state.enemies.every((enemy) => enemy.hp === 0));
+});
+
+test('ACT1強敵: 全6難易度で初期化、階層と編成の抽選を再現', () => {
+  const { generateRunMap } = load(new URL('../src/game/deckbattle/map.ts', import.meta.url));
+  for (const id of eliteModule.ACT1_ELITES) {
+    for (let securityLevel = 0; securityLevel <= 5; securityLevel++) {
+      const enemyIds = eliteModule.act1EliteFormation(id, '');
+      const state = battle.createBattle({ deck: [], playerHp: 100, playerMaxHp: 100, enemyIds, seed: 1, securityLevel, act: 1 });
+      assert.equal(state.enemies[0].act1Elite.gauge, 0);
+      assert.ok(battle.getEnemyIntent(state.enemies[0], state.enemies).label);
+    }
+  }
+  const seen = new Set();
+  for (let seed = 1; seed <= 120; seed++) {
+    const map = generateRunMap(seed);
+    assert.equal(JSON.stringify(map), JSON.stringify(generateRunMap(seed)));
+    for (const node of Object.values(map.nodes).filter((entry) => entry.kind === 'elite')) {
+      const id = node.enemyIds[0];
+      seen.add(id);
+      if (id === 'hive') {
+        assert.ok(node.floor >= 8);
+        assert.equal(node.enemyIds.join(','), 'hive,hive_drone,hive_drone');
+      }
+      if (id === 'breaker') assert.ok(node.floor >= 7);
+      if (id === 'zero_trust_gate') assert.equal(node.enemyIds.length, node.floor >= 8 ? 2 : 1);
+    }
+  }
+  assert.equal(seen.size, eliteModule.ACT1_ELITES.length);
+});
+
+test('ゲート: ACT1だけ新周期を使い、旧状態の予告が読める', () => {
+  let state = act1Battle(['zero_trust_gate']);
+  const old = JSON.parse(JSON.stringify(state));
+  delete old.enemies[0].act1Elite;
+  assert.equal(battle.getEnemyIntent(old.enemies[0]).label, undefined);
+  assert.equal(battle.getEnemyIntent(state.enemies[0]).label, eliteModule.ELITE_PATTERNS.zero_trust_gate[0].label);
+  for (let step = 0; step < 6; step++) {
+    assert.equal(battle.getEnemyIntent(state.enemies[0]).label, eliteModule.ELITE_PATTERNS.zero_trust_gate[step].label);
+    state = battle.endTurn(state);
+  }
+  assert.equal(state.enemies[0].block, 0);
+  assert.equal(state.enemies[0].vulnerable, 2);
+});
+
+test('HIVE: 同期攻撃は残存数を反映し、防衛命令のFWは護衛行動後にも残る', () => {
+  let state = act1Battle(eliteModule.act1EliteFormation('hive', ''));
+  state = battle.endTurn(state);
+  const intact = battle.getEnemyIntent(state.enemies[0], state.enemies);
+  state.enemies[2].hp = 0;
+  const reduced = battle.getEnemyIntent(state.enemies[0], state.enemies);
+  assert.ok(intact.amount > reduced.amount);
+  state.enemies[2].hp = state.enemies[2].maxHp;
+  state = battle.endTurn(battle.endTurn(state));
+  assert.ok(state.enemies.slice(1).every((enemy) => enemy.block > 0));
 });

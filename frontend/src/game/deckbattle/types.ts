@@ -138,7 +138,7 @@ export interface CardInstance {
 }
 
 /** 敵の行動(予告と実行) */
-export type EnemyMove =
+export type EnemyMove = (
   | { type: 'status'; id: import('./statuses').StatusId; amount: number; turns: number; damage?: number }
   | { type: 'swarm' | 'pollutionStrike'; amount: number }
   | { type: 'pollute'; count: number; destination: 'hand' | 'discard' }
@@ -155,7 +155,7 @@ export type EnemyMove =
   | { type: 'watch'; amount: number; extra: number; threshold: number; boost?: number }
   | { type: 'support'; heal: number; block: number; buff: number }
   | { type: 'interfere'; count: number }
-  | { type: 'mirror'; amount: number; block: number };
+  | { type: 'mirror'; amount: number; block: number }) & { label?: string };
 
 export type EnemyWeakness = 'multi' | 'pierce' | 'burn' | 'all';
 
@@ -197,6 +197,7 @@ export interface EnemyState {
   /** pattern の何番目を次に行うか */
   moveIndex: number;
   phase: 1 | 2 | 3 | 4;
+  act1Elite?: import('./act1Elites').Act1EliteState;
   beast?: import('./forbiddenRoot').BeastState;
   burn?: BurnStatus;
   /** 脆弱(受けるダメージ1.5倍)の残りターン */
@@ -296,6 +297,7 @@ export interface BattleLog {
 /** 敵のターンに実際に起きたこと(画面で1つずつ演出する) */
 /** 敵のターンに起きたこと1つ(画面で1つずつ再生する) */
 export type EnemyActionKind =
+  | { kind: 'elite'; enemyUid: string; label: string }
   | { kind: 'hazard'; enemyUid: string; damage: number }
   | { kind: 'erosion'; enemyUid: ''; damage: number }
   | { kind: 'attack'; enemyUid: string; damage: number; blocked: number; hits: number; hit: number }
@@ -313,7 +315,7 @@ export interface BattleSnapshot {
   playerBlock: number;
   turnDamage?: number;
   playerConditions?: PlayerState['conditions'];
-  enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus }>;
+  enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus; act1Elite?: EnemyState['act1Elite'] }>;
   damageKind?: 'burn';
 }
 

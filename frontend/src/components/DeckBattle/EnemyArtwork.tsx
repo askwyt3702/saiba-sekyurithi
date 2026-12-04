@@ -1,6 +1,8 @@
 // 敵・ボス専用のフルカラーサイバーベクターイラストコンポーネント。
 // 待機浮遊・リング回転・監視AI ARGUS の第2形態(本気)ビジュアル変化まで備える。
 import type { ReactNode } from 'react';
+import { ACT1_ELITE_DEFINITIONS, type Act1EliteState } from '../../game/deckbattle/act1Elites';
+import { GameIcon } from '../GameIcon/GameIcon';
 import { ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
 
 interface EnemyArtworkProps {
@@ -8,6 +10,7 @@ interface EnemyArtworkProps {
   phase?: 1 | 2;
   dead?: boolean;
   compact?: boolean;
+  eliteState?: Act1EliteState;
 }
 
 function renderScannerBot(gradId: string): ReactNode {
@@ -400,7 +403,16 @@ function renderHydraNet(gradId: string, phase: 1 | 2): ReactNode {
   );
 }
 
-export function EnemyArtwork({ defId, phase = 1, dead = false, compact = false }: EnemyArtworkProps) {
+export function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, eliteState }: EnemyArtworkProps) {
+  if (ACT1_ELITE_DEFINITIONS[defId]) {
+    return <span className={`db-enemy-art db-enemy-art--elite${compact ? ' db-enemy-art--compact' : ''}${dead ? ' db-enemy-art--dead' : ''}`} aria-hidden="true">
+      <span className="db-elite-placeholder" data-elite={defId}
+        data-powered={eliteState?.gauge === 6 || Boolean(eliteState?.trap)}
+        data-armor-broken={defId === 'breaker' && eliteState?.armor === 0}>
+        <span /><GameIcon name={defId === 'breaker' ? 'shield' : defId === 'trapper' ? 'jammer' : 'target'} /><span />
+      </span>
+    </span>;
+  }
   const gradId = `ea-${defId}-${phase}-${compact ? 'sm' : 'lg'}`;
   // 第2形態を持つ敵をボスとして扱う(ボスを足しても、ここを書き足さなくてよいように)
   const isBoss = Boolean(ENEMY_DEFINITIONS[defId]?.phase2);

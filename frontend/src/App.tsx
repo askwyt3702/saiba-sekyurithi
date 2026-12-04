@@ -92,7 +92,8 @@ function App() {
     setStory(null);
   }, [storyNext]);
 
-  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev') === 'act4') {
+  const preview = new URLSearchParams(window.location.search).get('dev');
+  if (import.meta.env.DEV && (preview === 'act4' || preview === 'act1-elites')) {
     const exitPreview = () => {
       const url = new URL(window.location.href);
       url.searchParams.delete('dev');
@@ -100,7 +101,7 @@ function App() {
     };
     return (
       <>
-        <DeckBattle forbiddenPreview onBackToMissions={exitPreview} />
+        <DeckBattle forbiddenPreview={preview === 'act4'} act1Preview={preview === 'act1-elites'} onBackToMissions={exitPreview} />
         <MobileLandscapeGuard />
       </>
     );
