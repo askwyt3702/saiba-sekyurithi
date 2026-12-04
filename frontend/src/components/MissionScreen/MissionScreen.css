@@ -1264,8 +1264,16 @@ html[data-compact-landscape="true"] .ms-footer {
 .ms-menu-secondary-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(125, 211, 252, 0.22); }
 .ms-menu-dev-btn { border-color: rgba(251, 113, 133, 0.6); color: #fecdd3; }
 .ms-settings-list { display: grid; gap: 14px; margin-top: 14px; }
-.ms-settings-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 12px; border: 1px solid rgba(125, 211, 252, 0.24); border-radius: 6px; }
-.ms-settings-row p { margin: 4px 0 0; font-size: 12px; color: #b8d4ee; }
-.ms-ending-settings { margin: 0; padding: 10px 12px; border: 1px solid rgba(125, 211, 252, 0.24); border-radius: 6px; display: grid; gap: 8px; font-size: 13px; color: #e2effc; }
-.ms-ending-settings legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: #7dd3fc; }
+/* 設定ダイアログは明るい背景(GameDialog)なので、文字は濃い色にする */
+.ms-settings-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 12px; border: 1px solid rgba(20, 39, 58, 0.18); border-radius: 6px; }
+.ms-settings-row p { margin: 4px 0 0; font-size: 12px; color: #3d5a78; }
+.ms-ending-settings { margin: 0; padding: 10px 12px; border: 1px solid rgba(20, 39, 58, 0.18); border-radius: 6px; display: grid; gap: 8px; font-size: 13px; color: #14273a; }
+.ms-ending-settings legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: #0b6aa2; }
 .ms-ending-settings label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+/* 効果音の出典 */
+.ms-credits { padding: 10px 12px; border: 1px solid rgba(20, 39, 58, 0.18); border-radius: 6px; font-size: 13px; color: #14273a; }
+.ms-credits h3 { margin: 0; font-size: 12px; font-weight: 700; color: #0b6aa2; }
+.ms-credits ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ms-credits a { color: #0b5f9e; text-decoration: underline; text-underline-offset: 2px; }
+.ms-credits a:hover, .ms-credits a:focus-visible { color: #063a63; }
+.ms-credits p { margin: 6px 0 0; font-size: 12px; color: #3d5a78; }

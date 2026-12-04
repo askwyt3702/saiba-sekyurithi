@@ -203,6 +203,21 @@ export function MissionScreen({
                 saveEndingPreferences(next);
               }} /> 攻略済み難易度ではコア破壊を省略</label>
             </fieldset>
+            {/* 効果音の出典(public/sounds)。BGMはコードで生成しているので素材なし。
+                OtoLogic は CC BY 4.0 でクレジット表記が利用条件。ほかの3つは表記任意だが出典として載せる */}
+            <section className="ms-credits" aria-label="効果音のクレジット">
+              <h3>クレジット · 効果音</h3>
+              <ul>
+                <li>
+                  <a href="https://otologic.jp/" target="_blank" rel="noopener noreferrer">OtoLogic</a>
+                  {' '}(<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)
+                </li>
+                <li><a href="https://soundeffect-lab.info/" target="_blank" rel="noopener noreferrer">効果音ラボ</a></li>
+                <li><a href="https://sounddictionary.info/" target="_blank" rel="noopener noreferrer">効果音辞典</a></li>
+                <li><a href="https://www.springin.org/sound-stock/" target="_blank" rel="noopener noreferrer">Springin' Sound Stock</a></li>
+              </ul>
+              <p>BGM はゲーム内で生成しています。</p>
+            </section>
           </div>
         </GameDialog>
       )}
