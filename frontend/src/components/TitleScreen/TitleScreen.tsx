@@ -1,15 +1,28 @@
 import { useState } from 'react';
+import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
+import { GameDialog } from '../DeckBattle/GameDialog';
+import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
+import { GameIcon } from '../GameIcon/GameIcon';
+import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import './TitleScreen.css';
 
 interface TitleScreenProps {
   onStart: () => void;
+  onHistory?: () => void;
+  onContinue?: () => void;
+  onTutorial: () => void;
+  onStory?: () => void;
+  onArchive?: () => void;
+  onCodex: () => void;
 }
 
-export function TitleScreen({ onStart }: TitleScreenProps) {
+export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStory, onArchive, onCodex }: TitleScreenProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
+  const [endingPrefs, setEndingPrefs] = useState(readEndingPreferences);
   const [bgMotion, setBgMotion] = useState(true);
   const [seEnabled, setSeEnabled] = useState(() => isSoundEnabled());
+  const [bgmEnabled, setBgmEnabledState] = useState(() => isBgmEnabled());
 
   const handleToggleSe = () => {
     const next = !seEnabled;
@@ -20,35 +33,71 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
     }
   };
 
-  return (
-    <main className="ts-root">
-      {/* ゆらゆら動く背景レイヤー（設定でON/OFF切り替え可能） */}
-      <div className={`ts-bg-layer ${bgMotion ? '' : 'is-paused'}`} />
+  const closeSetting = () => {
+    playSound('uiCancel');
+    setIsSettingOpen(false);
+  };
 
-      {/* 中央パネル */}
+  return (
+    <main className={`ts-root ${bgMotion ? '' : 'is-motion-paused'}`}>
+      {/* 背景レイヤー（設定でON/OFF切り替え可能） */}
+      <div className={`ts-bg-layer ${bgMotion ? '' : 'is-paused'}`} />
+      <div className="ts-grid-overlay" aria-hidden="true" />
+      <div className="ts-scan-beam" aria-hidden="true" />
+
+      <header className="ts-hud-top"><FullscreenToggleButton /></header>
+
+      {/* 中央ヒーローコンテンツ */}
       <div className="ts-center">
         <div className="ts-panel">
-          <p className="ts-label">CYBER MYSTERY PROJECT</p>
+          <span className="ts-corner ts-corner--tl" aria-hidden="true" />
+          <span className="ts-corner ts-corner--tr" aria-hidden="true" />
+          <span className="ts-corner ts-corner--bl" aria-hidden="true" />
+          <span className="ts-corner ts-corner--br" aria-hidden="true" />
+
+          {/* 回転するサイバーセキュリティ・エンブレム */}
+          <div className="ts-emblem" aria-hidden="true">
+            <svg viewBox="0 0 120 120" className="ts-emblem-svg">
+              <circle cx="60" cy="60" r="54" className="ts-ring ts-ring--outer" />
+              <circle cx="60" cy="60" r="43" className="ts-ring ts-ring--inner" />
+              <polygon
+                points="60,16 96,37 96,83 60,104 24,83 24,37"
+                className="ts-hex"
+              />
+              <path
+                d="M60 32 L80 41 V59 C80 73 71 83 60 88 C49 83 40 73 40 59 V41 Z"
+                className="ts-shield"
+              />
+              <circle cx="60" cy="57" r="6" className="ts-core-dot" />
+              <path d="M60 63 V72" className="ts-core-line" />
+            </svg>
+          </div>
 
           <h1 className="ts-title">
             <span className="ts-t-null">CYBER</span>
-            <span className="ts-t-route">LABYRINTH</span>
+            <span className="ts-t-route" data-text="LABYRINTH">LABYRINTH</span>
           </h1>
 
-          <div className="ts-divider" />
-          <p className="ts-subtitle">— CYBER MYSTERY GAME —</p>
+          <div className="ts-divider">
+            <span className="ts-divider-node" />
+          </div>
 
           <div className="ts-menu">
             <button
               id="startButton"
+              type="button"
               className="ts-btn-start"
               onClick={() => {
                 playSound('breach');
                 onStart();
               }}
             >
-              ▶&nbsp;&nbsp;&nbsp;START GAME
+              <span className="ts-btn-start-main">新規作戦開始</span>
             </button>
+            {onContinue && <button type="button" className="ts-btn-setting" onClick={onContinue}>続きから</button>}
+            <button type="button" className="ts-btn-setting" onClick={onTutorial}>チュートリアル</button>
+            {onArchive && <button type="button" className="ts-btn-setting" onClick={onArchive}>機密アーカイブ</button>}
+            {onStory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('click'); onStory(); }}>ストーリーを見る</button>}
             <button
               id="settingButton"
               type="button"
@@ -58,38 +107,31 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
                 setIsSettingOpen(true);
               }}
             >
-              ⚙&nbsp;&nbsp;&nbsp;SETTING
+              <GameIcon name="settings" />&nbsp;&nbsp;設定
             </button>
+            <button type="button" className="ts-btn-setting" onClick={() => { playSound('modalOpen'); onCodex(); }}>図鑑</button>
+            {onHistory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('modalOpen'); onHistory(); }}>作戦記録</button>}
+            {import.meta.env.DEV && <button type="button" className="ts-btn-setting"
+              onClick={() => { playSound('click'); window.location.assign('?dev=act4'); }}>開発用 ACT 04</button>}
           </div>
-
-          <p className="ts-ver">v1.0.0 // CYBER_LABYRINTH_SYS</p>
         </div>
       </div>
 
       {/* SETTING / CREDIT モーダル */}
       {isSettingOpen && (
-        <div
-          className="ts-modal-backdrop"
-          onClick={() => setIsSettingOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ts-modal-title"
-        >
-          <div
-            className="ts-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <GameDialog label="設定" onClose={closeSetting}>
+          <div className="ts-settings">
             <div className="ts-modal-header">
               <h2 id="ts-modal-title" className="ts-modal-title">
-                ⚙ SYSTEM SETTING &amp; CREDITS
+                <GameIcon name="settings" /> 設定
               </h2>
               <button
                 type="button"
                 className="ts-modal-close"
-                onClick={() => setIsSettingOpen(false)}
+                onClick={closeSetting}
                 aria-label="閉じる"
               >
-                ✕
+                <GameIcon name="cross" />
               </button>
             </div>
 
@@ -97,9 +139,9 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
               {/* 設定項目：サイバー効果音 */}
               <div className="ts-setting-row">
                 <div>
-                  <div className="ts-setting-name">サイバー効果音 (CYBER SE)</div>
+                  <div className="ts-setting-name">効果音</div>
                   <div className="ts-setting-desc">
-                    スキャン・侵入・IDS警告などの軽量シンセ効果音を鳴らします
+                    操作や戦闘の効果音を切り替えます
                   </div>
                 </div>
                 <button
@@ -111,10 +153,32 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
                 </button>
               </div>
 
+              {/* 設定項目：BGM */}
+              <div className="ts-setting-row">
+                <div>
+                  <div className="ts-setting-name">BGM</div>
+                  <div className="ts-setting-desc">
+                    プレイ中に流れる音楽。戦況・ボス戦に応じて緊張感が増します
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`ts-toggle-btn ${bgmEnabled ? 'is-on' : 'is-off'}`}
+                  onClick={() => {
+                    const next = !bgmEnabled;
+                    playSound('click');
+                    setBgmEnabledState(next);
+                    setBgmEnabled(next);
+                  }}
+                >
+                  {bgmEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+
               {/* 設定項目：背景アニメーション */}
               <div className="ts-setting-row">
                 <div>
-                  <div className="ts-setting-name">背景アニメーション (BG MOTION)</div>
+                  <div className="ts-setting-name">背景アニメーション</div>
                   <div className="ts-setting-desc">
                     オフにするとノートPCでのバッテリー消費・負荷をさらに抑えます
                   </div>
@@ -131,27 +195,25 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
                 </button>
               </div>
 
-              {/* 簡易操作ガイド */}
-              <div className="ts-modal-section">
-                <div className="ts-section-head">// OPERATION BRIEFING（基本ルール）</div>
-                <ul className="ts-guide-list">
-                  <li>
-                    <strong>1. SCAN（スキャン）</strong>：隣接ノードの脆弱性やセキュリティ情報を調査
-                  </li>
-                  <li>
-                    <strong>2. BREACH（侵入）</strong>：権限を奪取し、ネットワーク深層へのルートを開拓
-                  </li>
-                  <li>
-                    <strong>3. EXTRACT（回収）</strong>：警戒度（ALERT）が100%に達する前にコアから機密データを回収
-                  </li>
-                </ul>
-              </div>
+              <fieldset className="ts-modal-section">
+                <legend>エンディングの操作</legend>
+                <label><input type="checkbox" checked={endingPrefs.instantErase} onChange={(event) => {
+                  const next = { ...endingPrefs, instantErase: event.target.checked };
+                  setEndingPrefs(next);
+                  saveEndingPreferences(next);
+                }} /> 完全消去を1回押すだけで実行</label><br />
+                <label><input type="checkbox" checked={endingPrefs.skipRepeat} onChange={(event) => {
+                  const next = { ...endingPrefs, skipRepeat: event.target.checked };
+                  setEndingPrefs(next);
+                  saveEndingPreferences(next);
+                }} /> 攻略済み難易度ではコア破壊を省略</label>
+              </fieldset>
 
               {/* クレジット */}
               <div className="ts-modal-section">
                 <div className="ts-section-head">// CREDITS</div>
                 <div className="ts-credit-box">
-                  <p>TITLE : CYBER LABYRINTH (NULL ROUTE PROJECT)</p>
+                  <p>TITLE : CYBER LABYRINTH — DECK BREACH</p>
                   <p>DEVELOPED BY : CYBER MYSTERY PROJECT TEAM</p>
                   <p>BUILD : VERSION 1.0.0</p>
                 </div>
@@ -162,13 +224,13 @@ export function TitleScreen({ onStart }: TitleScreenProps) {
               <button
                 type="button"
                 className="ts-modal-ok"
-                onClick={() => setIsSettingOpen(false)}
+                onClick={closeSetting}
               >
-                CLOSE
+                閉じる
               </button>
             </div>
           </div>
-        </div>
+        </GameDialog>
       )}
     </main>
   );

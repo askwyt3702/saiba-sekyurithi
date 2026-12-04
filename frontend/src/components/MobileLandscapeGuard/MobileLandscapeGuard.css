@@ -1,0 +1,283 @@
+/* ==========================================================================
+   横画面専用ガードオーバーレイ（document.body 直下へ 1:1 原寸で描画）
+   ※ #root の zoom の外なので 100vw / 100dvh を安全に使用できる
+   ========================================================================== */
+
+.mlg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(20px, env(safe-area-inset-top, 0px))
+    max(20px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px))
+    max(20px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(0, 255, 136, 0.12) 0%, rgba(2, 12, 18, 0.96) 56%, #010509 100%);
+  color: #e6f7ef;
+  font-family: var(--font-cyber);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mlg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, 0.25) 3px 4px),
+    linear-gradient(rgba(0, 255, 136, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 136, 0.05) 1px, transparent 1px);
+  background-size: 100% 4px, 28px 28px, 28px 28px;
+}
+
+.mlg-card {
+  position: relative;
+  width: min(380px, 100%);
+  padding: 26px 22px 24px;
+  border: 1px solid rgba(0, 255, 136, 0.38);
+  border-top: 2px solid #00ff88;
+  border-radius: 4px;
+  background: linear-gradient(170deg, rgba(4, 20, 28, 0.96) 0%, rgba(2, 9, 15, 0.98) 100%);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.85),
+    0 0 32px rgba(0, 255, 136, 0.14);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.mlg-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+.mlg-corner--tl { top: 6px; left: 6px; border-top: 2px solid #00ff88; border-left: 2px solid #00ff88; }
+.mlg-corner--tr { top: 6px; right: 6px; border-top: 2px solid #00ff88; border-right: 2px solid #00ff88; }
+.mlg-corner--bl { bottom: 6px; left: 6px; border-bottom: 2px solid #00ff88; border-left: 2px solid #00ff88; }
+.mlg-corner--br { bottom: 6px; right: 6px; border-bottom: 2px solid #00ff88; border-right: 2px solid #00ff88; }
+
+.mlg-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(8, 30, 46, 0.85);
+  color: #67e8f9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.mlg-phone-stage {
+  position: relative;
+  width: 124px;
+  height: 110px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mlg-phone-ring {
+  position: absolute;
+  width: 98px;
+  height: 98px;
+  border-radius: 50%;
+  border: 1px dashed rgba(0, 255, 136, 0.35);
+  animation: mlg-ring-spin 10s linear infinite;
+}
+
+.mlg-phone {
+  position: relative;
+  width: 44px;
+  height: 76px;
+  border: 2.5px solid #00ff88;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #07222b 0%, #031018 100%);
+  box-shadow: 0 0 18px rgba(0, 255, 136, 0.42), inset 0 0 10px rgba(56, 189, 248, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  box-sizing: border-box;
+  animation: mlg-phone-rotate 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+.mlg-phone__notch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(103, 232, 249, 0.7);
+  margin-bottom: 5px;
+}
+
+.mlg-phone__screen {
+  flex: 1;
+  width: 100%;
+  border-radius: 3px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 3px;
+  box-sizing: border-box;
+}
+
+.mlg-phone__bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, #00ff88, #38bdf8);
+  border-radius: 1px;
+}
+
+.mlg-phone__cards {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+
+.mlg-phone__cards i {
+  display: block;
+  width: 7px;
+  height: 11px;
+  border-radius: 1px;
+  background: rgba(244, 63, 94, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.mlg-rotate-arrow {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #67e8f9;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+}
+
+.mlg-title {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #f4fff8;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+}
+
+.mlg-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.mlg-desc strong {
+  color: #00ff88;
+}
+
+.mlg-tips {
+  margin: 0 0 18px;
+  padding: 10px 12px 10px 26px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(6, 20, 34, 0.78);
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+
+.mlg-tips li + li {
+  margin-top: 4px;
+}
+
+.mlg-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1.5px solid #00ff88;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(0, 255, 136, 0.24) 0%, rgba(0, 180, 96, 0.16) 100%);
+  color: #ecfff5;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(0, 255, 136, 0.25);
+}
+
+.mlg-btn:active {
+  transform: scale(0.98);
+  background: rgba(0, 255, 136, 0.34);
+}
+
+.mlg-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #fde68a;
+}
+
+/* 横画面スマホ時の全画面切替ボタン（各画面のヘッダーバー内に馴染むサイバーデザイン） */
+.mlg-fs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  border-radius: 2px;
+  background: rgba(8, 28, 42, 0.88);
+  color: #bae6fd;
+  font-family: var(--font-cyber, inherit);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mlg-fs-btn:active {
+  background: rgba(56, 189, 248, 0.28);
+  color: #ffffff;
+}
+
+.mlg-fs-btn__icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+@keyframes mlg-phone-rotate {
+  0%, 16% {
+    transform: rotate(0deg);
+  }
+  44%, 72% {
+    transform: rotate(-90deg);
+  }
+  92%, 100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes mlg-ring-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mlg-phone,
+  .mlg-phone-ring {
+    animation: none;
+  }
+  .mlg-phone {
+    transform: rotate(-90deg);
+  }
+}

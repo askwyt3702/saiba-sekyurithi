@@ -1,0 +1,211 @@
+.beast-victory {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #0b050b;
+  color: #fff3e8;
+  overflow: hidden;
+}
+.beast-victory__timeline {
+  position: relative;
+  min-height: 0;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 56%, #54132972, transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 4px, #ff65300b 4px 5px),
+    linear-gradient(140deg, #0d080d, #180610 60%, #070409);
+}
+.beast-victory__scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: beast-victory-recoil calc(var(--beast-beat) * .33) var(--blast-start) ease-out both;
+}
+.beast-victory__floor {
+  position: absolute;
+  inset: 10% 7% 5%;
+  background:
+    repeating-conic-gradient(from 2deg at 50% 78%, transparent 0deg 8deg, #ff77371a 8deg 8.3deg),
+    radial-gradient(ellipse at 50% 71%, #e74e2e45, transparent 56%);
+  mask-image: radial-gradient(ellipse, #000 16%, transparent 70%);
+  animation: beast-victory-light calc(var(--beast-beat) * 1.2) var(--blast-start) ease-out both;
+}
+.beast-victory__portrait {
+  position: relative;
+  height: min(86%, 490px);
+  aspect-ratio: 4 / 5;
+  max-width: 100%;
+}
+.beast-victory__beast {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  transform-origin: 60% 78%;
+  animation:
+    beast-victory-fatal calc(var(--beast-beat) * .55) var(--fatal-start) both,
+    beast-victory-strain calc(var(--beast-beat) * 1.4) var(--chain-start) both,
+    beast-victory-overload calc(var(--beast-beat) * .68) var(--charge-start) forwards;
+}
+.beast-victory__burst {
+  position: absolute;
+  width: 42%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(var(--burst-angle)) scale(var(--burst-size));
+}
+.beast-victory__burst i,
+.beast-victory__burst b,
+.beast-victory__burst em,
+.beast-victory__blast i,
+.beast-victory__blast b,
+.beast-victory__blast em {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.beast-victory__burst i,
+.beast-victory__blast i {
+  background:
+    radial-gradient(ellipse at 52% 48%, #fff4d7 3%, #ffd26e 11%, #fc7433 23%, #c7223c80 42%, transparent 66%),
+    radial-gradient(ellipse at 21% 54%, #f44c2685, transparent 48%),
+    radial-gradient(ellipse at 72% 38%, #fc913d95, transparent 46%);
+  clip-path: polygon(50% 3%, 62% 20%, 78% 15%, 78% 29%, 98% 35%, 83% 48%, 100% 62%, 78% 65%, 86% 83%, 65% 80%, 51% 99%, 40% 83%, 19% 92%, 24% 69%, 2% 60%, 15% 47%, 0% 28%, 24% 31%, 28% 10%, 42% 20%);
+  animation: beast-victory-ball calc(var(--beast-beat) * .48) var(--beat-delay) ease-out both;
+}
+.beast-victory__burst b,
+.beast-victory__blast b {
+  inset: 13%;
+  border-radius: 50%;
+  border: 2px solid #ff963b9c;
+  border-top-color: #ffedd4;
+  box-shadow: 0 0 13px #f45b6980, inset 0 0 15px #fe81393d;
+  animation: beast-victory-ring calc(var(--beast-beat) * .54) var(--beat-delay) ease-out both;
+}
+.beast-victory__burst em,
+.beast-victory__blast em {
+  background:
+    linear-gradient(34deg, transparent 27%, #ffe9adae 28% 33%, transparent 34%) 12% 26% / 18% 3% no-repeat,
+    linear-gradient(100deg, transparent 22%, #f97356 23% 42%, transparent 43%) 63% 13% / 4% 17% no-repeat,
+    linear-gradient(122deg, transparent 33%, #ffe9d5 34% 48%, transparent 49%) 87% 42% / 13% 5% no-repeat,
+    linear-gradient(20deg, transparent 30%, #ff5948 31% 60%, transparent 61%) 78% 76% / 7% 6% no-repeat,
+    linear-gradient(75deg, transparent 17%, #ff947a 18% 33%, transparent 34%) 33% 84% / 7% 11% no-repeat,
+    radial-gradient(ellipse at 38% 52%, #79432d65, transparent 54%),
+    radial-gradient(ellipse at 59% 57%, #50435472, transparent 62%);
+  animation: beast-victory-debris calc(var(--beast-beat) * .74) var(--beat-delay) ease-out both;
+}
+.beast-victory__charge,
+.beast-victory__blast {
+  position: absolute;
+  pointer-events: none;
+}
+.beast-victory__charge {
+  inset: 23% 12% 32%;
+  background:
+    radial-gradient(ellipse, #fff3dd 2%, #ffb78e 8%, #f744676b 20%, transparent 55%),
+    repeating-conic-gradient(from 12deg, transparent 0deg 24deg, #ff734a84 24deg 26deg, transparent 26deg 40deg);
+  mask-image: radial-gradient(ellipse, #000 17%, transparent 69%);
+  animation: beast-victory-charge calc(var(--beast-beat) * .68) var(--charge-start) ease-in both;
+}
+.beast-victory__blast {
+  --beat-delay: var(--blast-start);
+  inset: -20% -42%;
+}
+.beast-victory__blast i { animation-duration: calc(var(--beast-beat) * .84); }
+.beast-victory__blast b { animation-duration: calc(var(--beast-beat) * 1.08); }
+.beast-victory__blast em { animation-duration: calc(var(--beast-beat) * 1.25); }
+.beast-victory__dissolve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  visibility: hidden;
+}
+.beast-victory__dissolve[data-active] { visibility: visible; }
+.beast-victory__beast--fallback { opacity: 0; transition: opacity calc(var(--beast-beat) * 3.5); }
+.beast-victory__message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+}
+.beast-victory__message p {
+  margin: 0;
+  color: #ffad87;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-shadow: 0 0 24px #e55050a2;
+  animation: beast-victory-message calc(var(--beast-beat) * .36) ease-out both;
+}
+.beast-victory__message p:nth-child(3) { color: #fff7eb; font-size: clamp(22px, calc(var(--app-w) * .04), 51px); }
+.beast-victory__message p:last-child { color: #ffd58d; font-size: 21px; }
+.beast-victory__timeline--finished .beast-victory__message p { animation: none; }
+.beast-victory__controls {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  background: #120912;
+  border-top: 1px solid #7b394f;
+}
+.beast-victory__controls select { color: inherit; background: #25121c; }
+
+@keyframes beast-victory-fatal {
+  0%, 40% { filter: brightness(1.62) saturate(1.32) drop-shadow(0 0 18px #ff475eb5); }
+  100% { filter: brightness(1) saturate(1); }
+}
+@keyframes beast-victory-strain {
+  0%, 24%, 48%, 72%, 100% { translate: 0 0; }
+  12%, 60% { translate: -5px 2px; }
+  36%, 84% { translate: 5px -2px; }
+}
+@keyframes beast-victory-overload {
+  from { filter: brightness(1) saturate(1); }
+  to { filter: brightness(1.9) saturate(1.5) drop-shadow(0 0 28px #ff6d4a); }
+}
+@keyframes beast-victory-charge {
+  0% { opacity: 0; scale: 1.4; rotate: -12deg; }
+  85% { opacity: .8; }
+  100% { opacity: 0; scale: .27; rotate: 20deg; }
+}
+@keyframes beast-victory-ball {
+  0% { opacity: 0; scale: .21; }
+  18% { opacity: .92; }
+  100% { opacity: 0; scale: 1.3; }
+}
+@keyframes beast-victory-ring {
+  0% { opacity: 0; scale: .24; }
+  16% { opacity: .75; }
+  100% { opacity: 0; scale: 1.8; }
+}
+@keyframes beast-victory-debris {
+  0% { opacity: 0; scale: .48; transform: translateY(7%); }
+  24% { opacity: .8; }
+  100% { opacity: 0; scale: 1.52; transform: translateY(-20%); }
+}
+@keyframes beast-victory-light {
+  0%, 100% { opacity: .28; }
+  22% { opacity: .9; }
+}
+@keyframes beast-victory-recoil {
+  0%, 100% { transform: none; }
+  25% { transform: translate(-9px, 3px); }
+  52% { transform: translate(6px, -2px); }
+  76% { transform: translate(-2px, 1px); }
+}
+@keyframes beast-victory-message {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

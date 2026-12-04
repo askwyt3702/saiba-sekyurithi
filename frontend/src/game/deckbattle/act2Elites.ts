@@ -1,0 +1,141 @@
+import { eliteRoll } from './act1Elites';
+import type { BattleState, CardDefinition, EnemyDefinition, EnemyMove, EnemyState } from './types';
+
+export const ACT2_ELITES = ['guardian_proxy', 'mirror_daemon', 'reflector', 'parasite', 'chronos', 'replicator'] as const;
+export const REFLECTION_CAP = 10;
+export const REFLECTION_RATE = 0.3;
+export const PARASITE_CAP = 12;
+export const CHRONOS_STABILITY = 30;
+export const REPLICATION_CAP = 3;
+
+export interface Act2EliteState {
+  step: number;
+  rng: number;
+  reflection?: number;
+  energy?: number;
+  countdown?: number;
+  stability?: number;
+  interrupted?: boolean;
+  jamTurn?: number;
+  spawned?: number;
+  mergeUid?: string;
+  mergeBonus?: number;
+  offensive?: boolean;
+  withdrawn?: boolean;
+}
+
+export type EliteAction = 'reflect' | 'absorb' | 'drain' | 'grow' | 'burst' | 'purge' | 'charge' |
+  'collapse' | 'interrupt' | 'resync' | 'summon' | 'cloneGuard' | 'merge' | 'corrupt' |
+  'offense' | 'defense' | 'overload' | 'analyze' | 'recalibrate';
+
+const attack = (label: string, amount: number, hits = 1, eliteAction?: EliteAction): EnemyMove =>
+  ({ type: 'attack', amount, hits, label, eliteAction });
+const block = (label: string, amount: number, eliteAction?: EliteAction): EnemyMove =>
+  ({ type: 'block', amount, label, eliteAction });
+const special = (label: string, action: EliteAction) => block(label, 0, action);
+const blockAttack = (label: string, amount: number, block: number): EnemyMove => ({ type: 'blockAttack', amount, block, label });
+
+const chronosCharge = special('時限演算開始 · 3T / 安定度30', 'charge');
+const chronosCollapse = attack('時限崩壊', 36, 1, 'collapse');
+const chronosInterrupt = special('演算障害 · 脆弱2T', 'interrupt');
+const chronosResync = special('時間再同期', 'resync');
+const replicate = special('自己複製', 'summon');
+const merge = special('再統合', 'merge');
+const barrier = block('複製障壁 · 分身FW4', 10, 'cloneGuard');
+const corrupt = special('データ欠損 · 脆弱1T', 'corrupt');
+const grow = (energy: number) => block('寄生増殖', energy, 'grow');
+const adapt = (kind?: CardDefinition['kind']): EnemyMove => {
+  switch (kind) {
+    case 'attack': return attack('攻撃模倣', 22);
+    case 'defense': return blockAttack('防御模倣', 8, 20);
+    case 'utility': return { type: 'status', id: 'disruption', amount: 1, turns: 1, damage: 12, label: '演算模倣' };
+    default: return attack('通常模倣', 16);
+  }
+};
+
+export const ACT2_PATTERNS: Record<string, EnemyMove[]> = {
+  reflector: [attack('プリズム射撃', 16), block('反射障壁展開', 12, 'reflect'), attack('反転光線', 22), block('光子防衛', 18),
+    attack('スペクトルバースト', 8, 3), special('障壁再調整 · 脆弱2T', 'recalibrate')],
+  parasite: [attack('寄生触手', 14), attack('防壁吸収 · 最大FW6', 8, 1, 'absorb'), attack('ドレインバイト · 最大HP+4', 18, 1, 'drain'),
+    attack('防壁吸収 · 最大FW6', 8, 1, 'absorb'), attack('エネルギーバースト', 16, 1, 'burst'),
+    special('寄生体排出 · 脆弱2T', 'purge')],
+  chronos: [attack('時空射撃', 16), chronosCharge, attack('時間圧縮', 7, 2), block('演算防衛', 12), chronosCollapse, chronosResync],
+  replicator: [attack('データブレード', 17), replicate, attack('同時演算', 10), replicate, merge, attack('コピーバースト', 8, 3)],
+  replicator_clone: [attack('複製射撃', 6), block('データ防御', 5), attack('支援攻撃', 4)],
+  guardian_proxy: [blockAttack('防衛打撃', 11, 25), block('完全防衛', 20), attack('攻勢移行 · FW解除', 10, 1, 'offense'),
+    attack('重装砲撃', 28), attack('連続制圧', 9, 3), block('防衛再構築', 12, 'defense')],
+  mirror_daemon: [adapt(), attack('ミラー連撃', 13, 2), block('解析障壁', 14), adapt(),
+    attack('模倣過負荷 · 脆弱1T', 8, 3, 'overload'), special('再解析', 'analyze')],
+};
+
+export const ACT2_ELITE_DEFINITIONS: Record<string, EnemyDefinition> = Object.fromEntries(([
+  ['reflector', 'REFLECTOR // 反射型防衛機構', 150, 'burn'],
+  ['parasite', 'PARASITE // 寄生型資源吸収体', 140, 'multi'],
+  ['chronos', 'CHRONOS // 時限演算兵器', 155, 'pierce'],
+  ['replicator', 'REPLICATOR // 自己複製型戦闘AI', 130, 'all'],
+  ['replicator_clone', 'REPLICA', 25, 'all'],
+] as const).map(([id, name, maxHp, weakness]) => [id, { id, name, maxHp, weakness, icon: 'elite', pattern: ACT2_PATTERNS[id] }]));
+
+export function replicas(enemies: readonly EnemyState[]): EnemyState[] {
+  return enemies.filter((ally) => ally.defId === 'replicator_clone' && ally.hp > 0);
+}
+
+export function withdrawReplica(enemy: EnemyState): void {
+  enemy.hp = 0;
+  enemy.act2Elite!.withdrawn = true;
+}
+
+export function mostPlayed(kinds: readonly CardDefinition['kind'][]): CardDefinition['kind'] | undefined {
+  const counts = new Map<CardDefinition['kind'], number>();
+  for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return [...kinds].reverse().reduce<CardDefinition['kind'] | undefined>((best, kind) =>
+    !best || counts.get(kind)! > counts.get(best)! ? kind : best, undefined);
+}
+
+export function act2Intent(enemy: EnemyState, enemies: readonly EnemyState[], kinds: readonly CardDefinition['kind'][]): EnemyMove | undefined {
+  const elite = enemy.act2Elite;
+  if (!elite) return undefined;
+  const pattern = ACT2_PATTERNS[enemy.defId];
+  const step = elite.step % pattern.length;
+  switch (enemy.defId) {
+    case 'parasite':
+      if (step === 2 && elite.step >= 6 && (elite.energy ?? 0) >= 6 && eliteRoll(elite.rng) >= 0x80000000) return grow(elite.energy!);
+      if (step === 4) return attack('エネルギーバースト', 16 + (elite.energy ?? 0), 1, 'burst');
+      break;
+    case 'chronos':
+      if (elite.interrupted) return chronosInterrupt;
+      break;
+    case 'replicator': {
+      const live = replicas(enemies);
+      const canSpawn = (elite.spawned ?? 0) < REPLICATION_CAP && live.length < 2;
+      if (step === 2) return attack('同時演算', 10 + 4 * live.length);
+      if (step === 1 || (step === 3 && elite.step < 6)) return canSpawn ? replicate : barrier;
+      if (step === 3 || step === 4) {
+        const target = live.find((ally) => ally.uid === elite.mergeUid);
+        return target ? special(`再統合 · ${target.name}（HP+${Math.min(enemy.maxHp - enemy.hp, 12, Math.floor(target.hp / 2))}）`, 'merge') : corrupt;
+      }
+      break;
+    }
+    case 'mirror_daemon':
+      if (step === 0 || step === 3) return adapt(mostPlayed(kinds));
+      break;
+  }
+  return pattern[step];
+}
+
+export function reduceStability(enemy: EnemyState, amount: number): boolean {
+  const elite = enemy.act2Elite;
+  if (enemy.defId !== 'chronos' || !elite || !elite.stability || amount <= 0) return false;
+  elite.stability = Math.max(0, elite.stability - amount);
+  if (elite.stability) return false;
+  delete elite.countdown;
+  elite.interrupted = true;
+  return true;
+}
+
+export function usedCardKinds(state: Pick<BattleState, 'playedThisTurn' | 'cards'>, definitions: Record<string, CardDefinition>) {
+  return (state.playedThisTurn ?? []).flatMap((uid) => {
+    const card = definitions[state.cards[uid]?.defId];
+    return card && card.kind !== 'curse' ? [card.kind] : [];
+  });
+}

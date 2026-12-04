@@ -1,0 +1,120 @@
+.act4-ending {
+  position: relative;
+  isolation: isolate;
+  width: var(--app-w);
+  height: var(--app-h);
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  background: #030408;
+  color: #f0f5ff;
+  text-align: center;
+}
+.act4-ending h1, .act4-ending h2 { color: #f3f4f6; }
+.act4-ending__skip { position: absolute; z-index: 2; inset: 22px 28px auto auto; }
+.act4-ending button { cursor: pointer; color: #e4efff; background: #12202f; border: 1px solid #667d93; border-radius: 6px; padding: 10px 17px; font: inherit; }
+.act4-ending button:focus-visible { outline: 3px solid #a8e6ff; outline-offset: 4px; }
+.act4-ending__message { width: min(540px, calc(var(--app-w) - 45px)); font-size: 20px; }
+.act4-ending__message p { margin: 8px; }
+.act4-ending__message small, .act4-ending__title p, .act4-ending__file small { color: #e8cc97; letter-spacing: .15em; }
+.act4-ending__actions { display: grid; gap: 8px; align-items: center; justify-items: center; }
+.act4-ending button.act4-ending__erase {
+  position: relative; isolation: isolate; overflow: hidden; background: #431725;
+  border-color: #dc7d8d; min-width: 265px; touch-action: none; user-select: none;
+}
+.act4-ending button.act4-ending__secondary { background: #131925; }
+.act4-ending__title h1, .act4-ending__file h1 { font-size: 44px; color: #f6ddb1; }
+.act4-ending__file { width: min(610px, calc(var(--app-w) - 55px)); }
+.act4-ending__file p { font-size: 20px; line-height: 1.7; }
+.act4-archive { display: grid; gap: 8px; }
+.act4-archive details { background: #1f3247; color: #e8f2ff; padding: 10px 15px; border-radius: 6px; }
+.act4-archive summary { cursor: pointer; }
+.act4-archive__clips { display: flex; gap: 7px; flex-wrap: wrap; margin-block: 10px 18px; }
+
+.act4-ending__core-scene { display: grid; justify-items: center; }
+.act4-ending__core { width: min(535px, calc(var(--app-h) * .73)); opacity: 0; transition: opacity .65s; }
+.act4-ending__core[data-awake] { opacity: 1; }
+.act4-ending__core svg { display: block; width: 100%; overflow: visible; }
+.act4-ending__message:empty { display: none; }
+.act4-ending__actions { margin-top: 18px; }
+.act4-ending button.act4-ending__erase {
+  padding: 15px 28px;
+  box-shadow: 0 0 calc(12px + 32px * var(--erasure)) #d3355f;
+  transition: background .15s, box-shadow .2s;
+}
+.act4-ending__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.act4-core__haze { opacity: calc(.22 + var(--erasure) * .58); transition: opacity .25s; }
+.act4-core__rings { stroke: #f1486d; opacity: .67; stroke-width: 1.4; }
+.act4-ending__crystal { filter: drop-shadow(0 0 12px #aa224a); }
+.act4-core__facet { transform-box: fill-box; transform-origin: center; }
+.act4-core__heart { opacity: calc(.24 + var(--erasure) * .76); transition: opacity .20s; }
+.act4-core__circuit { fill: none; stroke: #ffb0a7; opacity: .65; stroke-width: 1.1; }
+.act4-ending__crack { fill: none; stroke: #ffd6b5; stroke-width: calc(1px + var(--erasure) * 2px); stroke-dasharray: 1; stroke-dashoffset: calc(1.35 - var(--erasure) * 1.75); opacity: clamp(0, (var(--erasure) - .2) * 5, 1); transition: opacity .2s, stroke-dashoffset .19s; }
+.act4-core__arcs { fill: none; stroke: #ff6b94; stroke-width: 1.7; opacity: 0; }
+.act4-ending__shard { fill: #f25078; opacity: .58; transform-box: fill-box; transform-origin: center; }
+.act4-ending[data-holding] .act4-ending__shard { transform: translate(calc(var(--dx) * -.35), calc(var(--dy) * -.35)); transition: transform .47s; }
+.act4-ending[data-band="2"] .act4-core__rings > :last-child,
+.act4-ending[data-band="3"] .act4-core__rings > :last-child { opacity: 0; }
+.act4-ending[data-band="1"] .act4-core__arcs,
+.act4-ending[data-band="2"] .act4-core__arcs,
+.act4-ending[data-band="3"] .act4-core__arcs,
+.act4-ending[data-stage="cascade"] .act4-core__arcs { opacity: .8; }
+.act4-ending:is([data-stage="critical"], [data-stage="still"]) .act4-core__heart { opacity: 1; filter: brightness(1.45); }
+.act4-ending[data-stage="still"] .act4-core__rings { opacity: .32; }
+.act4-ending:is([data-stage="rupture"], [data-stage="residue"], [data-stage="deleted"]) .act4-ending__crystal { opacity: 0; }
+.act4-ending:is([data-stage="residue"], [data-stage="deleted"]) .act4-core__rings { opacity: 0; }
+.act4-ending[data-stage="residue"] .act4-ending__shard { fill: #a4ddff; }
+.act4-ending[data-stage="deleted"] .act4-ending__core { opacity: 0; }
+.act4-ending[data-stage="deleted"] .act4-ending__message { position: absolute; top: 41%; }
+.act4-ending[data-stage="deleted"] .act4-ending__message p { color: #abdbf4; letter-spacing: .14em; }
+.act4-core__wave { fill: none; stroke: #a8dfff; stroke-width: 2.2; }
+.act4-core__rays { fill: #f7f8ff; opacity: .74; }
+.act4-ending[data-fast] .act4-ending__core { --collapse-speed: .28; }
+.act4-ending__title h2 { font-size: 28px; }
+@media (prefers-reduced-motion: no-preference) {
+  .act4-ending[data-stage="core"]:not([data-holding]) .act4-ending__crystal { animation: act4-pulse 3s ease-in-out infinite alternate; }
+  .act4-ending[data-holding] .act4-core__rings { animation: act4-spin 1.8s linear infinite; }
+  .act4-ending[data-holding][data-band="3"] .act4-ending__crystal { animation: act4-strain .22s linear infinite alternate; }
+  .act4-ending[data-stage="cascade"] .act4-core__facet { animation: act4-fragment .54s var(--lag) ease-out both; }
+  .act4-core__burst { animation: act4-burst calc(.42s * var(--collapse-speed, 1)) calc(var(--lag) * var(--collapse-speed, 1)) ease-out both; }
+  .act4-ending[data-stage="rupture"] .act4-ending__core { animation: act4-recoil .32s ease-out; }
+  .act4-core__nova, .act4-core__rays { animation: act4-burst calc(.86s * var(--collapse-speed, 1)) ease-out both; }
+  .act4-core__wave { animation: act4-wave calc(.8s * var(--collapse-speed, 1)) calc(var(--lag) * var(--collapse-speed, 1)) ease-out both; }
+  .act4-ending:is([data-stage="rupture"], [data-stage="residue"]) .act4-ending__shard {
+    animation: act4-fragment calc(1.1s * var(--collapse-speed, 1)) calc(var(--lag) * var(--collapse-speed, 1)) ease-out both;
+  }
+  .act4-ending__line, .act4-ending__file, .act4-ending__title > * { animation: act4-text .48s ease-out both; }
+  .act4-ending__title > :nth-child(2) { animation-delay: .42s; }
+  .act4-ending__title > :nth-child(3) { animation-delay: .82s; }
+  .act4-ending__title > :nth-child(4) { animation-delay: 1.12s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .act4-ending__core, .act4-ending__shard, .act4-ending__crack { transition: none; transform: none !important; }
+  .act4-core__blast { opacity: .44; }
+}
+@keyframes act4-pulse { to { filter: drop-shadow(0 0 23px #dc3357) brightness(1.13); } }
+@keyframes act4-spin { to { transform: rotate(360deg); } }
+@keyframes act4-strain { from { transform: translate(-1.4px, .7px); } to { transform: translate(1.5px, -.9px); } }
+@keyframes act4-fragment { from { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--turn, 12deg)) scale(.36); opacity: 0; } }
+@keyframes act4-burst { from { opacity: 0; transform: scale(.3); } 24% { opacity: .87; } to { transform: scale(2.3); opacity: 0; } }
+@keyframes act4-wave { from { opacity: .9; transform: scale(.42); } to { opacity: 0; transform: scale(4.3); stroke-width: .55; } }
+@keyframes act4-recoil { 20% { transform: translate(5px, -2px); } 44% { transform: translate(-4px, 1px); } }
+@keyframes act4-text { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; } }
+
+.act4-ending__erase::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: left;
+  transform: scaleX(var(--erasure)); transition: transform .22s ease-out;
+  background: linear-gradient(90deg, #7e2550, #df556b);
+}
+.act4-ending[data-holding] .act4-ending__erase::before { transition-duration: 35ms; }
+
+.act4-ending:is([data-stage="critical"], [data-stage="still"]) .act4-ending__shard {
+  transform: translate(calc(var(--dx) * -.83), calc(var(--dy) * -.83)) scale(.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .act4-ending[data-stage="critical"] .act4-ending__shard { transition: transform .22s ease-in; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .act4-ending__erase::before { transition: none; }
+}
