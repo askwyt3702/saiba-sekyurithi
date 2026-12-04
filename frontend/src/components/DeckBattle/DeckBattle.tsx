@@ -3908,18 +3908,14 @@ function EventScreen({
 
   return (
     <main className="db-event-wrap">
-      <section className="db-event-card">
+      <section className="db-event-card db-event-card--quiz">
         {run.tutorial && <TutorialHintBanner kind="event" nodeId={run.currentNodeId} />}
         <div className="db-event-head">
           <div className="db-event-head__left">
-            <span className="db-event-pill db-event-pill--type">
-              セキュリティクイズ
-            </span>
-            <span className="db-event-pill db-event-pill--step">
-              {step} / {MAX_EVENT_STREAK} 問目
-            </span>
-            <span className={`db-event-pill db-event-pill--diff db-event-pill--diff-${question.difficulty}`}>
-              難易度: {QUESTION_DIFFICULTY_LABEL[question.difficulty]}
+            <h2 className="db-event-heading">セキュリティクイズ</h2>
+            <span className="db-event-meta-step">{step} / {MAX_EVENT_STREAK} 問目</span>
+            <span className={`db-event-meta-diff db-event-meta-diff--${question.difficulty}`}>
+              難易度：{QUESTION_DIFFICULTY_LABEL[question.difficulty]}
             </span>
             {selectedChoiceId !== null && question.mitreId && (
               <span className="db-event-tag db-event-tag--attck">{question.mitreId}</span>
@@ -3937,7 +3933,7 @@ function EventScreen({
                 disabled={run.reconCoins <= 0}
                 title="解析コインを1枚消費してヒントを開示し、不正解の選択肢を1つ除外します"
               >
-                {<GameIcon name="coin" />} {run.reconCoins > 0 ? `事前調査 (残${run.reconCoins})` : 'コイン不足'}
+                <GameIcon name="coin" /> {run.reconCoins > 0 ? `事前調査で1択消す (残${run.reconCoins})` : 'コイン不足'}
               </button>
             )}
             <span className="db-event-hp">
@@ -3951,18 +3947,19 @@ function EventScreen({
           <p className="db-event-prompt">{question.prompt}</p>
           <div className="db-event-rules">
             <span className="db-event-rule db-event-rule--ok">
-              正解:{' '}
+              ○ 正解：
               {step === 1
                 ? `EXP +${getQuizXpReward(run)}`
                 : step === 2
                   ? 'HP+10 / カード追加 / 削除'
                   : '常駐ツール / レアカード'}
             </span>
+            <span className="db-event-rule-sep" aria-hidden="true">／</span>
             <span className="db-event-rule db-event-rule--ng">
-              不正解: {eventId === 'vuln_check' ? 'HP -5' : 'ペナルティなし'}
+              × 不正解：{eventId === 'vuln_check' ? 'HP -5' : 'ペナルティなし'}
             </span>
           </div>
-          <div className="db-event-scanlog">{question.scanTerminalLog}</div>
+          {question.scanTerminalLog && <div className="db-event-scanlog">{question.scanTerminalLog}</div>}
           {question.codeSnippet && <pre className="db-event-code">{question.codeSnippet}</pre>}
         </div>
 
@@ -3971,6 +3968,14 @@ function EventScreen({
             <span className="db-event-recon__badge">事前調査済</span>
             <span className="db-event-recon__text">ダミー1択を除外しました — ヒント: {question.whyDangerous}</span>
           </div>
+        )}
+
+        {selectedChoiceId === null && (
+          <p className="db-event-guide">
+            {pendingChoiceId && pendingChoiceId !== filteredOutChoiceId
+              ? '下の「回答を確定」を押して送信してください'
+              : '1〜3から答えを1つ選んで、下の「回答を確定」を押してください'}
+          </p>
         )}
 
         <div className="db-event-choices" role="group" aria-label="回答の選択肢">
@@ -4014,15 +4019,30 @@ function EventScreen({
                     <code className="db-event-choice__cmd">{choice.command}</code>
                   )}
                 </div>
+                {selectedChoiceId === null && !isFilteredOut && (
+                  <span className="db-event-choice__chevron" aria-hidden="true">
+                    {pendingChoiceId === choice.id ? '✓' : '›'}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
-        {selectedChoiceId === null && <div className="db-result__actions">
-          <button type="button" className="db-btn db-btn--end" disabled={!pendingChoiceId || pendingChoiceId === filteredOutChoiceId}
-            onClick={() => { if (pendingChoiceId) onAnswer(pendingChoiceId); }}>回答を確定</button>
-        </div>}
+        {selectedChoiceId === null && (
+          <div className={`db-event-submit-wrap${pendingChoiceId && pendingChoiceId !== filteredOutChoiceId ? ' db-event-submit-wrap--ready' : ''}`}>
+            <button
+              type="button"
+              className="db-event-submit"
+              disabled={!pendingChoiceId || pendingChoiceId === filteredOutChoiceId}
+              onClick={() => { if (pendingChoiceId) onAnswer(pendingChoiceId); }}
+            >
+              <span className="db-event-submit__label">
+                {pendingChoiceId && pendingChoiceId !== filteredOutChoiceId ? '▶ 回答を確定' : '選択肢を選んでください'}
+              </span>
+            </button>
+          </div>
+        )}
         {selectedChoice && (
           <div className={`db-event-feedback ${isCorrect ? 'db-event-feedback--ok' : 'db-event-feedback--ng'}`}>
             <div className="db-event-feedback__badge">
@@ -4215,15 +4235,21 @@ function EventScreen({
         )}
 
         {(canChallengeMore || canLeave) && (
-          <div className="db-result__actions" style={{ marginTop: 14 }}>
+          <div className="db-event-submit-wrap db-event-submit-wrap--ready db-event-submit-wrap--multi">
             {canChallengeMore && (
-              <button type="button" className="db-btn db-btn--end" onClick={onNextQuestion}>
-                次の問題に挑戦する ({step + 1} / {MAX_EVENT_STREAK}問目) →
+              <button type="button" className="db-event-submit" onClick={onNextQuestion}>
+                <span className="db-event-submit__label">▶ 次の問題に挑戦 ({step + 1}/{MAX_EVENT_STREAK}問目)</span>
               </button>
             )}
             {canLeave && (
-              <button type="button" className="db-btn db-btn--ghost" onClick={onContinue}>
-                {canChallengeMore ? '報酬を確定して次のマスへ' : '次のマスへ進む →'}
+              <button
+                type="button"
+                className={`db-event-submit${canChallengeMore ? ' db-event-submit--ghost' : ''}`}
+                onClick={onContinue}
+              >
+                <span className="db-event-submit__label">
+                  {canChallengeMore ? '報酬を確定して次のマスへ' : '▶ 次のマスへ進む'}
+                </span>
               </button>
             )}
           </div>
@@ -4767,6 +4793,16 @@ function RunSetupScreen({
   );
 }
 
+const MYSTERY_TAG_JA: Record<string, string> = {
+  'HIGH RISK': 'リスク',
+  SAFE: '安全',
+  UPGRADE: '強化',
+  SUPPLIES: '補給',
+  'COST: 1 COIN': 'コイン1枚',
+  'TRIM DECK': '削除',
+  HEAL: '回復',
+};
+
 function MysteryScreen({
   run,
   mysteryView,
@@ -4779,13 +4815,18 @@ function MysteryScreen({
   onContinue: () => void;
 }) {
   const def = MYSTERY_EVENTS[mysteryView.eventId];
+  const [draft, setDraft] = useState<{ eventId: MysteryEventId; choiceId: string } | null>(null);
+  const pendingChoiceId = draft?.eventId === mysteryView.eventId ? draft.choiceId : null;
+  const pendingChoice = def.choices.find((c) => c.id === pendingChoiceId) ?? null;
 
   return (
     <main className="db-event-wrap" aria-label="ハプニングイベント">
-      <section className="db-event-card">
+      <section className="db-event-card db-event-card--quiz db-event-card--mystery">
         <div className="db-event-head">
           <div className="db-event-head__left">
-            <span className="db-event-pill db-event-pill--type"><GameIcon name="mystery" /> ハプニングイベント</span>
+            <h2 className="db-event-heading db-event-heading--mystery">
+              <GameIcon name="mystery" /> ハプニングイベント
+            </h2>
           </div>
           <span className="db-event-hp">
             HP {run.hp} / {run.maxHp} · <GameIcon name="coin" /> {run.reconCoins}
@@ -4794,38 +4835,71 @@ function MysteryScreen({
 
         {run.tutorial && <TutorialHintBanner kind="mystery" nodeId={run.currentNodeId} />}
 
-        <div className="db-event-question-box">
+        <div className="db-event-question-box db-event-question-box--mystery">
           <span className="db-mystery-illustration" aria-hidden="true"><GameIcon name={def.icon} /></span>
-          <p className="db-event-prompt">{def.title}</p>
-          <p className="db-muted" style={{ margin: 0, lineHeight: 1.6, color: '#cbd5e1' }}>
-            {def.lead}
-          </p>
+          <div className="db-mystery-head-copy">
+            <p className="db-event-prompt">{def.title}</p>
+            <p className="db-mystery-lead">{def.lead}</p>
+          </div>
         </div>
 
         {!mysteryView.summary ? (
-          <div className="db-event-choices">
-            {def.choices.map((c) => {
-              const reason = c.id === 'coin_tune' && run.reconCoins < 1
-                ? '解析コインが1枚必要です' : mysteryRestriction(run, def.id, c.id);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`db-event-choice db-mystery-choice--${c.tone}`}
-                  disabled={Boolean(reason)}
-                  onClick={() => onChoose(c.id)}
-                >
-                  <span className={`db-mystery-badge db-mystery-badge--${c.tone}`}>{c.riskTag}</span>
-                  <div className="db-event-choice__body">
-                    <div className="db-event-choice__title">{c.label}</div>
-                    <div className="db-event-choice__desc">
-                      {c.description}{reason && ` · ${reason}`}
+          <>
+            <p className="db-event-guide">
+              {pendingChoice
+                ? '下の「この行動を実行」を押して決定してください'
+                : '行動を1つ選んで、下の「この行動を実行」を押してください'}
+            </p>
+            <div className="db-event-choices" role="group" aria-label="ハプニングの選択肢">
+              {def.choices.map((c, idx) => {
+                const reason = c.id === 'coin_tune' && run.reconCoins < 1
+                  ? '解析コインが1枚必要です' : mysteryRestriction(run, def.id, c.id);
+                const tag = MYSTERY_TAG_JA[c.riskTag] ?? c.riskTag;
+                const isSelected = !reason && pendingChoiceId === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`db-event-choice db-mystery-choice--${c.tone}`}
+                    aria-pressed={isSelected}
+                    disabled={Boolean(reason)}
+                    onClick={() => {
+                      playSound('click');
+                      setDraft({ eventId: mysteryView.eventId, choiceId: c.id });
+                    }}
+                  >
+                    <span className="db-event-choice__num">{idx + 1}</span>
+                    <div className="db-event-choice__body">
+                      <div className="db-event-choice__head">
+                        <span className={`db-mystery-tag db-mystery-tag--${c.tone}`}>{tag}</span>
+                        <div className="db-event-choice__title">{c.label}</div>
+                      </div>
+                      <div className="db-event-choice__desc">
+                        {c.description}{reason && ` · ${reason}`}
+                      </div>
                     </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    {!reason && (
+                      <span className="db-event-choice__chevron" aria-hidden="true">
+                        {isSelected ? '✓' : '›'}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className={`db-event-submit-wrap${pendingChoice ? ' db-event-submit-wrap--ready' : ''}`}>
+              <button
+                type="button"
+                className="db-event-submit"
+                disabled={!pendingChoice}
+                onClick={() => { if (pendingChoice) onChoose(pendingChoice.id); }}
+              >
+                <span className="db-event-submit__label">
+                  {pendingChoice ? '▶ この行動を実行' : '行動を選んでください'}
+                </span>
+              </button>
+            </div>
+          </>
         ) : (
           <>
             <div className={`db-event-feedback db-event-feedback--ok${mysteryView.summary.startsWith('呪いを獲得') ? ' db-curse-warning'
@@ -4833,9 +4907,9 @@ function MysteryScreen({
               <div className="db-event-feedback__badge"><GameIcon name="check" /> 選択結果</div>
               <p style={{ margin: '4px 0 0' }}>{mysteryView.summary}</p>
             </div>
-            <div className="db-result__actions" style={{ marginTop: 16 }}>
-              <button type="button" className="db-btn db-btn--end" onClick={onContinue}>
-                次のマスへ進む →
+            <div className="db-event-submit-wrap db-event-submit-wrap--ready">
+              <button type="button" className="db-event-submit" onClick={onContinue}>
+                <span className="db-event-submit__label">▶ 次のマスへ進む</span>
               </button>
             </div>
           </>
@@ -4904,9 +4978,9 @@ function RestScreen({
                 <div className="db-event-feedback__badge"><GameIcon name="check" /> メンテナンス完了</div>
                 <p style={{ margin: '4px 0 0' }}>{summary}</p>
               </div>
-              <div className="db-result__actions" style={{ marginTop: 16 }}>
-                <button type="button" className="db-btn db-btn--end" onClick={onContinue}>
-                  次のマスへ進む →
+              <div className="db-event-submit-wrap db-event-submit-wrap--ready">
+                <button type="button" className="db-event-submit" onClick={onContinue}>
+                  <span className="db-event-submit__label">▶ 次のマスへ進む</span>
                 </button>
               </div>
             </>
