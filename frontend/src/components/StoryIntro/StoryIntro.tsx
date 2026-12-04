@@ -439,7 +439,18 @@ function StoryFinale({
                 autoFocus
                 onClick={handleStartClick}
               >
-                ▶ 作戦開始
+                <svg
+                  className="si-finale__start-arrow"
+                  viewBox="0 0 6 7"
+                  aria-hidden="true"
+                  shapeRendering="crispEdges"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M0 0h2v7H0zM2 1h2v5H2zM4 2h1v3H4zM5 3h1v1H5z"
+                  />
+                </svg>
+                <span className="si-finale__start-label">作戦開始</span>
               </button>
             </div>
           )}
