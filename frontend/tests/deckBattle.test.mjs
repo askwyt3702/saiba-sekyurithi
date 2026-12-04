@@ -2818,3 +2818,39 @@ test('クイズ正解の経験値を渡す画面は、applyQuizXpReward と同�
   assert.equal(picker.canPickQuizXpCard(allMaxed, target.uid), true);
   assert.equal(picker.quizXpPreview(allMaxed, target.uid).mode, 'xp');
 });
+
+const relicSprites = load(new URL('../src/game/deckbattle/relicSprites.ts', import.meta.url));
+
+test('レリックのドット絵:全レリックに16×16の別々の絵があり、縁取りと陰影が付く', () => {
+  const { RELIC_SPRITES, RELIC_SPRITE_SIZE, RELIC_SPRITE_MATERIALS, RELIC_SPRITE_FLAT, RELIC_SPRITE_OUTLINE } = relicSprites;
+  const ids = Object.keys(relics.RELIC_DEFINITIONS);
+  const known = new Set(['.', ...Object.keys(RELIC_SPRITE_MATERIALS), ...Object.keys(RELIC_SPRITE_FLAT)]);
+  const seen = new Map();
+  for (const id of ids) {
+    const grid = RELIC_SPRITES[id];
+    assert.ok(grid, `${id} の絵がない`);
+    assert.equal(grid.length, RELIC_SPRITE_SIZE, id);
+    for (const row of grid) {
+      assert.equal(row.length, RELIC_SPRITE_SIZE, `${id}: ${row}`);
+      for (const ch of row) assert.ok(known.has(ch), `${id}: 未定義の文字 ${ch}`);
+    }
+    // 縁取りが付くよう、外周1マスは空けておく
+    assert.equal(grid[0] + grid[RELIC_SPRITE_SIZE - 1], '.'.repeat(RELIC_SPRITE_SIZE * 2), `${id}: 上下の端`);
+    assert.ok(grid.every((row) => row[0] === '.' && row[RELIC_SPRITE_SIZE - 1] === '.'), `${id}: 左右の端`);
+    const key = grid.join('');
+    assert.equal(seen.get(key), undefined, `${id} と ${seen.get(key)} が同じ絵`);
+    seen.set(key, id);
+  }
+  assert.deepEqual(Object.keys(RELIC_SPRITES).sort(), [...ids].sort());
+
+  // 縁取り:絵に接する透明マスは縁取りの色、離れたマスは透明。素材は上の縁が明るく下の縁が暗い
+  const [light, mid, dark] = RELIC_SPRITE_MATERIALS.c;
+  const row = '.'.repeat(RELIC_SPRITE_SIZE);
+  const block = [...Array(RELIC_SPRITE_SIZE)].map((_, y) => (y >= 2 && y <= 4 ? '..ccc' + row.slice(5) : row));
+  const shaded = relicSprites.shadeRelicSprite(block);
+  assert.equal(shaded[2][1], RELIC_SPRITE_OUTLINE);
+  assert.equal(shaded[0][0], null);
+  assert.deepEqual([shaded[2][3], shaded[3][3], shaded[4][3]], [light, mid, dark]);
+  const runs = relicSprites.relicSpriteRuns(block);
+  assert.deepEqual({ ...runs.find((r) => r.y === 3 && r.color === mid) }, { x: 3, y: 3, width: 1, color: mid });
+});
