@@ -435,6 +435,17 @@
   text-shadow: 0 0 10px var(--rm-accent-border);
 }
 
+.rm-band--next {
+  background: linear-gradient(90deg, rgba(52, 245, 168, 0.14) 0%, rgba(52, 245, 168, 0.05) 55%, rgba(52, 245, 168, 0.1) 100%) !important;
+  border-top-color: rgba(52, 245, 168, 0.34);
+  border-bottom-color: rgba(52, 245, 168, 0.24);
+}
+
+.rm-band--next strong {
+  color: #6ee7b7;
+  text-shadow: 0 0 8px rgba(52, 245, 168, 0.4);
+}
+
 .rm-edges {
   position: absolute;
   inset: 0;
@@ -455,6 +466,11 @@
 .rm-edges__shadow .rm-edges__shadow--next {
   stroke: rgba(2, 6, 18, 0.8);
   stroke-width: 8;
+}
+
+.rm-edges__shadow .rm-edges__shadow--dim {
+  stroke: rgba(2, 6, 18, 0.28);
+  stroke-width: 4;
 }
 
 .rm-edge--unreachable {
@@ -489,6 +505,20 @@
   stroke-dasharray: 10 5;
   filter: drop-shadow(0 0 8px rgba(52, 245, 168, 0.85));
   animation: rm-edge-flow 0.75s linear infinite;
+}
+
+.rm-edge--next .rm-edge--focus {
+  stroke: #e6fff7;
+  stroke-width: 5.2;
+  stroke-dasharray: 12 4;
+  filter: drop-shadow(0 0 11px rgba(52, 245, 168, 1));
+  animation: rm-edge-flow 0.55s linear infinite;
+}
+
+.rm-edge--next .rm-edge--dim {
+  opacity: 0.32;
+  stroke-width: 2.6;
+  filter: none;
 }
 
 /* マスの種類はアイコンと色を共有し、接続状態は枠とラベルで伝える。 */
@@ -634,6 +664,15 @@
 .rm-node--next .rm-node__status {
   color: #047857;
   font-weight: 800;
+}
+
+.rm-node--next.rm-node--dim {
+  opacity: 0.68;
+  animation: none;
+  box-shadow:
+    0 0 0 1.5px rgba(52, 245, 168, 0.55),
+    0 4px 0 #0d9488,
+    0 12px 20px rgba(0, 0, 0, 0.52);
 }
 
 .rm-node--next:hover {
