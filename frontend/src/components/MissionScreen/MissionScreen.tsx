@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { DeckHubModal } from '../DeckBattle/DeckHubModal';
@@ -16,6 +17,7 @@ interface MissionScreenProps {
   onContinue?: () => void;
   onTutorial: () => void;
   onStory: () => void;
+  onArchive: () => void;
   onOpenAct4Dev?: () => void;
 }
 
@@ -24,11 +26,13 @@ export function MissionScreen({
   onContinue,
   onTutorial,
   onStory,
+  onArchive,
   onOpenAct4Dev,
 }: MissionScreenProps) {
   const [hubOpen, setHubOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [endingPrefs, setEndingPrefs] = useState(readEndingPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seOn, setSeOn] = useState(() => isSoundEnabled());
   const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
@@ -136,6 +140,9 @@ export function MissionScreen({
               >
                 <GameIcon name="stats" /> 作戦記録
               </button>
+              <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={onArchive}>
+                <GameIcon name="book" /> 機密アーカイブ
+              </button>
               {onOpenAct4Dev && (
                 <button
                   type="button"
@@ -183,6 +190,19 @@ export function MissionScreen({
                 {bgmOn ? 'ON' : 'OFF'}
               </button>
             </div>
+            <fieldset className="ms-ending-settings">
+              <legend>エンディングの操作</legend>
+              <label><input type="checkbox" checked={endingPrefs.instantErase} onChange={(event) => {
+                const next = { ...endingPrefs, instantErase: event.target.checked };
+                setEndingPrefs(next);
+                saveEndingPreferences(next);
+              }} /> 完全消去を1回押すだけで実行</label>
+              <label><input type="checkbox" checked={endingPrefs.skipRepeat} onChange={(event) => {
+                const next = { ...endingPrefs, skipRepeat: event.target.checked };
+                setEndingPrefs(next);
+                saveEndingPreferences(next);
+              }} /> 攻略済み難易度ではコア破壊を省略</label>
+            </fieldset>
           </div>
         </GameDialog>
       )}

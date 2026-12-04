@@ -83,6 +83,12 @@ function nodeDetail(node: RunNode) {
   return '';
 }
 
+function syncParallax(box: HTMLDivElement) {
+  const max = Math.max(0, box.scrollHeight - box.clientHeight);
+  const ratio = max > 0 ? box.scrollTop / max : 0.5;
+  box.style.setProperty('--rm-parallax-y', `${(20 + ratio * 60).toFixed(1)}%`);
+}
+
 function revealFloor(box: HTMLDivElement, floorCount: number, floor: number, smooth = false) {
   const top = yAt(floorCount, floor) - box.clientHeight * .69;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -163,6 +169,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const detail = nodeDetail(inspected);
   const infoId = useId();
   const arrowId = useId();
+  const focusArrowId = useId();
   const previewArrowId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -224,6 +231,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     const saved = positions.get(scrollKey);
     if (saved === undefined) revealFloor(box, floorCount, current.floor);
     else box.scrollTop = saved;
+    syncParallax(box);
     return () => { positions.set(scrollKey, box.scrollTop); };
   }, [map, scrollKey, current.floor, floorCount]);
 
@@ -300,6 +308,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     updateStrokes((prev) => [...prev, completed]);
   };
 
+  const hoveredNextId = !drawMode && hoveredId && reachable.has(hoveredId) ? hoveredId : null;
   const nodes = Object.values(map.nodes).sort((a, b) => a.floor - b.floor || a.col - b.col);
   const edges = nodes.flatMap((from) => from.next.map((nextId) => {
     const to = map.nodes[nextId];
@@ -317,12 +326,16 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           : isReachableEdge
             ? 'future'
             : 'unreachable';
+    const focus = isNext && hoveredNextId === nextId;
+    const dim = isNext && hoveredNextId !== null && hoveredNextId !== nextId;
     const start = y(from.floor) - NODE_HALF_HEIGHT;
-    const end = y(to.floor) + NODE_HALF_HEIGHT;
+    const end = y(to.floor) + NODE_HALF_HEIGHT + (style === 'next' ? 5 : style === 'preview' ? 2 : 0);
     const mid = (start + end) / 2;
     return {
       id,
       style,
+      focus,
+      dim,
       moving: from.id === current.id && moving?.id === to.id,
       d: `M ${x(from)} ${start} C ${x(from)} ${mid}, ${x(to)} ${mid}, ${x(to)} ${end}`,
     };
@@ -485,11 +498,21 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           <span className="rm-direction">↑ 上へスクロール · {floorCount}Fがボス</span>
         </div>
 
-        <div className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`} ref={boxRef} aria-label="階層マップ">
+        <div
+          className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`}
+          ref={boxRef}
+          aria-label="階層マップ"
+          onScroll={(event) => syncParallax(event.currentTarget)}
+        >
           <div className="rm-graph" style={{ height: GRAPH_HEIGHT }}>
+            <div className="rm-depth-stage" aria-hidden="true" />
             {floors.map((floor) => (
-              <div key={floor} className={`rm-band${floor === current.floor ? ' rm-band--current' : ''}`}
-                style={{ top: y(floor) - ROW_HEIGHT / 2, height: ROW_HEIGHT }} aria-hidden="true">
+              <div
+                key={floor}
+                className={`rm-band${floor === current.floor ? ' rm-band--current' : canChoose && floor === current.floor + 1 ? ' rm-band--next' : ''}`}
+                style={{ top: y(floor) - ROW_HEIGHT / 2, height: ROW_HEIGHT }}
+                aria-hidden="true"
+              >
                 <span><strong>{String(floor + 1).padStart(2, '0')}</strong>{FLOOR_LABELS[floorLabel(floor)]}</span>
               </div>
             ))}
@@ -498,19 +521,36 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
                 <marker id={arrowId} viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto-start-reverse">
                   <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#34f5a8" />
                 </marker>
+                <marker id={focusArrowId} viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse">
+                  <path d="M 0.8 1.2 L 9.4 5 L 0.8 8.8 z" fill="#e6fff7" />
+                </marker>
                 <marker id={previewArrowId} viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
                   <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#7dd3fc" />
                 </marker>
               </defs>
+              <g className="rm-edges__shadow" transform="translate(0, 7)">
+                {edges.filter((edge) => edge.style !== 'unreachable').map(({ id, d, style, dim }) => (
+                  <path
+                    key={`sh-${id}`}
+                    className={style === 'next' ? (dim ? 'rm-edges__shadow--dim' : 'rm-edges__shadow--next') : undefined}
+                    d={d}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </g>
               {(['unreachable', 'future', 'taken', 'preview', 'next'] as const).map((style) => (
                 <g key={style} className={`rm-edge--${style}`}>
-                  {edges.filter((edge) => edge.style === style).map(({ id, d, moving: active }) => (
+                  {edges.filter((edge) => edge.style === style).map(({ id, d, focus, dim, moving: active }) => (
                     <path
                       key={id}
-                      className={active ? 'rm-edge--moving' : undefined}
+                      className={[active && 'rm-edge--moving', focus && 'rm-edge--focus', dim && 'rm-edge--dim'].filter(Boolean).join(' ') || undefined}
                       d={d}
                       vectorEffect="non-scaling-stroke"
-                      markerEnd={style === 'next' ? `url(#${arrowId})` : style === 'preview' ? `url(#${previewArrowId})` : undefined}
+                      markerEnd={style === 'next'
+                        ? `url(#${focus ? focusArrowId : arrowId})`
+                        : style === 'preview'
+                          ? `url(#${previewArrowId})`
+                          : undefined}
                     />
                   ))}
                 </g>
@@ -519,11 +559,12 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
             {nodes.map((node) => {
               const status = statusOf(node.id);
               const unreachableNode = status === 'future' && !forwardReachable.has(node.id);
+              const dimmedNext = status === 'next' && hoveredNextId !== null && hoveredNextId !== node.id;
               const { icon, label } = NODE_INFO[node.kind];
               const specifics = nodeDetail(node);
               return (
                 <button key={node.id} type="button"
-                  className={`rm-node rm-node--${node.kind} rm-node--${status}${unreachableNode ? ' rm-node--unreachable' : ''}${selected.id === node.id ? ' rm-node--inspected' : ''}${moving?.id === node.id ? ' rm-node--moving' : ''}`}
+                  className={`rm-node rm-node--${node.kind} rm-node--${status}${unreachableNode ? ' rm-node--unreachable' : ''}${dimmedNext ? ' rm-node--dim' : ''}${selected.id === node.id ? ' rm-node--inspected' : ''}${moving?.id === node.id ? ' rm-node--moving' : ''}`}
                   style={{ left: `${x(node) / GRAPH_WIDTH * 100}%`, top: y(node.floor) }}
                   aria-current={status === 'current' ? 'location' : undefined}
                   aria-disabled={moving || drawMode ? true : undefined}

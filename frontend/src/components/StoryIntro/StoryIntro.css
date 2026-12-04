@@ -451,3 +451,21 @@
   .si-scene[data-tone='awaken'] .si-picture__fx::after { opacity: 1; }
   .si-finale__title { transform: none; }
 }
+
+.si-scene[data-tone='dawn'] .si-picture__canvas { filter: saturate(1.25) brightness(1.16); }
+.si-scene[data-tone='color'] .si-picture__canvas { filter: saturate(1.12); }
+
+.si-root[data-ending] .si-finale__title { color: #f8dfac; text-shadow: 0 0 27px #d7a45155; }
+.si-root[data-ending] .si-finale__system { color: #c9dbee; }
+
+.si-scene[data-tone='memory']::before {
+  content: ''; position: absolute; inset: 14% 10% 36%; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 12px, #a0475920 13px 14px),
+    radial-gradient(ellipse, #751e3833, transparent 65%);
+}
+.si-root[data-story='act4-epilogue'] .si-finale__title { color: #fff4d6; letter-spacing: .04em; }
+.si-root[data-story='act4-epilogue'] .si-finale__title-2 { font-size: .29em; margin-top: 24px; letter-spacing: .16em; }
+@media (prefers-reduced-motion: no-preference) {
+  .si-scene[data-tone='dawn'] .si-picture__canvas { animation: si-dawn-wake 2.8s ease-out both; }
+  @keyframes si-dawn-wake { from { filter: saturate(.68) brightness(.62); } to { filter: saturate(1.25) brightness(1.16); } }
+}

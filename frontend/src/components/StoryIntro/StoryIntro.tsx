@@ -26,6 +26,9 @@ interface StoryIntroProps {
   /** 場面が変わった(リロード後に同じ場面から再開するため) */
   onSceneChange?: (scene: number) => void;
   script?: StoryScript;
+  label?: string;
+  defaultAuto?: boolean;
+  onSkip?: () => void;
 }
 
 type Phase = 'in' | 'typing' | 'done' | 'out';
@@ -40,10 +43,13 @@ export function StoryIntro({
   onFinish,
   onSceneChange,
   script = INTRO_STORY,
+  label = 'オープニング',
+  defaultAuto,
+  onSkip,
 }: StoryIntroProps) {
   const lastScene = script.scenes.length; // この番号はタイトル表示
   const [scene, setScene] = useState(() => Math.min(Math.max(0, startScene), lastScene));
-  const [auto, setAuto] = useState(() => isStoryAutoEnabled());
+  const [auto, setAuto] = useState(() => defaultAuto ?? isStoryAutoEnabled());
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const finished = useRef(false);
 
@@ -55,9 +61,9 @@ export function StoryIntro({
 
   // 音:画面を開いたら準備し、閉じたら必ず止める(ゲーム開始後に残さない)
   useEffect(() => {
-    storyAudio.start();
+    storyAudio.start(true, script.id === 'act4-epilogue');
     return () => storyAudio.stop();
-  }, []);
+  }, [script.id]);
 
   // 画像を先に読み込んでおき、場面の切り替えで待たないようにする
   useEffect(() => {
@@ -72,7 +78,7 @@ export function StoryIntro({
   const toggleAuto = (event: MouseEvent) => {
     event.stopPropagation();
     setAuto((prev) => {
-      setStoryAutoEnabled(!prev);
+      if (defaultAuto === undefined) setStoryAutoEnabled(!prev);
       return !prev;
     });
   };
@@ -80,7 +86,8 @@ export function StoryIntro({
   const skip = (event: MouseEvent) => {
     event.stopPropagation();
     if (!canSkip) return;
-    finish();
+    if (onSkip) onSkip();
+    else finish();
   };
 
   const next = useCallback(() => {
@@ -89,7 +96,7 @@ export function StoryIntro({
   }, [scene, lastScene, finish]);
 
   return (
-    <main className="si-root" aria-label="オープニング">
+    <main className="si-root" data-ending={script.id !== 'intro' || undefined} data-story={script.id} aria-label={label}>
       {!nameModalOpen && (
         <div className="si-controls">
           <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
@@ -106,6 +113,7 @@ export function StoryIntro({
           <StoryFinale
             key="finale"
             script={script}
+            auto={auto && script.id !== 'intro'}
             promptNameOnStart={promptNameOnStart}
             nameModalOpen={nameModalOpen}
             onOpenNameModal={() => setNameModalOpen(true)}
@@ -314,12 +322,14 @@ function StoryPicture({ scene }: { scene: StoryScene }) {
 
 function StoryFinale({
   script,
+  auto,
   promptNameOnStart,
   nameModalOpen,
   onOpenNameModal,
   onNext,
 }: {
   script: StoryScript;
+  auto: boolean;
   promptNameOnStart: boolean;
   nameModalOpen: boolean;
   onOpenNameModal: () => void;
@@ -353,6 +363,12 @@ function StoryFinale({
     storyAudio.setMood(3);
     storyAudio.play('title');
   }, [titled]);
+
+  useEffect(() => {
+    if (!auto || !titled) return;
+    const timer = setTimeout(onNext, finale.holdMs);
+    return () => clearTimeout(timer);
+  }, [auto, titled, finale.holdMs, onNext]);
 
   const handleStartClick = useCallback(() => {
     if (!titled || nameModalOpen) return;
@@ -450,7 +466,7 @@ function StoryFinale({
                     d="M0 0h2v7H0zM2 1h2v5H2zM4 2h1v3H4zM5 3h1v1H5z"
                   />
                 </svg>
-                <span className="si-finale__start-label">作戦開始</span>
+                <span className="si-finale__start-label">{script.id === 'intro' ? '作戦開始' : '次へ進む'}</span>
               </button>
             </div>
           )}

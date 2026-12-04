@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { ClassifiedArchive } from './components/DeckBattle/ClassifiedArchive';
 import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard/MobileLandscapeGuard';
@@ -55,6 +56,7 @@ function App() {
     };
   });
   const [screen, setScreen] = useState<Screen>('story');
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const storyNext = story?.next;
 
   const openStoryReplay = () => {
@@ -104,6 +106,8 @@ function App() {
     );
   }
 
+  if (screen === 'mission' && archiveOpen) return <><ClassifiedArchive onClose={() => setArchiveOpen(false)} /><MobileLandscapeGuard /></>;
+
   if (screen === 'story' && story) {
     return (
       <>
@@ -127,6 +131,7 @@ function App() {
           onContinue={readRunCheckpoint() ? () => setScreen('deckbattle') : undefined}
           onTutorial={() => setScreen('tutorial')}
           onStory={openStoryReplay}
+          onArchive={() => setArchiveOpen(true)}
           onOpenAct4Dev={openAct4Dev}
         />
         <MobileLandscapeGuard />

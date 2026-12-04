@@ -9,7 +9,7 @@ export type StorySfx = 'sealDoor' | 'signalLost' | 'connect' | 'title';
 export type StoryMood = 0 | 1 | 2 | 3;
 
 /** 画面の色調。CSS の data-tone で切り替える */
-export type StoryTone = 'sepia' | 'dim' | 'seal' | 'alert' | 'awaken' | 'black';
+export type StoryTone = 'sepia' | 'dim' | 'seal' | 'alert' | 'awaken' | 'black' | 'color' | 'dawn' | 'memory';
 
 export interface StoryParagraph {
   text: string;

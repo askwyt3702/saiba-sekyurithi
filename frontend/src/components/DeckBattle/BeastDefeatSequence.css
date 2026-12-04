@@ -50,8 +50,7 @@
   animation:
     beast-victory-fatal calc(var(--beast-beat) * .55) var(--fatal-start) both,
     beast-victory-strain calc(var(--beast-beat) * 1.4) var(--chain-start) both,
-    beast-victory-overload calc(var(--beast-beat) * .68) var(--charge-start) forwards,
-    beast-victory-fall calc(var(--beast-beat) * 1.64) calc(var(--dissolve-start) - var(--beast-beat) * .18) ease-in both;
+    beast-victory-overload calc(var(--beast-beat) * .68) var(--charge-start) forwards;
 }
 .beast-victory__burst {
   position: absolute;
@@ -88,8 +87,7 @@
   animation: beast-victory-ring calc(var(--beast-beat) * .54) var(--beat-delay) ease-out both;
 }
 .beast-victory__burst em,
-.beast-victory__blast em,
-.beast-victory__debris {
+.beast-victory__blast em {
   background:
     linear-gradient(34deg, transparent 27%, #ffe9adae 28% 33%, transparent 34%) 12% 26% / 18% 3% no-repeat,
     linear-gradient(100deg, transparent 22%, #f97356 23% 42%, transparent 43%) 63% 13% / 4% 17% no-repeat,
@@ -101,8 +99,7 @@
   animation: beast-victory-debris calc(var(--beast-beat) * .74) var(--beat-delay) ease-out both;
 }
 .beast-victory__charge,
-.beast-victory__blast,
-.beast-victory__debris {
+.beast-victory__blast {
   position: absolute;
   pointer-events: none;
 }
@@ -121,11 +118,17 @@
 .beast-victory__blast i { animation-duration: calc(var(--beast-beat) * .84); }
 .beast-victory__blast b { animation-duration: calc(var(--beast-beat) * 1.08); }
 .beast-victory__blast em { animation-duration: calc(var(--beast-beat) * 1.25); }
-.beast-victory__debris {
-  --beat-delay: var(--dissolve-start);
-  inset: -5% -55%;
-  animation-duration: calc(var(--beast-beat) * 1.4);
+.beast-victory__dissolve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  visibility: hidden;
 }
+.beast-victory__dissolve[data-active] { visibility: visible; }
+.beast-victory__beast--fallback { opacity: 0; transition: opacity calc(var(--beast-beat) * 3.5); }
 .beast-victory__message {
   position: absolute;
   inset: 0;
@@ -201,11 +204,6 @@
   25% { transform: translate(-9px, 3px); }
   52% { transform: translate(6px, -2px); }
   76% { transform: translate(-2px, 1px); }
-}
-@keyframes beast-victory-fall {
-  0% { opacity: 1; transform: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
-  28% { opacity: .9; transform: translate(4%, 10%) rotate(12deg) scale(.94,.94); }
-  100% { opacity: 0; transform: translate(10%, 57%) rotate(27deg) scale(.72,.5); clip-path: polygon(12% 76%, 85% 51%, 93% 100%, 14% 100%); }
 }
 @keyframes beast-victory-message {
   from { opacity: 0; }
