@@ -1,3 +1,4 @@
+import './DialogFrame.css';
 import './GameDialog.css';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
@@ -12,7 +13,7 @@ export function GameDialog({ label, onClose, children, wide = false, full = fals
     element?.showModal();
     return () => { element?.close(); };
   }, []);
-  return <dialog ref={dialog} className={`db-ux-dialog${wide ? ' db-ux-dialog--wide' : ''}${full ? ' db-ux-dialog--full' : ''}`} aria-label={label}
+  return <dialog ref={dialog} className={`db-ux-dialog${wide ? ' db-ux-dialog--wide' : ''}${full ? ' db-ux-dialog--full' : ' db-frame'}`} aria-label={label}
     onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }}
     onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="db-ux-dialog__body">{children}</div>

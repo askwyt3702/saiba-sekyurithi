@@ -1,20 +1,60 @@
+/* 共通ダイアログの大きさと並び。見た目(枠・背景・角飾り・題名の帯の色)は DialogFrame.css の .db-frame。
+   OS のライト/ダーク設定に関係なく、常にゲームの暗いテーマで表示する。
+   中身の先頭の <h2> か .db-ux-head は、幅いっぱいの「題名の帯」になる(各ダイアログの JSX は変えなくてよい)。 */
 .db-ux-dialog {
-  width: min(calc(var(--app-w) - 56px), 520px);
-  max-width: none;
-  max-height: calc(var(--app-h) - 60px);
-  padding: 0;
-  overflow: auto;
-  border: 1px solid #6082a5;
-  border-radius: 16px;
-  background: #162438;
-  color: #edf4ff;
-}
-.db-ux-dialog::backdrop { background: #020816b8; }
-.db-ux-dialog--wide { width: min(calc(var(--app-w) - 56px), 960px); }
-.db-ux-dialog__body { padding: 22px; }
-/* 画面いっぱい(デッキ・山札・捨て札の一覧) */
-.db-ux-dialog--full {
+  --dlg-pad: 32px;
   position: fixed;
+  width: min(calc(var(--app-w) - 64px), 640px);
+  max-width: none;
+  max-height: calc(var(--app-h) - 64px);
+  padding: 0;
+  overflow: visible;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.db-ux-dialog[open] { display: flex; flex-direction: column; }
+.db-ux-dialog--wide { width: min(calc(var(--app-w) - 64px), 960px); }
+
+.db-ux-dialog::backdrop {
+  background: radial-gradient(ellipse at 50% 45%, rgba(4, 16, 30, 0.62), rgba(1, 4, 10, 0.9));
+  backdrop-filter: blur(2px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .db-ux-dialog[open]::backdrop { animation: db-frame-backdrop-in 0.18s ease-out; }
+}
+
+/* 枠は動かさず、中身だけスクロールする */
+.db-ux-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--dlg-pad) 28px;
+}
+.db-ux-dialog__body > :first-child:not(h2):not(.db-ux-head) { margin-top: 28px; }
+
+/* 題名の帯(色は DialogFrame.css) */
+.db-ux-dialog__body > h2:first-child,
+.db-ux-dialog__body > .db-ux-head:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 calc(var(--dlg-pad) * -1) 20px;
+  padding: 16px var(--dlg-pad) 14px;
+}
+.db-ux-dialog__body > h2:first-child { text-align: center; }
+:where(.db-frame.db-ux-dialog) h2 { margin: 0; }
+:where(.db-frame.db-ux-dialog) .db-ux-head h2 { display: inline-flex; align-items: center; gap: 10px; }
+.db-frame.db-ux-dialog .db-ux-head h2::before { margin-right: 2px; }
+:where(.db-frame.db-ux-dialog) p { margin: 0 0 12px; }
+
+/* ボタンは大きめに。決定・取り消しの並びは中身と少し離す */
+.db-frame.db-ux-dialog .db-btn { min-height: 40px; padding: 8px 20px; font-size: 15px; }
+.db-frame.db-ux-dialog .db-ux-head .db-btn { min-height: 36px; padding: 6px 16px; font-size: 14px; }
+:where(.db-frame.db-ux-dialog) .db-result__actions { margin-top: 24px; gap: 16px; }
+.db-frame.db-ux-dialog .db-result__actions .db-btn { min-width: 150px; }
+
+/* 画面いっぱい(デッキ・山札・捨て札の一覧)。枠・角飾り・題名帯は付けない(.db-frame も付けない) */
+.db-ux-dialog--full {
   inset: 0;
   width: var(--app-w);
   height: var(--app-h);
@@ -25,9 +65,7 @@
   border: 0;
   border-radius: 0;
   background: #0b0716;
+  color: #edf4ff;
 }
-.db-ux-dialog--full > .db-ux-dialog__body { height: 100%; box-sizing: border-box; padding: 0; }
-
-@media (prefers-color-scheme: light) {
-  .db-ux-dialog { background: #edf5ff; color: #14273a; }
-}
+.db-ux-dialog--full > .db-ux-dialog__body { height: 100%; box-sizing: border-box; padding: 0; overflow: hidden; }
+.db-ux-dialog--full > .db-ux-dialog__body > :first-child { margin-top: 0; }

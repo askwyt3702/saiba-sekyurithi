@@ -935,6 +935,3 @@ html[data-compact-landscape="true"] .ts-btn-sub {
 .ts-settings .ts-modal-header { border-radius: 10px; }
 .ts-settings .ts-modal-body { padding-inline: 0; }
 .ts-settings .ts-modal-footer { padding-inline: 0; }
-@media (prefers-color-scheme: light) {
-  .ts-settings .ts-setting-name, .ts-settings .ts-setting-desc { color: #20384e; }
-}
