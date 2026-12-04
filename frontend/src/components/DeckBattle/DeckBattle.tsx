@@ -148,6 +148,8 @@ import { CardArtwork } from './CardArtwork';
 import { RunMapView } from './RunMapView';
 import { OracleEncounter } from './OracleEncounter';
 import { EchoEncounter } from './EchoEncounter';
+import { CardUpgradePicker } from './CardUpgradePicker';
+import { restUpgradeCandidates, restUpgradePreview } from '../../game/deckbattle/upgradePicker';
 import { ReviewModal } from './ReviewModal';
 import { STATUSES, type StatusId } from '../../game/deckbattle/statuses';
 import { CURSES, isCurse } from '../../game/deckbattle/curses';
@@ -313,6 +315,9 @@ interface ActionBanner {
 const hasVulnerableEffect = (effects: CardStats['effects']): boolean =>
   effects.some((e) => e.type === 'vulnerable' || e.type === 'targetVulnerable');
 
+const hasJamEffect = (effects: CardStats['effects']): boolean =>
+  effects.some((e) => e.type === 'jam' || e.type === 'targetJam');
+
 function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): SoundEffectType {
   const effects = stats.effects;
   const hasHeal = effects.some((e) => e.type === 'heal' || e.type === 'drainDamage');
@@ -321,6 +326,7 @@ function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): S
     (e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn' || e.type === 'multiplyBurn',
   );
   const hasVulnerable = hasVulnerableEffect(effects);
+  const hasJam = hasJamEffect(effects);
   const hasDebuff = effects.some(
     (e) =>
       e.type === 'vulnerable' ||
@@ -329,6 +335,7 @@ function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): S
       e.type === 'targetJam' ||
       e.type === 'clearEnemyBuff',
   );
+  if (hasJam) return 'jamAttack';
   if (kind !== 'attack' && hasHeal) return 'healMedium';
   if (kind !== 'attack' && hasVulnerable) return 'armorBreak';
   if (loadoutId === 'thermal_ops' && hasBurn) return 'burnThermal';
@@ -1352,7 +1359,11 @@ export function DeckBattle({
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
-            ? (action.sound === 'burnThermal' ? 'burnThermal' : 'burn')
+            ? (action.sound === 'jamAttack'
+                ? 'jamAttack'
+                : action.sound === 'burnThermal'
+                  ? 'burnThermal'
+                  : 'burn')
             : (action.sound ?? (action.kind === 'attack' ? 'strike' : action.kind === 'defense' ? 'recover' : 'scan'));
         playSound(hitSound);
         if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
@@ -1937,7 +1948,7 @@ export function DeckBattle({
         icon: toolDef?.icon ?? 'heal',
         title: toolDef?.name ?? 'ツール',
         detail: toolDef?.description,
-        sound: usedToolId === 'jammer_pulse' ? 'debuff' : usedToolId === 'hotfix' ? 'healMedium' : 'scan',
+        sound: usedToolId === 'jammer_pulse' ? 'jamAttack' : usedToolId === 'hotfix' ? 'healMedium' : 'scan',
       },
     });
     setRun((prev) => ({ ...prev, tools: [...res.state.tools] }));
@@ -4849,146 +4860,161 @@ function RestScreen({
   const [mode, setMode] = useState<'menu' | 'upgrade' | 'remove'>('menu');
   const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(`${mode}-${Boolean(summary)}`);
   const healAmt = Math.floor(run.maxHp * REST_HEAL_RATIO) + (run.relics.includes('rebuild') ? 5 : 0);
-  const upgradable = run.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
+  const upgradable = restUpgradeCandidates(run);
+  // カード即チューニングは、カード一覧を場面全体に重ねて選ぶ(CardUpgradePicker)。目のボタンで隠すと後ろの整備画面が見える
+  const [listHidden, setListHidden] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLElement>(null);
+  const picking = !summary && mode === 'upgrade' && upgradable.length > 0;
+  const covered = picking && !listHidden;
+  useLayoutEffect(() => {
+    if (stage.current) stage.current.inert = covered;
+    if (covered && wrap.current) wrap.current.scrollTop = 0;
+  }, [covered]);
+  const openUpgrade = () => {
+    playSound('click');
+    setListHidden(false);
+    setMode('upgrade');
+  };
 
   return (
-    <main className="db-event-wrap" aria-label="休憩・システム保守">
-      <section className="db-event-card">
-        <div className="db-event-head">
-          <div className="db-event-head__left">
-            <span className="db-event-pill db-event-pill--type"><GameIcon name="rest" /> SYSTEM MAINTENANCE</span>
-            <span className="db-event-pill db-event-pill--step">整備マス</span>
-          </div>
-          <span className="db-event-hp">
-            HP {run.hp} / {run.maxHp}
-          </span>
-        </div>
-
-        {run.tutorial && <TutorialHintBanner kind="rest" nodeId={run.currentNodeId} />}
-
-        <div className="db-event-question-box">
-          <p className="db-event-cat">セーフハウス接続完了</p>
-          <p className="db-event-prompt">次の戦いに備えて、1つだけメンテナンスを実行できます。</p>
-        </div>
-
-        {summary ? (
-          <>
-            <div className="db-event-feedback db-event-feedback--ok">
-              <div className="db-event-feedback__badge"><GameIcon name="check" /> メンテナンス完了</div>
-              <p style={{ margin: '4px 0 0' }}>{summary}</p>
+    <main ref={wrap} className={`db-event-wrap${picking ? ' db-event-wrap--upgrade' : ''}${covered ? ' db-event-wrap--picking' : ''}`}
+      aria-label="休憩・システム保守">
+      <div ref={stage} className="db-rest-stage">
+        <section className="db-event-card">
+          <div className="db-event-head">
+            <div className="db-event-head__left">
+              <span className="db-event-pill db-event-pill--type"><GameIcon name="rest" /> SYSTEM MAINTENANCE</span>
+              <span className="db-event-pill db-event-pill--step">整備マス</span>
             </div>
-            <div className="db-result__actions" style={{ marginTop: 16 }}>
-              <button type="button" className="db-btn db-btn--end" onClick={onContinue}>
-                次のマスへ進む →
-              </button>
-            </div>
-          </>
-        ) : mode === 'menu' ? (
-          <div className="db-rest-grid">
-            <button
-              type="button"
-              className="db-evo-card"
-              disabled={run.hp >= run.maxHp}
-              onClick={() => onAction({ type: 'heal' })}
-            >
-              <div className="db-evo-card__head">
-                <span className="db-evo-card__icon"><GameIcon name="heal" /></span>
-                <span className="db-evo-card__cost">HP +{healAmt}</span>
-              </div>
-              <div className="db-evo-card__name">回線メンテ（大幅回復）</div>
-              <div className="db-evo-card__text">
-                最大HPの35%を回復する（{run.hp} → {Math.min(run.maxHp, run.hp + healAmt)}）。
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="db-evo-card db-evo-card--elite"
-              disabled={upgradable.length === 0}
-              onClick={() => {
-                playSound('click');
-                setMode('upgrade');
-              }}
-            >
-              <div className="db-evo-card__head">
-                <span className="db-evo-card__icon"><GameIcon name="upgrade" /></span>
-                <span className="db-evo-card__cost">即LvUP / 進化</span>
-              </div>
-              <div className="db-evo-card__name">カード即チューニング</div>
-              <div className="db-evo-card__text">
-                好きなカード1枚を即座に次のレベルへ強化（Lv.2なら即Lv.3分岐進化）。
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="db-evo-card"
-              disabled={run.deck.length <= 1}
-              onClick={() => {
-                playSound('click');
-                setMode('remove');
-              }}
-            >
-              <div className="db-evo-card__head">
-                <span className="db-evo-card__icon"><GameIcon name="trash" /></span>
-                <span className="db-evo-card__cost">デッキ圧縮</span>
-              </div>
-              <div className="db-evo-card__name">不要カード削除</div>
-              <div className="db-evo-card__text">
-                デッキから不要なカードを1枚削除して、主力カードを引きやすくする。
-              </div>
-            </button>
+            <span className="db-event-hp">
+              HP {run.hp} / {run.maxHp}
+            </span>
           </div>
-        ) : (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span className="db-muted">
-                {mode === 'upgrade' ? 'レベルアップするカードを1枚選択:' : '削除するカードを1枚選択:'}
-              </span>
+
+          {run.tutorial && <TutorialHintBanner kind="rest" nodeId={run.currentNodeId} />}
+
+          <div className="db-event-question-box">
+            <p className="db-event-cat">セーフハウス接続完了</p>
+            <p className="db-event-prompt">次の戦いに備えて、1つだけメンテナンスを実行できます。</p>
+          </div>
+
+          {summary ? (
+            <>
+              <div className="db-event-feedback db-event-feedback--ok">
+                <div className="db-event-feedback__badge"><GameIcon name="check" /> メンテナンス完了</div>
+                <p style={{ margin: '4px 0 0' }}>{summary}</p>
+              </div>
+              <div className="db-result__actions" style={{ marginTop: 16 }}>
+                <button type="button" className="db-btn db-btn--end" onClick={onContinue}>
+                  次のマスへ進む →
+                </button>
+              </div>
+            </>
+          ) : mode !== 'remove' ? (
+            <div className="db-rest-grid">
               <button
                 type="button"
-                className="db-btn db-btn--ghost"
+                className="db-evo-card"
+                disabled={run.hp >= run.maxHp}
+                onClick={() => onAction({ type: 'heal' })}
+              >
+                <div className="db-evo-card__head">
+                  <span className="db-evo-card__icon"><GameIcon name="heal" /></span>
+                  <span className="db-evo-card__cost">HP +{healAmt}</span>
+                </div>
+                <div className="db-evo-card__name">回線メンテ（大幅回復）</div>
+                <div className="db-evo-card__text">
+                  最大HPの35%を回復する（{run.hp} → {Math.min(run.maxHp, run.hp + healAmt)}）。
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="db-evo-card db-evo-card--elite"
+                disabled={upgradable.length === 0}
+                onClick={openUpgrade}
+              >
+                <div className="db-evo-card__head">
+                  <span className="db-evo-card__icon"><GameIcon name="upgrade" /></span>
+                  <span className="db-evo-card__cost">即LvUP / 進化</span>
+                </div>
+                <div className="db-evo-card__name">カード即チューニング</div>
+                <div className="db-evo-card__text">
+                  好きなカード1枚を即座に次のレベルへ強化（Lv.2なら即Lv.3分岐進化）。
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="db-evo-card"
+                disabled={run.deck.length <= 1}
                 onClick={() => {
-                  playSound('uiCancel');
-                  clearPreview();
-                  setMode('menu');
+                  playSound('click');
+                  setMode('remove');
                 }}
               >
-                ← 戻る
+                <div className="db-evo-card__head">
+                  <span className="db-evo-card__icon"><GameIcon name="trash" /></span>
+                  <span className="db-evo-card__cost">デッキ圧縮</span>
+                </div>
+                <div className="db-evo-card__name">不要カード削除</div>
+                <div className="db-evo-card__text">
+                  デッキから不要なカードを1枚削除して、主力カードを引きやすくする。
+                </div>
               </button>
             </div>
-            <div className="db-deck-grid">
-              {(mode === 'upgrade' ? upgradable : run.deck).map((card) => {
-                const stats = getCardStats(card);
-                return (
-                  <button
-                    key={card.uid}
-                    data-growth-card={card.uid}
-                    type="button"
-                    className={`db-deck-pill${mode === 'remove' ? ' db-deck-pill--danger' : ''}`}
-                    onClick={() => {
-                      clearPreview();
-                      onAction(mode === 'upgrade' ? { type: 'upgrade', cardUid: card.uid } : { type: 'remove', cardUid: card.uid });
-                    }}
-                    {...hoverProps(card)}
-                  >
-                    <span>
-                      <GameIcon name={mode === 'upgrade' ? 'upgrade' : 'trash'} /> {stats.name} ({card.uid}) · Lv.{card.level}
-                    </span>
-                    <span className="db-muted">
-                      {mode === 'upgrade'
-                        ? card.level === 2
-                          ? '即 Lv.3 分岐進化！'
-                          : '即 Lv.2 強化！'
-                        : `${stats.cost}EN / ${stats.text}`}
-                    </span>
-                  </button>
-                );
-              })}
+          ) : (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span className="db-muted">削除するカードを1枚選択:</span>
+                <button
+                  type="button"
+                  className="db-btn db-btn--ghost"
+                  onClick={() => {
+                    playSound('uiCancel');
+                    clearPreview();
+                    setMode('menu');
+                  }}
+                >
+                  ← 戻る
+                </button>
+              </div>
+              <div className="db-deck-grid">
+                {run.deck.map((card) => {
+                  const stats = getCardStats(card);
+                  return (
+                    <button
+                      key={card.uid}
+                      type="button"
+                      className="db-deck-pill db-deck-pill--danger"
+                      onClick={() => {
+                        clearPreview();
+                        onAction({ type: 'remove', cardUid: card.uid });
+                      }}
+                      {...hoverProps(card)}
+                    >
+                      <span>
+                        <GameIcon name="trash" /> {stats.name} ({card.uid}) · Lv.{card.level}
+                      </span>
+                      <span className="db-muted">{`${stats.cost}EN / ${stats.text}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
+      {picking && <CardUpgradePicker
+        title={<><GameIcon name="upgrade" /> カード即チューニング</>}
+        description="強化するカードを1枚選んでください。Lv.1 は Lv.2 に、Lv.2 は Lv.3 になって分岐進化を選べます。"
+        cards={upgradable}
+        getPreview={(uid) => restUpgradePreview(run, uid)}
+        confirmLabel={(preview) => `Lv.${preview.after[0].level} に強化する`}
+        onConfirm={(uid) => onAction({ type: 'upgrade', cardUid: uid })}
+        headerAction={{ label: '← 戻る', sub: '別のメンテナンスを選ぶ', onClick: () => setMode('menu') }}
+        hidden={listHidden} onToggleHidden={() => setListHidden((value) => !value)} />}
       {previewNode}
     </main>
   );

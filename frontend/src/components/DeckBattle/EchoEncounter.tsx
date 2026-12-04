@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
-import { genesisCardCandidates } from '../../game/deckbattle/genesisPicker';
+import { genesisCardCandidates, genesisCardMode, genesisCardPreview } from '../../game/deckbattle/upgradePicker';
 import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import type { RelicId, RunState } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
-import { GenesisCardPicker } from './GenesisCardPicker';
+import { CardUpgradePicker } from './CardUpgradePicker';
 import './EchoEncounter.css';
 
 const LINES = getChapterLines('act2_echo');
@@ -19,7 +19,9 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
   const accepted = mid?.step === 'accepted';
   const genesis = mid?.fromAct === 2;
   // 強化するカードを選ぶ一覧(GENESIS の再構築権限・進化の特異点)。目のボタンで隠している間は後ろの画面を操作できる
-  const picking = accepted && genesis && genesisCardCandidates(run).length > 0;
+  const pickMode = accepted && genesis ? genesisCardMode(run) : null;
+  const pickCards = pickMode ? genesisCardCandidates(run) : [];
+  const picking = pickCards.length > 0;
   const [listHidden, setListHidden] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLElement>(null);
@@ -118,8 +120,17 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
           </div>
         )}
       </div>
-      {picking && <GenesisCardPicker run={run} hidden={listHidden} onToggleHidden={() => setListHidden((value) => !value)}
-        onConfirm={(uid) => onSelectCard?.(uid)} continueLabel={continueLabel} onContinue={onContinue} />}
+      {picking && mid?.relicId && <CardUpgradePicker
+        title={<><GameIcon name="check" /> 権限獲得 · {RELIC_DEFINITIONS[mid.relicId].name}</>}
+        description={pickMode === 'evolve' ? 'Lv.3 にして分岐進化させるカードを選んでください。' : '防衛拡張(使用時FW+3)を付与するカードを選んでください。'}
+        badge={`残り ${mid.remaining} 枚`}
+        cards={pickCards}
+        getPreview={(uid) => genesisCardPreview(run, uid)}
+        confirmLabel={(preview) => preview.mode === 'evolve' ? 'Lv.3 に強化する' : '防衛拡張を付与する'}
+        confirmSound={pickMode === 'inject' ? 'codeInject' : 'levelUp'}
+        onConfirm={(uid) => onSelectCard?.(uid)}
+        headerAction={{ label: continueLabel, sub: '残りを使わずに進む', title: '残りの選択は使わずに進みます', onClick: onContinue }}
+        hidden={listHidden} onToggleHidden={() => setListHidden((value) => !value)} />}
     </main>
   );
 }

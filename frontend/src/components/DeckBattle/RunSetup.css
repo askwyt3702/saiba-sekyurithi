@@ -7,7 +7,7 @@
 .db-setup {
   --setup-green: #22f29c;
   --setup-green-rgb: 34, 242, 156;
-  --setup-mono: ui-monospace, 'Courier New', Consolas, 'Zen Kaku Gothic New', monospace;
+  --setup-mono: var(--mono);
   position: relative;
   flex: 1;
   min-height: 0;

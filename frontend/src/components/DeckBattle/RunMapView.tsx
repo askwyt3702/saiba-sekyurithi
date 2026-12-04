@@ -83,6 +83,12 @@ function nodeDetail(node: RunNode) {
   return '';
 }
 
+function syncParallax(box: HTMLDivElement) {
+  const max = Math.max(0, box.scrollHeight - box.clientHeight);
+  const ratio = max > 0 ? box.scrollTop / max : 0.5;
+  box.style.setProperty('--rm-parallax-y', `${(20 + ratio * 60).toFixed(1)}%`);
+}
+
 function revealFloor(box: HTMLDivElement, floorCount: number, floor: number, smooth = false) {
   const top = yAt(floorCount, floor) - box.clientHeight * .69;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -224,6 +230,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     const saved = positions.get(scrollKey);
     if (saved === undefined) revealFloor(box, floorCount, current.floor);
     else box.scrollTop = saved;
+    syncParallax(box);
     return () => { positions.set(scrollKey, box.scrollTop); };
   }, [map, scrollKey, current.floor, floorCount]);
 
@@ -329,7 +336,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   }));
 
   return (
-    <main className={`rm-wrap${infoOpen ? ' rm-wrap--sidebar' : ''}`} aria-label="分岐マップ"
+    <main className={`rm-wrap${infoOpen ? ' rm-wrap--sidebar' : ''}`} data-team={run.loadoutId ?? 'balanced'} aria-label="分岐マップ"
       onKeyDown={(event) => {
         if (!onClose) return;
         if (event.key === 'Escape') {
@@ -485,8 +492,15 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           <span className="rm-direction">↑ 上へスクロール · {floorCount}Fがボス</span>
         </div>
 
-        <div className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`} ref={boxRef} aria-label="階層マップ">
+        <div className={`rm-stage${drawMode ? ' rm-stage--drawing' : ''}`}>
+          <div
+            className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`}
+            ref={boxRef}
+            aria-label="階層マップ"
+            onScroll={(event) => syncParallax(event.currentTarget)}
+          >
           <div className="rm-graph" style={{ height: GRAPH_HEIGHT }}>
+            <div className="rm-depth-stage" aria-hidden="true" />
             {floors.map((floor) => (
               <div key={floor} className={`rm-band${floor === current.floor ? ' rm-band--current' : ''}`}
                 style={{ top: y(floor) - ROW_HEIGHT / 2, height: ROW_HEIGHT }} aria-hidden="true">
@@ -502,6 +516,16 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
                   <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#7dd3fc" />
                 </marker>
               </defs>
+              <g className="rm-edges__shadow" transform="translate(0, 7)">
+                {edges.filter((edge) => edge.style !== 'unreachable').map(({ id, d, style }) => (
+                  <path
+                    key={`sh-${id}`}
+                    className={style === 'next' ? 'rm-edges__shadow--next' : undefined}
+                    d={d}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </g>
               {(['unreachable', 'future', 'taken', 'preview', 'next'] as const).map((style) => (
                 <g key={style} className={`rm-edge--${style}`}>
                   {edges.filter((edge) => edge.style === style).map(({ id, d, moving: active }) => (
@@ -583,6 +607,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
                 />
               )}
             </svg>
+          </div>
           </div>
         </div>
 

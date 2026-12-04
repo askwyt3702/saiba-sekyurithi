@@ -119,7 +119,7 @@
   to { opacity: 1; transform: none; }
 }
 .db-injection__complete { padding: 32px; border: 1px solid #66e9e9; animation: injection-confirm 650ms ease-out both; }
-.db-injection__stream { display: block; color: #7de2d9; font: 14px monospace; letter-spacing: .35em; animation: injection-stream 650ms ease-out both; }
+.db-injection__stream { display: block; color: #7de2d9; font: 14px var(--mono); letter-spacing: .35em; animation: injection-stream 650ms ease-out both; }
 .db-card__injection { color: #a3fff2; }
 @keyframes injection-stream {
   from { transform: translateY(-24px); opacity: .2; }

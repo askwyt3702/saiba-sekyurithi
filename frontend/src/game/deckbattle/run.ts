@@ -18,6 +18,7 @@ import { BOSS_ENEMY_IDS, generateRunMap } from './map';
 import { nextRandom, shuffled } from './rng';
 import {
   ALL_MYSTERY_EVENT_IDS,
+  LATE_MYSTERY,
   LOADOUT_DEFINITIONS,
   getSecurityScale,
   MAX_SECURITY_LEVEL,
@@ -1387,17 +1388,17 @@ export function resolveMysteryChoice(
 
   if (eventId === 'shadow_relay') {
     if (choiceId === 'hijack_cache') {
-      const nextHp = Math.max(1, baseRun.hp - 6);
+      const nextHp = Math.max(1, baseRun.hp - LATE_MYSTERY.relay.hpCost);
       const rareId = pickRarePool(baseRun, seed)[0];
       const def = getCardDefinition(rareId);
-      const withCard = pickRewardCard({ ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 }, rareId);
+      const withCard = pickRewardCard({ ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + LATE_MYSTERY.relay.coins }, rareId);
       return {
         run: withCard,
-        summary: `HP−6で中継機を突破し、レアカード「${def.name}」と解析コイン +2 を獲得した！`,
+        summary: `HP−${LATE_MYSTERY.relay.hpCost}で中継機を突破し、レアカード「${def.name}」と解析コイン +${LATE_MYSTERY.relay.coins} を獲得した！`,
         discoveredCardId: rareId,
       };
     }
-    const nextHp = Math.min(baseRun.maxHp, baseRun.hp + 10);
+    const nextHp = Math.min(baseRun.maxHp, baseRun.hp + LATE_MYSTERY.relay.heal);
     return {
       run: { ...baseRun, hp: nextHp },
       summary: `暗号中継機を保守し、HP を +${nextHp - baseRun.hp} 回復した。`,
@@ -1406,7 +1407,7 @@ export function resolveMysteryChoice(
 
   if (eventId === 'purge_sandbox') {
     if (choiceId === 'purge_weak') {
-      const nextHp = Math.max(1, baseRun.hp - 6);
+      const nextHp = Math.max(1, baseRun.hp - LATE_MYSTERY.sandbox.hpCost);
       const curse = baseRun.deck.find((card) => isCurse(card.defId));
       const removable = curse ?? (baseRun.deck.length > 5
         ? baseRun.deck.find((card) => getCardDefinition(card.defId).rarity === 'common') ?? baseRun.deck[0]
@@ -1415,33 +1416,33 @@ export function resolveMysteryChoice(
         const def = getCardDefinition(removable.defId);
         return {
           run: removeCardFromDeck({ ...baseRun, hp: nextHp }, removable.uid),
-          summary: `HP−6で「${def.name}」をデッキからパージした！`,
+          summary: `HP−${LATE_MYSTERY.sandbox.hpCost}で「${def.name}」をデッキからパージした！`,
         };
       }
       return {
-        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 },
-        summary: 'デッキ枚数が最小だったため削除を見送り、代わりに解析コイン +2 を回収した（HP−6）。',
+        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + LATE_MYSTERY.fallbackCoins },
+        summary: `デッキ枚数が最小だったため削除を見送り、代わりに解析コイン +${LATE_MYSTERY.fallbackCoins} を回収した（HP−${LATE_MYSTERY.sandbox.hpCost}）。`,
       };
     }
     const candidates = baseRun.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
     if (candidates.length === 0) {
       return {
-        run: { ...baseRun, reconCoins: baseRun.reconCoins + 2 },
-        summary: '全カードが最大強化済みだったため、代わりに解析コイン +2 を回収した。',
+        run: { ...baseRun, reconCoins: baseRun.reconCoins + LATE_MYSTERY.fallbackCoins },
+        summary: `全カードが最大強化済みだったため、代わりに解析コイン +${LATE_MYSTERY.fallbackCoins} を回収した。`,
       };
     }
     const picked = shuffled(candidates, seed).items[0];
     const def = getCardDefinition(picked.defId);
-    const res = addXp(baseRun.deck, baseRun.pendingEvolutions, picked.uid, 2);
+    const res = addXp(baseRun.deck, baseRun.pendingEvolutions, picked.uid, LATE_MYSTERY.sandbox.xp);
     return {
-      run: { ...baseRun, reconCoins: baseRun.reconCoins + 1, deck: res.deck, pendingEvolutions: res.pendingEvolutions },
-      summary: `解析ログを回収し、「${def.name}」に EXP+2 と解析コイン +1 を獲得した。`,
+      run: { ...baseRun, reconCoins: baseRun.reconCoins + LATE_MYSTERY.sandbox.coins, deck: res.deck, pendingEvolutions: res.pendingEvolutions },
+      summary: `解析ログを回収し、「${def.name}」に EXP+${LATE_MYSTERY.sandbox.xp} と解析コイン +${LATE_MYSTERY.sandbox.coins} を獲得した。`,
     };
   }
 
   if (eventId === 'emergency_bunker') {
     if (choiceId === 'full_tune') {
-      const nextHp = Math.min(baseRun.maxHp, baseRun.hp + 14);
+      const nextHp = Math.min(baseRun.maxHp, baseRun.hp + LATE_MYSTERY.bunker.heal);
       return {
         run: { ...baseRun, hp: nextHp },
         summary: `退避バンカーで応急整備を行い、HP を +${nextHp - baseRun.hp} 回復した。`,
@@ -1451,35 +1452,35 @@ export function resolveMysteryChoice(
       if (baseRun.tools.length < getToolLimit(run)) {
         const toolId = shuffled(ALL_TOOL_IDS, seed).items[0];
         return {
-          run: { ...baseRun, tools: [...baseRun.tools, toolId], reconCoins: baseRun.reconCoins + 1 },
-          summary: `緊急ツール「${TOOL_DEFINITIONS[toolId].name}」と解析コイン +1 を補充した！`,
+          run: { ...baseRun, tools: [...baseRun.tools, toolId], reconCoins: baseRun.reconCoins + LATE_MYSTERY.bunker.toolCoins },
+          summary: `緊急ツール「${TOOL_DEFINITIONS[toolId].name}」と解析コイン +${LATE_MYSTERY.bunker.toolCoins} を補充した！`,
         };
       }
       return {
-        run: { ...baseRun, reconCoins: baseRun.reconCoins + 2 },
-        summary: 'ツール枠が満杯だったため、代わりに解析コイン +2 を補充した！',
+        run: { ...baseRun, reconCoins: baseRun.reconCoins + LATE_MYSTERY.fallbackCoins },
+        summary: `ツール枠が満杯だったため、代わりに解析コイン +${LATE_MYSTERY.fallbackCoins} を補充した！`,
       };
     }
-    const nextHp = Math.max(1, baseRun.hp - 8);
+    const nextHp = Math.max(1, baseRun.hp - LATE_MYSTERY.bunker.overdriveHpCost);
     const candidates = baseRun.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
     if (candidates.length === 0) {
       return {
-        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 },
-        summary: '全カードが最大強化済みだったため、代わりに解析コイン +2 を獲得した（HP−8）。',
+        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + LATE_MYSTERY.fallbackCoins },
+        summary: `全カードが最大強化済みだったため、代わりに解析コイン +${LATE_MYSTERY.fallbackCoins} を獲得した（HP−${LATE_MYSTERY.bunker.overdriveHpCost}）。`,
       };
     }
-    const targets = shuffled(candidates, seed).items.slice(0, 2);
+    const targets = shuffled(candidates, seed).items.slice(0, LATE_MYSTERY.bunker.overdriveCards);
     let deck = baseRun.deck;
     let pending = baseRun.pendingEvolutions;
     for (const card of targets) {
-      const res = addXp(deck, pending, card.uid, 2);
+      const res = addXp(deck, pending, card.uid, LATE_MYSTERY.bunker.overdriveXp);
       deck = res.deck;
       pending = res.pendingEvolutions;
     }
     const names = targets.map((c) => `「${getCardDefinition(c.defId).name}」`).join('・');
     return {
       run: { ...baseRun, hp: nextHp, deck, pendingEvolutions: pending },
-      summary: `HP−8の実戦負荷テストで ${names} に EXP+2 ずつ付与した！`,
+      summary: `HP−${LATE_MYSTERY.bunker.overdriveHpCost}の実戦負荷テストで ${names} に EXP+${LATE_MYSTERY.bunker.overdriveXp} ずつ付与した！`,
     };
   }
 
