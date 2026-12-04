@@ -20,7 +20,7 @@
   --term-text: #f2f8ff;
   --term-muted: #c2daf0;
   --term-panel: rgba(21, 42, 72, 0.95);
-  --term-mono: ui-monospace, 'Courier New', Consolas, 'Zen Kaku Gothic New', monospace;
+  --term-mono: var(--mono);
 }
 
 /* ---- 背景 ---- */

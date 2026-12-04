@@ -154,7 +154,7 @@
 .oracle-dialogue h1 {
   margin: 0;
   color: #d2f7ff;
-  font: 800 29px / 1.18 var(--font-cyber), sans-serif;
+  font: 800 29px / 1.18 var(--font-cyber);
   letter-spacing: .18em;
 }
 
@@ -179,7 +179,7 @@
   inset: auto 0 6px;
   margin: 0;
   color: #a8fff0;
-  font: 800 14px / 18px var(--font-cyber), sans-serif;
+  font: 800 14px / 18px var(--font-cyber);
   letter-spacing: .2em;
   text-shadow: 0 0 13px #55f3ef80;
   animation: oracle-reveal 160ms ease-out both;

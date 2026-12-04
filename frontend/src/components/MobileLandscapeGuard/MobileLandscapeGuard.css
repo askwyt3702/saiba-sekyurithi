@@ -19,7 +19,7 @@
   background:
     radial-gradient(ellipse at 50% 35%, rgba(0, 255, 136, 0.12) 0%, rgba(2, 12, 18, 0.96) 56%, #010509 100%);
   color: #e6f7ef;
-  font-family: var(--font-cyber, 'Chakra Petch', 'Zen Kaku Gothic New', sans-serif);
+  font-family: var(--font-cyber);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;

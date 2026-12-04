@@ -23,7 +23,7 @@
   border-radius: 8px;
   padding: 18px 22px 14px;
   color: #f2f8ff;
-  font-family: 'Chakra Petch', 'Zen Kaku Gothic New', sans-serif;
+  font-family: var(--font-cyber);
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -71,7 +71,7 @@
 }
 
 .gm-kicker {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 2px;
   color: #5ef2d6;
@@ -79,7 +79,7 @@
 
 .gm-title {
   margin: 0;
-  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-family: var(--heading);
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 2.5px;
@@ -138,7 +138,7 @@
 }
 
 .gm-status-floor {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
   color: #7ee8ff;
@@ -162,7 +162,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: 'JetBrains Mono', 'Zen Kaku Gothic New', monospace;
+  font-family: var(--mono);
   font-size: 11px;
   color: #6ef7b2;
   padding-top: 4px;
@@ -213,7 +213,7 @@
 }
 
 .gm-btn-sub {
-  font-family: 'Orbitron', 'JetBrains Mono', monospace;
+  font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -331,7 +331,7 @@
 }
 
 .gm-settings-head {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.8px;
@@ -351,7 +351,7 @@
   min-width: 58px;
   padding: 4px 12px;
   border-radius: 3px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;

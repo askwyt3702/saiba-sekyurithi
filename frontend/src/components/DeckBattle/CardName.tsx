@@ -25,7 +25,9 @@ export function CardName({ name, className = '', as: Tag = 'span', inline = fals
     const box = outer.current;
     const text = inner.current;
     if (!box || !text) return;
+    let alive = true;
     const fit = () => {
+      if (!alive) return;
       const style = getComputedStyle(box);
       const available = box.clientWidth - parseFloat(style.paddingLeft || '0') - parseFloat(style.paddingRight || '0');
       const natural = text.offsetWidth / scaleRef.current;
@@ -36,10 +38,16 @@ export function CardName({ name, className = '', as: Tag = 'span', inline = fals
       }
     };
     fit();
-    if (typeof ResizeObserver === 'undefined') return;
+    document.fonts?.ready?.then(fit).catch(() => {});
+    if (typeof ResizeObserver === 'undefined') {
+      return () => { alive = false; };
+    }
     const observer = new ResizeObserver(fit);
     observer.observe(box);
-    return () => observer.disconnect();
+    return () => {
+      alive = false;
+      observer.disconnect();
+    };
   }, [name]);
 
   return (

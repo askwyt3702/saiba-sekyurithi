@@ -3,7 +3,7 @@
   --rm-green: #7dd3fc;
   --rm-green-rgb: 125, 211, 252;
   --rm-cyan: #38bdf8;
-  --rm-mono: ui-monospace, Consolas, 'Zen Kaku Gothic New', monospace;
+  --rm-mono: var(--mono);
   flex: 1;
   min-width: 0;
   min-height: 0;
