@@ -250,6 +250,14 @@
 .si-finale__title > span { display: block; line-height: 1.15; }
 .si-finale__title-0 { font-size: 82px; font-weight: 700; letter-spacing: 0.22em; text-shadow: 0 0 22px #38bdf8aa, 0 0 2px #fff; }
 .si-finale__title-1 { font-size: 34px; font-weight: 600; letter-spacing: 0.3em; color: #7fd8f2; }
+.si-finale__logo {
+  display: block;
+  width: min(760px, 84%);
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.52));
+}
 
 .si-finale.is-titled .si-finale__title { opacity: 1; transform: none; }
 .si-finale.is-titled .si-finale__line { opacity: 0; transform: translateY(-16px); }

@@ -54,6 +54,8 @@ export interface StoryTitleScene {
   /** 接続の表示を終えてからタイトルを出すまで */
   titleDelayMs: number;
   title: string[];
+  /** タイトルロゴ画像(public/ からの相対)。指定時はテキストの代わりにロゴ画像を表示する */
+  titleImage?: string;
   /** 自動送りのとき、タイトルを出してから終えるまで */
   holdMs: number;
 }

@@ -112,11 +112,13 @@ export const INTRO_STORY: StoryScript = {
     systemStepMs: 900,
     titleDelayMs: 1100,
     title: ['SECTOR 06', '// DECK BREACH'],
+    titleImage: `${INTRO_DIR}deck_breach_logo.png`,
     holdMs: 2800,
   },
 };
 
 /** 先読みする画像のパス */
 export function introImagePaths(script: StoryScript = INTRO_STORY): string[] {
-  return script.scenes.flatMap((scene) => (scene.image ? [scene.image] : []));
+  const scenes = script.scenes.flatMap((scene) => (scene.image ? [scene.image] : []));
+  return script.finale.titleImage ? [...scenes, script.finale.titleImage] : scenes;
 }

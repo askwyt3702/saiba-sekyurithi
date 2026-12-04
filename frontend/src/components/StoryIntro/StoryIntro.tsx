@@ -337,7 +337,16 @@ function StoryFinale({ script, auto, onNext }: { script: StoryScript; auto: bool
           ))}
         </div>
         <h1 className="si-finale__title" aria-hidden={!titled}>
-          {finale.title.map((line, i) => <span key={line} className={`si-finale__title-${i}`}>{line}</span>)}
+          {finale.titleImage ? (
+            <img
+              className="si-finale__logo"
+              src={assetUrl(finale.titleImage)}
+              alt={finale.title.join(' ')}
+              draggable={false}
+            />
+          ) : (
+            finale.title.map((line, i) => <span key={line} className={`si-finale__title-${i}`}>{line}</span>)
+          )}
         </h1>
       </div>
       <div className={`si-hint${titled ? ' is-visible' : ''}`} aria-hidden="true">
