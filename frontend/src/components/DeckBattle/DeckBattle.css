@@ -384,6 +384,11 @@
   object-position: center bottom;
 }
 
+.db-fighter__human-img--alpha {
+  mask: none;
+  -webkit-mask: none;
+}
+
 .db-fighter__human-img--mask-red {
   mask: url(#db-mask-red);
   -webkit-mask: url(#db-mask-red);

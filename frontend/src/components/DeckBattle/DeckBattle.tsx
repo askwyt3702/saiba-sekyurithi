@@ -200,16 +200,14 @@ import { StoryInlineLog, StoryOverlay } from './StoryOverlay';
 import { getDiscardPileCards, getDrawPileCards, type PileViewKind } from '../../game/deckbattle/pileView';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
-import operatorBalancedImg from '../../assets/operator-balanced.webp';
-import operatorRedImg from '../../assets/operator-red.webp';
+import operatorBalancedImg from '../../assets/operator-balanced.png';
+import operatorRedImg from '../../assets/operator-red.png';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
 import operatorRedAttackVideo from '../../assets/operator-red-attack.mp4';
-import operatorBlueImg from '../../assets/operator-blue.webp';
+import operatorBlueImg from '../../assets/operator-blue.png';
 import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
-import operatorVirusImg from '../../assets/operator-virus.webp';
-import operatorBalancedSprite from '../../assets/operator-balanced-sprite.webp';
+import operatorVirusImg from '../../assets/operator-virus.png';
 import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
-import operatorVirusSprite from '../../assets/operator-virus-sprite.webp';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
 
 const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
@@ -219,15 +217,16 @@ const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
   thermal_ops: operatorVirusImg,
 };
 // 初期ビルド選択の顔写真の縦位置(object-position の Y)。絵ごとに頭の高さが違うので、
-// ブルーチームの見え方(頭の上に少し余白があり、頭から胸まで入る)に合わせて1枚ずつ決めている
+// 頭の上に少し余白があり、頭から胸までバランスよく入る位置を1枚ずつ決めている
 const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
-  balanced: '24%',
-  red_team: '0%',
-  blue_team: '14%',
-  thermal_ops: '0%',
+  balanced: '4%',
+  red_team: '2%',
+  blue_team: '2%',
+  thermal_ops: '2%',
 };
 
 type BattleSpriteMode =
+  | 'alpha'
   | 'lighten'
   | 'mask-red'
   | 'mask-red-attack'
@@ -245,20 +244,20 @@ interface LoadoutBattleSprites {
 
 const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   balanced: {
-    idle: { src: operatorBalancedSprite, mode: 'lighten' },
+    idle: { src: operatorBalancedImg, mode: 'alpha' },
     attack: { src: operatorBalancedAttack, mode: 'mask-balanced-attack' },
   },
   red_team: {
-    idle: { src: operatorRedImg, mode: 'mask-red' },
+    idle: { src: operatorRedImg, mode: 'alpha' },
     attack: { src: operatorRedAttack, mode: 'mask-red-attack' },
     attackVideo: { src: operatorRedAttackVideo, durationMs: 870, className: 'db-fighter__attack-video--red' },
   },
   blue_team: {
-    idle: { src: operatorBlueImg, mode: 'mask-blue' },
+    idle: { src: operatorBlueImg, mode: 'alpha' },
     attack: { src: operatorBlueAttack, mode: 'mask-blue-attack' },
   },
   thermal_ops: {
-    idle: { src: operatorVirusSprite, mode: 'lighten' },
+    idle: { src: operatorVirusImg, mode: 'alpha' },
     attack: { src: operatorVirusAttack, mode: 'mask-virus-attack' },
   },
 };
