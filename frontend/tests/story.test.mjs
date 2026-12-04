@@ -122,6 +122,18 @@ test('自動送りの設定は保存され、保存先が使えなくても例�
   assert.doesNotThrow(() => settings.markIntroSeen(broken));
 });
 
+test('オープニングスキップは2回目以降のみ許可され、名前設定モーダルは初回未登録時だけ表示される', () => {
+  const storage = memoryStorage();
+  assert.equal(settings.canSkipIntro(storage), false, '1回目はスキップ不可');
+  settings.markIntroSeen(storage);
+  assert.equal(settings.canSkipIntro(storage), true, '2回目以降はスキップ可能');
+
+  assert.equal(settings.shouldPromptPlayerName({ hasRegisteredPlayer: false, storage }), true, '初回未登録時は名前入力を表示');
+  assert.equal(settings.shouldPromptPlayerName({ hasRegisteredPlayer: true, storage }), false, '登録済みなら名前入力を出さない');
+  settings.markNameSetupCompleted(storage);
+  assert.equal(settings.shouldPromptPlayerName({ hasRegisteredPlayer: false, storage }), false, '一度名前設定を終えたら2回目以降は出さない');
+});
+
 test('本編ストーリー全10チャプターが定義され、話者・アイコン・テンポ重視の短文制限を満たす', () => {
   const validIcons = new Set(icons.GAME_ICON_NAMES);
   assert.equal(deckStory.STORY_CHAPTERS.length, 10);

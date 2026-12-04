@@ -1,19 +1,26 @@
 // オープニングのストーリー。黒い画面に一枚絵と短い文章を、1場面ずつ文字送りで表示する。
 // 文章・画像・間の取り方はすべて game/story/introStoryData.ts のデータで決める(この画面は再生するだけ)。
 // クリック・Enter・Space:文字送り中なら全文を表示、全文表示後なら次の場面へ。右上のスキップでいつでも終了。
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react';
+import { ApiError, MAX_PLAYER_NAME_LENGTH } from '../../game/deckbattle/api';
+import { playerSync } from '../../game/deckbattle/defaultPlayerSync';
+import { playSound } from '../../game/sound/soundEffects';
 import { INTRO_STORY, introImagePaths } from '../../game/story/introStoryData';
 import {
   ADVANCE_GUARD_MS, DEFAULT_FADE_IN_MS, DEFAULT_FADE_OUT_MS, buildTypeSchedule, finaleTimeline, textStartDelay, visibleLength,
   type StoryScene, type StoryScript,
 } from '../../game/story/storyScript';
-import { isStoryAutoEnabled, setStoryAutoEnabled } from '../../game/story/storySettings';
+import { isStoryAutoEnabled, markNameSetupCompleted, setStoryAutoEnabled } from '../../game/story/storySettings';
 import { storyAudio } from '../../game/sound/storyAudio';
 import './StoryIntro.css';
 
 interface StoryIntroProps {
   /** 再開する場面(リロード後など)。scenes.length ならタイトル表示から */
   startScene?: number;
+  /** true なら右上にスキップボタンを表示する(初回起動時は false でスキップ不可) */
+  canSkip?: boolean;
+  /** true なら終盤の「作戦開始」押下時にプレイヤー名を決めるモーダルを出す(初回のみ) */
+  promptNameOnStart?: boolean;
   /** 最後まで見た、またはスキップした */
   onFinish: () => void;
   /** 場面が変わった(リロード後に同じ場面から再開するため) */
@@ -26,10 +33,18 @@ type Phase = 'in' | 'typing' | 'done' | 'out';
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 const isBlank = (ch: string | undefined) => !ch || /\s/.test(ch);
 
-export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = INTRO_STORY }: StoryIntroProps) {
+export function StoryIntro({
+  startScene = 0,
+  canSkip = true,
+  promptNameOnStart = false,
+  onFinish,
+  onSceneChange,
+  script = INTRO_STORY,
+}: StoryIntroProps) {
   const lastScene = script.scenes.length; // この番号はタイトル表示
   const [scene, setScene] = useState(() => Math.min(Math.max(0, startScene), lastScene));
   const [auto, setAuto] = useState(() => isStoryAutoEnabled());
+  const [nameModalOpen, setNameModalOpen] = useState(false);
   const finished = useRef(false);
 
   const finish = useCallback(() => {
@@ -64,6 +79,7 @@ export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = I
 
   const skip = (event: MouseEvent) => {
     event.stopPropagation();
+    if (!canSkip) return;
     finish();
   };
 
@@ -74,15 +90,28 @@ export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = I
 
   return (
     <main className="si-root" aria-label="オープニング">
-      <div className="si-controls">
-        <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
-          AUTO
-        </button>
-        <button type="button" className="si-control" onClick={skip}>スキップ ▶▶</button>
-      </div>
+      {!nameModalOpen && (
+        <div className="si-controls">
+          <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
+            AUTO
+          </button>
+          {canSkip && (
+            <button type="button" className="si-control" onClick={skip}>スキップ ▶▶</button>
+          )}
+        </div>
+      )}
       {scene < lastScene
         ? <StoryScenePlayer key={scene} scene={script.scenes[scene]} auto={auto} onNext={next} />
-        : <StoryFinale key="finale" script={script} auto={auto} onNext={finish} />}
+        : (
+          <StoryFinale
+            key="finale"
+            script={script}
+            promptNameOnStart={promptNameOnStart}
+            nameModalOpen={nameModalOpen}
+            onOpenNameModal={() => setNameModalOpen(true)}
+            onNext={finish}
+          />
+        )}
     </main>
   );
 }
@@ -148,19 +177,20 @@ function TypedParagraphs({ chars, ranges, shown }: { chars: string[]; ranges: re
   });
 }
 
-/** クリック・Enter・Space を1つの操作として受け取る。ボタンの上での操作と、キーの押しっぱなしは無視する */
-function useAdvanceInput(handler: () => void) {
+/** クリック・Enter・Space を1つの操作として受け取る。ボタン・入力欄の上での操作と、キーの押しっぱなしは無視する */
+function useAdvanceInput(handler: () => void, enabled = true) {
   const ref = useRef(handler);
   useEffect(() => { ref.current = handler; });
   useEffect(() => {
+    if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
-      if (event.repeat || (event.target as HTMLElement | null)?.closest?.('button')) return;
+      if (event.repeat || (event.target as HTMLElement | null)?.closest?.('button, input, textarea, form')) return;
       event.preventDefault();
       ref.current();
     };
     const onPointer = (event: PointerEvent) => {
-      if (event.button !== 0 || (event.target as HTMLElement | null)?.closest?.('button')) return;
+      if (event.button !== 0 || (event.target as HTMLElement | null)?.closest?.('button, input, textarea, form')) return;
       ref.current();
     };
     window.addEventListener('keydown', onKey);
@@ -169,7 +199,7 @@ function useAdvanceInput(handler: () => void) {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointer);
     };
-  }, []);
+  }, [enabled]);
 }
 
 function StoryScenePlayer({ scene, auto, onNext }: { scene: StoryScene; auto: boolean; onNext: () => void }) {
@@ -282,13 +312,28 @@ function StoryPicture({ scene }: { scene: StoryScene }) {
   );
 }
 
-function StoryFinale({ script, auto, onNext }: { script: StoryScript; auto: boolean; onNext: () => void }) {
+function StoryFinale({
+  script,
+  promptNameOnStart,
+  nameModalOpen,
+  onOpenNameModal,
+  onNext,
+}: {
+  script: StoryScript;
+  promptNameOnStart: boolean;
+  nameModalOpen: boolean;
+  onOpenNameModal: () => void;
+  onNext: () => void;
+}) {
   const finale = script.finale;
   const timeline = useMemo(() => finaleTimeline(finale), [finale]);
   const { chars, shown, complete, revealAll } = useTypewriter(finale.paragraphs, DEFAULT_FADE_IN_MS);
   const [system, setSystem] = useState(0);
   const [titled, setTitled] = useState(false);
-  const titledAt = useRef(0);
+  const [playerName, setPlayerName] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [offlineAllowed, setOfflineAllowed] = useState(false);
+  const [savingName, setSavingName] = useState(false);
 
   useEffect(() => { storyAudio.setMood(1); }, []);
 
@@ -305,24 +350,61 @@ function StoryFinale({ script, auto, onNext }: { script: StoryScript; auto: bool
 
   useEffect(() => {
     if (!titled) return;
-    titledAt.current = performance.now();
     storyAudio.setMood(3);
     storyAudio.play('title');
   }, [titled]);
 
-  useEffect(() => {
-    if (!auto || !titled) return;
-    const timer = setTimeout(onNext, finale.holdMs);
-    return () => clearTimeout(timer);
-  }, [auto, titled, finale.holdMs, onNext]);
+  const handleStartClick = useCallback(() => {
+    if (!titled || nameModalOpen) return;
+    playSound('breach');
+    if (promptNameOnStart) {
+      setNameError(null);
+      setOfflineAllowed(false);
+      onOpenNameModal();
+    } else {
+      onNext();
+    }
+  }, [nameModalOpen, onNext, onOpenNameModal, promptNameOnStart, titled]);
+
+  const handleNameSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (savingName) return;
+    const trimmed = playerName.trim();
+    if (!trimmed) {
+      playSound('alert');
+      setNameError('名前を入力してください。');
+      return;
+    }
+    setSavingName(true);
+    setNameError(null);
+    try {
+      await playerSync.register(trimmed);
+      markNameSetupCompleted();
+      playSound('extract');
+      onNext();
+    } catch (error) {
+      playSound('alert');
+      if (error instanceof ApiError && error.status === 422) {
+        setNameError(`名前は1〜${MAX_PLAYER_NAME_LENGTH}文字で入力してください。`);
+      } else if (error instanceof ApiError && error.status === 0) {
+        setNameError('保存サーバーに接続できませんでした。オフラインのまま作戦を開始できます。');
+        setOfflineAllowed(true);
+      } else {
+        setNameError('登録できませんでした。時間をおいてもう一度試すか、オフラインで進んでください。');
+        setOfflineAllowed(true);
+      }
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   useAdvanceInput(() => {
     if (!complete) revealAll();
     else if (!titled) {
       setSystem(finale.system.length);
       setTitled(true);
-    } else if (performance.now() - titledAt.current >= ADVANCE_GUARD_MS) onNext();
-  });
+    }
+  }, !titled && !nameModalOpen);
 
   return (
     <section className={`si-finale${titled ? ' is-titled' : ''}`}>
@@ -336,22 +418,80 @@ function StoryFinale({ script, auto, onNext }: { script: StoryScript; auto: bool
             <div key={line} className={i === finale.system.length - 1 ? 'is-final' : undefined}>{'> '}{line}</div>
           ))}
         </div>
-        <h1 className="si-finale__title" aria-hidden={!titled}>
-          {finale.titleImage ? (
-            <img
-              className="si-finale__logo"
-              src={assetUrl(finale.titleImage)}
-              alt={finale.title.join(' ')}
-              draggable={false}
-            />
-          ) : (
-            finale.title.map((line, i) => <span key={line} className={`si-finale__title-${i}`}>{line}</span>)
+        <div className="si-finale__hero">
+          <h1 className="si-finale__title" aria-hidden={!titled}>
+            {finale.titleImage ? (
+              <img
+                className="si-finale__logo"
+                src={assetUrl(finale.titleImage)}
+                alt={finale.title.join(' ')}
+                draggable={false}
+              />
+            ) : (
+              finale.title.map((line, i) => <span key={line} className={`si-finale__title-${i}`}>{line}</span>)
+            )}
+          </h1>
+          {titled && !nameModalOpen && (
+            <div className="si-finale__actions">
+              <button
+                type="button"
+                className="si-finale__start-btn"
+                autoFocus
+                onClick={handleStartClick}
+              >
+                ▶ 作戦開始
+              </button>
+            </div>
           )}
-        </h1>
+        </div>
       </div>
-      <div className={`si-hint${titled ? ' is-visible' : ''}`} aria-hidden="true">
-        <span className="si-hint__arrow">▶</span> 作戦を開始する
-      </div>
+
+      {nameModalOpen && (
+        <div className="si-name-backdrop" role="dialog" aria-modal="true" aria-labelledby="si-name-title">
+          <form className="si-name-card" onSubmit={handleNameSubmit}>
+            <span className="si-name-kicker">OPERATOR REGISTRATION // 初回登録</span>
+            <h2 id="si-name-title" className="si-name-title">オペレーター名を決めてください</h2>
+            <p className="si-name-desc">
+              作戦記録やカード基地（図鑑・戦績・実績）の保存に使う名前を登録します（次回以降は表示されません）。
+            </p>
+            <label className="si-name-label">
+              名前（1〜{MAX_PLAYER_NAME_LENGTH}文字）
+              <input
+                className="si-name-input"
+                type="text"
+                value={playerName}
+                maxLength={MAX_PLAYER_NAME_LENGTH}
+                placeholder="例：ZERO-01 / ユーザー名"
+                onChange={(e) => setPlayerName(e.target.value)}
+                autoFocus
+                disabled={savingName}
+              />
+            </label>
+            {nameError && (
+              <p className="si-name-error" role="alert">{nameError}</p>
+            )}
+            <div className="si-name-actions">
+              {offlineAllowed && (
+                <button
+                  type="button"
+                  className="si-name-btn si-name-btn--ghost"
+                  disabled={savingName}
+                  onClick={() => {
+                    playSound('click');
+                    markNameSetupCompleted();
+                    onNext();
+                  }}
+                >
+                  オフラインのまま進む
+                </button>
+              )}
+              <button type="submit" className="si-name-btn si-name-btn--primary" disabled={savingName}>
+                {savingName ? '登録中…' : '▶ 決定して作戦開始'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

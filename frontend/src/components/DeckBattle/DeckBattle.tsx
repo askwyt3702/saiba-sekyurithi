@@ -440,6 +440,7 @@ interface DeckBattleProps {
   startFresh?: boolean;
   onBackToMissions: () => void;
   onBackToTitle?: () => void;
+  onOpenAct4Dev?: () => void;
 }
 
 function describeIntent(
@@ -881,6 +882,7 @@ export function DeckBattle({
   startFresh = false,
   onBackToMissions,
   onBackToTitle = onBackToMissions,
+  onOpenAct4Dev,
 }: DeckBattleProps) {
   const forbiddenPreview = import.meta.env.DEV && previewRequested;
   const [checkpoint] = useState(() =>
@@ -3377,6 +3379,7 @@ export function DeckBattle({
             setShowMenu(false);
             setShowHowToPlay(true);
           }}
+          onOpenAct4Dev={onOpenAct4Dev}
           onAudioChanged={(anyEnabled) => setAudioOn(anyEnabled)}
         />
       )}
