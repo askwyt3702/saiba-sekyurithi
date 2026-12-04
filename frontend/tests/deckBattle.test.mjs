@@ -2981,3 +2981,387 @@ test('レリックのドット絵:全レリックに16×16の別々の絵があ�
   const runs = relicSprites.relicSpriteRuns(block);
   assert.deepEqual({ ...runs.find((r) => r.y === 3 && r.color === mid) }, { x: 3, y: 3, width: 1, color: mid });
 });
+
+const act2 = load(new URL('../src/game/deckbattle/act2Elites.ts', import.meta.url));
+const act2Card = (defId, options = {}) => ({ uid: defId, defId, level: 1, xp: 0, ...options });
+const act2Battle = (id, deck = [], securityLevel = 0) => battle.createBattle({
+  deck, enemyIds: [id], playerHp: 1000, playerMaxHp: 1000, seed: 801, securityLevel, act: 2,
+});
+const act2IntentFor = (state) => battle.getEnemyIntent(state.enemies[0], state.enemies, state);
+const advance = (state, count) => {
+  for (let i = 0; i < count; i++) state = battle.endTurn(state);
+  return state;
+};
+
+test('REFLECTOR: 多段を合算し、反射をFWで防御でき、上限と撃破時の免除が適用される', () => {
+  const cards = [act2Card('ssh_brute', { level: 3, branchId: 'ssh_rapid' })];
+  let state = advance(act2Battle('reflector', cards), 2);
+  const enemy = state.enemies[0];
+  assert.equal(enemy.act2Elite.reflection, act2.REFLECTION_CAP);
+  enemy.block = 0;
+  state.player.block = 2;
+  const played = play(state, cards[0].uid);
+  const dealt = enemy.hp - played.enemies[0].hp;
+  const reflected = Math.floor(dealt * act2.REFLECTION_RATE);
+  assert.ok(reflected > 2);
+  assert.equal(played.player.hp, state.player.hp - (reflected - 2));
+  assert.equal(played.enemies[0].act2Elite.reflection, act2.REFLECTION_CAP - reflected);
+
+  enemy.act2Elite.reflection = 1;
+  assert.equal(play(state, cards[0].uid).enemies[0].act2Elite.reflection, 0);
+  enemy.hp = 1;
+  const won = play(state, cards[0].uid);
+  assert.equal(won.status, 'won');
+  assert.equal(won.player.hp, state.player.hp);
+});
+
+test('REFLECTOR: ウイルスと反撃では反射せず、障壁は次の敵行動までに解除', () => {
+  const state = advance(act2Battle('reflector'), 2);
+  state.enemies[0].burn = { amount: 20, turns: 1 };
+  state.player.retaliate = 20;
+  state.player.block = 100;
+  const next = battle.endTurn(state);
+  assert.equal(next.player.hp, state.player.hp);
+  assert.equal(next.enemies[0].act2Elite.reflection, undefined);
+  assert.ok(next.enemies[0].hp < state.enemies[0].hp);
+  assert.ok(!next.log.some((entry) => entry.message.startsWith('REFLECTOR // 反射 ')));
+});
+
+test('PARASITE: 吸収は攻撃より先、回復と蓄積は上限付き、バーストで消費する', () => {
+  let state = advance(act2Battle('parasite'), 1);
+  state.player.block = 7;
+  const absorption = act2IntentFor(state);
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[0].act2Elite.energy, 6);
+  assert.equal(state.lastEnemyActions.find((e) => e.kind === 'attack').damage, absorption.amount - 1);
+  state.enemies[0].hp -= 20;
+  const hp = state.enemies[0].hp;
+  const drain = act2IntentFor(state);
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[0].hp - hp, Math.min(4, Math.floor(drain.amount / 4)));
+  state.player.block = 30;
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[0].act2Elite.energy, act2.PARASITE_CAP);
+  const burst = act2IntentFor(state);
+  assert.equal(burst.amount, act2.ACT2_PATTERNS.parasite[4].amount + act2.PARASITE_CAP);
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[0].act2Elite.energy, 0);
+});
+
+test('CHRONOS: 3Tで崩壊、演算中断時は予告変更と再開までの間隔がある', () => {
+  let state = advance(act2Battle('chronos'), 2);
+  assert.equal(state.enemies[0].act2Elite.countdown, 3);
+  state = advance(state, 2);
+  assert.equal(state.enemies[0].act2Elite.countdown, 1);
+  const collapse = act2IntentFor(state);
+  assert.equal(collapse.eliteAction, 'collapse');
+  state.player.block = collapse.amount;
+  state = battle.endTurn(state);
+  assert.equal(state.lastEnemyActions.find((e) => e.kind === 'attack').damage, 0);
+  assert.equal(act2IntentFor(state).eliteAction, 'resync');
+  state = advance(state, 3);
+  assert.equal(state.enemies[0].act2Elite.countdown, 3);
+  state.enemies[0].burn = { amount: act2.CHRONOS_STABILITY, turns: 1 };
+  state = battle.endTurn(state);
+  assert.ok(state.lastEnemyActions.some((e) => e.action === 'interrupt'));
+  assert.equal(state.enemies[0].vulnerable, 2);
+  assert.equal(act2IntentFor(state).label, act2.ACT2_PATTERNS.chronos[0].label);
+});
+
+test('CHRONOS: 実HPダメージ、反撃、新規ジャミングで安定度が下がる', () => {
+  const strike = act2Card('ssh_brute');
+  const jam = act2Card('rate_limit', { level: 3, branchId: 'rate_throttle' });
+  let state = advance(act2Battle('chronos', [strike, jam]), 2);
+  state.enemies[0].block = 30;
+  state = play(state, strike.uid);
+  assert.equal(state.enemies[0].act2Elite.stability, act2.CHRONOS_STABILITY);
+  state = play(state, jam.uid);
+  assert.equal(state.enemies[0].act2Elite.stability, act2.CHRONOS_STABILITY - 5);
+  state.enemies[0].act2Elite.stability = 1;
+  state.player.retaliate = 10;
+  state = battle.endTurn(state);
+  assert.equal(act2IntentFor(state).eliteAction, 'interrupt');
+  assert.equal(battle.endTurn(state).enemies[0].vulnerable, 2);
+});
+
+test('REPLICATOR: 予告の対象を固定し、召喚ターンは行動せず、総数・同時数を超えない', () => {
+  let state = advance(act2Battle('replicator', [], 5), 2);
+  const [body, first] = state.enemies;
+  const expected = Math.round(Math.round(hp('replicator_clone') * rogue.ACT_ENEMY_SCALE[2].hp) * rogue.getSecurityScale(5).enemyHp);
+  assert.equal(first.hp, expected);
+  assert.ok(state.lastEnemyActions.every((e) => e.enemyUid === body.uid));
+  state = advance(state, 2);
+  assert.equal(act2.replicas(state.enemies).length, 2);
+  const target = state.enemies.find((e) => e.uid === state.enemies[0].act2Elite.mergeUid);
+  assert.ok(act2IntentFor(state).label.includes(target.name));
+  target.hp = 0;
+  assert.equal(act2IntentFor(state).eliteAction, 'corrupt');
+  state = battle.endTurn(state);
+  assert.equal(act2.replicas(state.enemies).length, 1);
+  for (let i = 0; i < 14; i++) {
+    state = battle.endTurn(state);
+    assert.ok(act2.replicas(state.enemies).length <= 2);
+  }
+  assert.equal(state.enemies[0].act2Elite.spawned, act2.REPLICATION_CAP);
+  assert.ok(state.enemies[0].attackBonus <= 4);
+});
+
+test('REPLICATOR: 本体撃破で分身が消え、再統合は選んだ分身だけを回復と強化に変換', () => {
+  const strike = act2Card('ssh_brute');
+  let state = advance(act2Battle('replicator', [strike]), 4);
+  const body = state.enemies[0];
+  body.hp -= 30;
+  const target = state.enemies.find((e) => e.uid === body.act2Elite.mergeUid);
+  const expected = Math.min(12, Math.floor(target.hp / 2));
+  const restored = JSON.parse(JSON.stringify(state));
+  assert.equal(act2IntentFor(restored).label, act2IntentFor(state).label);
+  state = battle.endTurn(restored);
+  assert.equal(state.enemies[0].hp, body.hp + expected);
+  assert.equal(state.enemies[0].attackBonus, 2);
+  assert.equal(state.enemies.find((e) => e.uid === target.uid).hp, 0);
+  state.enemies[0].hp = 1;
+  const won = play(state, strike.uid, body.uid);
+  assert.equal(won.status, 'won');
+  assert.ok(won.enemies.every((e) => e.hp === 0));
+  const operations = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
+  const report = operations.recordReportBattle(run.createRun(), won);
+  assert.equal(report.battles.at(-1).defeated.join(','), body.name);
+});
+
+test('GUARDIANとMIRROR: 旧行動を維持でき、新モードとカード分類で予告が変化', () => {
+  let state = act2Battle('guardian_proxy');
+  const legacy = JSON.parse(JSON.stringify(state));
+  delete legacy.enemies[0].act2Elite;
+  assert.equal(act2IntentFor(legacy).label, undefined);
+  for (const [step, move] of act2.ACT2_PATTERNS.guardian_proxy.entries()) {
+    assert.equal(act2IntentFor(state).label, move.label);
+    state = battle.endTurn(state);
+    if (step === 2) {
+      assert.equal(state.enemies[0].act2Elite.offensive, true);
+      assert.equal(state.enemies[0].block, 0);
+    }
+  }
+  assert.equal(state.enemies[0].act2Elite.offensive, false);
+  const cards = [act2Card('ssh_brute'), act2Card('firewall'), act2Card('port_scan')];
+  state = act2Battle('mirror_daemon', cards);
+  assert.equal(act2IntentFor(state).label, '通常模倣');
+  const oldMirror = JSON.parse(JSON.stringify(state));
+  delete oldMirror.enemies[0].act2Elite;
+  assert.equal(act2IntentFor(oldMirror).label, undefined);
+  for (const [card, label] of [['ssh_brute', '攻撃模倣'], ['firewall', '防御模倣'], ['port_scan', '演算模倣']]) {
+    state = play(state, card);
+    assert.equal(act2IntentFor(state).label, label);
+  }
+  const amount = act2IntentFor(state).damage;
+  const resolved = battle.endTurn(state);
+  assert.equal(resolved.lastEnemyActions.find((e) => e.kind === 'attack').damage, amount - state.player.block);
+});
+
+test('ACT2: 4チーム×6難易度の初期化と、分身がいる戦闘のチェックポイントを復元', () => {
+  const checkpoint = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  const maps = load(new URL('../src/game/deckbattle/map.ts', import.meta.url));
+  for (const loadoutId of rogue.ALL_LOADOUT_IDS) for (let securityLevel = 0; securityLevel <= 5; securityLevel++) {
+    const r = run.createRun({ loadoutId, securityLevel });
+    for (const id of act2.ACT2_ELITES) {
+      const state = battle.createBattle({
+        deck: r.deck, playerHp: r.hp, playerMaxHp: r.maxHp, enemyIds: [id], seed: 801, act: 2, securityLevel,
+      });
+      assert.equal(state.enemies[0].act2Elite.step, 0);
+      assert.ok(act2IntentFor(state).label);
+    }
+  }
+  const map = maps.generateRunMap(801, 2);
+  const r = { ...run.createRun(), act: 2, map, currentNodeId: map.startId };
+  const battleState = advance(act2Battle('replicator'), 4);
+  let serialized = null;
+  checkpoint.saveRunCheckpoint({ run: r, battle: battleState, view: { phase: 'battle' } }, {
+    setItem: (_key, value) => { serialized = value; },
+  });
+  const restored = checkpoint.readRunCheckpoint({ getItem: () => serialized });
+  assert.ok(restored);
+  assert.equal(act2IntentFor(restored.battle).label, act2IntentFor(battleState).label);
+  assert.equal(JSON.stringify(battle.endTurn(restored.battle)), JSON.stringify(battle.endTurn(battleState)));
+});
+
+const act3 = load(new URL('../src/game/deckbattle/act3Elites.ts', import.meta.url));
+const act3Battle = (id, deck = [], securityLevel = 0) => battle.createBattle({
+  deck, enemyIds: id === 'archive_guardian' ? act3.ARCHIVE_FORMATION : [id],
+  playerHp: 1000, playerMaxHp: 1000, seed: 901, securityLevel, act: 3,
+});
+const act3Move = (state) => battle.getEnemyIntent(state.enemies[0], state.enemies, state);
+
+test('ADAPT: 実HPダメージから耐性を選び、軽減上限と2ターンの期限を守る', () => {
+  const attack = act2Card('ssh_brute');
+  let state = act3Battle('adapt', [attack]);
+  state = play(state, attack.uid);
+  state = advance(state, 2);
+  let enemy = state.enemies[0];
+  assert.equal(enemy.act3Elite.resistance.source, 'direct');
+  enemy.block = 0;
+  enemy.act3Elite.resistance.remaining = 1;
+  const damage = battle.getCardStats(attack).effects[0].amount;
+  const hit = play(state, attack.uid);
+  assert.equal(enemy.hp - hit.enemies[0].hp, damage - 1);
+  assert.equal(hit.enemies[0].act3Elite.resistance.remaining, 0);
+  state = battle.endTurn(hit);
+  assert.equal(state.enemies[0].act3Elite.resistance.remaining, 15);
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[0].act3Elite.resistance, undefined);
+  assert.equal(state.enemies[0].act3Elite.history, undefined);
+});
+
+test('ADAPT: 同数では最後に受けた分類を採用', () => {
+  const history = [{ turn: 1, source: 'direct', damage: 10 }, { turn: 2, source: 'virus', damage: 10 }];
+  assert.equal(act3.adaptSource({ step: 1, history }, 2), 'virus');
+  assert.equal(act3.adaptSource({ step: 1, history }, 4), undefined);
+});
+
+test('JUDGEMENT: 妨害しても大技は発動し、予告と冷却撃破が一致する', () => {
+  const attack = act2Card('ssh_brute');
+  const jam = act2Card('rate_limit', { level: 3, branchId: 'rate_throttle' });
+  let state = advance(act3Battle('judgement', [attack, jam]), 4);
+  assert.equal(state.enemies[0].act3Elite.energy, 100);
+  assert.equal(act3Move(state).amount, 50);
+  const dealt = battle.getCardStats(attack).effects[0].amount;
+  state = play(state, attack.uid);
+  assert.equal(state.enemies[0].act3Elite.energy, 100 - Math.floor(dealt / 2));
+  state = play(state, jam.uid);
+  assert.equal(state.enemies[0].act3Elite.energy, 90 - Math.floor(dealt / 2));
+  state.enemies[0].burn = { amount: 120, turns: 1 };
+  state = battle.endTurn(state);
+  assert.ok(state.lastEnemyActions.some((event) => event.kind === 'elite' && event.label.endsWith('審判40')));
+  assert.equal(state.enemies[0].act3Elite.energy, 0);
+  state.enemies[0].hp = 1;
+  assert.equal(battle.endTurn(state).status, 'won');
+});
+
+test('NULL: 4領域を順に使い、割引、攻守、帯域、ドローが解決される', () => {
+  const defense = act2Card('firewall');
+  const attack = act2Card('ssh_brute');
+  const utility = act2Card('port_scan');
+  let state = advance(act3Battle('null_overseer', [defense, attack, utility]), 1);
+  assert.equal(state.domain.kind, 'compression');
+  state = play(state, utility.uid);
+  assert.equal(state.domain.discountUsed, undefined);
+  assert.equal(battle.getPlayCost(state, attack.uid), 0);
+  state = play(state, attack.uid);
+  assert.equal(state.domain.discountUsed, true);
+  assert.equal(battle.getPlayCost(state, defense.uid), 1);
+  state = advance(state, 2);
+  assert.equal(state.domain.kind, 'reversal');
+  const fw = battle.getCardStats(defense).effects[0].amount;
+  const protectedState = play(state, defense.uid);
+  assert.equal(protectedState.player.block, fw - Math.floor(fw / 5));
+  const enemy = state.enemies[0];
+  const strike = battle.getCardStats(attack).effects[0].amount;
+  assert.equal(enemy.hp - play(state, attack.uid).enemies[0].hp, strike + Math.floor(strike / 5));
+  state = advance(state, 2);
+  assert.equal(state.domain.kind, 'stasis');
+  assert.equal(state.player.energy, state.player.maxEnergy - 1);
+  assert.equal(act3Move(state).amount, Math.floor(30 * .75));
+  state = battle.endTurn(state);
+  assert.equal(state.domain.kind, 'liberation');
+  assert.equal(state.player.energy, state.player.maxEnergy + 1);
+  assert.equal(state.enemies[0].vulnerable, 1);
+});
+
+test('PHOENIX: 多段の途中で一度復活し、残ヒットを受け、保存後も復活しない', () => {
+  const attack = act2Card('ssh_brute', { level: 3, branchId: 'ssh_rapid' });
+  let state = act3Battle('phoenix', [attack]);
+  const initial = state.enemies[0].maxHp;
+  const hit = battle.getCardStats(attack).effects[0];
+  state.enemies[0].hp = 1;
+  state.enemies[0].burn = { amount: 2, turns: 3 };
+  state = play(state, attack.uid);
+  assert.equal(state.enemies[0].hp, Math.round(initial * .4) - hit.amount * (hit.hits - 1));
+  assert.equal(state.enemies[0].act3Elite.revived, true);
+  assert.equal(state.enemies[0].burn.amount, 2);
+  state = JSON.parse(JSON.stringify(state));
+  state.enemies[0].hp = 1;
+  assert.equal(battle.endTurn(state).status, 'won');
+});
+
+test('PHOENIX: ウイルスと反撃の初回致死で復活し、復活した行動を二重実行しない', () => {
+  for (const cause of ['burn','retaliate']) {
+    let state = act3Battle('phoenix');
+    state.enemies[0].hp = 1;
+    if (cause === 'burn') state.enemies[0].burn = { amount: 100, turns: 1 };
+    else state.player.retaliate = 100;
+    state = battle.endTurn(state);
+    assert.equal(state.status, 'playing');
+    assert.equal(state.enemies[0].act3Elite.revived, true);
+    assert.equal(state.lastEnemyActions.filter((event) => event.kind === 'attack').length, 1);
+  }
+});
+
+test('TIMEKEEPER: 5枚で追加5、8枚で追加8。旧セーブは元周期', () => {
+  const state = act3Battle('timekeeper');
+  for (const [played, extra] of [[4,0],[5,5],[8,8]]) {
+    state.playedThisTurn = Array(played).fill('used');
+    const move = act3Move(state);
+    const predicted = battle.predictConditionalMove(state, move);
+    assert.equal(predicted.triggers ? move.extra : 0, extra);
+    const next = battle.endTurn(state);
+    assert.equal(state.player.hp - next.player.hp, move.amount + extra);
+  }
+  delete state.enemies[0].act3Elite;
+  assert.equal(act3Move(state).label, undefined);
+});
+
+test('ARCHIVE GUARDIAN: 防御ネットワーク、修復上限、最終防衛への移行', () => {
+  let state = act3Battle('archive_guardian');
+  let next = battle.endTurn(state);
+  assert.equal(next.lastEnemyActions.find((e) => e.kind === 'block').amount, 8);
+  state.enemies[1].hp -= 10;
+  state.enemies[0].act3Elite.step = 3;
+  assert.equal(act3Move(state).act3Action, 'repair');
+  next = battle.endTurn(state);
+  assert.equal(next.enemies[0].act3Elite.repairs, 1);
+  state.enemies[0].act3Elite.repairs = 2;
+  assert.equal(act3Move(state).act3Action, 'sync');
+  state.enemies[1].hp = 0;
+  state.enemies[2].hp = 0;
+  next = battle.endTurn(state);
+  assert.equal(next.enemies[0].phase, 2);
+  assert.ok(!next.lastEnemyActions.some((event) => event.kind === 'block'));
+});
+
+test('PANDEMIC: 汚染上限、廃棄による感染減少、召喚は一度', () => {
+  const purge = act2Card('log_tamper', { level: 3, branchId: 'log_purge' });
+  let state = advance(act3Battle('pandemic', [purge]), 2);
+  assert.equal(state.enemies[0].act3Elite.infection, 2);
+  state = play(state, purge.uid);
+  assert.equal(state.enemies[0].act3Elite.infection, 0);
+  assert.equal(state.enemies[0].act3Elite.generated, 2);
+  state.enemies[0].hp = Math.floor(state.enemies[0].maxHp * .55);
+  state = battle.endTurn(state);
+  assert.equal(state.enemies[0].phase, 2);
+  assert.equal(state.enemies.filter((e) => e.defId === 'null_swarm').length, 1);
+  state.enemies[0].act3Elite.generated = 8;
+  state.enemies[0].act3Elite.step = 0;
+  assert.equal(act3Move(state).amount, 14);
+  state = advance(state, 4);
+  assert.equal(state.enemies.filter((e) => e.defId === 'null_swarm').length, 1);
+});
+
+test('ACT3強敵: 全チーム・難易度で初期化し、出現候補と護衛編成がシードで再現する', () => {
+  for (const team of rogue.ALL_LOADOUT_IDS) for (let level = 0; level <= 5; level++) {
+    const r = run.createRun({ loadoutId: team, securityLevel: level });
+    for (const id of act3.ACT3_ELITES) assert.ok(act3Move(act3Battle(id, r.deck, level)).label);
+  }
+  const maps = load(new URL('../src/game/deckbattle/map.ts', import.meta.url));
+  const seen = new Set();
+  for (let seed=1; seed<=80; seed++) {
+    const map = maps.generateRunMap(seed, 3);
+    assert.equal(JSON.stringify(map), JSON.stringify(maps.generateRunMap(seed, 3)));
+    for (const node of Object.values(map.nodes).filter((n) => n.kind === 'elite')) {
+      const [id] = node.enemyIds;
+      seen.add(id);
+      if (id === 'phoenix') assert.ok(node.floor >= 11);
+      if (['judgement','null_overseer'].includes(id)) assert.ok(node.floor >= 7);
+      if (id === 'archive_guardian') assert.equal(node.enemyIds.join(','), act3.ARCHIVE_FORMATION.join(','));
+      else assert.equal(node.enemyIds.length, 1);
+    }
+  }
+  assert.equal(seen.size, act3.ACT3_ELITES.length);
+});

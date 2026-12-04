@@ -6327,3 +6327,181 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-enemy[data-elite-model="zero_trust_gate"][data-elite-action="block"] .db-enemy__model {
   filter: drop-shadow(0 0 12px #71dcff);
 }
+
+.db-act2-status { min-height: 18px; }
+.db-act2-status .game-icon { width: 12px; height: 12px; }
+
+.db-elite-placeholder[data-elite="reflector"] { --elite-color: #9beaff; }
+.db-elite-placeholder[data-elite="parasite"] { --elite-color: #aaff81; }
+.db-elite-placeholder[data-elite="chronos"] { --elite-color: #ffcf87; }
+.db-elite-placeholder[data-elite^="replicator"] { --elite-color: #caa4ff; }
+.db-elite-placeholder[data-elite="replicator_clone"] { inset: 30%; font-size: 26px; }
+.db-elite-placeholder[data-elite="chronos"] > span { border-radius: 50%; border-style: dashed; }
+.db-elite-placeholder[data-elite="reflector"][data-powered="true"] > span {
+  background: linear-gradient(140deg, #c3f9ff38, transparent 52%, #76b9ff80);
+  opacity: 1;
+}
+
+.db-enemy[data-elite-model="guardian_proxy"] .db-enemy__model { filter: drop-shadow(0 0 12px #5dcfff); }
+.db-enemy[data-act2-mode="offense"] .db-enemy__model { filter: drop-shadow(0 0 15px #ff6034); }
+.db-enemy[data-act2-strike="攻撃模倣"] .db-enemy__model { filter: drop-shadow(0 0 18px #ff5662); }
+.db-enemy[data-elite-model="mirror_daemon"][data-elite-action="block"] .db-enemy__model { filter: drop-shadow(0 0 18px #63c6ff); }
+
+.db-enemy:is([data-act2-action="collapse"], [data-act2-action="burst"], [data-act2-action="summon"],
+  [data-act2-action="merge"], [data-act2-action="absorb"], [data-act2-action="charge"],
+  [data-act2-action="interrupt"], [data-act2-action="offense"], [data-act2-action="defense"],
+  [data-act2-action="recalibrate"], [data-act2-strike="スペクトルバースト"],
+  [data-act2-strike="重装砲撃"], [data-act2-strike="模倣過負荷 · 脆弱1T"],
+  [data-act2-strike="コピーバースト"]) .db-enemy__stage::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  color: #aeeaff;
+  box-shadow: 0 0 18px currentColor, inset 0 0 10px currentColor;
+  pointer-events: none;
+  animation: db-act2-wave 470ms ease-out both;
+}
+
+.db-enemy:is([data-act2-action="absorb"], [data-act2-action="burst"]) .db-enemy__stage::after { color: #afea79; }
+.db-enemy:is([data-act2-action="summon"], [data-act2-action="merge"]) .db-enemy__stage::after {
+  color: #caa4ff;
+  border-style: dotted;
+}
+.db-enemy:is([data-act2-action="collapse"], [data-act2-action="offense"]) .db-enemy__stage::after { color: #ffcd85; }
+.db-enemy:is([data-act2-action="absorb"], [data-act2-action="merge"]) .db-enemy__stage::after { animation-direction: reverse; }
+
+@keyframes db-act2-wave {
+  from { transform: scale(.45); opacity: .85; }
+  to { transform: scale(1.85); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-enemy[data-act2-action] .db-enemy__stage::after { animation: none; box-shadow: none; opacity: .3; }
+}
+
+.db-act2-energy-path {
+  position: absolute;
+  right: 48%;
+  top: 52%;
+  width: 370px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #76ff92, #ecffd0);
+  box-shadow: 0 0 18px #77ff8b;
+  transform-origin: right center;
+  animation: db-act2-absorb 430ms ease-out both;
+  pointer-events: none;
+}
+
+@keyframes db-act2-absorb {
+  0% { transform: scaleX(1); opacity: 0; }
+  22% { opacity: .8; }
+  100% { transform: scaleX(.08); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-act2-energy-path { animation: none; opacity: .3; }
+}
+
+.db-act3-domain {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: #120e28ec;
+  color: #edcafb;
+  pointer-events: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.db-act3-domain[data-domain="reversal"] { color: #ffcdcd; background: #401728ed; }
+.db-act3-domain[data-domain="stasis"] { color: #beeaff; background: #122f46ed; }
+.db-act3-domain[data-domain="liberation"] { color: #fff1bf; background: #392c12ed; }
+.db-act3-domain::before {
+  content: '';
+  position: absolute;
+  inset: 100% -260px auto;
+  height: 320px;
+  background: repeating-linear-gradient(75deg, transparent 0 38px, currentColor 39px 40px);
+  opacity: .065;
+  pointer-events: none;
+}
+
+.db-elite-placeholder[data-elite="adapt"] { --elite-color: #94ffd0; }
+.db-elite-placeholder[data-elite="judgement"] { --elite-color: #ffae60; }
+.db-elite-placeholder[data-elite="null_overseer"] { --elite-color: #bf9af4; }
+.db-elite-placeholder[data-elite="phoenix"] { --elite-color: #ffdb91; }
+.db-enemy[data-act3-state="rebuilt"] .db-elite-placeholder { --elite-color: #ff664b; }
+.db-enemy[data-act3-state="adapted"] .db-elite-placeholder { filter: drop-shadow(0 0 14px #85ffc9); }
+.db-enemy[data-act3-state="charged"] .db-elite-placeholder { filter: drop-shadow(0 0 18px #ff7e34); }
+.db-act3-status meter { width: 64px; accent-color: #ff8f3e; }
+.db-enemy[data-archive-guard="true"] .db-enemy__stage::after {
+  content: '';
+  display: block;
+  position: absolute;
+  top: 55%;
+  right: 62%;
+  width: 100px;
+  height: 1px;
+  background: #7fe3ff;
+  box-shadow: 0 0 8px #49c9ff;
+  pointer-events: none;
+}
+
+.db-enemy:is([data-act2-action="adaptation"], [data-act2-action="refactor"], [data-act2-action="judgement"],
+  [data-act2-action="infect"], [data-act2-action="purgeInfection"], [data-act2-action="sync"], [data-act2-action="audit"],
+  [data-act3-strike="適応破砕"], [data-act3-strike="終焉の翼"], [data-act3-strike="時間断絶"],
+  [data-act3-strike="最終防衛砲"], [data-act3-strike="パンデミック"]) .db-enemy__stage::after {
+  content: '';
+  position: absolute;
+  inset: 18%;
+  border: 2px dotted currentColor;
+  border-radius: 50%;
+  color: #b3ffd5;
+  box-shadow: 0 0 20px currentColor;
+  animation: db-act2-wave 420ms ease-out both;
+  pointer-events: none;
+}
+
+.db-enemy:is([data-act2-action="judgement"], [data-act3-strike="終極審判"]) .db-enemy__stage::after {
+  content: '';
+  position: absolute;
+  inset: 44% 35% 44% -275px;
+  border: 1px solid #ffe2ab;
+  border-radius: 50% 0 0 50%;
+  background: linear-gradient(90deg, transparent, #f06529, #ffe7a1);
+  box-shadow: 0 0 21px #ff7426;
+  animation: db-act3-beam 430ms ease-out both;
+  pointer-events: none;
+}
+
+@keyframes db-act3-beam {
+  0% { transform: scaleX(.14); transform-origin: right; opacity: .35; }
+  35% { transform: scaleX(1); transform-origin: right; opacity: .92; }
+  100% { transform: scaleY(.25); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-enemy[data-act3-strike] .db-enemy__stage::after { animation: none; opacity: .3; }
+}
+
+.db-enemy[data-phoenix-rebuilding="true"] .db-elite-placeholder {
+  animation: db-phoenix-rebuild 440ms ease-out both;
+}
+
+@keyframes db-phoenix-rebuild {
+  0% { transform: scale(.72) translateY(14px); opacity: .15; }
+  60% { transform: scale(1.18); opacity: 1; filter: drop-shadow(0 0 24px #ffb260); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-enemy[data-phoenix-rebuilding="true"] .db-elite-placeholder { animation: none; }
+}

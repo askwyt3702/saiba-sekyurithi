@@ -155,7 +155,7 @@ export type EnemyMove = (
   | { type: 'watch'; amount: number; extra: number; threshold: number; boost?: number }
   | { type: 'support'; heal: number; block: number; buff: number }
   | { type: 'interfere'; count: number }
-  | { type: 'mirror'; amount: number; block: number }) & { label?: string };
+  | { type: 'mirror'; amount: number; block: number }) & { label?: string; eliteAction?: import('./act2Elites').EliteAction; act3Action?: import('./act3Elites').Act3Action };
 
 export type EnemyWeakness = 'multi' | 'pierce' | 'burn' | 'all';
 
@@ -197,6 +197,8 @@ export interface EnemyState {
   /** pattern の何番目を次に行うか */
   moveIndex: number;
   phase: 1 | 2 | 3 | 4;
+  act3Elite?: import('./act3Elites').Act3EliteState;
+  act2Elite?: import('./act2Elites').Act2EliteState;
   act1Elite?: import('./act1Elites').Act1EliteState;
   beast?: import('./forbiddenRoot').BeastState;
   burn?: BurnStatus;
@@ -297,10 +299,10 @@ export interface BattleLog {
 /** 敵のターンに実際に起きたこと(画面で1つずつ演出する) */
 /** 敵のターンに起きたこと1つ(画面で1つずつ再生する) */
 export type EnemyActionKind =
-  | { kind: 'elite'; enemyUid: string; label: string }
+  | { kind: 'elite'; enemyUid: string; label: string; action?: import('./act2Elites').EliteAction | import('./act3Elites').Act3Action }
   | { kind: 'hazard'; enemyUid: string; damage: number }
   | { kind: 'erosion'; enemyUid: ''; damage: number }
-  | { kind: 'attack'; enemyUid: string; damage: number; blocked: number; hits: number; hit: number }
+  | { kind: 'attack'; enemyUid: string; label?: string; damage: number; blocked: number; hits: number; hit: number }
   | { kind: 'block'; enemyUid: string; amount: number }
   | { kind: 'buff'; enemyUid: string; amount: number }
   | { kind: 'detect'; enemyUid: string; amount: number }
@@ -311,17 +313,19 @@ export type EnemyActionKind =
 
 /** その出来事が起きた直後の HP・FW(再生中に数字を少しずつ動かすため) */
 export interface BattleSnapshot {
+  domain?: import('./act3Elites').DomainState;
   playerHp: number;
   playerBlock: number;
   turnDamage?: number;
   playerConditions?: PlayerState['conditions'];
-  enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus; act1Elite?: EnemyState['act1Elite'] }>;
+  enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus; act1Elite?: EnemyState['act1Elite']; act2Elite?: EnemyState['act2Elite']; act3Elite?: EnemyState['act3Elite']; summoned?: EnemyState }>;
   damageKind?: 'burn';
 }
 
 export type EnemyActionEvent = EnemyActionKind & { after: BattleSnapshot };
 
 export interface BattleState {
+  domain?: import('./act3Elites').DomainState;
   /** 高難度レベル(0 のときは省略)。戦闘中に呼び出される敵の強さを決めるのに使う */
   securityLevel?: number;
   generatedPollution?: number;

@@ -65,7 +65,7 @@ export function recordReportBattle(run: RunState, battle: BattleState): RunRepor
   const report = run.report ?? emptyReport();
   return { ...report, battles: [...report.battles, {
     kind: run.map.nodes[run.currentNodeId].kind,
-    defeated: battle.enemies.filter((enemy) => enemy.hp <= 0).map((enemy) => enemy.name),
+    defeated: battle.enemies.filter((enemy) => enemy.hp <= 0 && !enemy.act2Elite?.withdrawn).map((enemy) => enemy.name),
     lostTo: battle.status === 'lost' ? battle.enemies.find((enemy) => enemy.uid ===
       [...battle.lastEnemyActions].reverse().find((action) => action.kind === 'attack' && action.damage > 0)?.enemyUid)?.name : undefined,
     turns: battle.turn, metrics: battle.metrics ?? emptyCombat(), relics: battle.relicActivations,

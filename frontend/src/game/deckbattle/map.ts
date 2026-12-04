@@ -1,3 +1,5 @@
+import { ACT3_ELITES, ARCHIVE_FORMATION } from './act3Elites';
+import { ACT2_ELITES } from './act2Elites';
 import { ACT1_ELITES, act1EliteFormation, eliteRoll } from './act1Elites';
 // 分岐マップ(docs/deckbattle-plan-v0.3.md の3章)。画面に依存しない純粋な関数で作る。
 // 下から上へ15段＋ボス(計16階層)。1段目は起動ノード(1つだけ)、最後の16段目に1体のボスへ全部の道が集まる。
@@ -188,17 +190,19 @@ export function generateRunMap(seed: number, act: Exclude<Act, 4> = 1): RunMap {
       n.kind = (weights.find(([, w]) => (x -= w) < 0) ?? weights[0])[0];
     }
     if (n.kind === 'battle') n.enemyIds = [...pick(plan.battles ?? EARLY_BATTLES)];
-    if (act === 1) {
+    {
       const previous = new Set(parents.flatMap((parent) => [...(recentElite[parent.id] ?? [])]));
       if (n.kind === 'elite') {
-        const pool = ACT1_ELITES.slice(0, n.floor < 7 ? 3 : n.floor === 7 ? 4 : 5);
+        const pool: readonly string[] = act === 1 ? ACT1_ELITES.slice(0, n.floor < 7 ? 3 : n.floor === 7 ? 4 : 5)
+          : act === 2 ? ACT2_ELITES.slice(0, n.floor < 7 ? 4 : n.floor < 11 ? 5 : 6)
+          : ACT3_ELITES.slice(0, n.floor < 7 ? 4 : n.floor < 11 ? 6 : 7);
         const filtered = pool.filter((id) => !previous.has(id));
         const id = pick(filtered.length ? filtered : pool);
         const guard = n.floor >= 8 ? ['scanner_bot', 'ids_sensor'][eliteRoll(seed ^ (n.floor * 11 + n.col)) >>> 31] : '';
-        n.enemyIds = act1EliteFormation(id, guard);
+        n.enemyIds = act === 1 ? act1EliteFormation(id, guard) : id === 'archive_guardian' ? [...ARCHIVE_FORMATION] : [id];
         recentElite[n.id] = new Set([id]);
       } else recentElite[n.id] = previous;
-    } else if (n.kind === 'elite') n.enemyIds = [...pick(plan.elites ?? MID_ELITES)];
+    }
     if (n.kind === 'event') n.eventId = plan.eventId ?? 'vuln_check';
     const parentStreak = Math.max(0, ...parents.map((p) => streak[p.id] ?? 0));
     const parentQuiz = parents.length > 0 ? Math.min(...parents.map((p) => quizMin[p.id] ?? 0)) : 0;
