@@ -126,6 +126,7 @@ const QUESTIONS: [string, string, string, string, string, string][] = [
 export const DEEP_QUESTIONS: DeckQuizQuestion[] = QUESTIONS.map(([category, prompt, answer, wrong1, wrong2, explanation], index) => ({
   id: `deep-network-${index + 1}`,
   category,
+  difficulty: index < 5 ? 'standard' : 'advanced',
   questionType: 'TYPE B: 設定・コード解析（悪用箇所の特定）',
   scanTerminalLog: `深層ネットワークの監査記録 // ${category}`,
   prompt,

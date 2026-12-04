@@ -2,6 +2,17 @@
 // OS標準の絵文字ではなく、デッキ構築カードゲーム風のフレーム付きSVGサイバーイラストを描画する。
 import type { CardKind, CardLevel, CardRarity } from '../../game/deckbattle/types';
 
+const CARD_ART_MODULES = import.meta.glob<string>('../../assets/cards/*.{webp,jpg,png}', {
+  eager: true,
+  import: 'default',
+});
+
+const CARD_ART_BY_ID: Record<string, string> = {};
+for (const [filePath, url] of Object.entries(CARD_ART_MODULES)) {
+  const match = /\/([^/]+)\.(?:webp|jpg|png)$/i.exec(filePath);
+  if (match) CARD_ART_BY_ID[match[1]] = url;
+}
+
 interface CardArtworkProps {
   defId: string;
   kind: CardKind;
@@ -216,6 +227,18 @@ function resolveMotif(defId: string, kind: CardKind): Motif {
 }
 
 export function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardArtworkProps) {
+  const customArtUrl = (branchId && CARD_ART_BY_ID[branchId]) || CARD_ART_BY_ID[defId];
+  if (customArtUrl) {
+    return (
+      <span
+        className={`db-art-box db-art-box--image db-art-box--${kind} db-art-box--${rarity} db-art-box--lv${level}${branchId ? ' db-art-box--evolved' : ''}`}
+        aria-hidden="true"
+      >
+        <img src={customArtUrl} alt="" className="db-art-img" draggable={false} />
+      </span>
+    );
+  }
+
   const p = getPalette(kind, rarity, level);
   const motif = resolveMotif(defId, kind);
   const route = branchId ? Array.from(branchId).reduce((sum, part) => sum + part.codePointAt(0)!, 0) % 5 : 0;
