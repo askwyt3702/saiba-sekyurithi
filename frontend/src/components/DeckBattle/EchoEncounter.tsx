@@ -5,6 +5,7 @@ import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import type { RelicId, RunState } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { RelicIcon } from './RelicIcon';
 import { CardUpgradePicker } from './CardUpgradePicker';
 import './EchoEncounter.css';
 
@@ -115,7 +116,7 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
                 if (locked.current) return;
                 locked.current = true;
                 onChoose(id);
-              }}><strong><GameIcon name={def.icon} /> {def.name}</strong><span>{def.description}</span></button>;
+              }}><strong><RelicIcon id={id} /> {def.name}</strong><span>{def.description}</span></button>;
             })}
           </div>
         )}

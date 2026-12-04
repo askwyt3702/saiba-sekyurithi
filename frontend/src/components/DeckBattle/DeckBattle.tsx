@@ -175,6 +175,7 @@ import { BeastDefeatSequence } from './BeastDefeatSequence';
 import { EnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { RelicIcon } from './RelicIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
 import { cacheAct, showsBattleBackground } from './stageBackground';
@@ -2384,7 +2385,7 @@ export function DeckBattle({
                   onClick={() => setSelectedRelic(id)} title={r.description}>
                   <span key={battle.relicActivations?.[id] ?? 0}
                     className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
-                    <GameIcon name={r.icon} />
+                    <RelicIcon id={id} />
                   </span> {r.name}
                 </button>
               );
@@ -3417,7 +3418,7 @@ export function DeckBattle({
       </GameDialog>}
       {selectedRelic && <GameDialog label={RELIC_DEFINITIONS[selectedRelic].name} onClose={() => setSelectedRelic(undefined)}>
         <header className="db-ux-head">
-          <h2><GameIcon name={RELIC_DEFINITIONS[selectedRelic].icon} /> {RELIC_DEFINITIONS[selectedRelic].name}</h2>
+          <h2><RelicIcon id={selectedRelic} size={32} /> {RELIC_DEFINITIONS[selectedRelic].name}</h2>
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setSelectedRelic(undefined)}>閉じる</button>
         </header>
         <p>{RELIC_DEFINITIONS[selectedRelic].description}</p>
@@ -3495,7 +3496,7 @@ function CacheReceipt({ receipt }: { receipt: string }) {
   const [primary, ...extras] = receipt.split(' ／ ');
   const relic = Object.values(RELIC_DEFINITIONS).find(({ name }) => primary.startsWith(`${name} · `));
   return <div className="db-cache-receipt">
-    {relic ? <><span className="db-mystery-illustration" aria-hidden="true"><GameIcon name={relic.icon} /></span>
+    {relic ? <><span className="db-mystery-illustration" aria-hidden="true"><RelicIcon id={relic.id} size={48} /></span>
       <h3>{relic.name}</h3><p>{relic.description}</p></> : <p>{primary}</p>}
     {extras.length > 0 && <p>追加報酬 · {extras.join('、')}</p>}
   </div>;
@@ -4199,7 +4200,7 @@ function EventScreen({
               <div style={{ marginBottom: 12 }}>
                 <button type="button" className="db-evo-card db-evo-card--elite" onClick={() => onStep3Reward({ type: 'relic', relicId: offeredRelic })}>
                   <div className="db-evo-card__head">
-                    <span className="db-evo-card__icon"><GameIcon name={RELIC_DEFINITIONS[offeredRelic].icon} /></span>
+                    <span className="db-evo-card__icon"><RelicIcon id={offeredRelic} size={32} /></span>
                     <span className="db-evo-card__cost">パッシブ装備</span>
                   </div>
                   <div className="db-evo-card__name">{RELIC_DEFINITIONS[offeredRelic].name}</div>
@@ -4370,7 +4371,7 @@ function CoinShopScreen({
               onClick={() => setConfirmation({ action: { type: 'relic', relicId: offeredRelic }, name: RELIC_DEFINITIONS[offeredRelic].name, price: 3, effect: RELIC_DEFINITIONS[offeredRelic].description })}
             >
               <div className="db-evo-card__head">
-                <span className="db-evo-card__icon"><GameIcon name={RELIC_DEFINITIONS[offeredRelic].icon} /></span>
+                <span className="db-evo-card__icon"><RelicIcon id={offeredRelic} size={32} /></span>
                 <span className="db-evo-card__cost"><GameIcon name="coin" /> 3枚</span>
               </div>
               <div className="db-evo-card__name">{RELIC_DEFINITIONS[offeredRelic].name}</div>

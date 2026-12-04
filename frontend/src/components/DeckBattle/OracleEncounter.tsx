@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import oracleCoreImg from '../../assets/oracle-core.png';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { START_BONUS_DEFINITIONS } from '../../game/deckbattle/run';
 import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
@@ -73,50 +74,97 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
   };
 
   return (
-    <main className={`oracle-scene${skipIntro ? ' oracle-scene--skip-intro' : ''}${selection ? ' oracle-scene--accepted' : ''}`}
-      aria-labelledby="oracle-title">
-      <button ref={skipButton} type="button" className="db-btn db-btn--ghost oracle-skip"
-        hidden={skipIntro && !selection} onClick={skip}>
+    <main
+      className={`oracle-scene${skipIntro ? ' oracle-scene--skip-intro' : ''}${selection ? ' oracle-scene--accepted' : ''}`}
+      aria-labelledby="oracle-title"
+    >
+      <div className="oracle-ambient" aria-hidden="true" />
+
+      <button
+        ref={skipButton}
+        type="button"
+        className="oracle-skip"
+        hidden={skipIntro && !selection}
+        onClick={skip}
+      >
         {selection ? '祝福演出をスキップ' : '登場演出をスキップ'}
       </button>
 
       <div className="oracle-content">
         <div className="oracle-stage" aria-hidden="true">
+          <div className="oracle-beam" />
           <div className="oracle-platform" />
           <div className="oracle-apparition">
             <div className="oracle-hologram">
-              <span className="oracle-orbit oracle-orbit--outer" />
-              <span className="oracle-orbit oracle-orbit--inner" />
-              <span className="oracle-core">
-                <span className="oracle-core__iris" />
-              </span>
-              <span className="oracle-signal oracle-signal--left" />
-              <span className="oracle-signal oracle-signal--right" />
+              <span className="oracle-aura" />
+              <span className="oracle-ring oracle-ring--outer" />
+              <span className="oracle-ring oracle-ring--inner" />
+              <img
+                src={oracleCoreImg}
+                alt=""
+                className="oracle-core-art"
+                draggable={false}
+              />
             </div>
           </div>
         </div>
 
         <header className="oracle-dialogue">
+          <div className="oracle-dialogue__meta" aria-hidden="true">
+            <span className="oracle-dialogue__tag">{'// QUANTUM OBSERVATION LINK'}</span>
+            <span className="oracle-dialogue__status">
+              <i className="oracle-dialogue__dot" />
+              {selection ? 'PROTOCOL LOCKED' : 'SYNC ONLINE'}
+            </span>
+          </div>
           <h1 id="oracle-title"><span>観測支援AI</span> ORACLE</h1>
-          {ORACLE_LINES.map((line) => (
-            <p key={line} className="oracle-line">「{line}」</p>
-          ))}
-          {selection && <p className="oracle-accepted" role="status">PROTOCOL ACCEPTED</p>}
+          <div className="oracle-dialogue__rule" aria-hidden="true" />
+          <div className="oracle-lines">
+            {ORACLE_LINES.map((line) => (
+              <p key={line} className="oracle-line">「{line}」</p>
+            ))}
+          </div>
+          {selection && <p className="oracle-accepted" role="status">✦ PROTOCOL ACCEPTED ✦</p>}
         </header>
 
         <div className="oracle-choices" role="group" aria-label="出発前の強化をひとつ選ぶ">
           {choices.map((id, index) => {
             const bonus = START_BONUS_DEFINITIONS[id];
+            const isSelected = selection?.id === id;
             return (
-              <button ref={index === 0 ? firstChoice : undefined} key={id} type="button"
-                className={`oracle-choice${selection?.id === id ? ' oracle-choice--selected' : ''}`}
-                disabled={selection !== null} onClick={() => choose(id)}>
-                <span className="oracle-choice__icon"><GameIcon name={BONUS_ICONS[id]} /></span>
+              <button
+                ref={index === 0 ? firstChoice : undefined}
+                key={id}
+                type="button"
+                className={`oracle-choice${isSelected ? ' oracle-choice--selected' : ''}`}
+                disabled={selection !== null}
+                onClick={() => choose(id)}
+              >
+                <span className="oracle-orb" aria-hidden="true">
+                  <span className="oracle-orb__halo" />
+                  <span className="oracle-orb__ring oracle-orb__ring--outer" />
+                  <span className="oracle-orb__ring oracle-orb__ring--inner" />
+                  <span className="oracle-orb__core">
+                    <GameIcon name={BONUS_ICONS[id]} />
+                  </span>
+                </span>
                 <span className="oracle-choice__body">
                   <strong>{bonus.name}</strong>
-                  <span>{bonus.description}</span>
+                  <span className="oracle-choice__laser" aria-hidden="true" />
+                  <span className="oracle-choice__desc">{bonus.description}</span>
                 </span>
-                {selection?.id === id && <span className="oracle-choice__check" aria-label="選択済み"><GameIcon name="check" /></span>}
+                <span className="oracle-choice__tag">
+                  {isSelected ? (
+                    <>
+                      <span className="oracle-choice__check" aria-label="選択済み">
+                        <GameIcon name="check" />
+                      </span>
+                      ACCEPTED
+                    </>
+                  ) : (
+                    `0${index + 1} // SELECT`
+                  )}
+                </span>
               </button>
             );
           })}

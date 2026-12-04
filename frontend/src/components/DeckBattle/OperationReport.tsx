@@ -10,6 +10,7 @@ import type { RunState } from '../../game/deckbattle/types';
 import { CACHE_RELICS } from '../../game/deckbattle/cacheRelics';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { RelicIcon } from './RelicIcon';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { ReviewCard } from './ReviewCard';
 import { ReviewModal } from './ReviewModal';
@@ -177,7 +178,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
             const label = id.startsWith('echo_') || id.startsWith('genesis_') ? 'ACT移行権限'
               : rarity === 'common' ? '通常' : rarity === 'uncommon' ? '上級' : rarity === 'rare' ? '希少' : '記録なし';
             return relic && <details key={id} className="db-review-relic"><summary onClick={() => playSound('uiTab')}>
-              <GameIcon name={relic.icon} /> <strong>{relic.name}</strong> · <span className="db-review-muted">{label}</span>
+              <RelicIcon id={id} /> <strong>{relic.name}</strong> · <span className="db-review-muted">{label}</span>
             </summary><p>{relic.description}</p>
               <p>発動回数 · {counts.length ? `${counts.reduce((sum, count) => sum + count, 0)}回` : '未計測'}</p>
               <p>個別の貢献量 · 未計測</p></details>;
