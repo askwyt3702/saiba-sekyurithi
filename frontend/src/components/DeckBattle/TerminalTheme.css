@@ -446,6 +446,13 @@
   font-family: var(--term-mono);
 }
 
+.db-shell .db-pile:hover,
+.db-shell .db-pile:focus-visible {
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
+}
+
 .db-shell .db-energy {
   border-color: #c9ffe0;
   background: radial-gradient(circle at 35% 30%, #5dffa0, #047a3b 70%);
