@@ -2524,8 +2524,8 @@ test('クイズ出題は標準モードで階層に応じて基礎→中級→�
   assert.equal(run.pickEventQuestion({ ...advRun, currentNodeId: earlyNode.id }, 'vuln_check', 5).difficulty, 'advanced');
 });
 
-test('GENESISの強化カード選択画面は、選べるカードと強化後の効果をルールと同じ条件で計算する', () => {
-  const picker = load(new URL('../src/game/deckbattle/genesisPicker.ts', import.meta.url));
+test('強化カード選択画面(GENESIS)は、選べるカードと強化後の効果をルールと同じ条件で計算する', () => {
+  const picker = load(new URL('../src/game/deckbattle/upgradePicker.ts', import.meta.url));
   const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
   const { injectionIssue } = load(new URL('../src/game/deckbattle/injections.ts', import.meta.url));
   const base = run.createRun();
@@ -2592,4 +2592,42 @@ test('追加ハプニング(裏ルート中継機・隔離サンドボックス�
   assert.equal(train.run.hp, 32);
   const totalXp = train.run.deck.reduce((sum, c) => sum + c.xp, 0);
   assert.ok(totalXp >= 4);
+});
+
+test('強化カード選択画面(休憩マス)は、Lv.1→Lv.2と、Lv.2→Lv.3の進化先を実際の強化結果どおりに見せる', () => {
+  const picker = load(new URL('../src/game/deckbattle/upgradePicker.ts', import.meta.url));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { acquireCurse } = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const base = acquireCurse(run.createRun(), 'memory_leak');
+  const curse = base.deck.at(-1);
+  const evolvableIndex = base.deck.findIndex((card) => cards.getEvolutionBranches(card.defId, base.loadoutId).length > 0);
+  base.deck[evolvableIndex] = { ...base.deck[evolvableIndex], level: 2 };
+  const maxedIndex = base.deck.findIndex((card, index) => index !== evolvableIndex && !battle.getCardDefinition(card.defId).unplayable);
+  base.deck[maxedIndex] = { ...base.deck[maxedIndex], level: 3 };
+
+  const candidates = picker.restUpgradeCandidates(base);
+  assert.ok(!candidates.some((card) => card.uid === curse.uid), '呪いは強化できない');
+  assert.ok(!candidates.some((card) => card.uid === base.deck[maxedIndex].uid), 'Lv.3は強化できない');
+  assert.equal(picker.restUpgradePreview(base, curse.uid), null);
+  assert.equal(picker.restUpgradePreview(base, null), null);
+
+  // Lv.1:強化後の1枚を、実際に applyRestAction した結果と同じ効果で見せる
+  const lv1 = candidates.find((card) => card.level === 1);
+  const levelUp = picker.restUpgradePreview(base, lv1.uid);
+  const applied = run.applyRestAction(base, { type: 'upgrade', cardUid: lv1.uid }).run.deck.find((card) => card.uid === lv1.uid);
+  assert.equal(levelUp.mode, 'levelup');
+  assert.equal(levelUp.after.length, 1);
+  assert.equal(levelUp.after[0].level, 2);
+  assert.equal(battle.getCardStats(levelUp.after[0]).text, battle.getCardStats(applied).text);
+
+  // Lv.2:進化先の候補をすべて見せる
+  const lv2 = base.deck[evolvableIndex];
+  const evolve = picker.restUpgradePreview(base, lv2.uid);
+  const branches = cards.getEvolutionBranches(lv2.defId, base.loadoutId);
+  assert.equal(evolve.mode, 'evolve');
+  assert.deepEqual([...evolve.after.map((card) => card.branchId)], [...branches.map((branch) => branch.id)]);
+  assert.ok(run.applyRestAction(base, { type: 'upgrade', cardUid: lv2.uid }).run.pendingEvolutions.includes(lv2.uid));
+  for (const [index, card] of evolve.after.entries()) {
+    assert.equal(battle.getCardStats(card).text, branches[index].text);
+  }
 });

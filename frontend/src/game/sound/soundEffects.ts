@@ -312,17 +312,18 @@ function playLabSample(ctx: AudioContext, opts: LabPlayOptions): boolean {
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(opts.gain, start);
-    if (opts.maxDuration && opts.maxDuration > 0.04) {
-      const fadeStart = start + opts.maxDuration * 0.72;
-      const end = start + opts.maxDuration;
-      g.gain.setValueAtTime(opts.gain, fadeStart);
+    const fadeOut = Boolean(opts.maxDuration && opts.maxDuration > 0.04);
+    const end = start + (opts.maxDuration ?? 0);
+    if (fadeOut) {
+      g.gain.setValueAtTime(opts.gain, start + (opts.maxDuration ?? 0) * 0.72);
       g.gain.exponentialRampToValueAtTime(0.0001, end);
-      src.stop(end + 0.01);
     }
 
     lastNode.connect(g);
     g.connect(ctx.destination);
     src.start(start);
+    // stop() は start() の後でないと InvalidStateError になる
+    if (fadeOut) src.stop(end + 0.01);
 
     // ダーク・キャバーン・エコー（実写打撃音の重低音成分だけを88ms / 195ms / 335ms に暗く反響させる）
     if (opts.darkEchoSend && opts.darkEchoSend > 0) {
