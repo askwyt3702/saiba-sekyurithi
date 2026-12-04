@@ -5559,7 +5559,6 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 }
 
 .db-card .db-card__name { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.db-card--preview-large .db-card__name { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .db-event-card, .db-hub, .db-expansion { color: #edf4ff; background-color: #152238; }
 .db-event-choice { min-height: 52px; }
 .db-event-choice[aria-pressed="true"]:not(:disabled), .db-deck-pill[aria-pressed="true"],

@@ -6,14 +6,14 @@
 
 | ID | カード | Lv.1の効果 | イラスト案 | ファイル名 |
 | --- | --- | --- | --- | --- |
-| corrupt_code | 破損コード | 使用不可。手札を圧迫する。 | 破損コードを題材に端末の異常と侵食箇所を描く | corrupt_code.webp |
+| corrupt_code | 破損コード | 手札にある間、毎ターン最初に使うカードのコスト+1。 | 破損コードを題材に端末の異常と侵食箇所を描く | corrupt_code.webp |
 | curse_backdoor | バックドア | 手札にあるとターン終了時にHP−2。 | バックドアを題材に端末の異常と侵食箇所を描く | curse_backdoor.webp |
 | memory_leak | メモリリーク | 手札にあると次ターンの帯域−1。 | メモリリークを題材に端末の異常と侵食箇所を描く | memory_leak.webp |
 | infected_file | 感染ファイル | 手札にあるとターン終了時にノイズ1枚を捨て札へ追加。 | 感染ファイルを題材に端末の異常と侵食箇所を描く | infected_file.webp |
 | surveillance_tag | 監視タグ | 手札にある間、攻撃カードの直接ダメージ−2。 | 監視タグを題材に端末の異常と侵食箇所を描く | surveillance_tag.webp |
 | lost_privilege | 権限喪失 | 手札にある間、FW獲得量−25%。 | 権限喪失を題材に端末の異常と侵食箇所を描く | lost_privilege.webp |
 | runaway_process | 暴走プロセス | 引くたびにHP−2。 | 暴走プロセスを題材に端末の異常と侵食箇所を描く | runaway_process.webp |
-| encryption_fault | 暗号化障害 | 初期手札に優先して加わる。 | 暗号化障害を題材に端末の異常と侵食箇所を描く | encryption_fault.webp |
+| encryption_fault | 暗号化障害 | 初期手札に優先して加わる。手札にある間、カードの効果で引く枚数−1。 | 暗号化障害を題材に端末の異常と侵食箇所を描く | encryption_fault.webp |
 | data_destruction | データ破壊 | 手札にあるとターン終了時にHP−4。 | データ破壊を題材に端末の異常と侵食箇所を描く | data_destruction.webp |
 | zero_day_infection | ゼロデイ感染 | 手札にあるとターン終了時に侵食+2。 | ゼロデイ感染を題材に端末の異常と侵食箇所を描く | zero_day_infection.webp |
 | purge_protocol | 浄化プロトコル | デバフを1種類浄化。 | 浄化プロトコルを題材に操作端末と処理結果を描く | purge_protocol.webp |
@@ -204,3 +204,9 @@
 ## イベントと背景
 
 ハプニングはイベント定義のアイコンを暫定使用。個別素材にはイベント中に選ぶ対象物を描き、戦闘背景と同じ寒色光を基調とする。
+
+## 仮のイラスト(2026-12-03 追加の57種)
+
+2026-12-03 のカード改修で追加した57種(`commonCards.ts` の新規21種と `expansionCards.ts` の36種)には、専用のモチーフがまだ無い。
+`CardArtwork.tsx` の `placeholderMotif` が、カードの種類(攻撃・防御・補助)ごとに用意した既存モチーフの中から、カードIDで1つを選んで表示している(同じカードはいつも同じ絵になる)。
+専用のイラストができたら、`CARD_MOTIFS` にそのカードIDを足せば、仮の絵より優先される。

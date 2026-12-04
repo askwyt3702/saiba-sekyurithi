@@ -156,7 +156,7 @@ export function buildHowToPlayPages(): HowToPlayPage[] {
       lead: '戦闘中の用語一覧と、ランをやり直しても引き継がれるカード基地の仕組み。',
       items: [
         // 意味の文は glossary.ts と共通(カードの言葉にカーソルを合わせたときの説明と同じ)
-        ...(['weakness', 'vulnerable', 'jam', 'burn', 'retaliate', 'pierce', 'nextAttack', 'combo', 'noise'] as const).map((key) => ({
+        ...(['weakness', 'vulnerable', 'jam', 'burn', 'retaliate', 'pierce', 'nextAttack', 'combo', 'noise', 'nextTurn', 'execute', 'discardCount', 'spendFw'] as const).map((key) => ({
           term: GLOSSARY[key].term,
           text: GLOSSARY[key].text,
         })),

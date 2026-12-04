@@ -263,6 +263,7 @@ import './TerminalTheme.css';
 import { CARD_DISCARD_MS, CARD_TRAVEL_MS, reduceBattleMotion, useBattleMotion } from './useBattleMotion';
 import './BattleMotion.css';
 import './ForbiddenRoot.css';
+import { CardName } from './CardName';
 
 const TURN_CUE_MS = 330;
 const ENEMY_STEP_MS = 420;
@@ -3133,7 +3134,7 @@ export function DeckBattle({
                           {card.injection && <span className="db-card__injection" title={INJECTIONS[card.injection][1]}> · ◆ {INJECTIONS[card.injection][0]}</span>}
                         </span>
                         <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
-                        <span className="db-card__name" title={stats.name}>{stats.name}</span>
+                        <CardName className="db-card__name" name={stats.name} />
                         <span className="db-card__desc"><EffectText text={stats.text} /></span>
                         {!unplayable && <span className="db-card__level">{xpProg.label}</span>}
                       </button>
@@ -3379,7 +3380,7 @@ function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClos
             <span className="db-card__cost">{stats.cost}</span>
             <span className="db-card__band">{KIND_LABEL[def.kind]} · {def.rarity.toUpperCase()}</span>
             <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
-            <span className="db-card__name" title={stats.name}>{stats.name}</span>
+            <CardName className="db-card__name" name={stats.name} />
             <span className="db-card__desc"><EffectText text={stats.text} /></span>
           </div>
 
@@ -3524,7 +3525,7 @@ function PostBattleOverlay({
                     {...hoverProps(card)}
                   >
                     <span className="db-deck-pill__title">
-                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> {stats.name} ({card.uid})
+                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> <CardName inline name={stats.name} /> ({card.uid})
                     </span>
                     <span className="db-muted">{getXpProgress(card).label}</span>
                     {preview.isMaxed ? (
@@ -3561,7 +3562,7 @@ function PostBattleOverlay({
                 return (
                   <div key={g.uid} className={`db-xp-row ${leveled ? 'db-xp-row--levelup' : ''}`}>
                     <span>
-                      <GameIcon name={KIND_ICON[def.kind]} /> {def.name} ({g.uid})
+                      <GameIcon name={KIND_ICON[def.kind]} /> <CardName inline name={def.name} /> ({g.uid})
                     </span>
                     <span>+{g.xpAdded} EXP</span>
                     <span className="db-xp-row__lv">
@@ -3616,7 +3617,7 @@ function CardPreviewPanel({
         </span>
         <span className="db-card__band">{KIND_LABEL[def.kind]}</span>
         <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
-        <span className="db-card__name" title={stats.name}>{stats.name}</span>
+        <CardName className="db-card__name" name={stats.name} />
         <span className="db-card__desc"><EffectText text={stats.text} /></span>
         <span className="db-card__lore">{def.lore}</span>
         <span className="db-card__level">{xpProg.label}</span>
@@ -3636,7 +3637,7 @@ function CardPreviewPanel({
             <strong>Lv.3 進化先:</strong>
             {def.branches.map((b) => (
               <span key={b.id} className="db-preview-branch">
-                {b.name}({b.cost}EN){b.affiliation && ` · ${CARD_AFFILIATION_LABEL[b.affiliation]}`}:<EffectText text={b.text} />
+                <CardName inline name={b.name} />({b.cost}EN){b.affiliation && ` · ${CARD_AFFILIATION_LABEL[b.affiliation]}`}:<EffectText text={b.text} />
               </span>
             ))}
           </span>
@@ -3734,7 +3735,7 @@ function RewardOverlay({
                     <span className="db-card__cost">{lv1.cost}</span>
                     <span className="db-card__band">{KIND_LABEL[def.kind]}</span>
                     <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={1} />
-                    <span className="db-card__name" title={def.name}>{def.name}</span>
+                    <CardName className="db-card__name" name={def.name} />
                     <span className="db-card__desc"><EffectText text={lv1.text} /></span>
                     <span className="db-card__lore">{def.lore}</span>
                   </button>
@@ -3770,7 +3771,7 @@ function RewardOverlay({
                     {...hoverProps(card)}
                   >
                     <span>
-                      <GameIcon name="trash" /> {stats.name} ({card.uid}) · {stats.cost}EN
+                      <GameIcon name="trash" /> <CardName inline name={stats.name} /> ({card.uid}) · {stats.cost}EN
                     </span>
                     <span className="db-muted">{getXpProgress(card).label} / <EffectText text={stats.text} /></span>
                   </button>
@@ -4004,7 +4005,7 @@ function EventScreen({
                     {...hoverProps(card)}
                   >
                     <span className="db-deck-pill__title">
-                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> {stats.name} ({card.uid})
+                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> <CardName inline name={stats.name} /> ({card.uid})
                     </span>
                     <span className="db-muted">{getXpProgress(card).label}</span>
                     {preview.isMaxed ? (
@@ -4064,7 +4065,7 @@ function EventScreen({
                     <span className="db-card__cost">{def.levels[1].cost}</span>
                     <span className="db-card__band">{KIND_LABEL[def.kind]}</span>
                     <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={1} />
-                    <span className="db-card__name" title={def.name}>{def.name}</span>
+                    <CardName className="db-card__name" name={def.name} />
                     <span className="db-card__desc"><EffectText text={def.levels[1].text} /></span>
                   </button>
                 );
@@ -4090,7 +4091,7 @@ function EventScreen({
                         {...hoverProps(card)}
                       >
                         <span>
-                          <GameIcon name="trash" /> {stats.name} ({card.uid}) · Lv.{card.level}
+                          <GameIcon name="trash" /> <CardName inline name={stats.name} /> ({card.uid}) · Lv.{card.level}
                         </span>
                         <span className="db-muted">{stats.cost}EN / <EffectText text={stats.text} /></span>
                       </button>
@@ -4134,7 +4135,7 @@ function EventScreen({
                     <span className="db-card__cost">{def.levels[1].cost}</span>
                     <span className="db-card__band">{KIND_LABEL[def.kind]}</span>
                     <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={1} />
-                    <span className="db-card__name" title={def.name}>{def.name}</span>
+                    <CardName className="db-card__name" name={def.name} />
                     <span className="db-card__desc"><EffectText text={def.levels[1].text} /></span>
                   </button>
                 );
@@ -4209,13 +4210,13 @@ function DeckModal({ deck, loadoutId, onClose }: { deck: CardInstance[]; loadout
           const definition = getCardDefinition(item.defId);
           const detail = getCardStats(item);
           return <button type="button" key={item.uid} className="db-deck-pill" aria-pressed={item.uid === card?.uid} onClick={() => { playSound('uiTab'); selectCard(item.uid); }}>
-            <strong title={detail.name}>{detail.name}</strong>
+            <CardName as="strong" name={detail.name} />
             <span>{KIND_LABEL[definition.kind]} · {definition.unplayable ? '使用不可' : `${detail.cost} EN · Lv.${item.level}`}</span>
           </button>;
         })}
       </div>
       {card && def && stats && <section className="db-deck-detail" aria-label="選択中のカード">
-        <h3>{stats.name}</h3>
+        <CardName as="h3" name={stats.name} />
         <p>{KIND_LABEL[def.kind]} · {RARITY_LABEL[def.rarity]} · {def.unplayable ? '使用不可' : `${stats.cost} EN · ${getXpProgress(card).label}`}</p>
         <p><EffectText text={stats.text} /></p>
         {card.injection && <p>改造済み</p>}
@@ -4232,7 +4233,7 @@ function DeckModal({ deck, loadoutId, onClose }: { deck: CardInstance[]; loadout
           <div className="db-deck-tree db-deck-tree--branches">
             {branches.map((branch) => <div key={branch.id} className="db-tree-node" data-current={card.branchId === branch.id || undefined}>
               <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={3} branchId={branch.id} />
-              <strong>{branch.name}</strong>
+              <CardName as="strong" name={branch.name} />
               <span>{card.branchId === branch.id ? '選択済み' : card.branchId ? '別の分岐を選択済み' : card.xp < XP_TO_LV3 ? `あとXP ${XP_TO_LV3 - card.xp}` : '進化候補'}</span>
               <span>{branch.cost} EN · <EffectText text={branch.text} /></span>
             </div>)}
@@ -4360,7 +4361,7 @@ function CoinShopScreen({
                   onClick={() => setConfirmation({ action: { type: 'card', defId }, name: def.name, price: SHOP_CARD_COST, effect: def.levels[1].text })}
                   {...hoverProps({ uid: `shop-${defId}`, defId, level: 1, xp: 0 })}>
                   <CardArtwork defId={defId} kind={def.kind} rarity={def.rarity} />
-                  <strong>{def.name}</strong>
+                  <CardName as="strong" name={def.name} />
                   <span>{canUseCardService ? `${SHOP_CARD_COST}枚で購入` : 'コイン不足'}</span>
                   <span className="db-muted">{def.levels[1].cost}EN · <EffectText text={def.levels[1].text} /></span>
                 </button>
@@ -4400,7 +4401,7 @@ function CoinShopScreen({
                 {...hoverProps(card)}
               >
                 <span>
-                  <GameIcon name={isCurse(card.defId) ? 'detect' : transforming ? 'evolve' : 'trash'} /> {stats.name} ({card.uid}) · {isCurse(card.defId) ? '呪い' : `Lv.${card.level}`}
+                  <GameIcon name={isCurse(card.defId) ? 'detect' : transforming ? 'evolve' : 'trash'} /> <CardName inline name={stats.name} /> ({card.uid}) · {isCurse(card.defId) ? '呪い' : `Lv.${card.level}`}
                 </span>
                 <span className="db-muted"><GameIcon name="coin" /> {transforming ? `${SHOP_CARD_COST}枚で変換` : '2枚で削除'} / {stats.cost}EN · <EffectText text={stats.text} />{transforming && card.injection && ' · 変換で改造は失われます'}</span>
               </button>

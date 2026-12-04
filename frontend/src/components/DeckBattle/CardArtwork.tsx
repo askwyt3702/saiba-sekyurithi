@@ -74,7 +74,23 @@ type Motif =
   | 'swarm'
   | 'noise';
 
-function resolveMotif(defId: string): Motif {
+// 専用の絵がまだないカード(2026-12 の追加カードなど)に使う仮の絵。種類ごとの候補から ID で1つ選ぶ。
+// 正式なイラストができたら、下の switch に ID を足して差し替える。
+const PLACEHOLDER_MOTIFS: Record<CardKind, Motif[]> = {
+  attack: ['keyblade', 'tidalwave', 'inject', 'lightning', 'spiderweb', 'swarm', 'skull', 'flame'],
+  defense: ['hexshield', 'honeycomb', 'portal', 'gears'],
+  utility: ['radar', 'token', 'gears', 'atom', 'portal'],
+  // 呪いはこれまでどおりの絵(radar)のまま変えない
+  curse: ['radar'],
+};
+
+function placeholderMotif(defId: string, kind: CardKind): Motif {
+  const list = PLACEHOLDER_MOTIFS[kind];
+  const hash = Array.from(defId).reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)!) % 9973, 7);
+  return list[hash % list.length];
+}
+
+function resolveMotif(defId: string, kind: CardKind): Motif {
   switch (defId) {
     case 'expose_route':
     case 'chain_finisher':
@@ -189,14 +205,19 @@ function resolveMotif(defId: string): Motif {
       return 'hexshield';
     case 'noise':
       return 'noise';
-    default:
+    // 以前から radar で表示していたカード(仮の絵にしない)
+    case 'purge_protocol':
+    case 'security_patch':
+    case 'emergency_reboot':
       return 'radar';
+    default:
+      return placeholderMotif(defId, kind);
   }
 }
 
 export function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardArtworkProps) {
   const p = getPalette(kind, rarity, level);
-  const motif = resolveMotif(defId);
+  const motif = resolveMotif(defId, kind);
   const route = branchId ? Array.from(branchId).reduce((sum, part) => sum + part.codePointAt(0)!, 0) % 5 : 0;
 
   return (

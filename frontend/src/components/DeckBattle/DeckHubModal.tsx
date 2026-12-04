@@ -29,6 +29,7 @@ import { EffectText } from './EffectText';
 import { StoryOverlay } from './StoryOverlay';
 import './DeckBattle.css';
 import './TerminalTheme.css';
+import { CardName } from './CardName';
 
 type HubTab = 'codex' | 'weakness' | 'story' | 'stats' | 'achievements';
 
@@ -148,7 +149,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                 className={`db-btn db-fast-toggle ${previewAllCodex ? 'db-fast-toggle--on' : ''}`}
                 disabled={allCodexUnlocked}
                 onClick={onTogglePreviewAll}
-                title="試作用: 全40種のカード・全Lv.3進化先・敵を表示します(記録には残りません)"
+                title={`試作用: 全${REWARD_CARD_IDS.length}種のカード・全Lv.3進化先・敵を表示します(記録には残りません)`}
               >
                 <GameIcon name={allCodexUnlocked ? 'check' : 'flask'} /> {allCodexUnlocked ? '全カード図鑑解放済み' : previewAllCodex ? '試用表示中(記録には残らない)' : '試用：全カード図鑑を表示'}
               </button>
@@ -161,7 +162,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                   <div key={id} className={`db-codex-card ${seen ? '' : 'db-codex-card--locked'}`}>
                     <div className="db-codex-card__top">
                       <span>
-                        <GameIcon name={seen ? KIND_ICON[def.kind] : 'unknown'} /> <strong>{seen ? def.name : '未発見のカード'}</strong>
+                        <GameIcon name={seen ? KIND_ICON[def.kind] : 'unknown'} /> <CardName as="strong" inline name={seen ? def.name : '未発見のカード'} />
                       </span>
                       <span className="db-muted">{CARD_AFFILIATION_LABEL[def.affiliation]} · {def.rarity.toUpperCase()}</span>
                     </div>
@@ -182,7 +183,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                             return (
                               <div key={b.id} className={`db-codex-branch ${unlocked ? 'db-codex-branch--open' : ''}`}>
                                 <span>
-                                  <GameIcon name={unlocked ? 'evolve' : 'lock'} /> {unlocked ? b.name : '未進化ルート'}
+                                  <GameIcon name={unlocked ? 'evolve' : 'lock'} /> {unlocked ? <CardName inline name={b.name} /> : '未進化ルート'}
                                   {b.affiliation && ` · ${CARD_AFFILIATION_LABEL[b.affiliation]}`}
                                 </span>
                                 <span className="db-muted">{unlocked ? <>{b.cost}EN / <EffectText text={b.text} /></> : 'Lv.3進化で解放'}</span>

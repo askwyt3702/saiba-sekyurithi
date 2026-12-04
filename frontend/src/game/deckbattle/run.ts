@@ -27,6 +27,7 @@ import type {
   BattleState,
   CardInstance,
   CardLevel,
+  CardRarity,
   EnemyDefinition,
   LoadoutId,
   MysteryEventId,
@@ -992,8 +993,34 @@ export function grantRelic(run: RunState, relicId: RelicId): RunState {
   return { ...run, relics: [...run.relics, relicId] };
 }
 
-/** イベント報酬用:3枚のカード候補を返す */
-/** 戦闘報酬用:使用可能なカードから指定枚数選ぶ。所属専用カードを最低1枚含めて戦略を広げやすくする */
+/** 報酬・闇市でカードの各レア度が出る割合。
+ * カードを1枚ずつ同じ確率で選ぶと、カードの種類が増えるたびにレアの出やすさが変わってしまうので、先にレア度を決めてからその中で選ぶ */
+export const REWARD_RARITY_WEIGHTS: Record<CardRarity, number> = { common: 50, uncommon: 35, rare: 15 };
+
+/** レア度の重みを付けて、候補から重ならないように count 枚選ぶ(その候補に無いレア度は除いて割合を計算する) */
+export function pickWeightedCards(ids: readonly string[], count: number, seed: number): string[] {
+  const left = [...ids];
+  const picked: string[] = [];
+  let state = seed;
+  while (picked.length < count && left.length > 0) {
+    const rarities = (Object.keys(REWARD_RARITY_WEIGHTS) as CardRarity[])
+      .filter((rarity) => left.some((id) => getCardDefinition(id).rarity === rarity));
+    const total = rarities.reduce((sum, rarity) => sum + REWARD_RARITY_WEIGHTS[rarity], 0);
+    let roll = nextRandom(state);
+    state = roll.state;
+    let rest = roll.value * total;
+    const rarity = rarities.find((r) => (rest -= REWARD_RARITY_WEIGHTS[r]) < 0) ?? rarities[rarities.length - 1];
+    const pool = left.filter((id) => getCardDefinition(id).rarity === rarity);
+    roll = nextRandom(state);
+    state = roll.state;
+    const id = pool[Math.floor(roll.value * pool.length)];
+    picked.push(id);
+    left.splice(left.indexOf(id), 1);
+  }
+  return picked;
+}
+
+/** 戦闘報酬・闇市用:使用可能なカードから指定枚数選ぶ。所属専用カードを最低1枚含めて戦略を広げやすくする */
 export function pickRewardPool(run: Pick<RunState, 'loadoutId'>, seed: number, count = 3): string[] {
   const eligible = REWARD_CARD_IDS.filter((id) => canAcquireCard(id, run.loadoutId));
   if (count >= 2) {
@@ -1002,12 +1029,12 @@ export function pickRewardPool(run: Pick<RunState, 'loadoutId'>, seed: number, c
       return aff !== 'common' && aff !== 'colorless';
     });
     if (specialists.length > 0) {
-      const pickedSpecial = shuffled(specialists, seed + 17).items[0];
-      const rest = shuffled(eligible.filter((id) => id !== pickedSpecial), seed).items.slice(0, count - 1);
+      const [pickedSpecial] = pickWeightedCards(specialists, 1, seed + 17);
+      const rest = pickWeightedCards(eligible.filter((id) => id !== pickedSpecial), count - 1, seed);
       return shuffled([pickedSpecial, ...rest], seed + 31).items;
     }
   }
-  return shuffled(eligible, seed).items.slice(0, count);
+  return pickWeightedCards(eligible, count, seed);
 }
 
 /** イベント3問目報酬用:レアカード候補を返す */
