@@ -1,5 +1,5 @@
 // 分岐マップの表示。ノード間の接続と進行条件は run.ts のルールを参照する。
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { BOSS_BRIEFINGS, bossDisplayName, describeEnemyGroup } from '../../game/deckbattle/enemies';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
@@ -26,14 +26,14 @@ const NODE_INFO: Record<RunNodeKind, { icon: GameIconName; label: string; detail
 
 const FLOOR_LABELS: Record<string, string> = {
   BOOT: '起動', EARLY: '序盤', MID: '中盤', SUPPLY: '補給', CACHE: '保管',
-  LATE: '終盤', REST: '休憩', BOSS: '最終戦',
+  LATE: '終盤', FINAL: '最終線', REST: '休憩', BOSS: '最終戦',
 };
 const GRAPH_WIDTH = 1000;
 const ROW_HEIGHT = 102;
 const NODE_HALF_HEIGHT = 29;
 const MOVE_MS = 180;
 const x = (node: RunNode) => 152 + node.col * 125;
-// 段の数はマップごとに違う(本編は13段、チュートリアルは2段)ので、高さと縦位置は段の数から出す
+// 段の数はマップごとに違う(本編は16段、チュートリアルは2段)ので、高さと縦位置は段の数から出す
 const graphHeight = (floorCount: number) => ROW_HEIGHT * floorCount;
 const yAt = (floorCount: number, floor: number) => graphHeight(floorCount) - (floor + .5) * ROW_HEIGHT;
 /** ACT 2 の入口は、起動ノードでも強化を選ばない */
@@ -44,8 +44,38 @@ const STATUS = {
 } as const;
 type NodeStatus = keyof typeof STATUS;
 
-// 同じラン・現在地で開き直したときだけ、直前のスクロール位置を復元する。
+interface SketchPoint {
+  x: number;
+  y: number;
+}
+
+interface SketchStroke {
+  id: number;
+  color: string;
+  points: SketchPoint[];
+}
+
+const PEN_COLORS = [
+  { id: 'yellow', hex: '#fde047', label: '黄（本命ルート）' },
+  { id: 'green', hex: '#34f5a8', label: '緑（安全・回復）' },
+  { id: 'red', hex: '#fb7185', label: '赤（強敵・注意）' },
+] as const;
+
+// 同じラン・現在地で開き直したときだけ、直前のスクロール位置や攻略メモ線を復元する。
 const scrollPositions = new WeakMap<RunMap, Map<string, number>>();
+const savedSketches = new WeakMap<RunMap, SketchStroke[]>();
+let nextSketchStrokeId = 1;
+
+function strokeToPath(points: SketchPoint[]): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) {
+    const p = points[0];
+    return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)} l 0.1 0.1`;
+  }
+  return points
+    .map((p, index) => `${index === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(' ');
+}
 
 function nodeDetail(node: RunNode) {
   if (node.enemyIds?.length) return describeEnemyGroup(node.enemyIds);
@@ -71,16 +101,41 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const floors = Array.from({ length: floorCount }, (_, floor) => floor);
   const GRAPH_HEIGHT = graphHeight(floorCount);
   const y = (floor: number) => yAt(floorCount, floor);
-  // 本編(13段)は段の役割の名前を出す。チュートリアルのような短いマップは、最後をボス、それ以外を序盤として出す
+  // 本編(16段)は段の役割の名前を出す。チュートリアルのような短いマップは、最後をボス、それ以外を序盤として出す
   const floorLabel = (floor: number) => floorCount === MAP_TOTAL_FLOORS ? floorName(floor)
     : floor === floorCount - 1 ? 'BOSS' : 'EARLY';
   const current = getCurrentNode(run);
   const boss = getRunBoss(run);
   const canChoose = Boolean(onChoose) && run.status === 'playing' &&
     run.startBonusChoices.length === 0 && run.pendingEvolutions.length === 0;
-  const reachable = new Set(canChoose ? getNextNodes(run).map(({ id }) => id) : []);
-  const visited = new Set(run.visitedNodeIds);
-  const taken = new Set(run.visitedNodeIds.slice(1).map((id, i) => `${run.visitedNodeIds[i]}>${id}`));
+  const reachable = useMemo(
+    () => new Set(canChoose ? getNextNodes(run).map(({ id }) => id) : []),
+    [canChoose, run],
+  );
+  const visited = useMemo(() => new Set(run.visitedNodeIds), [run.visitedNodeIds]);
+  const taken = useMemo(
+    () => new Set(run.visitedNodeIds.slice(1).map((id, i) => `${run.visitedNodeIds[i]}>${id}`)),
+    [run.visitedNodeIds],
+  );
+
+  // 現在地から先にたどり着ける未来のノード集合（もう行けない分岐を薄くして見やすくする）
+  const forwardReachable = useMemo(() => {
+    const reached = new Set<string>([current.id]);
+    const queue = [current.id];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      const node = map.nodes[id];
+      if (!node) continue;
+      for (const nextId of node.next) {
+        if (!reached.has(nextId)) {
+          reached.add(nextId);
+          queue.push(nextId);
+        }
+      }
+    }
+    return reached;
+  }, [map, current.id]);
+
   const statusOf = (id: string): NodeStatus => id === current.id ? 'current'
     : reachable.has(id) ? 'next' : visited.has(id) ? 'visited' : 'future';
 
@@ -88,6 +143,17 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(true);
   const [inspectOnly, setInspectOnly] = useState(false);
+  const [drawMode, setDrawMode] = useState(false);
+  const [penColor, setPenColor] = useState<string>(PEN_COLORS[0].hex);
+  const [sketchState, setSketchState] = useState<{ map: RunMap; strokes: SketchStroke[] }>(() => ({
+    map,
+    strokes: savedSketches.get(map) ?? [],
+  }));
+  const strokes = sketchState.map === map ? sketchState.strokes : (savedSketches.get(map) ?? []);
+  const [activeStrokeState, setActiveStrokeState] = useState<{ map: RunMap; stroke: SketchStroke } | null>(null);
+  const activeStroke = activeStrokeState?.map === map ? activeStrokeState.stroke : null;
+  const sketchSvgRef = useRef<SVGSVGElement>(null);
+
   const [moving, setMoving] = useState<{ id: string; deadline: number } | null>(null);
   const [moveError, setMoveError] = useState(false);
   const moveLocked = useRef(false);
@@ -96,10 +162,47 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   const info = inspected.kind === 'start' && run.act === 2 ? ACT2_START_INFO : NODE_INFO[inspected.kind];
   const detail = nodeDetail(inspected);
   const infoId = useId();
+  const arrowId = useId();
+  const previewArrowId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const readOnly = Boolean(onClose);
   const scrollKey = `${readOnly ? 'view' : 'route'}:${current.id}`;
+
+  const updateStrokes = useCallback((updater: (prev: SketchStroke[]) => SketchStroke[]) => {
+    setSketchState((prev) => {
+      const base = prev.map === map ? prev.strokes : (savedSketches.get(map) ?? []);
+      const next = updater(base);
+      savedSketches.set(map, next);
+      return { map, strokes: next };
+    });
+  }, [map]);
+
+  // ホバー中の到達可能マスから先に続くルート線をハイライト表示する
+  const previewEdgeIds = useMemo(() => {
+    const edgeSet = new Set<string>();
+    if (!hoveredId || drawMode || !forwardReachable.has(hoveredId) || hoveredId === current.id) {
+      return edgeSet;
+    }
+    if (reachable.has(hoveredId)) {
+      edgeSet.add(`${current.id}>${hoveredId}`);
+    }
+    const visitedLocal = new Set<string>([hoveredId]);
+    const queue = [hoveredId];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      const node = map.nodes[id];
+      if (!node) continue;
+      for (const nextId of node.next) {
+        edgeSet.add(`${id}>${nextId}`);
+        if (!visitedLocal.has(nextId)) {
+          visitedLocal.add(nextId);
+          queue.push(nextId);
+        }
+      }
+    }
+    return edgeSet;
+  }, [hoveredId, drawMode, forwardReachable, current.id, reachable, map]);
 
   useLayoutEffect(() => {
     if (!readOnly) return;
@@ -145,7 +248,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   }, [moving, finishMove]);
 
   const activateNode = (nodeId: string) => {
-    if (moveLocked.current) return;
+    if (drawMode || moveLocked.current) return;
     setSelectedId(nodeId);
     setHoveredId(null);
     if (inspectOnly || !reachable.has(nodeId)) {
@@ -159,16 +262,70 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     else setMoving({ id: nodeId, deadline: performance.now() + MOVE_MS });
   };
 
+  // SVG座標へ変換（画面幅・スクロールに関係なくマスに追従）
+  const toGraphPoint = (event: ReactPointerEvent<SVGSVGElement>): SketchPoint | null => {
+    const svg = sketchSvgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * GRAPH_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * GRAPH_HEIGHT,
+    };
+  };
+
+  const onSketchPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!drawMode || event.button !== 0) return;
+    const pt = toGraphPoint(event);
+    if (!pt) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setActiveStrokeState({ map, stroke: { id: nextSketchStrokeId++, color: penColor, points: [pt] } });
+  };
+
+  const onSketchPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!drawMode || !activeStroke) return;
+    const pt = toGraphPoint(event);
+    if (!pt) return;
+    const last = activeStroke.points[activeStroke.points.length - 1];
+    if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 3) return;
+    setActiveStrokeState((prev) => (prev && prev.map === map
+      ? { map, stroke: { ...prev.stroke, points: [...prev.stroke.points, pt] } }
+      : null));
+  };
+
+  const commitActiveStroke = () => {
+    if (!activeStroke) return;
+    const completed = activeStroke;
+    setActiveStrokeState(null);
+    updateStrokes((prev) => [...prev, completed]);
+  };
+
   const nodes = Object.values(map.nodes).sort((a, b) => a.floor - b.floor || a.col - b.col);
   const edges = nodes.flatMap((from) => from.next.map((nextId) => {
     const to = map.nodes[nextId];
     const id = `${from.id}>${to.id}`;
-    const style = taken.has(id) ? 'taken' : from.id === current.id && reachable.has(nextId) ? 'next' : 'future';
+    const isTaken = taken.has(id);
+    const isNext = from.id === current.id && reachable.has(nextId);
+    const isReachableEdge = forwardReachable.has(from.id) && forwardReachable.has(to.id);
+    const isPreview = !isTaken && previewEdgeIds.has(id);
+    const style = isTaken
+      ? 'taken'
+      : isNext
+        ? 'next'
+        : isPreview
+          ? 'preview'
+          : isReachableEdge
+            ? 'future'
+            : 'unreachable';
     const start = y(from.floor) - NODE_HALF_HEIGHT;
     const end = y(to.floor) + NODE_HALF_HEIGHT;
     const mid = (start + end) / 2;
-    return { id, style, moving: from.id === current.id && moving?.id === to.id,
-      d: `M ${x(from)} ${start} C ${x(from)} ${mid}, ${x(to)} ${mid}, ${x(to)} ${end}` };
+    return {
+      id,
+      style,
+      moving: from.id === current.id && moving?.id === to.id,
+      d: `M ${x(from)} ${start} C ${x(from)} ${mid}, ${x(to)} ${mid}, ${x(to)} ${end}`,
+    };
   }));
 
   return (
@@ -201,6 +358,32 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
             : run.act === 3 ? 'ACT 03 // ZERO CORE · 零域中枢'
             : run.act === 2 ? 'ACT 02 // DEEP NETWORK · 深層ネットワーク' : 'ACT 01 // ルートマップ'}</h2>
           <strong className="rm-floor">FLOOR {current.floor + 1} / {run.map.floorCount}</strong>
+          <button
+            type="button"
+            className={`db-btn db-btn--ghost rm-draw-toggle${drawMode ? ' rm-draw-toggle--on' : ''}`}
+            aria-pressed={drawMode}
+            disabled={moving !== null}
+            title="マップ上に攻略予定ルートをフリーハンドで描けます"
+            onClick={() => {
+              playSound('uiTab');
+              setDrawMode((prev) => !prev);
+            }}
+          >
+            ✏ {drawMode ? '描画終了' : '線を描く'}
+          </button>
+          {!drawMode && strokes.length > 0 && (
+            <button
+              type="button"
+              className="db-btn db-btn--ghost"
+              title="マップに描いた攻略線をすべて消します"
+              onClick={() => {
+                playSound('uiCancel');
+                updateStrokes(() => []);
+              }}
+            >
+              線を消す ({strokes.length})
+            </button>
+          )}
           <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiTab'); reveal(current.floor); }}>
             <GameIcon name="target" /> 現在地へ戻る
           </button>
@@ -210,7 +393,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           </button>
           {canChoose && (
             <button type="button" className="db-btn db-btn--ghost rm-inspect-toggle"
-              aria-pressed={inspectOnly} disabled={moving !== null}
+              aria-pressed={inspectOnly} disabled={moving !== null || drawMode}
               onClick={() => {
                 playSound('uiTab');
                 setInspectOnly(!inspectOnly);
@@ -221,6 +404,63 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           )}
           {onClose && <button ref={closeRef} type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); onClose(); }}>閉じる</button>}
         </header>
+
+        {drawMode && (
+          <div className="rm-drawbar" role="toolbar" aria-label="攻略ルート線の描画ツール">
+            <span className="rm-drawbar__hint">✏ マップ上をドラッグして攻略ルートを描けます（マス移動は描画終了後）</span>
+            <div className="rm-drawbar__colors" role="radiogroup" aria-label="ペンの色">
+              {PEN_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={penColor === c.hex}
+                  aria-label={c.label}
+                  title={c.label}
+                  className={`rm-pen-dot${penColor === c.hex ? ' rm-pen-dot--active' : ''}`}
+                  style={{ '--pen': c.hex } as CSSProperties}
+                  onClick={() => {
+                    playSound('click');
+                    setPenColor(c.hex);
+                  }}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="db-btn db-btn--ghost rm-drawbar__btn"
+              disabled={strokes.length === 0}
+              onClick={() => {
+                playSound('uiCancel');
+                updateStrokes((prev) => prev.slice(0, -1));
+              }}
+            >
+              ↩ 1本戻す
+            </button>
+            <button
+              type="button"
+              className="db-btn db-btn--ghost rm-drawbar__btn"
+              disabled={strokes.length === 0}
+              onClick={() => {
+                playSound('uiCancel');
+                updateStrokes(() => []);
+              }}
+            >
+              全消去
+            </button>
+            <button
+              type="button"
+              className="db-btn rm-drawbar__done"
+              onClick={() => {
+                playSound('uiTab');
+                setDrawMode(false);
+              }}
+            >
+              完了
+            </button>
+          </div>
+        )}
+
         {run.tutorial && !readOnly && (
           <TutorialSlideGuide
             guideKey={`map:${current.id}`}
@@ -242,10 +482,10 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
               </li>
             ))}
           </ol>
-          <span className="rm-direction">↑ 上へスクロール · 上がボス</span>
+          <span className="rm-direction">↑ 上へスクロール · {floorCount}Fがボス</span>
         </div>
 
-        <div className="rm-box" ref={boxRef} aria-label="階層マップ">
+        <div className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`} ref={boxRef} aria-label="階層マップ">
           <div className="rm-graph" style={{ height: GRAPH_HEIGHT }}>
             {floors.map((floor) => (
               <div key={floor} className={`rm-band${floor === current.floor ? ' rm-band--current' : ''}`}
@@ -254,34 +494,51 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
               </div>
             ))}
             <svg className="rm-edges" viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
-              {(['future', 'taken', 'next'] as const).map((style) => (
+              <defs>
+                <marker id={arrowId} viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto-start-reverse">
+                  <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#34f5a8" />
+                </marker>
+                <marker id={previewArrowId} viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+                  <path d="M 1 2 L 8.5 5 L 1 8 z" fill="#7dd3fc" />
+                </marker>
+              </defs>
+              {(['unreachable', 'future', 'taken', 'preview', 'next'] as const).map((style) => (
                 <g key={style} className={`rm-edge--${style}`}>
                   {edges.filter((edge) => edge.style === style).map(({ id, d, moving: active }) => (
-                    <path key={id} className={active ? 'rm-edge--moving' : undefined} d={d} vectorEffect="non-scaling-stroke" />
+                    <path
+                      key={id}
+                      className={active ? 'rm-edge--moving' : undefined}
+                      d={d}
+                      vectorEffect="non-scaling-stroke"
+                      markerEnd={style === 'next' ? `url(#${arrowId})` : style === 'preview' ? `url(#${previewArrowId})` : undefined}
+                    />
                   ))}
                 </g>
               ))}
             </svg>
             {nodes.map((node) => {
               const status = statusOf(node.id);
+              const unreachableNode = status === 'future' && !forwardReachable.has(node.id);
               const { icon, label } = NODE_INFO[node.kind];
               const specifics = nodeDetail(node);
               return (
                 <button key={node.id} type="button"
-                  className={`rm-node rm-node--${node.kind} rm-node--${status}${selected.id === node.id ? ' rm-node--inspected' : ''}${moving?.id === node.id ? ' rm-node--moving' : ''}`}
+                  className={`rm-node rm-node--${node.kind} rm-node--${status}${unreachableNode ? ' rm-node--unreachable' : ''}${selected.id === node.id ? ' rm-node--inspected' : ''}${moving?.id === node.id ? ' rm-node--moving' : ''}`}
                   style={{ left: `${x(node) / GRAPH_WIDTH * 100}%`, top: y(node.floor) }}
                   aria-current={status === 'current' ? 'location' : undefined}
-                  aria-disabled={moving ? true : undefined}
+                  aria-disabled={moving || drawMode ? true : undefined}
                   aria-label={`${node.floor + 1}階層 ${label} ${STATUS[status]} ${specifics}${inspectOnly ? ' · 詳細を表示' : ''}`.trim()}
                   aria-describedby={`${infoId}-${node.kind}`}
                   onPointerEnter={(event) => {
-                    if (event.pointerType !== 'mouse' || moveLocked.current) return;
+                    if (drawMode || event.pointerType !== 'mouse' || moveLocked.current) return;
                     setHoveredId(node.id);
                     setSelectedId(node.id);
                   }}
-                  onPointerLeave={() => setHoveredId(null)}
+                  onPointerLeave={() => {
+                    if (!drawMode) setHoveredId(null);
+                  }}
                   onFocus={() => {
-                    if (moveLocked.current) return;
+                    if (drawMode || moveLocked.current) return;
                     setHoveredId(node.id);
                     setSelectedId(node.id);
                   }}
@@ -291,16 +548,45 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
                   <span className="rm-node__status">
                     {status === 'current' && <GameIcon name="target" />}
                     {status === 'visited' && <GameIcon name="check" />}
-                    {status === 'next' && <span aria-hidden="true">↑</span>}
+                    {status === 'next' && <span aria-hidden="true">▲</span>}
                     {STATUS[status]}
                   </span>
                 </button>
               );
             })}
+            <svg
+              ref={sketchSvgRef}
+              className={`rm-sketch${drawMode ? ' rm-sketch--active' : ''}`}
+              viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
+              preserveAspectRatio="none"
+              aria-hidden={!drawMode}
+              onPointerDown={onSketchPointerDown}
+              onPointerMove={onSketchPointerMove}
+              onPointerUp={commitActiveStroke}
+              onPointerCancel={commitActiveStroke}
+            >
+              {strokes.map((stroke) => (
+                <path
+                  key={stroke.id}
+                  d={strokeToPath(stroke.points)}
+                  stroke={stroke.color}
+                  className="rm-sketch__line"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              {activeStroke && (
+                <path
+                  d={strokeToPath(activeStroke.points)}
+                  stroke={activeStroke.color}
+                  className="rm-sketch__line"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+            </svg>
           </div>
         </div>
 
-        {!infoOpen && hoveredId && (
+        {!infoOpen && hoveredId && !drawMode && (
           <div className="rm-peek">
             <strong>{inspected.floor + 1}階層 · {info.label}{detail ? ` · ${detail}` : ''}</strong>
             <span>{info.detail} {info.reward}</span>
@@ -310,14 +596,14 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           {moveError ? (
             <span className="rm-move-error" role="alert">移動できませんでした。選択可能なマスをもう一度選んでください。</span>
           ) : (
-            <span role="status">{moving ? '接続中…' : inspectOnly ? '詳細モード中 · タップで確認。移動するにはモードを解除' :
-              canChoose ? '選択可能なマスを1回選ぶと移動' : onClose ? '閲覧モード' : 'ノードにカーソルを合わせると詳細を表示'}</span>
+            <span role="status">{moving ? '接続中…' : drawMode ? '描画モード中 · ドラッグで攻略線を描けます（右上の「完了」で移動に戻る）' : inspectOnly ? '詳細モード中 · タップで確認。移動するにはモードを解除' :
+              canChoose ? '光っている「選択可能」マスを1回選ぶと移動 · ホバーで先のルートを表示' : onClose ? '閲覧モード' : 'ノードにカーソルを合わせると詳細を表示'}</span>
           )}
           <ul className="rm-legend" aria-label="マップの凡例">
             <li><GameIcon name="target" /> 現在地</li>
-            <li className="rm-legend--next">選択可能</li>
+            <li className="rm-legend--next">次のルート</li>
             <li className="rm-legend--taken"><GameIcon name="check" /> 通過済み</li>
-            <li className="rm-legend--future">未到達</li>
+            <li className="rm-legend--future">到達可能</li>
           </ul>
         </footer>
       </section>

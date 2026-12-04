@@ -35,11 +35,13 @@ const run = load(new URL('../src/game/deckbattle/run.ts', import.meta.url));
 const { ENEMY_DEFINITIONS } = load(new URL('../src/game/deckbattle/enemies.ts', import.meta.url));
 const { FLOOR_PLAN, MAP_FLOORS, MAP_COLUMNS, generateRunMap } = mapMod;
 
-test('深層マップでも分岐の制約と13階層を維持し、通常敵と強敵の候補が分かれる', () => {
+test('深層マップでも分岐の制約と16階層を維持し、通常敵と強敵の候補が分かれる', () => {
   const elites = new Set();
   for (let seed = 1; seed <= 40; seed++) {
     const deep = generateRunMap(seed, 2);
+    assert.equal(deep.floorCount, 16);
     assert.equal(deep.floorCount, MAP_FLOORS + 1);
+    assert.equal(deep.nodes[deep.bossId].floor, 15);
     assert.ok(mapMod.DEEP_BOSS_ENEMY_IDS.includes(deep.nodes[deep.bossId].enemyIds[0]));
     for (const node of Object.values(deep.nodes)) {
       for (const id of node.next) assert.equal(deep.nodes[id].floor, node.floor + 1);
@@ -226,4 +228,32 @@ test('画面に出すボスの名前は、そのランで選ばれたボスの�
   }
   // チュートリアルは訓練機
   assert.equal(run.getRunBoss(run.createTutorialTrialRun()).id, 'argus_tutorial');
+});
+
+test('固定階(7F闇市・11Fキャッシュ・15F休憩・16Fボス)と8F・12〜14Fランダム配置が守られる', () => {
+  const kinds8 = new Set();
+  const kinds12 = new Set();
+  const kinds13 = new Set();
+  const kinds14 = new Set();
+  for (const seed of SEEDS.slice(0, 80)) {
+    const map = generateRunMap(seed);
+    assert.ok(at(map, 6).every((n) => n.kind === 'shop'), '7Fは闇市');
+    assert.ok(at(map, 10).every((n) => n.kind === 'cache'), '11Fはキャッシュ');
+    assert.ok(at(map, 14).every((n) => n.kind === 'rest'), '15Fは休憩');
+    for (const n of at(map, 7)) kinds8.add(n.kind);
+    for (const n of at(map, 11)) kinds12.add(n.kind);
+    for (const n of at(map, 12)) kinds13.add(n.kind);
+    for (const n of at(map, 13)) kinds14.add(n.kind);
+    const bosses = at(map, 15);
+    assert.equal(bosses.length, 1);
+    assert.equal(bosses[0].kind, 'boss');
+  }
+  for (const expected of ['battle', 'mystery', 'event', 'elite']) {
+    assert.ok(kinds8.has(expected), `8Fに ${expected} が出現しない`);
+    assert.ok(kinds14.has(expected), `14Fに ${expected} が出現しない`);
+  }
+  for (const expected of ['battle', 'mystery', 'event', 'elite', 'rest']) {
+    assert.ok(kinds12.has(expected), `12Fに ${expected} が出現しない`);
+    assert.ok(kinds13.has(expected), `13Fに ${expected} が出現しない`);
+  }
 });

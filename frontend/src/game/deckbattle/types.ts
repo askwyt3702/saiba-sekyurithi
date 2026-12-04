@@ -230,7 +230,11 @@ export type MysteryEventId =
   | 'dark_zero_day'
   | 'overclock_terminal'
   | 'corrupted_forge'
-  | 'abandoned_cache' | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
+  | 'abandoned_cache'
+  | 'shadow_relay'
+  | 'purge_sandbox'
+  | 'emergency_bunker'
+  | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
 
 export interface RelicDefinition {
   id: RelicId;

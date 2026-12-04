@@ -1487,7 +1487,7 @@ test('GENESISは全回復と3択を一度だけ確定し、保存後もデッキ
   assert.equal(run.chooseGenesisRight(restored, 'genesis_purge'), restored);
   const zero = run.enterZeroCore(restored);
   assert.equal(zero.act, 3);
-  assert.equal(zero.map.floorCount, 13);
+  assert.equal(zero.map.floorCount, 16);
   assert.equal(zero.deck[0].injection, 'fast');
   assert.equal(zero.deck[1].injection, 'defend');
   assert.equal(zero.deck.at(-1).defId, 'corrupt_code');
@@ -1738,7 +1738,7 @@ test('Both acts award a single data cache, and owned relics are excluded from th
   const deep = run.enterDeepNetwork({ ...base, intermission: { step: 'accepted' } }, 22);
   for (const current of [base, deep]) {
     const cached = atNode(current, isKind('cache'));
-    assert.equal(new Set(Object.values(cached.map.nodes).filter(isKind('cache')).map((node) => node.floor)).size, 1);
+    assert.deepEqual([...new Set(Object.values(cached.map.nodes).filter(isKind('cache')).map((node) => node.floor))], [10]);
     const open = run.openDataCache(cached);
     assert.equal(open.relics.length, cached.relics.length + 1);
     assert.equal(run.openDataCache(JSON.parse(JSON.stringify(open))).relics.length, open.relics.length);
@@ -2511,8 +2511,8 @@ test('クイズ出題は標準モードで階層に応じて基礎→中級→�
   const base = run.createRun({ quizDifficulty: 'progressive' });
   const findFloorNode = (r, predicate) => Object.values(r.map.nodes).find((n) => predicate(n.floor + 1));
   const earlyNode = findFloorNode(base, (f) => f >= 2 && f <= 5);
-  const midNode = findFloorNode(base, (f) => f >= 6 && f <= 8);
-  const lateNode = findFloorNode(base, (f) => f >= 9 && f <= 12);
+  const midNode = findFloorNode(base, (f) => f >= 6 && f <= 10);
+  const lateNode = findFloorNode(base, (f) => f >= 11 && f <= 15);
   assert.equal(run.pickEventQuestion({ ...base, currentNodeId: earlyNode.id }, 'vuln_check', 1).difficulty, 'basic');
   assert.equal(run.pickEventQuestion({ ...base, currentNodeId: midNode.id }, 'vuln_check', 2).difficulty, 'standard');
   assert.equal(run.pickEventQuestion({ ...base, currentNodeId: lateNode.id }, 'vuln_check', 3).difficulty, 'advanced');
@@ -2572,4 +2572,24 @@ test('GENESISの強化カード選択画面は、選べるカードと強化後�
   const used = run.applyGenesisCard(run.applyGenesisCard(rebuilding, injectable[0].uid), injectable[1].uid);
   assert.equal(used.intermission.remaining, 0);
   assert.equal(picker.genesisCardCandidates(used).length, 0);
+});
+
+test('追加ハプニング(裏ルート中継機・隔離サンドボックス・緊急退避バンカー)が正しく解決される', () => {
+  const base = { ...run.createRun(), hp: 40 };
+  const relay = run.resolveMysteryChoice(base, 'shadow_relay', 'hijack_cache', 11);
+  assert.equal(relay.run.hp, 34);
+  assert.equal(relay.run.deck.length, base.deck.length + 1);
+  assert.equal(relay.run.reconCoins, base.reconCoins + 2);
+
+  const purge = run.resolveMysteryChoice(base, 'purge_sandbox', 'purge_weak', 12);
+  assert.equal(purge.run.hp, 34);
+  assert.equal(purge.run.deck.length, base.deck.length - 1);
+
+  const heal = run.resolveMysteryChoice(base, 'emergency_bunker', 'full_tune', 13);
+  assert.equal(heal.run.hp, 54);
+
+  const train = run.resolveMysteryChoice(base, 'emergency_bunker', 'overdrive_train', 14);
+  assert.equal(train.run.hp, 32);
+  const totalXp = train.run.deck.reduce((sum, c) => sum + c.xp, 0);
+  assert.ok(totalXp >= 4);
 });
