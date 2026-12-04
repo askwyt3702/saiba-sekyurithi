@@ -4,6 +4,22 @@
   --rm-green-rgb: 125, 211, 252;
   --rm-cyan: #38bdf8;
   --rm-next: #34f5a8;
+  --rm-accent: #38bdf8;
+  --rm-accent-soft: #93c5fd;
+  --rm-accent-border: rgba(103, 215, 255, 0.45);
+  --rm-accent-top: rgba(56, 210, 255, 0.9);
+  --rm-panel-bg: linear-gradient(180deg, rgba(24, 48, 82, 0.92) 0%, rgba(17, 36, 64, 0.95) 100%);
+  --rm-surface-dark: rgba(12, 31, 58, 0.85);
+  --rm-band-odd: rgba(34, 72, 118, 0.24);
+  --rm-band-current: linear-gradient(90deg, rgba(56, 189, 248, 0.28) 0%, rgba(34, 211, 238, 0.14) 60%, rgba(56, 189, 248, 0.22) 100%);
+  --rm-band-current-border: rgba(96, 210, 255, 0.52);
+  --rm-box-bg: #10243e;
+  --rm-box-border: rgba(96, 195, 255, 0.42);
+  --rm-scroll-track: #132847;
+  --rm-progress-bg: rgba(24, 50, 84, 0.92);
+  --rm-progress-hover: rgba(14, 42, 78, 0.9);
+  --rm-peek-bg: #1a3558;
+  --rm-peek-border: #67c8f5;
   --rm-mono: var(--mono);
   flex: 1;
   min-width: 0;
@@ -24,6 +40,82 @@
     linear-gradient(180deg, #10243e 0%, #162f50 52%, #0e2038 100%);
 }
 
+/* チーム別ルートマップ背景・司令端末テーマ */
+.rm-wrap[data-team='red_team'] {
+  --rm-green: #fda4af;
+  --rm-cyan: #fb7185;
+  --rm-accent: #fb7185;
+  --rm-accent-soft: #fecdd3;
+  --rm-accent-border: rgba(251, 113, 133, 0.48);
+  --rm-accent-top: rgba(244, 63, 94, 0.92);
+  --rm-panel-bg: linear-gradient(180deg, rgba(56, 20, 34, 0.92) 0%, rgba(36, 13, 24, 0.95) 100%);
+  --rm-surface-dark: rgba(42, 14, 26, 0.88);
+  --rm-band-odd: rgba(136, 36, 62, 0.22);
+  --rm-band-current: linear-gradient(90deg, rgba(244, 63, 94, 0.3) 0%, rgba(251, 146, 60, 0.14) 60%, rgba(244, 63, 94, 0.22) 100%);
+  --rm-band-current-border: rgba(251, 113, 133, 0.62);
+  --rm-box-bg: #220d17;
+  --rm-box-border: rgba(251, 113, 133, 0.46);
+  --rm-scroll-track: #2b111e;
+  --rm-progress-bg: rgba(64, 22, 38, 0.92);
+  --rm-progress-hover: rgba(92, 28, 50, 0.94);
+  --rm-peek-bg: #361423;
+  --rm-peek-border: #fb7185;
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(244, 63, 94, 0.24), transparent 52%),
+    radial-gradient(ellipse at 84% 78%, rgba(251, 146, 60, 0.16), transparent 55%),
+    linear-gradient(180deg, #250e1a 0%, #341423 52%, #1b0a14 100%);
+}
+
+.rm-wrap[data-team='blue_team'] {
+  --rm-green: #93c5fd;
+  --rm-cyan: #60a5fa;
+  --rm-accent: #60a5fa;
+  --rm-accent-soft: #bfdbfe;
+  --rm-accent-border: rgba(96, 165, 250, 0.52);
+  --rm-accent-top: rgba(59, 130, 246, 0.95);
+  --rm-panel-bg: linear-gradient(180deg, rgba(16, 39, 78, 0.94) 0%, rgba(11, 27, 56, 0.96) 100%);
+  --rm-surface-dark: rgba(9, 23, 49, 0.88);
+  --rm-band-odd: rgba(37, 86, 156, 0.24);
+  --rm-band-current: linear-gradient(90deg, rgba(59, 130, 246, 0.34) 0%, rgba(96, 165, 250, 0.16) 60%, rgba(59, 130, 246, 0.24) 100%);
+  --rm-band-current-border: rgba(147, 197, 253, 0.62);
+  --rm-box-bg: #0a1833;
+  --rm-box-border: rgba(96, 165, 250, 0.5);
+  --rm-scroll-track: #0e2042;
+  --rm-progress-bg: rgba(18, 44, 88, 0.92);
+  --rm-progress-hover: rgba(24, 58, 114, 0.94);
+  --rm-peek-bg: #132c58;
+  --rm-peek-border: #93c5fd;
+  background:
+    radial-gradient(ellipse at 20% 18%, rgba(59, 130, 246, 0.28), transparent 52%),
+    radial-gradient(ellipse at 82% 80%, rgba(96, 165, 250, 0.18), transparent 55%),
+    linear-gradient(180deg, #0b1936 0%, #112854 52%, #08132a 100%);
+}
+
+.rm-wrap[data-team='thermal_ops'] {
+  --rm-green: #d8b4fe;
+  --rm-cyan: #c084fc;
+  --rm-accent: #c084fc;
+  --rm-accent-soft: #e9d5ff;
+  --rm-accent-border: rgba(192, 132, 252, 0.48);
+  --rm-accent-top: rgba(168, 85, 247, 0.92);
+  --rm-panel-bg: linear-gradient(180deg, rgba(40, 22, 68, 0.93) 0%, rgba(25, 14, 46, 0.96) 100%);
+  --rm-surface-dark: rgba(26, 14, 48, 0.88);
+  --rm-band-odd: rgba(107, 46, 158, 0.22);
+  --rm-band-current: linear-gradient(90deg, rgba(168, 85, 247, 0.32) 0%, rgba(132, 204, 22, 0.14) 60%, rgba(168, 85, 247, 0.24) 100%);
+  --rm-band-current-border: rgba(216, 180, 254, 0.62);
+  --rm-box-bg: #170d2b;
+  --rm-box-border: rgba(192, 132, 252, 0.46);
+  --rm-scroll-track: #20123a;
+  --rm-progress-bg: rgba(46, 26, 78, 0.92);
+  --rm-progress-hover: rgba(66, 36, 108, 0.94);
+  --rm-peek-bg: #291648;
+  --rm-peek-border: #c084fc;
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(168, 85, 247, 0.25), transparent 52%),
+    radial-gradient(ellipse at 82% 78%, rgba(132, 204, 22, 0.15), transparent 55%),
+    linear-gradient(180deg, #1b0f32 0%, #261546 52%, #130b24 100%);
+}
+
 .rm-wrap--sidebar {
   grid-template-columns: minmax(0, 1fr) 244px;
 }
@@ -38,13 +130,12 @@
 .rm-panel {
   min-width: 0;
   padding: 12px;
-  background:
-    linear-gradient(180deg, rgba(24, 48, 82, 0.92) 0%, rgba(17, 36, 64, 0.95) 100%);
-  border: 1px solid rgba(103, 215, 255, 0.45);
-  border-top: 2px solid rgba(56, 210, 255, 0.9);
+  background: var(--rm-panel-bg);
+  border: 1px solid var(--rm-accent-border);
+  border-top: 2px solid var(--rm-accent-top);
   box-shadow:
     0 12px 28px rgba(5, 14, 30, 0.46),
-    inset 0 1px 0 rgba(186, 230, 253, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .rm-map-panel {
@@ -71,8 +162,8 @@
 .rm-label {
   display: block;
   margin: 0;
-  color: #93c5fd;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+  color: var(--rm-accent-soft);
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
   font-size: 15px;
   font-weight: 800;
 }
@@ -80,9 +171,9 @@
 .rm-floor {
   margin-right: auto;
   padding: 3px 7px;
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  background: rgba(12, 31, 58, 0.85);
-  color: #e0f2fe;
+  border: 1px solid var(--rm-accent-border);
+  background: var(--rm-surface-dark);
+  color: #f0f8ff;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -109,7 +200,7 @@
   margin: 0 0 7px;
   padding: 6px 10px;
   border: 1px solid rgba(253, 224, 71, 0.55);
-  background: rgba(15, 36, 66, 0.92);
+  background: var(--rm-surface-dark);
   box-shadow: inset 0 0 14px rgba(253, 224, 71, 0.08);
 }
 
@@ -189,32 +280,32 @@
   width: 24px;
   min-height: 24px;
   padding: 0;
-  border: 1px solid rgba(96, 195, 255, 0.42);
-  background: rgba(24, 50, 84, 0.92);
-  color: #cbdcf0;
+  border: 1px solid var(--rm-accent-border);
+  background: var(--rm-progress-bg);
+  color: #dbeafe;
   font: 700 11px var(--rm-mono);
   cursor: pointer;
 }
 
 .rm-progress .rm-progress__passed {
-  color: #7dd3fc;
-  border-color: rgba(56, 189, 248, 0.55);
+  color: var(--rm-accent-soft);
+  border-color: var(--rm-accent-top);
 }
 
 .rm-progress button[aria-current] {
-  color: #031022;
-  background: #38bdf8;
-  border-color: #7dd3fc;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  color: #06101f;
+  background: var(--rm-accent);
+  border-color: #ffffff;
+  box-shadow: 0 0 10px var(--rm-accent-border);
 }
 
 .rm-progress button:hover:not([aria-current]) {
-  background: rgba(14, 42, 78, 0.9);
-  color: #e0f2fe;
+  background: var(--rm-progress-hover);
+  color: #ffffff;
 }
 
 .rm-direction {
-  color: #93c5fd;
+  color: var(--rm-accent-soft);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -225,9 +316,9 @@
   overflow: auto;
   overflow-anchor: none;
   scrollbar-gutter: stable;
-  scrollbar-color: #38bdf8 #132847;
-  border: 1px solid rgba(96, 195, 255, 0.42);
-  background-color: #10243e;
+  scrollbar-color: var(--rm-accent) var(--rm-scroll-track);
+  border: 1px solid var(--rm-box-border);
+  background-color: var(--rm-box-bg);
   background-image:
     radial-gradient(circle at 50% 35%, rgba(34, 138, 182, 0.24) 0%, rgba(15, 34, 62, 0.56) 72%, rgba(11, 26, 48, 0.72) 100%),
     url('../../assets/battle-background.webp');
@@ -235,6 +326,27 @@
   background-position: center, center;
   background-attachment: local;
   box-shadow: inset 0 0 28px rgba(8, 20, 40, 0.5);
+}
+
+.rm-wrap[data-team='red_team'] .rm-box {
+  background-image: url('../../assets/map-bg-red.svg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: scroll;
+}
+
+.rm-wrap[data-team='blue_team'] .rm-box {
+  background-image: url('../../assets/map-bg-blue.svg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: scroll;
+}
+
+.rm-wrap[data-team='thermal_ops'] .rm-box {
+  background-image: url('../../assets/map-bg-virus.svg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: scroll;
 }
 
 .rm-box--drawing {
@@ -247,10 +359,31 @@
   position: relative;
   min-width: 760px;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.085' stroke-width='1'%3E%3Cpath d='M24 36 L112 84 L208 44 L292 102 L244 196 L140 168 L56 228 L24 36 Z'/%3E%3Cpath d='M112 84 L140 168 L208 44 M244 196 L284 282 L168 268 L140 168 M56 228 L168 268 L92 308'/%3E%3C/g%3E%3Cg fill='%237dd3fc' fill-opacity='0.18'%3E%3Ccircle cx='24' cy='36' r='2'/%3E%3Ccircle cx='112' cy='84' r='2.5'/%3E%3Ccircle cx='208' cy='44' r='2'/%3E%3Ccircle cx='292' cy='102' r='2'/%3E%3Ccircle cx='244' cy='196' r='2.5'/%3E%3Ccircle cx='140' cy='168' r='2.5'/%3E%3Ccircle cx='56' cy='228' r='2'/%3E%3Ccircle cx='168' cy='268' r='2.2'/%3E%3Ccircle cx='284' cy='282' r='1.8'/%3E%3C/g%3E%3C/svg%3E"),
-    repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.04) 0 1px, transparent 1px 54px),
-    repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.025) 0 1px, transparent 1px 51px);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M24 36 L112 84 L208 44 L292 102 L244 196 L140 168 L56 228 L24 36 Z'/%3E%3Cpath d='M112 84 L140 168 L208 44 M244 196 L284 282 L168 268 L140 168 M56 228 L168 268 L92 308'/%3E%3C/g%3E%3Cg fill='%237dd3fc' fill-opacity='0.18'%3E%3Ccircle cx='24' cy='36' r='2'/%3E%3Ccircle cx='112' cy='84' r='2.5'/%3E%3Ccircle cx='208' cy='44' r='2'/%3E%3Ccircle cx='292' cy='102' r='2'/%3E%3Ccircle cx='244' cy='196' r='2.5'/%3E%3Ccircle cx='140' cy='168' r='2.5'/%3E%3Ccircle cx='56' cy='228' r='2'/%3E%3Ccircle cx='168' cy='268' r='2.2'/%3E%3Ccircle cx='284' cy='282' r='1.8'/%3E%3C/g%3E%3C/svg%3E"),
+    repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.045) 0 1px, transparent 1px 54px),
+    repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.03) 0 1px, transparent 1px 51px);
   background-size: 320px 320px, 54px 54px, 51px 51px;
+}
+
+/* レッドチーム：斜めタクティカル・スキャンライン（背景の大型照準レーダーを邪魔しない軽めレイヤー） */
+.rm-wrap[data-team='red_team'] .rm-graph {
+  background-image:
+    repeating-linear-gradient(-45deg, rgba(255, 77, 109, 0.05) 0 1px, transparent 1px 32px);
+  background-size: 46px 46px;
+}
+
+/* ブルーチーム：要塞フレーム・サブグリッド（背景のイージス紋章とハニカム壁をくっきり見せる） */
+.rm-wrap[data-team='blue_team'] .rm-graph {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(147, 197, 253, 0.045) 0 1px, transparent 1px 88px);
+  background-size: 88px 88px;
+}
+
+/* ウイルス工作員：バイオ・グリッド（背景の感染ツタ＆ウイルス胞子をくっきり見せる） */
+.rm-wrap[data-team='thermal_ops'] .rm-graph {
+  background-image:
+    repeating-linear-gradient(60deg, rgba(163, 230, 53, 0.04) 0 1px, transparent 1px 54px);
+  background-size: 62px 62px;
 }
 
 .rm-band {
@@ -259,31 +392,31 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  border-block: 1px solid rgba(56, 189, 248, 0.08);
+  border-block: 1px solid rgba(255, 255, 255, 0.06);
   pointer-events: none;
 }
 
-.rm-band:nth-child(odd) { background: rgba(34, 72, 118, 0.24); }
+.rm-band:nth-child(odd) { background: var(--rm-band-odd); }
 .rm-band--current {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.28) 0%, rgba(34, 211, 238, 0.14) 60%, rgba(56, 189, 248, 0.22) 100%) !important;
-  border-block-color: rgba(96, 210, 255, 0.52);
+  background: var(--rm-band-current) !important;
+  border-block-color: var(--rm-band-current-border);
 }
 .rm-band span {
   display: grid;
   gap: 1px;
   padding-left: 12px;
-  color: #b4d4f2;
+  color: var(--rm-accent-soft);
   font-size: 11px;
 }
 
 .rm-band strong {
-  color: #eaf4ff;
+  color: #f3f7ff;
   font: 700 19px var(--rm-mono);
 }
 
 .rm-band--current strong {
-  color: #38bdf8;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  color: var(--rm-accent);
+  text-shadow: 0 0 10px var(--rm-accent-border);
 }
 
 .rm-edges {
@@ -297,13 +430,13 @@
 }
 
 .rm-edge--unreachable {
-  stroke: rgba(110, 148, 188, 0.22);
+  stroke: rgba(148, 163, 184, 0.24);
   stroke-width: 1.2;
   stroke-dasharray: 2 6;
 }
 
 .rm-edge--future {
-  stroke: rgba(148, 206, 250, 0.62);
+  stroke: rgba(203, 226, 250, 0.62);
   stroke-width: 1.8;
   stroke-dasharray: 4 4;
 }
@@ -339,7 +472,7 @@
 .rm-node--shop { --k: #ffe092; }
 .rm-node--cache { --k: #a0f2fa; }
 .rm-node--rest { --k: #97e4ac; }
-.rm-boss-brief { color: #b9deff; padding: 4px 10px; }
+.rm-boss-brief { color: var(--rm-accent-soft); padding: 4px 10px; }
 .rm-boss-brief summary { cursor: pointer; }
 .rm-boss-brief p { margin: 5px 0; }
 .rm-node--boss { --k: #ff9ea4; }
@@ -356,8 +489,8 @@
   gap: 4px;
   transform: translate(-50%, -50%);
   padding: 2px 4px;
-  border: 1px solid rgba(125, 196, 255, 0.52);
-  background: rgba(24, 50, 86, 0.94);
+  border: 1px solid var(--rm-accent-border);
+  background: var(--rm-progress-bg);
   box-shadow: 0 4px 14px rgba(4, 12, 26, 0.45);
   color: #eaf4ff;
   text-align: center;
@@ -376,9 +509,9 @@
 
 .rm-node__type { font-size: 13px; font-weight: 800; line-height: 17px; }
 .rm-node__type .game-icon { color: var(--k); width: 16px; height: 16px; }
-.rm-node__status { color: #bdd6ee; font-size: 11px; line-height: 14px; }
+.rm-node__status { color: #cbdcf0; font-size: 11px; line-height: 14px; }
 .rm-node__status .game-icon { width: 13px; height: 13px; }
-.rm-node--future { border-style: dashed; border-color: rgba(132, 184, 232, 0.54); background: rgba(18, 38, 68, 0.9); }
+.rm-node--future { border-style: dashed; border-color: var(--rm-accent-border); background: var(--rm-surface-dark); }
 .rm-node--future .rm-node__type .game-icon { opacity: .92; }
 .rm-node--unreachable {
   opacity: 0.34;
@@ -387,18 +520,18 @@
 .rm-node--unreachable:hover {
   opacity: 0.65;
 }
-.rm-node--visited { border-color: rgba(110, 185, 255, 0.78); background: rgba(26, 56, 98, 0.95); }
+.rm-node--visited { border-color: var(--rm-accent-top); background: var(--rm-progress-bg); }
 .rm-node--visited .rm-node__status { color: var(--rm-green); }
 
 .rm-node--current {
   color: #ffffff;
-  border: 2px solid #56d8ff;
-  background: linear-gradient(180deg, rgba(32, 82, 134, 0.98) 0%, rgba(22, 62, 108, 0.98) 100%);
-  box-shadow: inset 0 0 0 2px #051124, 0 0 0 2px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.5);
+  border: 2px solid var(--rm-accent);
+  background: var(--rm-progress-hover);
+  box-shadow: inset 0 0 0 2px #051124, 0 0 0 2px var(--rm-accent), 0 0 18px var(--rm-accent-border);
 }
 
 .rm-node--current .rm-node__status {
-  color: var(--rm-cyan);
+  color: var(--rm-accent-soft);
   font-weight: 700;
 }
 
@@ -489,7 +622,7 @@
   justify-content: space-between;
   min-height: 26px;
   padding: 5px 1px 0;
-  color: #bacfc4;
+  color: #cbd5e1;
   font-size: 12px;
 }
 
@@ -499,7 +632,7 @@
 .rm-legend li:first-child::before { display: none; }
 .rm-legend .rm-legend--next::before { color: var(--rm-next); border-top-style: dashed; border-top-width: 3px; }
 .rm-legend .rm-legend--taken::before { color: #60a5fa; }
-.rm-legend .rm-legend--future::before { color: #94cefa; border-top-style: dotted; }
+.rm-legend .rm-legend--future::before { color: #cbdcf0; border-top-style: dotted; }
 
 .rm-side {
   display: flex;
@@ -547,7 +680,7 @@
 .rm-head .rm-inspect-toggle[aria-pressed='true'] {
   border-color: var(--rm-cyan);
   color: var(--rm-cyan);
-  background: #194c3c;
+  background: var(--rm-progress-hover);
 }
 
 .rm-move-error { color: #ffadb0; }
@@ -584,8 +717,8 @@
   gap: 4px;
   width: min(310px, 45%);
   padding: 9px 12px;
-  border: 1px solid #67c8f5;
-  background: #1a3558;
+  border: 1px solid var(--rm-peek-border);
+  background: var(--rm-peek-bg);
   box-shadow: 0 8px 20px rgba(4, 12, 26, 0.55);
   color: #f0f8ff;
   font-size: 12px;

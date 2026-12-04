@@ -329,7 +329,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   }));
 
   return (
-    <main className={`rm-wrap${infoOpen ? ' rm-wrap--sidebar' : ''}`} aria-label="分岐マップ"
+    <main className={`rm-wrap${infoOpen ? ' rm-wrap--sidebar' : ''}`} data-team={run.loadoutId ?? 'balanced'} aria-label="分岐マップ"
       onKeyDown={(event) => {
         if (!onClose) return;
         if (event.key === 'Escape') {
