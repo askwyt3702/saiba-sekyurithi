@@ -2523,3 +2523,53 @@ test('クイズ出題は標準モードで階層に応じて基礎→中級→�
   const advRun = run.createRun({ quizDifficulty: 'advanced' });
   assert.equal(run.pickEventQuestion({ ...advRun, currentNodeId: earlyNode.id }, 'vuln_check', 5).difficulty, 'advanced');
 });
+
+test('GENESISの強化カード選択画面は、選べるカードと強化後の効果をルールと同じ条件で計算する', () => {
+  const picker = load(new URL('../src/game/deckbattle/genesisPicker.ts', import.meta.url));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { injectionIssue } = load(new URL('../src/game/deckbattle/injections.ts', import.meta.url));
+  const base = run.createRun();
+  const proposed = { ...base, act: 2, intermission: { fromAct: 2, step: 'echo',
+    choices: ['genesis_evolve', 'genesis_rebuild', 'genesis_guard'] } };
+  assert.equal(picker.genesisCardMode(proposed), null, '権限を選ぶまでは一覧を出さない');
+  assert.equal(picker.genesisCardMode(run.chooseGenesisRight(proposed, 'genesis_guard')), null, 'カードを選ばない権限では一覧を出さない');
+
+  // 進化の特異点:Lv.3未満で進化先のあるカードだけを並べ、進化先をすべて見せる
+  const evolving = run.chooseGenesisRight(proposed, 'genesis_evolve');
+  evolving.deck[0] = { ...evolving.deck[0], level: 3, branchId: cards.getEvolutionBranches(evolving.deck[0].defId, base.loadoutId)[0]?.id };
+  assert.equal(picker.genesisCardMode(evolving), 'evolve');
+  const evolvable = picker.genesisCardCandidates(evolving);
+  assert.ok(evolvable.length > 0);
+  assert.ok(!evolvable.some((card) => card.uid === evolving.deck[0].uid), 'Lv.3のカードは出さない');
+  for (const card of evolvable) {
+    assert.notEqual(run.applyGenesisCard(evolving, card.uid), evolving, `${card.uid} は一覧に出したら強化できる`);
+  }
+  const target = evolvable[0];
+  const preview = picker.genesisCardPreview(evolving, target.uid);
+  const branches = cards.getEvolutionBranches(target.defId, base.loadoutId);
+  assert.equal(preview.before, target);
+  assert.deepEqual([...preview.after.map((card) => card.branchId)], [...branches.map((branch) => branch.id)]);
+  for (const [index, card] of preview.after.entries()) {
+    assert.equal(card.level, 3);
+    assert.equal(battle.getCardStats(card).text, branches[index].text, '進化先の効果は定義から計算する');
+  }
+  assert.equal(picker.genesisCardPreview(evolving, evolving.deck[0].uid), null);
+  assert.equal(picker.genesisCardPreview(evolving, null), null);
+
+  // 再構築権限:改造できるカードだけを並べ、防衛拡張を付けた後の効果を見せる
+  const rebuilding = run.chooseGenesisRight(proposed, 'genesis_rebuild');
+  rebuilding.deck[1] = { ...rebuilding.deck[1], injection: 'fast' };
+  const injectable = picker.genesisCardCandidates(rebuilding);
+  assert.deepEqual([...injectable.map((card) => card.uid)], [...rebuilding.deck.filter((card) => !injectionIssue(card, 'defend')).map((card) => card.uid)]);
+  assert.ok(!injectable.some((card) => card.uid === rebuilding.deck[1].uid), '改造済みのカードは出さない');
+  const injected = picker.genesisCardPreview(rebuilding, injectable[0].uid);
+  assert.equal(injected.mode, 'inject');
+  assert.equal(injected.after.length, 1);
+  const applied = run.applyGenesisCard(rebuilding, injectable[0].uid).deck.find((card) => card.uid === injectable[0].uid);
+  assert.equal(battle.getCardStats(injected.after[0]).text, battle.getCardStats(applied).text, '強化後の表示は実際の強化結果と同じ');
+
+  // 選べる回数を使い切ったら一覧を閉じる
+  const used = run.applyGenesisCard(run.applyGenesisCard(rebuilding, injectable[0].uid), injectable[1].uid);
+  assert.equal(used.intermission.remaining, 0);
+  assert.equal(picker.genesisCardCandidates(used).length, 0);
+});
