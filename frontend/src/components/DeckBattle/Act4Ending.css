@@ -11,6 +11,7 @@
   color: #f0f5ff;
   text-align: center;
 }
+.act4-ending h1, .act4-ending h2 { color: #f3f4f6; }
 .act4-ending__skip { position: absolute; z-index: 2; inset: 22px 28px auto auto; }
 .act4-ending button { cursor: pointer; color: #e4efff; background: #12202f; border: 1px solid #667d93; border-radius: 6px; padding: 10px 17px; font: inherit; }
 .act4-ending button:focus-visible { outline: 3px solid #a8e6ff; outline-offset: 4px; }
