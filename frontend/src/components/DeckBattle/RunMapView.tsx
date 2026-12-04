@@ -492,13 +492,12 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           <span className="rm-direction">↑ 上へスクロール · {floorCount}Fがボス</span>
         </div>
 
-        <div className={`rm-stage${drawMode ? ' rm-stage--drawing' : ''}`}>
-          <div
-            className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`}
-            ref={boxRef}
-            aria-label="階層マップ"
-            onScroll={(event) => syncParallax(event.currentTarget)}
-          >
+        <div
+          className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`}
+          ref={boxRef}
+          aria-label="階層マップ"
+          onScroll={(event) => syncParallax(event.currentTarget)}
+        >
           <div className="rm-graph" style={{ height: GRAPH_HEIGHT }}>
             <div className="rm-depth-stage" aria-hidden="true" />
             {floors.map((floor) => (
@@ -607,7 +606,6 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
                 />
               )}
             </svg>
-          </div>
           </div>
         </div>
 
