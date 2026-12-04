@@ -178,10 +178,14 @@ function LevelUpStep({ upgrade, onNext, onSkip, remaining }: {
       <p className="db-growth-sub">{getCardStats(upgrade.after).name} <strong>Lv.1 → Lv.2</strong></p>
       <GrowthFlight {...upgrade} />
       <StatsComparison {...upgrade} />
-      <div className="db-growth-actions">
-        <button ref={skipButton} type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); finish(onSkip); }}>強化演出をスキップ</button>
-        <button type="button" className="db-btn" disabled={!ready} onClick={() => { playSound('click'); finish(onNext); }}>
-          {remaining > 1 ? `次のカード（残り${remaining - 1}枚）` : '続ける'}
+      <div className={`db-growth-actions db-event-submit-wrap db-event-submit-wrap--multi${ready ? ' db-event-submit-wrap--ready' : ''}`}>
+        <button ref={skipButton} type="button" className="db-event-submit db-event-submit--ghost" onClick={() => { playSound('uiCancel'); finish(onSkip); }}>
+          <span className="db-event-submit__label">強化演出をスキップ</span>
+        </button>
+        <button type="button" className="db-event-submit" disabled={!ready} onClick={() => { playSound('click'); finish(onNext); }}>
+          <span className="db-event-submit__label">
+            {remaining > 1 ? `▶ 次のカード（残り${remaining - 1}枚）` : '▶ 続ける'}
+          </span>
         </button>
       </div>
     </section>
@@ -225,13 +229,15 @@ function EvolutionComplete({ choice, onComplete }: { choice: EvolutionChoice; on
         {getCardStats(choice.before).name} <strong className="db-growth-sub__arrow">➜</strong> <strong>{getCardStats(choice.after).name}</strong>
       </p>
       <StatsComparison {...choice} evolution />
-      <div className="db-growth-actions">
-        <button ref={skipButton} type="button" className="db-btn db-btn--ghost" onClick={() => {
+      <div className="db-growth-actions db-event-submit-wrap db-event-submit-wrap--ready">
+        <button ref={skipButton} type="button" className="db-event-submit db-event-submit--ghost" onClick={() => {
           if (completed.current) return;
           completed.current = true;
           playSound('uiCancel');
           onComplete();
-        }}>進化演出をスキップ</button>
+        }}>
+          <span className="db-event-submit__label">進化演出をスキップ</span>
+        </button>
       </div>
     </section>
   );

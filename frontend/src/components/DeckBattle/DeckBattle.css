@@ -5984,12 +5984,12 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   content: '';
   flex: 1;
   height: 2px;
-  background: linear-gradient(90deg, transparent 0%, rgba(103, 215, 255, 0.35) 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(103, 215, 255, 0.28) 100%);
   transition: background 180ms ease, box-shadow 180ms ease;
 }
 
 .db-event-submit-wrap::after {
-  background: linear-gradient(270deg, transparent 0%, rgba(103, 215, 255, 0.35) 100%);
+  background: linear-gradient(270deg, transparent 0%, rgba(103, 215, 255, 0.28) 100%);
 }
 
 .db-event-submit-wrap--ready::before {
@@ -6002,6 +6002,29 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   box-shadow: 0 0 10px rgba(52, 245, 168, 0.7);
 }
 
+/* 2ボタン並びは通常時控えめにし、ホバー時に回路レールを通電発光 */
+.db-event-submit-wrap--multi.db-event-submit-wrap--ready::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(52, 245, 168, 0.48) 100%);
+  box-shadow: 0 0 6px rgba(52, 245, 168, 0.28);
+}
+
+.db-event-submit-wrap--multi.db-event-submit-wrap--ready::after {
+  background: linear-gradient(270deg, transparent 0%, rgba(52, 245, 168, 0.48) 100%);
+  box-shadow: 0 0 6px rgba(52, 245, 168, 0.28);
+}
+
+.db-event-submit-wrap--multi:has(.db-event-submit:hover:not(:disabled))::before,
+.db-event-submit-wrap--multi:has(.db-event-submit:focus-visible:not(:disabled))::before {
+  background: linear-gradient(90deg, transparent 0%, #34f5a8 100%);
+  box-shadow: 0 0 12px rgba(52, 245, 168, 0.85);
+}
+
+.db-event-submit-wrap--multi:has(.db-event-submit:hover:not(:disabled))::after,
+.db-event-submit-wrap--multi:has(.db-event-submit:focus-visible:not(:disabled))::after {
+  background: linear-gradient(270deg, transparent 0%, #34f5a8 100%);
+  box-shadow: 0 0 12px rgba(52, 245, 168, 0.85);
+}
+
 .db-event-submit {
   position: relative;
   overflow: hidden;
@@ -6009,23 +6032,26 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   min-height: 46px;
   padding: 10px 34px;
   border: none;
-  background: linear-gradient(180deg, rgba(24, 46, 76, 0.9) 0%, rgba(14, 28, 50, 0.95) 100%);
-  color: #94a3b8;
+  background: linear-gradient(180deg, rgba(16, 32, 54, 0.72) 0%, rgba(10, 20, 36, 0.82) 100%);
+  color: #64748b;
+  opacity: 0.65;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 900;
   letter-spacing: 1px;
   clip-path: polygon(16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%);
   cursor: not-allowed;
-  transition: transform 140ms ease, filter 140ms ease, background 180ms ease, color 180ms ease;
+  transition: transform 140ms ease, filter 160ms ease, background 180ms ease, color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
 }
 
+/* 単体メイン起動スイッチ（クイズ確定・次のマスへ・バトルクリア等）：通電で発光 */
 .db-event-submit:not(:disabled) {
   background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 52%, #10b981 100%);
   color: #031c1a;
-  font-size: 16px;
+  opacity: 1;
   cursor: pointer;
   filter: drop-shadow(0 0 14px rgba(52, 245, 168, 0.65));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .db-event-submit:not(:disabled)::after {
@@ -6038,30 +6064,62 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   pointer-events: none;
 }
 
-.db-event-submit:hover:not(:disabled) {
-  transform: scale(1.04);
-  filter: drop-shadow(0 0 22px rgba(52, 245, 168, 0.92)) brightness(1.06);
+/* 2ボタン並び（レベルアップ・報酬等）＆サブボタン：通常時は落ち着いたネイビー */
+.db-event-submit-wrap--multi .db-event-submit:not(:disabled) {
+  background: linear-gradient(180deg, rgba(28, 66, 108, 0.98) 0%, rgba(16, 42, 74, 0.98) 100%);
+  color: #e0f2fe;
+  filter: drop-shadow(0 0 9px rgba(52, 245, 168, 0.32));
+  box-shadow: inset 0 1px 0 rgba(103, 232, 249, 0.45), inset 0 -1px 0 rgba(52, 245, 168, 0.35);
 }
 
-.db-event-submit:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.db-event-submit--ghost:not(:disabled) {
-  background: linear-gradient(180deg, rgba(24, 52, 86, 0.96) 0%, rgba(15, 34, 60, 0.98) 100%);
-  color: #bae6fd;
+.db-event-submit--ghost:not(:disabled),
+.db-event-submit-wrap--multi .db-event-submit--ghost:not(:disabled) {
+  background: linear-gradient(180deg, rgba(22, 52, 88, 0.96) 0%, rgba(13, 33, 60, 0.98) 100%);
+  color: #cbd5e1;
   font-size: 14px;
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.35));
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.24));
+  box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.28), inset 0 -1px 0 rgba(56, 189, 248, 0.22);
 }
 
+.db-event-submit-wrap--multi .db-event-submit:not(:disabled)::after,
 .db-event-submit--ghost:not(:disabled)::after {
   display: none;
 }
 
-.db-event-submit--ghost:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(32, 68, 112, 0.98) 0%, rgba(20, 46, 78, 0.98) 100%);
-  color: #ffffff;
-  filter: drop-shadow(0 0 14px rgba(103, 215, 255, 0.65));
+/* ホバー・フォーカス時は全スイッチがシアン→エメラルド発光＋光スイープ */
+.db-event-submit:hover:not(:disabled),
+.db-event-submit:focus-visible:not(:disabled),
+.db-event-submit--ghost:hover:not(:disabled),
+.db-event-submit--ghost:focus-visible:not(:disabled),
+.db-event-submit-wrap--multi .db-event-submit:hover:not(:disabled),
+.db-event-submit-wrap--multi .db-event-submit:focus-visible:not(:disabled),
+.db-event-submit-wrap--multi .db-event-submit--ghost:hover:not(:disabled),
+.db-event-submit-wrap--multi .db-event-submit--ghost:focus-visible:not(:disabled) {
+  background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 52%, #10b981 100%);
+  color: #031c1a;
+  transform: scale(1.04);
+  filter: drop-shadow(0 0 20px rgba(52, 245, 168, 0.88)) brightness(1.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  outline: none;
+}
+
+.db-event-submit-wrap--multi .db-event-submit:hover:not(:disabled)::after,
+.db-event-submit-wrap--multi .db-event-submit:focus-visible:not(:disabled)::after,
+.db-event-submit--ghost:hover:not(:disabled)::after,
+.db-event-submit--ghost:focus-visible:not(:disabled)::after {
+  display: block;
+  animation: db-submit-sweep 1.25s ease-in-out infinite;
+}
+
+.db-event-submit:active:not(:disabled),
+.db-event-submit--ghost:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.db-growth-actions.db-event-submit-wrap {
+  width: 100%;
+  max-width: 720px;
+  margin-top: 12px;
 }
 
 .db-event-submit__label {
@@ -6070,12 +6128,14 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 }
 
 @keyframes db-submit-sweep {
-  0%, 35% { transform: translateX(-110%); }
-  70%, 100% { transform: translateX(110%); }
+  0% { transform: translateX(-110%); }
+  55%, 100% { transform: translateX(115%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .db-event-submit:not(:disabled)::after { animation: none; }
+  .db-event-submit:not(:disabled)::after,
+  .db-event-submit:hover:not(:disabled)::after,
+  .db-event-submit:focus-visible:not(:disabled)::after { animation: none; }
 }
 
 /* ハプニング画面（クイズと同じ回路ノード×下線レーザー＋六角スイッチで統一） */

@@ -3595,15 +3595,17 @@ function PostBattleOverlay({
           </div>
         )}
 
-        <div className="db-result__actions">
-          <button type="button" className="db-btn db-btn--end" onClick={onProceed} disabled={choosing}>
-            {choosing
-              ? 'カードを1枚選ぶと進めます'
-              : run.pendingEvolutions.length > 0
-                ? `Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
-                : run.status === 'won'
-                  ? run.tutorial ? 'チュートリアル完了へ' : '最終結果を見る'
-                  : '報酬を選ぶ'}
+        <div className={`db-event-submit-wrap${!choosing ? ' db-event-submit-wrap--ready' : ''}`}>
+          <button type="button" className="db-event-submit" onClick={onProceed} disabled={choosing}>
+            <span className="db-event-submit__label">
+              {choosing
+                ? 'カードを1枚選ぶと進めます'
+                : run.pendingEvolutions.length > 0
+                  ? `▶ Lv.3 進化先を選ぶ (${run.pendingEvolutions.length}枚)`
+                  : run.status === 'won'
+                    ? run.tutorial ? '▶ チュートリアル完了へ' : '▶ 最終結果を見る'
+                    : '▶ 報酬を選ぶ'}
+            </span>
           </button>
         </div>
       </div>
@@ -3772,14 +3774,14 @@ function RewardOverlay({
                 );
               })}
             </div>
-            <div className="db-result__actions">
+            <div className="db-event-submit-wrap db-event-submit-wrap--ready db-event-submit-wrap--multi">
               {run.deck.length > 1 && (
-                <button type="button" className="db-btn db-btn--end" onClick={() => { playSound('uiTab'); setCompressMode(true); }}>
-                  カードを1枚削除して圧縮する
+                <button type="button" className="db-event-submit" onClick={() => { playSound('uiTab'); setCompressMode(true); }}>
+                  <span className="db-event-submit__label">▶ カードを1枚削除して圧縮</span>
                 </button>
               )}
-              <button type="button" className="db-btn db-btn--ghost" onClick={() => onPick(null)}>
-                スキップして次のマスへ
+              <button type="button" className="db-event-submit db-event-submit--ghost" onClick={() => onPick(null)}>
+                <span className="db-event-submit__label">スキップして次のマスへ →</span>
               </button>
             </div>
           </>
@@ -3808,9 +3810,9 @@ function RewardOverlay({
                 );
               })}
             </div>
-            <div className="db-result__actions">
-              <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('uiCancel'); setCompressMode(false); }}>
-                カード選択に戻る
+            <div className="db-event-submit-wrap db-event-submit-wrap--ready">
+              <button type="button" className="db-event-submit db-event-submit--ghost" onClick={() => { playSound('uiCancel'); setCompressMode(false); }}>
+                <span className="db-event-submit__label">← カード選択に戻る</span>
               </button>
             </div>
           </>
