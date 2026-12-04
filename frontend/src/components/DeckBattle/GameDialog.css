@@ -12,6 +12,21 @@
 .db-ux-dialog::backdrop { background: #020816b8; }
 .db-ux-dialog--wide { width: min(calc(var(--app-w) - 56px), 960px); }
 .db-ux-dialog__body { padding: 22px; }
+/* 画面いっぱい(デッキ・山札・捨て札の一覧) */
+.db-ux-dialog--full {
+  position: fixed;
+  inset: 0;
+  width: var(--app-w);
+  height: var(--app-h);
+  max-height: none;
+  box-sizing: border-box;
+  margin: auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #0b0716;
+}
+.db-ux-dialog--full > .db-ux-dialog__body { height: 100%; box-sizing: border-box; padding: 0; }
 
 @media (prefers-color-scheme: light) {
   .db-ux-dialog { background: #edf5ff; color: #14273a; }

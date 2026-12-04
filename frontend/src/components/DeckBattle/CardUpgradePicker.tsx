@@ -4,45 +4,22 @@
 // 隠しても一覧は消さずに残すので、選択中のカードとスクロール位置はそのまま戻る。
 // 置く場所(親)は position: relative にしておくこと(一覧と目のボタンは親いっぱいに重ねる)。
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { getCardDefinition, getCardStats } from '../../game/deckbattle/battle';
+import { getCardStats } from '../../game/deckbattle/battle';
 import { INJECTIONS } from '../../game/deckbattle/injections';
 import type { CardUpgradePreview } from '../../game/deckbattle/upgradePicker';
-import type { CardInstance, CardKind } from '../../game/deckbattle/types';
+import type { CardInstance } from '../../game/deckbattle/types';
 import { playSound, type SoundEffectType } from '../../game/sound/soundEffects';
-import { CardArtwork } from './CardArtwork';
+import { CardFace, CardTile } from './CardFace';
 import { CardName } from './CardName';
-import { EffectText } from './EffectText';
+import { cardTileClass } from './cardTile';
 import './CardUpgradePicker.css';
 
-const KIND_LABEL: Record<CardKind, string> = { attack: '攻撃', defense: '防御', utility: '補助', curse: '呪い' };
 const ROUTES = ['A', 'B', 'C', 'D'];
-
-/** 戦闘や報酬画面と同じ見た目のカード(ボタンの中にも置けるよう span で組む) */
-function UpgradeCardFace({ card }: { card: CardInstance }) {
-  const def = getCardDefinition(card.defId);
-  const stats = getCardStats(card);
-  return (
-    <>
-      <span className="db-card__cost">{stats.cost}</span>
-      <span className="db-card__band">{KIND_LABEL[def.kind]}
-        {card.injection && <span className="db-card__injection" title={`${INJECTIONS[card.injection][0]} · ${INJECTIONS[card.injection][1]}`}> ◆</span>}
-      </span>
-      <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
-      <CardName className="db-card__name" name={stats.name} />
-      <span className="db-card__desc"><EffectText text={stats.text} /></span>
-      <span className="db-card__level">Lv.{card.level}</span>
-    </>
-  );
-}
-
-function cardClass(card: CardInstance) {
-  const def = getCardDefinition(card.defId);
-  return `db-card db-card--${def.kind} db-card--${def.rarity}`;
-}
 
 function afterCaption(preview: CardUpgradePreview) {
   const card = preview.after[0];
   if (preview.mode === 'inject' && card.injection) return `強化後 · ◆ ${INJECTIONS[card.injection][0]}`;
+  if (preview.mode === 'xp') return 'レベルはそのまま';
   return `強化後 · Lv.${card.level}`;
 }
 
@@ -72,14 +49,21 @@ export interface CardUpgradePickerProps {
   /** 決定時の効果音。親が鳴らす場合は省略 */
   confirmSound?: SoundEffectType;
   onConfirm: (uid: string) => void;
-  /** 右上のボタン(先へ進む・戻るなど) */
-  headerAction: { label: string; sub?: string; title?: string; onClick: () => void };
+  /** 右上のボタン(先へ進む・戻るなど)。無ければ出さない */
+  headerAction?: { label: string; sub?: string; title?: string; onClick: () => void };
   hidden: boolean;
   onToggleHidden: () => void;
+  /** カードの下に出す色付きの一言(経験値の画面など) */
+  cardNote?: (card: CardInstance) => { tone: string; text: string } | undefined;
+  /** 選べないカード(一覧には出すが押せない) */
+  isCardDisabled?: (card: CardInstance) => boolean;
+  /** 見出しの下に出す追加の要素(チュートリアルの案内など) */
+  extra?: ReactNode;
 }
 
 export function CardUpgradePicker({
   title, description, badge, cards, getPreview, confirmLabel, confirmSound, onConfirm, headerAction, hidden, onToggleHidden,
+  cardNote, isCardDisabled, extra,
 }: CardUpgradePickerProps) {
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
@@ -126,21 +110,33 @@ export function CardUpgradePicker({
             <h2>{title}</h2>
             <p>{description}{badge && <b>{badge}</b>}</p>
           </div>
-          <button type="button" className="db-btn db-btn--ghost upgrade-picker__skip" title={headerAction.title}
+          {headerAction && <button type="button" className="db-btn db-btn--ghost upgrade-picker__skip" title={headerAction.title}
             onClick={() => { playSound('click'); headerAction.onClick(); }}>
             {headerAction.label}{headerAction.sub && <small>{headerAction.sub}</small>}
-          </button>
+          </button>}
         </header>
+        {extra}
         <div className="upgrade-picker__body">
           <div className="upgrade-picker__grid" role="group" aria-label={`強化できるカード ${cards.length}枚`}>
-            {cards.map((card) => (
-              <button key={card.uid} type="button" aria-pressed={selectedUid === card.uid} data-growth-card={card.uid}
-                className={`${cardClass(card)} upgrade-pick-card${selectedUid === card.uid ? ' upgrade-pick-card--selected' : ''}`}
-                onClick={() => select(card.uid)}>
-                <UpgradeCardFace card={card} />
-                {selectedUid === card.uid && <span className="upgrade-pick-card__badge">選択中</span>}
-              </button>
-            ))}
+            {cards.map((card) => {
+              const note = cardNote?.(card);
+              const button = (
+                <button key={card.uid} type="button" aria-pressed={selectedUid === card.uid} data-growth-card={card.uid}
+                  disabled={isCardDisabled?.(card)} aria-describedby={note ? `upgrade-note-${card.uid}` : undefined}
+                  className={`${cardTileClass(card)} upgrade-pick-card${selectedUid === card.uid ? ' upgrade-pick-card--selected' : ''}`}
+                  onClick={() => select(card.uid)}>
+                  <CardFace card={card} />
+                  {selectedUid === card.uid && <span className="upgrade-pick-card__badge">選択中</span>}
+                </button>
+              );
+              if (!note) return button;
+              return (
+                <div key={card.uid} className="upgrade-cell">
+                  {button}
+                  <span id={`upgrade-note-${card.uid}`} className={`upgrade-note upgrade-note--${note.tone}`}>{note.text}</span>
+                </div>
+              );
+            })}
           </div>
           <aside className="upgrade-picker__preview" aria-live="polite" aria-label="強化後の効果">
             {preview ? (
@@ -149,7 +145,7 @@ export function CardUpgradePicker({
                 <div className={`upgrade-compare upgrade-compare--${preview.mode}`}>
                   <figure>
                     <figcaption>現在 · Lv.{preview.before.level}</figcaption>
-                    <span className={cardClass(preview.before)}><UpgradeCardFace card={preview.before} /></span>
+                    <CardTile card={preview.before} />
                   </figure>
                   <span className="upgrade-compare__arrow" aria-hidden="true">▶</span>
                   {preview.mode === 'evolve' ? (
@@ -160,16 +156,19 @@ export function CardUpgradePicker({
                   ) : (
                     <figure>
                       <figcaption>{afterCaption(preview)}</figcaption>
-                      <span className={cardClass(preview.after[0])}><UpgradeCardFace card={preview.after[0]} /></span>
+                      <CardTile card={preview.after[0]} />
                     </figure>
                   )}
                 </div>
+                {preview.xp && (
+                  <p className={`upgrade-xp upgrade-xp--${preview.mode}`}>経験値 {preview.xp.from} → <strong>{preview.xp.to}</strong></p>
+                )}
                 {preview.mode === 'evolve' && (
                   <div className={`upgrade-branches upgrade-branches--${preview.after.length}`}>
                     {preview.after.map((card, index) => (
                       <figure key={card.branchId}>
                         <figcaption>進化先 {ROUTES[index] ?? index + 1}</figcaption>
-                        <span className={cardClass(card)}><UpgradeCardFace card={card} /></span>
+                        <CardTile card={card} />
                       </figure>
                     ))}
                   </div>

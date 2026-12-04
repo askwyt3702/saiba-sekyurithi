@@ -2,6 +2,7 @@ import { GameDialog } from './GameDialog';
 import { Act4Ending } from './Act4Ending';
 import { EndingPreview } from './ClassifiedArchive';
 import { endingMode, isFormalEndingVictory, readEndingClears, recordEndingClear, type EndingMode } from '../../game/deckbattle/ending';
+import { CardPileViewer } from './CardPileViewer';
 import { BattleHealthBar } from './BattleHealthBar';
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
@@ -27,7 +28,7 @@ import {
   activateBattleTool,
 } from '../../game/deckbattle/battle';
 import { getCardTelemetry } from '../../game/deckbattle/attackTelemetry';
-import { CARD_AFFILIATION_LABEL, getEvolutionBranches } from '../../game/deckbattle/cards';
+import { CARD_AFFILIATION_LABEL } from '../../game/deckbattle/cards';
 import { bossDisplayName, ENEMY_DEFINITIONS, WEAKNESS_LABEL } from '../../game/deckbattle/enemies';
 import {
   type DeckProfile,
@@ -106,7 +107,6 @@ import {
   pickRewardPool,
   pickShopTools,
   pickShopCards,
-  previewBattleXpReward,
   previewQuizXpReward,
   removeCardFromDeck,
   resolveEventQuiz,
@@ -149,7 +149,7 @@ import { RunMapView } from './RunMapView';
 import { OracleEncounter } from './OracleEncounter';
 import { EchoEncounter } from './EchoEncounter';
 import { CardUpgradePicker } from './CardUpgradePicker';
-import { restUpgradeCandidates, restUpgradePreview } from '../../game/deckbattle/upgradePicker';
+import { battleXpCandidates, battleXpNote, battleXpPreview, canPickQuizXpCard, quizXpNote, quizXpPreview, restUpgradeCandidates, restUpgradePreview } from '../../game/deckbattle/upgradePicker';
 import { ReviewModal } from './ReviewModal';
 import { STATUSES, type StatusId } from '../../game/deckbattle/statuses';
 import { CURSES, isCurse } from '../../game/deckbattle/curses';
@@ -3245,7 +3245,7 @@ export function DeckBattle({
           onChoose={onChooseBranch}
           onOpenDeck={() => setDeckView('deck')}
         >
-          {showDeckModal && <DeckModal deck={run.deck} loadoutId={run.loadoutId} onClose={() => setDeckView(null)} />}
+          {showDeckModal && <CardPileViewer view="deck" cards={run.deck} loadoutId={run.loadoutId} onClose={() => setDeckView(null)} />}
         </EvolutionOverlay>
       )}
 
@@ -3355,16 +3355,12 @@ export function DeckBattle({
         </div>
       )}
       {deckView && phase !== 'evolve' && (
-        <DeckModal
+        <CardPileViewer
           key={deckView}
-          deck={run.deck}
+          view={phase === 'battle' ? deckView : 'deck'}
+          cards={phase === 'battle' && deckView === 'draw' ? getDrawPileCards(shown)
+            : phase === 'battle' && deckView === 'discard' ? getDiscardPileCards(shown) : run.deck}
           loadoutId={run.loadoutId}
-          initialView={deckView}
-          battlePiles={
-            phase === 'battle'
-              ? { draw: getDrawPileCards(shown), discard: getDiscardPileCards(shown) }
-              : undefined
-          }
           onClose={() => setDeckView(null)}
         />
       )}
@@ -3551,70 +3547,27 @@ function PostBattleOverlay({
   onPickXp: (cardUid: string) => void;
   onProceed: () => void;
 }) {
-  const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(run.pendingBattleXp ?? 0);
   const choosing = Boolean(run.pendingBattleXp);
+  // 経験値を渡すカードは、カード一覧を画面いっぱいに重ねて選ぶ(CardUpgradePicker)。目のボタンで隠すと後ろの結果が見える
+  const [listHidden, setListHidden] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const covered = choosing && !listHidden;
+  useLayoutEffect(() => {
+    if (stage.current) stage.current.inert = covered;
+  }, [covered]);
   return (
     <div className="db-overlay" role="dialog" aria-modal="true">
-      <div className="db-result db-result--won db-result--wide">
+      <div ref={stage} className="db-result db-result--won db-result--wide">
         <div className="db-result__title">BATTLE CLEAR</div>
         <p className="db-result__sub">
           システムを突破した！{summary.healed > 0 ? `（回線耐久 +${summary.healed} 回復 → ${run.hp}/${run.maxHp}）` : ''}
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
 
-        {run.tutorial && <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} />}
+        {run.tutorial && !choosing && <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} />}
 
         {choosing && (
-          <div className="db-event-reward-box db-xp-pick">
-            <h3>経験値 +{run.pendingBattleXp} を渡すカードを1枚選んでください</h3>
-            <div className="db-deck-grid">
-              {run.deck.filter((card) => !getCardDefinition(card.defId).unplayable).map((card) => {
-                const stats = getCardStats(card);
-                const preview = previewBattleXpReward(run, card.uid);
-                return (
-                  <button
-                    key={card.uid}
-                    data-growth-card={card.uid}
-                    type="button"
-                    disabled={preview.isMaxed}
-                    className={[
-                      'db-deck-pill',
-                      preview.willEvolve ? 'db-deck-pill--evolve' : '',
-                      preview.willLevelUp && !preview.willEvolve ? 'db-deck-pill--levelup' : '',
-                      preview.isMaxed ? 'db-deck-pill--maxed' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onClick={() => {
-                      clearPreview();
-                      onPickXp(card.uid);
-                    }}
-                    {...hoverProps(card)}
-                  >
-                    <span className="db-deck-pill__title">
-                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> <CardName inline name={stats.name} /> ({card.uid})
-                    </span>
-                    <span className="db-muted">{getXpProgress(card).label}</span>
-                    {preview.isMaxed ? (
-                      <span className="db-deck-pill__preview db-deck-pill__preview--max">
-                        <GameIcon name="lock" /> Lv.3 MAX（最大進化済）
-                      </span>
-                    ) : preview.willEvolve ? (
-                      <span className="db-deck-pill__preview db-deck-pill__preview--evolve">
-                        <GameIcon name="evolve" /> 選ぶと Lv.3 分岐進化！ (EXP {preview.currentXp}→{preview.nextXp})
-                      </span>
-                    ) : preview.willLevelUp ? (
-                      <span className="db-deck-pill__preview db-deck-pill__preview--levelup">
-                        <GameIcon name="levelUp" /> 選ぶと Lv.2 に強化！ (EXP {preview.currentXp}→{preview.nextXp})
-                      </span>
-                    ) : (
-                      <span className="db-deck-pill__preview">EXP {preview.currentXp} → {preview.nextXp}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <p className="db-xp-pick-note">経験値 +{run.pendingBattleXp} を渡すカードを1枚選んでください。左の目のボタンでカード一覧に戻れます。</p>
         )}
 
         {run.tutorial && <p>勝利後は1枚を選んで経験値を渡します。累計XP {XP_TO_LV2}でLv.2、{XP_TO_LV3}でLv.3です。最初にLv.2へ上げたカードを次の休憩マスで強化すると、分岐を試せます。</p>}
@@ -3654,7 +3607,17 @@ function PostBattleOverlay({
           </button>
         </div>
       </div>
-      {previewNode}
+      {choosing && <CardUpgradePicker
+        title={<><GameIcon name="levelUp" /> 経験値 +{run.pendingBattleXp} を渡す</>}
+        description={run.tutorial ? `経験値を渡すカードを1枚選んでください。累計XP ${XP_TO_LV2}でLv.2、${XP_TO_LV3}でLv.3になります。` : '経験値を渡すカードを1枚選んでください。'}
+        cards={battleXpCandidates(run)}
+        getPreview={(uid) => battleXpPreview(run, uid)}
+        confirmLabel={() => '経験値を渡す'}
+        onConfirm={onPickXp}
+        cardNote={(card) => battleXpNote(run, card.uid)}
+        isCardDisabled={(card) => battleXpNote(run, card.uid).tone === 'max'}
+        extra={run.tutorial ? <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} /> : undefined}
+        hidden={listHidden} onToggleHidden={() => setListHidden((value) => !value)} />}
     </div>
   );
 }
@@ -3899,7 +3862,14 @@ function EventScreen({
   const selectedChoice = question.choices.find((c) => c.id === selectedChoiceId);
   const correctChoice = question.choices.find((c) => c.isCorrect);
   const filteredOutChoiceId = reconUsed ? getFilteredOutQuizChoiceId(question) : null;
-  const allDeckMaxed = run.deck.every((c) => getCardDefinition(c.defId).unplayable || (c.level === 3 && Boolean(c.branchId)));
+  // 1問目の報酬(経験値を渡すカード)は、カード一覧を画面いっぱいに重ねて選ぶ(CardUpgradePicker)。目のボタンで隠すと後ろの解説が見える
+  const choosingXp = isCorrect === true && !stepRewardDone && step === 1;
+  const [xpListHidden, setXpListHidden] = useState(false);
+  const stage = useRef<HTMLElement>(null);
+  const covered = choosingXp && !xpListHidden;
+  useLayoutEffect(() => {
+    if (stage.current) stage.current.inert = covered;
+  }, [covered]);
   const canChallengeMore = isCorrect === true && stepRewardDone && step < MAX_EVENT_STREAK && run.status === 'playing' && !finished;
   const canLeave = (selectedChoiceId !== null && !isCorrect && run.status === 'playing') || (isCorrect === true && stepRewardDone && run.status === 'playing');
   const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(
@@ -3907,7 +3877,8 @@ function EventScreen({
   );
 
   return (
-    <main className="db-event-wrap">
+    <>
+    <main ref={stage} className="db-event-wrap">
       <section className="db-event-card db-event-card--quiz">
         {run.tutorial && <TutorialHintBanner kind="event" nodeId={run.currentNodeId} />}
         <div className="db-event-head">
@@ -4066,59 +4037,10 @@ function EventScreen({
           </div>
         )}
 
-        {isCorrect === true && !stepRewardDone && step === 1 && (
+        {choosingXp && (
           <div className="db-event-reward-box">
             <h3>1問目報酬: 経験値 +{getQuizXpReward(run)} を与えるカードを1枚選んでください</h3>
-            <div className="db-deck-grid">
-              {run.deck.filter((card) => !getCardDefinition(card.defId).unplayable).map((card) => {
-                const stats = getCardStats(card);
-                const preview = previewQuizXpReward(run, card.uid);
-                const disabled = preview.isMaxed && !allDeckMaxed;
-                return (
-                  <button
-                    key={card.uid}
-                    data-growth-card={card.uid}
-                    type="button"
-                    disabled={disabled}
-                    className={[
-                      'db-deck-pill',
-                      preview.willEvolve ? 'db-deck-pill--evolve' : '',
-                      preview.willLevelUp && !preview.willEvolve ? 'db-deck-pill--levelup' : '',
-                      disabled ? 'db-deck-pill--maxed' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onClick={() => {
-                      clearPreview();
-                      onPickXpCard(card.uid);
-                    }}
-                    {...hoverProps(card)}
-                  >
-                    <span className="db-deck-pill__title">
-                      <GameIcon name={KIND_ICON[getCardDefinition(card.defId).kind]} /> <CardName inline name={stats.name} /> ({card.uid})
-                    </span>
-                    <span className="db-muted">{getXpProgress(card).label}</span>
-                    {preview.isMaxed ? (
-                      <span className="db-deck-pill__preview db-deck-pill__preview--max">
-                        <GameIcon name="lock" /> Lv.3 MAX（最大進化済）
-                      </span>
-                    ) : preview.willEvolve ? (
-                      <span className="db-deck-pill__preview db-deck-pill__preview--evolve">
-                        <GameIcon name="evolve" /> 選ぶと Lv.3 分岐進化！ (EXP {preview.currentXp}→{preview.nextXp})
-                      </span>
-                    ) : preview.willLevelUp ? (
-                      <span className="db-deck-pill__preview db-deck-pill__preview--levelup">
-                        <GameIcon name="levelUp" /> 選ぶと Lv.2 に強化！ (EXP {preview.currentXp}→{preview.nextXp})
-                      </span>
-                    ) : (
-                      <span className="db-deck-pill__preview">
-                        EXP {preview.currentXp} → {preview.nextXp}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <p className="db-xp-pick-note">左の目のボタンでカード一覧に戻れます。</p>
           </div>
         )}
 
@@ -4257,144 +4179,22 @@ function EventScreen({
       </section>
       {previewNode}
     </main>
+    {choosingXp && (
+      <div className="db-event-xp-layer">
+        <CardUpgradePicker
+          title={<><GameIcon name="levelUp" /> 経験値 +{getQuizXpReward(run)} を与える</>}
+          description="1問目報酬: 経験値を与えるカードを1枚選んでください。"
+          cards={battleXpCandidates(run)}
+          getPreview={(uid) => quizXpPreview(run, uid)}
+          confirmLabel={() => '経験値を与える'}
+          onConfirm={(uid) => { clearPreview(); onPickXpCard(uid); }}
+          cardNote={(card) => quizXpNote(run, card.uid)}
+          isCardDisabled={(card) => !canPickQuizXpCard(run, card.uid)}
+          hidden={xpListHidden} onToggleHidden={() => setXpListHidden((value) => !value)} />
+      </div>
+    )}
+    </>
   );
-}
-
-const RARITY_LABEL = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア' };
-const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2 };
-type DeckSort = 'acquired' | 'cost' | 'level' | 'rarity' | 'name';
-
-function DeckModal({
-  deck,
-  loadoutId,
-  initialView = 'deck',
-  battlePiles,
-  onClose,
-}: {
-  deck: CardInstance[];
-  loadoutId: LoadoutId;
-  initialView?: PileViewKind;
-  battlePiles?: { draw: CardInstance[]; discard: CardInstance[] };
-  onClose: () => void;
-}) {
-  const [view, setView] = useState<PileViewKind>(battlePiles ? initialView : 'deck');
-  const [category, setCategory] = useState<CardKind | 'all'>('all');
-  const [sort, setSort] = useState<DeckSort>('acquired');
-  const [selectedUid, selectCard] = useState<string>();
-  const activeView: PileViewKind = battlePiles ? view : 'deck';
-  const sourceCards =
-    activeView === 'draw' && battlePiles
-      ? battlePiles.draw
-      : activeView === 'discard' && battlePiles
-        ? battlePiles.discard
-        : deck;
-  const viewTitle = activeView === 'draw' ? '山札' : activeView === 'discard' ? '捨て札' : 'デッキ';
-  const defaultSortLabel =
-    activeView === 'draw' ? '標準順（順不同）' : activeView === 'discard' ? '新しい順' : '獲得順';
-  const handleClose = () => {
-    playSound('uiCancel');
-    onClose();
-  };
-  const switchView = (next: PileViewKind) => {
-    playSound('uiTab');
-    setView(next);
-    setCategory('all');
-    setSort('acquired');
-    selectCard(undefined);
-  };
-  const visible = sourceCards.filter((card) => category === 'all' || getCardDefinition(card.defId).kind === category);
-  if (sort !== 'acquired') visible.sort((a, b) => {
-    if (sort === 'cost') return getCardStats(a).cost - getCardStats(b).cost;
-    if (sort === 'level') return b.level - a.level;
-    if (sort === 'rarity') return RARITY_ORDER[getCardDefinition(b.defId).rarity] - RARITY_ORDER[getCardDefinition(a.defId).rarity];
-    return getCardStats(a).name.localeCompare(getCardStats(b).name, 'ja');
-  });
-  const card = visible.find((item) => item.uid === selectedUid) ?? visible[0];
-  const def = card && getCardDefinition(card.defId);
-  const stats = card && getCardStats(card);
-  const branches = def && !def.unplayable ? getEvolutionBranches(def.id, loadoutId) : [];
-  const emptyMessage =
-    sourceCards.length === 0
-      ? activeView === 'draw'
-        ? '山札は空です（次にカードを引くとき、捨て札がシャッフルされて戻ります）。'
-        : activeView === 'discard'
-          ? '捨て札はまだありません。'
-          : 'デッキにカードがありません。'
-      : 'この分類のカードはありません。';
-  return <GameDialog label={viewTitle} onClose={handleClose} wide>
-    <header className="db-ux-head"><h2>{viewTitle} <small>{visible.length} / {sourceCards.length}枚</small></h2>
-      <button type="button" className="db-btn db-btn--ghost" onClick={handleClose}>閉じる</button>
-    </header>
-    {battlePiles && (
-      <div className="db-pile-tabs" role="tablist" aria-label="確認する山を切り替え">
-        <button type="button" role="tab" className="db-btn" aria-selected={activeView === 'draw'} onClick={() => switchView('draw')}>
-          山札 ({battlePiles.draw.length}枚)
-        </button>
-        <button type="button" role="tab" className="db-btn" aria-selected={activeView === 'discard'} onClick={() => switchView('discard')}>
-          捨て札 ({battlePiles.discard.length}枚)
-        </button>
-        <button type="button" role="tab" className="db-btn" aria-selected={activeView === 'deck'} onClick={() => switchView('deck')}>
-          デッキ全体 ({deck.length}枚)
-        </button>
-      </div>
-    )}
-    {activeView === 'draw' && (
-      <p className="db-pile-note">※ 山札の中身は引く順番ではありません（シャッフル順を隠して種類・コスト順に表示しています）</p>
-    )}
-    {activeView === 'discard' && (
-      <p className="db-pile-note">※ 最近捨てられた順に表示しています（山札が尽きるとシャッフルされて山札に戻ります）</p>
-    )}
-    <div className="db-ux-head db-deck-filters">
-      <div role="group" aria-label="カードの分類">
-        {(['all', 'attack', 'defense', 'utility', 'curse'] as const).map((kind) =>
-          <button key={kind} type="button" className="db-btn" aria-pressed={kind === category} onClick={() => { playSound('uiTab'); setCategory(kind); }}>
-            {kind === 'all' ? 'すべて' : KIND_LABEL[kind]}
-          </button>)}
-      </div>
-      <label>並び替え <select value={sort} onChange={(event) => { playSound('uiTab'); setSort(event.target.value as DeckSort); }}>
-        <option value="acquired">{defaultSortLabel}</option><option value="cost">コスト順</option><option value="level">レベル順</option>
-        <option value="rarity">レアリティ順</option><option value="name">名前順</option>
-      </select></label>
-    </div>
-    <div className="db-deck-browser">
-      <div className="db-deck-list">
-        {visible.length === 0 && <p>{emptyMessage}</p>}
-        {visible.map((item) => {
-          const definition = getCardDefinition(item.defId);
-          const detail = getCardStats(item);
-          return <button type="button" key={item.uid} className="db-deck-pill" aria-pressed={item.uid === card?.uid} onClick={() => { playSound('uiTab'); selectCard(item.uid); }}>
-            <CardName as="strong" name={detail.name} />
-            <span>{definition.unplayable ? `${isCurse(item.defId) ? '呪い' : 'NOISE'} · 使用不可` : `${KIND_LABEL[definition.kind]} · ${detail.cost} EN · Lv.${item.level}`}</span>
-          </button>;
-        })}
-      </div>
-      {card && def && stats && <section className="db-deck-detail" aria-label="選択中のカード">
-        <CardName as="h3" name={stats.name} />
-        <p>{KIND_LABEL[def.kind]} · {RARITY_LABEL[def.rarity]} · {def.unplayable ? '使用不可' : `${stats.cost} EN · ${getXpProgress(card).label}`}</p>
-        <p><EffectText text={stats.text} /></p>
-        {card.injection && <p>改造済み</p>}
-        {def.oncePerTurn && <p>1ターンに1回使えます。</p>}
-        {!def.unplayable && <>
-          <h4>進化ルート</h4>
-          <div className="db-deck-tree">
-            {([1, 2] as const).map((level) => <div key={level} className="db-tree-node" data-current={card.level === level || undefined}>
-              <strong>Lv.{level} · {level === card.level ? '現在' : level < card.level ? '到達済み' : `累計XP ${XP_TO_LV2}`}</strong>
-              <span>{def.levels[level].cost} EN · <EffectText text={def.levels[level].text} /></span>
-            </div>)}
-          </div>
-          {branches.length > 0 && <p>Lv.3分岐 · 累計XP {XP_TO_LV3}</p>}
-          <div className="db-deck-tree db-deck-tree--branches">
-            {branches.map((branch) => <div key={branch.id} className="db-tree-node" data-current={card.branchId === branch.id || undefined}>
-              <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={3} branchId={branch.id} />
-              <CardName as="strong" name={branch.name} />
-              <span>{card.branchId === branch.id ? '選択済み' : card.branchId ? '別の分岐を選択済み' : card.xp < XP_TO_LV3 ? `あとXP ${XP_TO_LV3 - card.xp}` : '進化候補'}</span>
-              <span>{branch.cost} EN · <EffectText text={branch.text} /></span>
-            </div>)}
-          </div>
-        </>}
-      </section>}
-    </div>
-  </GameDialog>;
 }
 
 function CoinShopScreen({

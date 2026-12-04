@@ -44,3 +44,18 @@ export function getDrawPileCards(state: Pick<BattleState, 'cards' | 'drawPile'>)
 export function getDiscardPileCards(state: Pick<BattleState, 'cards' | 'discard'>): CardInstance[] {
   return resolveCards(state.cards, state.discard).reverse();
 }
+
+export type DeckSort = 'acquired' | 'cost' | 'level' | 'rarity' | 'name';
+const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2 } as const;
+
+/** デッキを見る画面の分類と並び替え。acquired は渡された順(デッキなら獲得順)のまま。元の配列は変えない */
+export function filterAndSortCards(cards: readonly CardInstance[], category: CardKind | 'all', sort: DeckSort): CardInstance[] {
+  const visible = cards.filter((card) => category === 'all' || getCardDefinition(card.defId).kind === category);
+  if (sort === 'acquired') return visible;
+  return visible.sort((a, b) => {
+    if (sort === 'cost') return getCardStats(a).cost - getCardStats(b).cost;
+    if (sort === 'level') return b.level - a.level;
+    if (sort === 'rarity') return RARITY_ORDER[getCardDefinition(b.defId).rarity] - RARITY_ORDER[getCardDefinition(a.defId).rarity];
+    return getCardStats(a).name.localeCompare(getCardStats(b).name, 'ja');
+  });
+}

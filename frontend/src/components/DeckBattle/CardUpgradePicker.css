@@ -104,6 +104,32 @@
   font-weight: 900;
 }
 
+/* ---------- カードの下の色付きの一言(経験値の画面) ---------- */
+.upgrade-cell { display: grid; gap: 6px; align-content: start; }
+.upgrade-note {
+  display: block;
+  padding: 3px 6px;
+  border: 1px solid #93c5fd55;
+  border-radius: 6px;
+  background: #0d1a2ccc;
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.upgrade-note--evolve { border-color: #fde04788; background: #2a2208d9; color: #fde047; }
+.upgrade-note--levelup { border-color: #6ee7b788; background: #0a2a20d9; color: #6ee7b7; }
+.upgrade-note--max { border-color: #94a3b844; color: #94a3b8; }
+.upgrade-pick-card.db-card:disabled { opacity: 0.45; cursor: not-allowed; }
+.upgrade-pick-card--selected.db-card:disabled { box-shadow: none; }
+
+/* 経験値の変化 */
+.upgrade-xp { margin: 0; color: #c7d7f0; font-size: 13px; text-align: center; }
+.upgrade-xp strong { color: #93c5fd; font-size: 16px; }
+.upgrade-xp--levelup strong { color: #6ee7b7; }
+.upgrade-xp--evolve strong { color: #fde047; }
+
 /* ---------- 選んだカードの「今 → 強化後」 ---------- */
 .upgrade-picker__preview {
   min-height: 0;
@@ -118,15 +144,16 @@
 }
 .upgrade-picker__preview h3 { display: flex; align-items: baseline; gap: 4px; margin: 0; color: #f0eaff; font-size: 16px; }
 .upgrade-picker__preview h3 .card-name { max-width: 300px; color: #ffe9a6; }
-.upgrade-picker__preview .db-card { width: 124px; height: 168px; cursor: default; }
+/* 右側のカードは縦を少し伸ばし、説明文が長くても絵(16:9)が細くなりすぎないようにする */
+.upgrade-picker__preview .db-card { width: 124px; height: 188px; cursor: default; }
 .upgrade-picker__preview figure { display: grid; justify-items: center; gap: 5px; margin: 0; }
 .upgrade-picker__preview figcaption { color: #a9eaff; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 
 .upgrade-compare { display: flex; align-items: center; justify-content: center; gap: 12px; }
 /* 防衛拡張・レベルアップは比べるカードが2枚だけなので、大きく見せる */
-.upgrade-compare--inject, .upgrade-compare--levelup { flex: 1; }
-.upgrade-compare--inject .db-card, .upgrade-compare--levelup .db-card { width: 160px; height: 236px; }
-.upgrade-compare--inject .db-card__desc, .upgrade-compare--levelup .db-card__desc { font-size: 12px; }
+.upgrade-compare--inject, .upgrade-compare--levelup, .upgrade-compare--xp { flex: 1; }
+.upgrade-compare--inject .db-card, .upgrade-compare--levelup .db-card, .upgrade-compare--xp .db-card { width: 160px; height: 236px; }
+.upgrade-compare--inject .db-card__desc, .upgrade-compare--levelup .db-card__desc, .upgrade-compare--xp .db-card__desc { font-size: 12px; }
 .upgrade-picker .db-card__band { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .upgrade-compare__arrow { color: #fbd34d; font-size: 20px; text-shadow: 0 0 10px #fbbf24; }
 .upgrade-compare__note { display: grid; gap: 4px; max-width: 170px; margin: 0; color: #d7cdf5; font-size: 12px; line-height: 1.5; }
@@ -148,3 +175,38 @@
 @media (prefers-reduced-motion: reduce) {
   .upgrade-picker, .upgrade-pick-card.db-card { animation: none; transition: none; }
 }
+
+/* ---------- デッキ・山札・捨て札を見る画面(CardPileViewer.tsx) ---------- */
+/* 強化画面と同じ見た目。画面いっぱいのダイアログの中に置くので、重ねる位置と左の余白(目のボタン用)は無くす */
+.upgrade-picker.pile-viewer { position: relative; inset: auto; height: 100%; box-sizing: border-box; padding: 14px 18px 16px; }
+.pile-viewer__head { align-items: flex-start; }
+.pile-viewer__head h2 small { margin-left: 6px; color: #b9acdf; font-size: 14px; font-weight: 400; }
+.pile-viewer__filters { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.pile-viewer__filters [role='group'] { display: flex; gap: 6px; }
+.pile-viewer__filters .db-btn { padding: 5px 12px; font-size: 12px; }
+.pile-viewer__filters .db-btn[aria-pressed='true'] { border-color: #f5d16b; background: #3a2a08; color: #ffe9a6; }
+.pile-viewer__filters label { display: flex; align-items: center; gap: 6px; color: #d7cdf5; font-size: 12px; }
+.pile-viewer__filters select { padding: 4px 6px; border: 1px solid #8f7ad8; border-radius: 6px; background: #1d1438; color: #f0eaff; font: inherit; font-size: 12px; }
+.pile-viewer__back.db-btn { min-width: 104px; border-color: #7dd3fc; color: #e0f6ff; font-size: 15px; font-weight: 800; }
+.pile-viewer__back.db-btn:hover, .pile-viewer__back.db-btn:focus-visible { box-shadow: 0 0 14px #38bdf888; }
+
+/* 右側の詳細 */
+.pile-detail h4 { margin: 4px 0 0; color: #a9eaff; font-size: 12px; letter-spacing: 1px; }
+.pile-detail__top { display: flex; gap: 12px; align-items: flex-start; }
+.pile-detail__top .db-card { flex-shrink: 0; }
+.pile-detail__info { display: grid; gap: 4px; min-width: 0; }
+.pile-detail__info h3 { margin: 0; color: #ffe9a6; font-size: 16px; }
+.pile-detail__info p { margin: 0; color: #d7cdf5; font-size: 12px; line-height: 1.5; }
+.pile-detail__tag { padding: 2px 8px; border: 1px solid #f5d16b66; border-radius: 6px; color: #ffe9a6 !important; }
+.pile-detail__levels { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pile-detail__levels li { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid #5d4c9a88; border-radius: 8px; background: #160f2c; font-size: 12px; line-height: 1.45; }
+.pile-detail__levels li[data-current] { border-color: #fbd34d; box-shadow: 0 0 10px #fbbf2444; }
+.pile-detail__levels strong { color: #c3fbff; font-size: 11px; }
+.pile-detail__branch-head { margin: 4px 0 0; color: #fde047; font-size: 12px; font-weight: 700; }
+.pile-detail .upgrade-branches { flex-wrap: wrap; }
+.pile-detail .upgrade-branches figure[data-current] .db-card { box-shadow: 0 0 0 3px #fbd34d; }
+.pile-viewer .upgrade-picker__grid > .upgrade-picker__empty { grid-column: 1 / -1; margin: 48px auto; }
+
+/* クイズ正解の経験値:イベント画面はスクロールするので、画面全体(.db-shell)に重ねる層に一覧を置く */
+.db-event-xp-layer { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+.db-event-xp-layer .upgrade-eye, .db-event-xp-layer .upgrade-picker:not(.upgrade-picker--hidden) { pointer-events: auto; }

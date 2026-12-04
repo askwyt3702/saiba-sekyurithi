@@ -2688,3 +2688,133 @@ test('強化カード選択画面(休憩マス)は、Lv.1→Lv.2と、Lv.2→Lv.
     assert.equal(battle.getCardStats(card).text, branches[index].text);
   }
 });
+
+test('経験値を渡す画面は、カードの下の一言と「今 → 後」を実際に経験値を渡した結果どおりに見せる', () => {
+  const picker = load(new URL('../src/game/deckbattle/upgradePicker.ts', import.meta.url));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { acquireCurse } = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const reward = run.BATTLE_XP_REWARD;
+  const base = { ...acquireCurse(run.createRun(), 'memory_leak'), pendingBattleXp: reward };
+  const curse = base.deck.at(-1);
+  const playable = base.deck.map((card, index) => ({ card, index }))
+    .filter(({ card }) => !battle.getCardDefinition(card.defId).unplayable);
+  const evolvable = playable.filter(({ card }) => cards.getEvolutionBranches(card.defId, base.loadoutId).length > 0);
+  const [evolveAt, maxedAt] = evolvable.map(({ index }) => index);
+  const levelUpAt = playable.find(({ index }) => index !== evolveAt && index !== maxedAt).index;
+  // 経験値を渡すとちょうど Lv.2 / Lv.3 に届くカードと、最終進化済みのカードを作る
+  base.deck[levelUpAt] = { ...base.deck[levelUpAt], level: 1, xp: Math.max(0, run.XP_TO_LV2 - reward) };
+  base.deck[evolveAt] = { ...base.deck[evolveAt], level: 2, xp: Math.max(run.XP_TO_LV2, run.XP_TO_LV3 - reward) };
+  const maxedBranch = cards.getEvolutionBranches(base.deck[maxedAt].defId, base.loadoutId)[0];
+  base.deck[maxedAt] = { ...base.deck[maxedAt], level: 3, xp: run.XP_TO_LV3, branchId: maxedBranch.id };
+
+  const candidates = picker.battleXpCandidates(base);
+  assert.ok(!candidates.some((card) => card.uid === curse.uid), '呪いは一覧に出さない');
+  assert.ok(candidates.some((card) => card.uid === base.deck[maxedAt].uid), '最終進化済みは一覧に出す(押せない)');
+  assert.equal(picker.battleXpPreview(base, null), null);
+  assert.equal(picker.battleXpPreview({ ...base, pendingBattleXp: undefined }, base.deck[levelUpAt].uid), null);
+
+  // どのカードも、一言の色と「今 → 後」が previewBattleXpReward / applyBattleXpReward の結果と一致する
+  for (const card of candidates) {
+    const expected = run.previewBattleXpReward(base, card.uid);
+    const note = picker.battleXpNote(base, card.uid);
+    const preview = picker.battleXpPreview(base, card.uid);
+    assert.ok(note.text.includes(`${expected.currentXp}→${expected.nextXp}`) || expected.isMaxed);
+    if (expected.isMaxed) {
+      assert.equal(note.tone, 'max');
+      assert.equal(preview, null, '最終進化済みは選べない');
+      continue;
+    }
+    const after = run.applyBattleXpReward(base, card.uid).run;
+    const afterCard = after.deck.find((item) => item.uid === card.uid);
+    assert.deepEqual({ ...preview.xp }, { from: card.xp, to: afterCard.xp });
+    if (expected.willEvolve) {
+      assert.equal(note.tone, 'evolve');
+      assert.equal(preview.mode, 'evolve');
+      assert.ok(after.pendingEvolutions.includes(card.uid));
+      const branches = cards.getEvolutionBranches(card.defId, base.loadoutId);
+      assert.deepEqual([...preview.after.map((item) => item.branchId)], [...branches.map((branch) => branch.id)]);
+    } else if (expected.willLevelUp) {
+      assert.equal(note.tone, 'levelup');
+      assert.equal(preview.mode, 'levelup');
+      assert.equal(preview.after[0].level, afterCard.level);
+      assert.ok(note.text.includes(`Lv.${expected.nextLevel}`));
+    } else {
+      assert.equal(note.tone, 'xp');
+      assert.equal(preview.mode, 'xp');
+      assert.equal(preview.after[0].level, card.level);
+    }
+  }
+  assert.equal(picker.battleXpNote(base, base.deck[levelUpAt].uid).tone, 'levelup');
+  assert.equal(picker.battleXpNote(base, base.deck[evolveAt].uid).tone, 'evolve');
+  assert.equal(picker.battleXpNote(base, base.deck[maxedAt].uid).tone, 'max');
+  // レベルが変わらないカード:Lv.2 に届かない量だけ渡す場合
+  if (run.XP_TO_LV2 > 1) {
+    const small = { ...base, pendingBattleXp: run.XP_TO_LV2 - 1 };
+    const fresh = { ...base.deck[levelUpAt], xp: 0 };
+    small.deck = base.deck.map((card) => (card.uid === fresh.uid ? fresh : card));
+    assert.equal(picker.battleXpNote(small, fresh.uid).tone, 'xp');
+    assert.equal(picker.battleXpPreview(small, fresh.uid).mode, 'xp');
+  }
+});
+
+test('デッキを見る画面の分類・並び替えは、元のデッキを変えずにカードの定義どおりに並べる', () => {
+  const pile = load(new URL('../src/game/deckbattle/pileView.ts', import.meta.url));
+  const { acquireCurse } = load(new URL('../src/game/deckbattle/curses.ts', import.meta.url));
+  const deck = acquireCurse(run.createRun(), 'memory_leak').deck.map((card, index) => ({ ...card, level: (index % 3) + 1 }));
+  const before = deck.map((card) => card.uid);
+  const def = (card) => battle.getCardDefinition(card.defId);
+  const uids = (cards) => [...cards.map((card) => card.uid)];
+
+  assert.deepEqual(uids(pile.filterAndSortCards(deck, 'all', 'acquired')), [...before], '獲得順はそのまま');
+  for (const kind of ['attack', 'defense', 'utility', 'curse']) {
+    assert.deepEqual(uids(pile.filterAndSortCards(deck, kind, 'acquired')), uids(deck.filter((card) => def(card).kind === kind)));
+  }
+  const costs = pile.filterAndSortCards(deck, 'all', 'cost').map((card) => battle.getCardStats(card).cost);
+  assert.deepEqual([...costs], [...costs].sort((a, b) => a - b), 'コストの小さい順');
+  const levels = pile.filterAndSortCards(deck, 'all', 'level').map((card) => card.level);
+  assert.deepEqual([...levels], [...levels].sort((a, b) => b - a), 'レベルの高い順');
+  const rank = { common: 0, uncommon: 1, rare: 2 };
+  const rarities = pile.filterAndSortCards(deck, 'all', 'rarity').map((card) => rank[def(card).rarity]);
+  assert.deepEqual([...rarities], [...rarities].sort((a, b) => b - a), 'レアリティの高い順');
+  const names = pile.filterAndSortCards(deck, 'all', 'name').map((card) => battle.getCardStats(card).name);
+  assert.deepEqual([...names], [...names].sort((a, b) => a.localeCompare(b, 'ja')), '名前順');
+  assert.deepEqual(uids(deck), [...before], '元のデッキの並びは変えない');
+});
+
+test('クイズ正解の経験値を渡す画面は、applyQuizXpReward と同じ条件で選べるカードと「今 → 後」を見せる', () => {
+  const picker = load(new URL('../src/game/deckbattle/upgradePicker.ts', import.meta.url));
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const base = run.createRun();
+  const evolvable = base.deck.findIndex((card) => cards.getEvolutionBranches(card.defId, base.loadoutId).length > 0);
+  const branch = cards.getEvolutionBranches(base.deck[evolvable].defId, base.loadoutId)[0];
+  base.deck[evolvable] = { ...base.deck[evolvable], level: 3, xp: run.XP_TO_LV3, branchId: branch.id };
+  const maxed = base.deck[evolvable];
+  const fresh = base.deck.find((card) => card.uid !== maxed.uid);
+
+  // ほかに渡せるカードがあるうちは、最終進化済みには渡せない
+  assert.equal(picker.canPickQuizXpCard(base, maxed.uid), false);
+  assert.equal(picker.quizXpPreview(base, maxed.uid), null);
+  assert.equal(picker.quizXpNote(base, maxed.uid).tone, 'max');
+  assert.throws(() => run.applyQuizXpReward(base, maxed.uid));
+
+  // 渡せるカードは、実際に applyQuizXpReward した結果どおりに見せる
+  assert.equal(picker.canPickQuizXpCard(base, fresh.uid), true);
+  const expected = run.previewQuizXpReward(base, fresh.uid);
+  const after = run.applyQuizXpReward(base, fresh.uid).run.deck.find((card) => card.uid === fresh.uid);
+  const preview = picker.quizXpPreview(base, fresh.uid);
+  assert.deepEqual({ ...preview.xp }, { from: fresh.xp, to: after.xp });
+  assert.equal(preview.mode, expected.willEvolve ? 'evolve' : expected.willLevelUp ? 'levelup' : 'xp');
+  assert.ok(picker.quizXpNote(base, fresh.uid).text.includes(`${expected.currentXp}→${expected.nextXp}`));
+
+  // デッキ全部が最終進化済みなら、最終進化済みのカードにも渡せる
+  const allMaxed = {
+    ...base,
+    deck: base.deck.map((card) => {
+      const first = cards.getEvolutionBranches(card.defId, base.loadoutId)[0];
+      return first ? { ...card, level: 3, xp: run.XP_TO_LV3, branchId: first.id } : card;
+    }).filter((card) => card.branchId),
+  };
+  const target = allMaxed.deck[0];
+  assert.equal(picker.canPickQuizXpCard(allMaxed, target.uid), true);
+  assert.equal(picker.quizXpPreview(allMaxed, target.uid).mode, 'xp');
+});

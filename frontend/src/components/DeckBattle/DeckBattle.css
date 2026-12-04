@@ -1741,12 +1741,8 @@
   overflow-y: auto;
 }
 
-/* 戦闘後に経験値を渡すカードを選ぶ欄。デッキが多くても画面に収まるよう、この中だけスクロールする */
-.db-xp-pick {
-  max-height: 330px;
-  overflow-y: auto;
-  margin: 10px 0;
-}
+/* 戦闘後に経験値を渡すカードを選ぶ案内(一覧は CardUpgradePicker で重ねて出す) */
+.db-xp-pick-note { margin: 10px 0; color: #c9e2ff; font-size: 13px; }
 
 .db-muted {
   color: #94a3b8;
@@ -2454,6 +2450,16 @@
   flex-shrink: 0;
 }
 
+/* イラストつきカード(assets/cards の 16:9 の絵)は、枠も 16:9 のまま見せる。
+   以前は SVG の絵と同じ横長の枠(手札は高さ 44px)に入れていたので、絵が細い帯のように切れていた。
+   説明文が長いカードだけ、文を削らずに絵の枠を縮める(下限 40px) */
+.db-card .db-art-box--image {
+  flex: 0 1 auto;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-height: 40px;
+}
+
 /* ---------- カードホバー時の拡大カードプレビュー ---------- */
 .db-card-preview-panel {
   width: 296px;
@@ -2714,6 +2720,11 @@
   min-height: 26px;
 }
 
+/* 手札は高さが決まっているので、イラストつきのカードは説明文(最大4行)の分だけ絵を縮める。
+   説明文が短いカードは 16:9 のまま、4行のカードでも縦 46px は残す */
+.db-hand .db-card:has(.db-art-box--image) .db-card__desc { flex: 1 0 auto; }
+.db-hand .db-card .db-art-box--image { flex: 0 1 auto; min-height: 46px; }
+
 .db-hand .db-card__desc {
   display: -webkit-box;
   flex: 1 1 0;
@@ -2759,6 +2770,21 @@
 }
 
 .db-main .db-card--preview-large .db-card__desc { font-size: 15px; }
+
+/* 拡大表示もイラストつきのカードは 16:9 のまま(枠の高さで切らない) */
+.db-card--preview-large .db-art-box--image {
+  flex: 0 0 auto;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+/* 戦闘中の拡大表示は、持ち上げた手札と重ならない高さ(82px)にとどめ、幅を絵に合わせて縮める */
+.db-main .db-card--preview-large .db-art-box--image {
+  flex: 0 0 82px;
+  width: auto;
+  height: 82px;
+  align-self: center;
+}
 
 .db-main .db-card--preview-large .db-card__lore,
 .db-main .db-card-preview-float__next {
@@ -5488,6 +5514,8 @@ html[data-compact-landscape="true"] .db-hand .db-card .db-art-box {
   min-height: 24px;
 }
 
+html[data-compact-landscape="true"] .db-hand .db-card .db-art-box--image { flex: 0 1 auto; min-height: 46px; }
+
 html[data-compact-landscape="true"] .db-card__cost {
   width: 34px;
   height: 34px;
@@ -5631,11 +5659,7 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-card .db-card__name { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .db-event-card, .db-hub, .db-expansion { color: #edf4ff; background-color: #152238; }
 .db-event-choice { min-height: 52px; }
-.db-event-choice[aria-pressed="true"]:not(:disabled), .db-deck-pill[aria-pressed="true"],
-.db-deck-filters button[aria-pressed="true"],
-.db-pile-tabs button[aria-selected="true"] { outline: 2px solid #82ddff; outline-offset: -2px; }
-.db-pile-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; }
-.db-pile-note { margin: 4px 0 0; font-size: 12px; color: #93c5fd; }
+.db-event-choice[aria-pressed="true"]:not(:disabled), .db-deck-pill[aria-pressed="true"] { outline: 2px solid #82ddff; outline-offset: -2px; }
 .db-mystery-illustration { display: inline-grid; place-items: center; font-size: 46px; color: #8ee4ff; }
 .db-cache-receipt h3 { font-size: 22px; margin: 6px 0; }
 .db-cache-receipt p { margin: 6px 0 12px; }
@@ -5645,26 +5669,9 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-ux-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .db-ux-head h2 { margin-top: 0; }
 .db-ux-head small { color: #c4d5e8; font-weight: 500; }
-.db-deck-filters { margin-block: 12px 16px; }
-.db-deck-filters [role="group"] { display: flex; gap: 6px; flex-wrap: wrap; }
-.db-deck-filters select { font: inherit; color: #edf4ff; background: #20364d; padding: 6px; }
-.db-deck-browser { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 2fr); gap: 20px; }
-.db-deck-list { display: grid; align-content: start; gap: 6px; max-height: 390px; overflow-y: auto; }
-.db-deck-list .db-deck-pill { display: grid; gap: 4px; min-width: 0; text-align: left; }
-.db-deck-list strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.db-deck-list span, .db-tree-node span { color: #c9d8e9; }
-.db-deck-detail h3 { font-size: 21px; margin: 0; }
-.db-deck-tree { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-.db-tree-node { display: grid; align-content: start; gap: 6px; padding: 10px; border: 1px solid #56708c; border-radius: 8px; background: #1d3047; overflow-wrap: anywhere; }
-.db-tree-node[data-current] { border: 2px solid #8aebff; background: #274764; }
-.db-tree-node .db-art-box { display: block; height: 58px; }
 .db-shell :focus-visible, .db-ux-dialog :focus-visible { outline: 2px solid #93e7ff; outline-offset: 2px; }
 @media (prefers-color-scheme: light) {
-  .db-ux-head small, .db-deck-list span, .db-tree-node span { color: #314e67; }
-  .db-pile-note { color: #1d4e73; }
-  .db-tree-node { background: #e0ecf9; }
-  .db-tree-node[data-current] { background: #c6e7f7; border-color: #1d6988; }
-  .db-deck-list .db-deck-pill { color: #14273a; background: #d9e8f8; }
+  .db-ux-head small { color: #314e67; }
 }
 
 .db-relic-detail-link { cursor: pointer; }
