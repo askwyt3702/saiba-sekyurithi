@@ -299,6 +299,9 @@ interface ActionBanner {
 const hasVulnerableEffect = (effects: CardStats['effects']): boolean =>
   effects.some((e) => e.type === 'vulnerable' || e.type === 'targetVulnerable');
 
+const hasJamEffect = (effects: CardStats['effects']): boolean =>
+  effects.some((e) => e.type === 'jam' || e.type === 'targetJam');
+
 function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): SoundEffectType {
   const effects = stats.effects;
   const hasHeal = effects.some((e) => e.type === 'heal' || e.type === 'drainDamage');
@@ -307,6 +310,7 @@ function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): S
     (e) => e.type === 'burn' || e.type === 'burnAll' || e.type === 'triggerBurn' || e.type === 'multiplyBurn',
   );
   const hasVulnerable = hasVulnerableEffect(effects);
+  const hasJam = hasJamEffect(effects);
   const hasDebuff = effects.some(
     (e) =>
       e.type === 'vulnerable' ||
@@ -315,6 +319,7 @@ function soundForCard(kind: CardKind, stats: CardStats, loadoutId: LoadoutId): S
       e.type === 'targetJam' ||
       e.type === 'clearEnemyBuff',
   );
+  if (hasJam) return 'jamAttack';
   if (kind !== 'attack' && hasHeal) return 'healMedium';
   if (kind !== 'attack' && hasVulnerable) return 'armorBreak';
   if (loadoutId === 'thermal_ops' && hasBurn) return 'burnThermal';
@@ -1301,7 +1306,11 @@ export function DeckBattle({
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
-            ? (action.sound === 'burnThermal' ? 'burnThermal' : 'burn')
+            ? (action.sound === 'jamAttack'
+                ? 'jamAttack'
+                : action.sound === 'burnThermal'
+                  ? 'burnThermal'
+                  : 'burn')
             : (action.sound ?? (action.kind === 'attack' ? 'strike' : action.kind === 'defense' ? 'recover' : 'scan'));
         playSound(hitSound);
         if (finalFrame && action.hasHeal && hitSound !== 'healMedium') {
@@ -1857,7 +1866,7 @@ export function DeckBattle({
         icon: toolDef?.icon ?? 'heal',
         title: toolDef?.name ?? 'ツール',
         detail: toolDef?.description,
-        sound: usedToolId === 'jammer_pulse' ? 'debuff' : usedToolId === 'hotfix' ? 'healMedium' : 'scan',
+        sound: usedToolId === 'jammer_pulse' ? 'jamAttack' : usedToolId === 'hotfix' ? 'healMedium' : 'scan',
       },
     });
     setRun((prev) => ({ ...prev, tools: [...res.state.tools] }));

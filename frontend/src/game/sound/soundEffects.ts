@@ -16,6 +16,7 @@ export type SoundEffectType =
   | 'burn'
   | 'burnThermal'
   | 'debuff'
+  | 'jamAttack'
   | 'armorBreak'
   | 'extract'
   | 'recover'
@@ -76,6 +77,9 @@ const labLoading = new Map<string, Promise<AudioBuffer | null>>();
 const rawByteCache = new Map<string, Promise<ArrayBuffer | null>>();
 
 const LAB_SAMPLE_FILES = [
+  'otologic-cyber01-1.mp3', // サイバー01-1 (OtoLogic)
+  'sounddictionary-melt-with-acidic-foam-1.mp3', // 酸性の泡で溶かす (効果音辞典)
+  'otologic-cyber10-1.mp3', // サイバー10-1 (OtoLogic)
   // https://soundeffect-lab.info/sound/button/
   'decision33.mp3',      // 決定ボタンを押す33 (フォーン)
   'decision6.mp3',       // 決定ボタンを押す6 (控えめの電子音)
@@ -180,6 +184,9 @@ function prefetchRawBytes(file: LabSampleFile): Promise<ArrayBuffer | null> {
 
 // スタート画面が表示された時点で、最初のクリックより前に MP3 バイナリをメモリへ先読みしておく
 if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+  void prefetchRawBytes('otologic-cyber01-1.mp3');
+  void prefetchRawBytes('sounddictionary-melt-with-acidic-foam-1.mp3');
+  void prefetchRawBytes('otologic-cyber10-1.mp3');
   void prefetchRawBytes('decision33.mp3');
   void prefetchRawBytes('decision6.mp3');
   void prefetchRawBytes('sword-slash3.mp3');
@@ -974,26 +981,12 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
     }
 
     case 'burn': {
-      // 効果音ラボ：magic-poison1.mp3（毒を浴びる）＋ magic-poison2.mp3（まとわりつく液体）＋ jammer1.mp3（ジジジ…侵食ノイズ短スライス）
+      // ウイルスを含めた攻撃・ウイルス侵食ダメージ用：効果音辞典『酸性の泡で溶かす』(sounddictionary-melt-with-acidic-foam-1.mp3)
       const played1 = playLabSample(ctx, {
-        file: 'magic-poison1.mp3',
-        gain: 0.65,
-        rate: 0.96 * humanize,
-        subBoostDb: 4,
-      });
-      playLabSample(ctx, {
-        file: 'magic-poison2.mp3',
-        gain: 0.55,
-        delay: 0.03,
-        rate: 0.94 * humanize,
-        darkEchoSend: 0.45,
-      });
-      playLabSample(ctx, {
-        file: 'jammer1.mp3',
-        gain: 0.22,
-        delay: 0.01,
-        maxDuration: 0.34,
-        rate: 1.05,
+        file: 'sounddictionary-melt-with-acidic-foam-1.mp3',
+        gain: 0.9,
+        rate: 1.0,
+        delay: delaySec,
       });
       if (played1) break;
 
@@ -1007,10 +1000,9 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
     }
 
     case 'burnThermal': {
-      // ウイルス工作員（thermal_ops）のウイルス攻撃専用：
-      // 効果音ラボ（/sound/battle/）ご指定の『HP吸収魔法2（エナジードレイン）』(magic-drain2.mp3)
+      // ウイルス工作員（thermal_ops）のウイルス攻撃用：効果音辞典『酸性の泡で溶かす』(sounddictionary-melt-with-acidic-foam-1.mp3)
       const played1 = playLabSample(ctx, {
-        file: 'magic-drain2.mp3',
+        file: 'sounddictionary-melt-with-acidic-foam-1.mp3',
         gain: 0.9,
         rate: 1.0,
         delay: delaySec,
@@ -1063,11 +1055,34 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       break;
     }
 
-    case 'armorBreak': {
-      // 脆弱効果音専用：Springin' Sound Stock『モンスター召喚』(springin-monster-summon.mp3)
+    case 'jamAttack': {
+      // ジャミングを含む攻撃カード専用：OtoLogic『サイバー01-1』(otologic-cyber01-1.mp3)
       const played1 = playLabSample(ctx, {
-        file: 'springin-monster-summon.mp3',
-        gain: 0.88,
+        file: 'otologic-cyber01-1.mp3',
+        gain: 0.9,
+        rate: 1.0,
+        delay: delaySec,
+      });
+      if (played1) break;
+
+      playCleanPartial(ctx, {
+        freq: 1318.51,
+        endFreq: 523.25,
+        duration: 0.28,
+        delay: delaySec,
+        type: 'sine',
+        gain: 0.14,
+        attack: 0.003,
+        reverbSend: 0.8,
+      });
+      break;
+    }
+
+    case 'armorBreak': {
+      // 脆弱効果音専用：OtoLogic『サイバー10-1』(otologic-cyber10-1.mp3)
+      const played1 = playLabSample(ctx, {
+        file: 'otologic-cyber10-1.mp3',
+        gain: 0.9,
         rate: 1.0,
         delay: delaySec,
       });
@@ -1693,7 +1708,9 @@ const POST_ATTACK_DELAY_SEC: Partial<Record<SoundEffectType, number>> = {
   strikeThermal: 0.72,
   pierce: 0.8,
   strikeBalanced: 0.85,
-  burnThermal: 1.05,
+  burn: 1.15,
+  burnThermal: 1.15,
+  jamAttack: 1.1,
 };
 
 /** 攻撃効果音の余韻が終わる頃に後続効果音（脆弱など）を鳴らすための遅延秒数を返す */
