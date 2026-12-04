@@ -97,7 +97,7 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
       2: stats(1, '5ダメージ＋先行使用カード1枚につき3ダメージ。', hit(5), playedScale(3, 'damage', 'single')),
     },
     branches: [
-      branch('pipe_storm', 'ハイパーパイプ連打', stats(1, '4ダメージ＋先行使用カード1枚につき3ダメージ＋1枚引く。', hit(4), playedScale(3, 'damage', 'single'), draw(1))),
+      branch('pipe_storm', 'ハイパーパイプ連打', stats(1, '敵全体に4ダメージ＋先行使用カード1枚につき敵全体に2ダメージ。', hit(4, 1, 'all'), playedScale(2, 'damage', 'all'))),
       branch('pipe_guard', '二重パイプライン防壁', stats(1, '5ダメージ＋先行カード1枚につき3ダメージ＆FW3。', hit(5), playedScale(3, 'damage', 'single'), playedScale(3, 'block', 'single'))),
     ],
   },

@@ -11,13 +11,14 @@
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  /* ゲーム全体の文字。英数字は Chakra Petch、日本語は Zen Kaku Gothic New(どちらも角ばった形。index.html で読み込む) */
-  --font-cyber: 'Chakra Petch', 'Zen Kaku Gothic New', ui-monospace, Consolas, sans-serif;
+  /* ゲーム全体の文字をドットフォント（DotGothic16）に統一（index.html で読み込む） */
+  --font-dot: 'DotGothic16', 'MS Gothic', monospace;
+  --font-cyber: var(--font-dot);
   /* HP・帯域・ダメージなどの数字 */
-  --font-digits: 'Chakra Petch', 'Zen Kaku Gothic New', ui-monospace, Consolas, monospace;
-  --sans: var(--font-cyber);
-  --heading: var(--font-cyber);
-  --mono: var(--font-cyber);
+  --font-digits: var(--font-dot);
+  --sans: var(--font-dot);
+  --heading: var(--font-dot);
+  --mono: var(--font-dot);
 
   /* スマホ横画面ノッチ・ホームバー回避用（#root の zoom で割ってデザイン座標へ換算） */
   --safe-l: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
@@ -67,8 +68,20 @@ body {
   margin: 0;
   overflow: hidden;
   background: #030a0f;
+  font-family: var(--font-dot);
   overscroll-behavior: none;
   touch-action: manipulation;
+}
+
+button,
+input,
+select,
+textarea,
+code,
+pre,
+kbd,
+svg text {
+  font-family: var(--font-dot);
 }
 
 #root {

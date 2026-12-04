@@ -8,6 +8,7 @@ import { CardArtwork } from './CardArtwork';
 import { EffectText } from './EffectText';
 import { TutorialSlideGuide } from './TutorialStepperModal';
 import './CardGrowth.css';
+import { CardName } from './CardName';
 
 export interface LevelUpPresentation {
   before: CardInstance;
@@ -63,7 +64,7 @@ function GrowthCard({ card, faceDelay = false }: { card: CardInstance; faceDelay
         <span>Lv.{card.level}</span><span>{stats.cost} EN</span>
       </span>
       <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
-      <strong className="db-growth-card__name">{stats.name}</strong>
+      <CardName as="strong" className="db-growth-card__name" name={stats.name} />
       <span className="db-growth-card__effect"><EffectText text={stats.text} /></span>
     </span>
   );
@@ -123,7 +124,7 @@ function StatsComparison({
             Lv.{before.level} · {previous.cost} EN
           </span>
         </div>
-        {nameChanged && <div className="db-growth-compare__name">{previous.name}</div>}
+        {nameChanged && <CardName as="div" className="db-growth-compare__name" name={previous.name} />}
         <div className="db-growth-compare__text"><EffectText text={previous.text} /></div>
       </div>
 
@@ -144,7 +145,7 @@ function StatsComparison({
             {costDown && <span className="db-growth-compare__cost-down">COST DOWN</span>}
           </span>
         </div>
-        {nameChanged && <div className="db-growth-compare__name db-growth-compare__name--after">{next.name}</div>}
+        {nameChanged && <CardName as="div" className="db-growth-compare__name db-growth-compare__name--after" name={next.name} />}
         <div className="db-growth-compare__text"><EffectText text={next.text} /></div>
       </div>
     </div>

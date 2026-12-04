@@ -93,9 +93,11 @@ export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
         e.type === 'missingHpScaleDamage' ||
         e.type === 'drainDamage' ||
         e.type === 'playedThisTurnScale' ||
-        e.type === 'daemonScale') &&
+        e.type === 'daemonScale' ||
+        e.type === 'discardScale' ||
+        e.type === 'executeDamage') &&
         e.target === 'single') ||
-      e.type === 'burn' || e.type === 'targetJam' || e.type === 'targetVulnerable',
+      e.type === 'burn' || e.type === 'targetJam' || e.type === 'targetVulnerable' || e.type === 'spreadBurn',
   );
 }
 
@@ -108,8 +110,10 @@ export function hasReachedCardTurnLimit(state: BattleState, card: CardInstance):
 export function getPlayCost(state: BattleState, uid: string): number {
   const card = state.cards[uid];
   const firstCardDiscount = state.relics.includes('echo_analysis') && !state.playedThisTurn?.length ? 1 : 0;
+  // 呪い「破損コード」:手札にある間、毎ターン最初に使うカードのコスト+1
+  const corrupted = !state.playedThisTurn?.length && hasInHand(state, 'corrupt_code') ? 1 : 0;
   return Math.max(0, getCardStats(card).cost - state.modifiers.nextCardDiscount - firstCardDiscount) +
-    (state.player.conditions?.lockout?.amount ?? 0);
+    (state.player.conditions?.lockout?.amount ?? 0) + corrupted;
 }
 
 // ---------- 敵 ----------
@@ -427,15 +431,16 @@ function inflictStatus(state: BattleState, id: StatusId, amount: number, turns: 
   addLog(state, `${STATUSES[id].name} +${amount}（${turns}T）。`, 'bad', 'enemy', 'status');
 }
 
-function cleanse(state: BattleState, count: number): void {
+function cleanse(state: BattleState, count: number): number {
   const conditions = state.player.conditions ?? {};
   const removed = (Object.keys(conditions) as StatusId[]).slice(0, count);
   for (const id of removed) delete conditions[id];
-  if (!removed.length) return;
+  if (!removed.length) return 0;
   const metrics = state.metrics ??= emptyCombat();
   metrics.statusesCleansed = (metrics.statusesCleansed ?? 0) + removed.length;
   if (activateRelic(state, 'reverse_cpu')) gainBlock(state, 3);
   addLog(state, `${removed.map((id) => STATUSES[id].name).join('・')}を浄化した。`, 'good', 'player', 'status');
+  return removed.length;
 }
 
 function pollute(state: BattleState, count: number, destination: 'hand' | 'discard'): void {
@@ -485,7 +490,8 @@ function startPlayerTurn(state: BattleState): void {
   state.playedThisTurn = [];
   state.attacksThisTurn = 0;
   state.player.block = 0;
-  gainBlock(state, state.player.turnBlockBonus);
+  gainBlock(state, state.player.turnBlockBonus + (state.nextTurnBlock ?? 0));
+  state.nextTurnBlock = 0;
   if (state.turn === 1 && activateRelic(state, 'boot_shield')) gainBlock(state, 6);
   if (state.turn === 1 && activateRelic(state, 'genesis_guard')) gainBlock(state, 18);
   const metrics = state.metrics ??= emptyCombat();
@@ -537,7 +543,9 @@ function startPlayerTurn(state: BattleState): void {
   }
   const periodicDraw = state.turn % 3 === 0 && activateRelic(state, 'auto_analysis') ? 1 : 0;
   const forcedCount = state.turn === 1 ? state.drawPile.filter((uid) => (state.cards[uid].injection === 'force' || state.cards[uid].defId === 'encryption_fault')).length : 0;
-  drawCards(state, Math.max(forcedCount, Math.max(3, DRAW_PER_TURN - disruption) + state.player.turnDrawBonus + firstTurnBonusDraw + periodicDraw));
+  const delayedDraw = state.nextTurnDraw ?? 0;
+  state.nextTurnDraw = 0;
+  drawCards(state, Math.max(forcedCount, Math.max(3, DRAW_PER_TURN - disruption) + state.player.turnDrawBonus + firstTurnBonusDraw + periodicDraw + delayedDraw));
   if (state.turn === 1) {
     for (const uid of state.hand) if (state.cards[uid].injection === 'force') recordInjection(state, 'force');
   }
@@ -639,9 +647,12 @@ function applyEffect(
   // 基本ダメージを含むカードでは二重加算を避けるためスケーリング側の攻撃加算を0にする
   const scaleAttackBonus = cardEffects.some((e) => e.type === 'damage') ? 0 : attackBonus;
   switch (effect.type) {
-    case 'cleanse':
-      cleanse(state, effect.amount);
+    case 'cleanse': {
+      const removed = cleanse(state, effect.amount);
+      if (removed > 0 && effect.blockPer) gainBlock(state, removed * effect.blockPer);
+      if (removed > 0 && effect.drawPer) drawCards(state, removed * effect.drawPer);
       break;
+    }
     case 'statusGuard':
       state.player.statusGuard = Math.min(2, (state.player.statusGuard ?? 0) + effect.amount);
       break;
@@ -705,7 +716,8 @@ function applyEffect(
       gainBlock(state, effect.amount);
       break;
     case 'draw':
-      drawCards(state, effect.amount);
+      // 呪い「暗号化障害」:手札にある間、カードの効果で引く枚数−1
+      drawCards(state, Math.max(0, effect.amount - Number(hasInHand(state, 'encryption_fault'))));
       break;
     case 'energy':
       state.player.energy += effect.amount;
@@ -869,6 +881,45 @@ function applyEffect(
         for (const enemy of targets) damageEnemy(state, enemy, dmg);
         attackFrames.push(battleSnapshot(state));
       }
+      if (effect.consume) state.player.block = 0;
+      break;
+    }
+    case 'discardScale': {
+      const val = Math.min(effect.cap ?? Infinity, state.discard.length * effect.perCard);
+      if (val <= 0) break;
+      if (effect.result === 'block') {
+        gainBlock(state, val);
+      } else {
+        const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+        if (targets.length > 0) {
+          for (const enemy of targets) damageEnemy(state, enemy, val + scaleAttackBonus);
+          attackFrames.push(battleSnapshot(state));
+        }
+      }
+      break;
+    }
+    case 'spreadBurn': {
+      const amount = target?.burn?.amount ?? 0;
+      if (amount <= 0) break;
+      for (const enemy of livingEnemies(state)) {
+        if (enemy === target) continue;
+        enemy.burn = { amount: (enemy.burn?.amount ?? 0) + amount, turns: BURN_TURNS };
+      }
+      break;
+    }
+    case 'blockToRetaliate':
+      state.player.retaliate += Math.min(effect.cap ?? Infinity, Math.floor(state.player.block * effect.ratio));
+      break;
+    case 'nextTurn':
+      state.nextTurnBlock = (state.nextTurnBlock ?? 0) + (effect.block ?? 0);
+      state.nextTurnDraw = (state.nextTurnDraw ?? 0) + (effect.draw ?? 0);
+      state.injectedEnergyNextTurn = (state.injectedEnergyNextTurn ?? 0) + (effect.energy ?? 0);
+      break;
+    case 'executeDamage': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      const low = targets.filter((enemy) => enemy.hp * 2 <= enemy.maxHp);
+      for (const enemy of low) damageEnemy(state, enemy, effect.amount + scaleAttackBonus, Boolean(effect.pierce));
+      if (low.length > 0) attackFrames.push(battleSnapshot(state));
       break;
     }
     case 'stripBlock': {

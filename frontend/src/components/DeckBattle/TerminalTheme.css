@@ -20,7 +20,7 @@
   --term-text: #f2f8ff;
   --term-muted: #c2daf0;
   --term-panel: rgba(21, 42, 72, 0.95);
-  --term-mono: ui-monospace, 'Courier New', Consolas, 'Zen Kaku Gothic New', monospace;
+  --term-mono: var(--mono);
 }
 
 /* ---- 背景 ---- */
@@ -444,6 +444,13 @@
   border-color: rgba(96, 205, 255, 0.45);
   color: #d0e6f9;
   font-family: var(--term-mono);
+}
+
+.db-shell .db-pile:hover,
+.db-shell .db-pile:focus-visible {
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
 }
 
 .db-shell .db-energy {

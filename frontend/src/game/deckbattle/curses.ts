@@ -1,14 +1,14 @@
 import type { CardDefinition, RunState } from './types';
 
 export const CURSES = {
-  corrupt_code: ['破損コード', '使用不可。手札を圧迫する。'],
+  corrupt_code: ['破損コード', '手札にある間、そのターンに最初に使うカードのコスト+1。'],
   curse_backdoor: ['バックドア', '手札にあるとターン終了時にHP−2。'],
   memory_leak: ['メモリリーク', '手札にあると次ターンの帯域−1。'],
   infected_file: ['感染ファイル', '手札にあるとターン終了時にノイズ1枚を捨て札へ追加。'],
   surveillance_tag: ['監視タグ', '手札にある間、攻撃カードの直接ダメージ−2。'],
   lost_privilege: ['権限喪失', '手札にある間、FW獲得量−25%。'],
   runaway_process: ['暴走プロセス', '引くたびにHP−2。'],
-  encryption_fault: ['暗号化障害', '初期手札に優先して加わる。'],
+  encryption_fault: ['暗号化障害', '初期手札に優先して加わる。手札にある間、カードの効果で引く枚数−1。'],
   data_destruction: ['データ破壊', '手札にあるとターン終了時にHP−4。'],
   zero_day_infection: ['ゼロデイ感染', '手札にあるとターン終了時に侵食+2。'],
 } as const;

@@ -250,3 +250,34 @@ test('チュートリアルボス(ARGUS訓練機)はACT1補正後も3ターン�
   const p2Noise = tutorial.computeTutorialCoach(withNoise, { isTutorialRun: true, isBoss: true, floor: 7 });
   assert.ok(p2Noise.title.includes('ノイズ'), 'ノイズ混入時の対処ヒントが出る');
 });
+
+test('一度閉じたチュートリアルポップアップは再マウントされても自動で再表示されない', () => {
+  tutorial.clearSeenTutorialSlides();
+  const key = 'battle_free:0:t1';
+  assert.equal(tutorial.hasSeenTutorialSlide(key), false);
+  tutorial.markTutorialSlideSeen(key);
+  assert.equal(tutorial.hasSeenTutorialSlide(key), true);
+  tutorial.clearSeenTutorialSlides();
+  assert.equal(tutorial.hasSeenTutorialSlide(key), false);
+});
+
+test('通常ステージではチュートリアル戦闘ガイドは一切表示されない', () => {
+  const normalRun = run.createRun();
+  const battleNodeId = Object.values(normalRun.map.nodes).find((n) => n.kind === 'battle').id;
+  const normalBattle = run.createBattleForCurrentNode({ ...normalRun, currentNodeId: battleNodeId }, 42);
+  assert.equal(
+    tutorial.computeTutorialCoach(normalBattle, { isTutorialRun: false, isBoss: false, floor: 1 }),
+    null,
+    '通常ステージ1T目でガイドが出ない',
+  );
+  assert.equal(
+    tutorial.computeTutorialCoach({ ...normalBattle, turn: 2 }, { isTutorialRun: false, isBoss: false, floor: 1 }),
+    null,
+    '通常ステージ2T目以降でガイドが出ない',
+  );
+  assert.equal(
+    tutorial.computeTutorialCoach(normalBattle, { isTutorialRun: false, isBoss: true, floor: 10 }),
+    null,
+    '通常ステージのボス戦でガイドが出ない',
+  );
+});

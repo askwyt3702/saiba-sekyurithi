@@ -1,20 +1,94 @@
-import { useState } from 'react';
-import { DeckHubModal } from './components/DeckBattle/DeckHubModal';
+import { useCallback, useState } from 'react';
 import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard/MobileLandscapeGuard';
-import { TitleScreen } from './components/TitleScreen/TitleScreen';
+import { StoryIntro } from './components/StoryIntro/StoryIntro';
+import { playerSync } from './game/deckbattle/defaultPlayerSync';
 import { loadDeckProfile } from './game/deckbattle/profile';
 import { readRunCheckpoint } from './game/deckbattle/runCheckpoint';
 import { shouldForceFirstTimeTutorial } from './game/deckbattle/tutorial';
-import { RunHistory } from './components/DeckBattle/OperationReport';
+import { INTRO_STORY } from './game/story/introStoryData';
+import {
+  canSkipIntro,
+  clearIntroResume,
+  markIntroSeen,
+  readIntroResume,
+  saveIntroResume,
+  shouldPromptPlayerName,
+  type IntroNext,
+} from './game/story/storySettings';
 
-type Screen = 'title' | 'mission' | 'deckbattle' | 'tutorial' | 'new';
+type Screen = 'story' | 'mission' | 'deckbattle' | 'tutorial' | 'new';
+
+interface StoryState {
+  start: number;
+  next: IntroNext;
+  canSkip: boolean;
+  promptName: boolean;
+}
+
+function resolveDefaultPostStoryNext(): IntroNext {
+  const needsTutorial = shouldForceFirstTimeTutorial({
+    profile: loadDeckProfile(),
+    hasCheckpoint: Boolean(readRunCheckpoint()),
+  });
+  return needsTutorial ? 'tutorial' : 'mission';
+}
+
+function resolvePostStoryScreen(next: IntroNext): Exclude<Screen, 'story'> {
+  if (next === 'tutorial') return 'tutorial';
+  return 'mission';
+}
 
 function App() {
-  const [screen, setScreen] = useState<Screen>('title');
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [codexOpen, setCodexOpen] = useState(false);
+  // ゲーム起動時は毎回オープニングストーリーから開始する。
+  // 1回目はスキップ不可＋終盤の「作戦開始」で名前登録、2回目以降はスキップ可＋名前登録なし。
+  const [story, setStory] = useState<StoryState | null>(() => {
+    const resume = readIntroResume(INTRO_STORY.scenes.length);
+    const hasPlayer = Boolean(playerSync.getState().player);
+    const resumeNext = resume && resume.next !== 'title' ? resume.next : resolveDefaultPostStoryNext();
+    return {
+      start: resume ? resume.scene : 0,
+      next: resumeNext,
+      canSkip: canSkipIntro(),
+      promptName: shouldPromptPlayerName({ hasRegisteredPlayer: hasPlayer }),
+    };
+  });
+  const [screen, setScreen] = useState<Screen>('story');
+  const storyNext = story?.next;
+
+  const openStoryReplay = () => {
+    saveIntroResume({ scene: 0, next: 'mission' });
+    setStory({
+      start: 0,
+      next: 'mission',
+      canSkip: true,
+      promptName: false,
+    });
+    setScreen('story');
+  };
+
+  const openAct4Dev = import.meta.env.DEV
+    ? () => {
+        window.location.assign('?dev=act4');
+      }
+    : undefined;
+
+  const handleStoryScene = useCallback(
+    (scene: number) => {
+      if (!storyNext) return;
+      saveIntroResume({ scene, next: storyNext });
+    },
+    [storyNext],
+  );
+
+  // 最後まで見るかスキップしたら「見た」ことにして、メニューまたは初回チュートリアルへ進む
+  const handleStoryFinish = useCallback(() => {
+    markIntroSeen();
+    clearIntroResume();
+    setScreen(resolvePostStoryScreen(storyNext ?? resolveDefaultPostStoryNext()));
+    setStory(null);
+  }, [storyNext]);
 
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev') === 'act4') {
     const exitPreview = () => {
@@ -30,25 +104,16 @@ function App() {
     );
   }
 
-  if (screen === 'title') {
-    const handleStart = () => {
-      const needsTutorial = shouldForceFirstTimeTutorial({
-        profile: loadDeckProfile(),
-        hasCheckpoint: Boolean(readRunCheckpoint()),
-      });
-      setScreen(needsTutorial ? 'tutorial' : 'mission');
-    };
+  if (screen === 'story' && story) {
     return (
       <>
-        <TitleScreen
-          onStart={handleStart}
-          onContinue={readRunCheckpoint() ? () => setScreen('deckbattle') : undefined}
-          onTutorial={() => setScreen('tutorial')}
-          onHistory={() => setHistoryOpen(true)}
-          onCodex={() => setCodexOpen(true)}
+        <StoryIntro
+          startScene={story.start}
+          canSkip={story.canSkip}
+          promptNameOnStart={story.promptName}
+          onFinish={handleStoryFinish}
+          onSceneChange={handleStoryScene}
         />
-        {codexOpen && <DeckHubModal onClose={() => setCodexOpen(false)} />}
-        {historyOpen && <RunHistory onClose={() => setHistoryOpen(false)} />}
         <MobileLandscapeGuard />
       </>
     );
@@ -59,7 +124,10 @@ function App() {
       <>
         <MissionScreen
           onSelectMission={() => setScreen('new')}
-          onBack={() => setScreen('title')}
+          onContinue={readRunCheckpoint() ? () => setScreen('deckbattle') : undefined}
+          onTutorial={() => setScreen('tutorial')}
+          onStory={openStoryReplay}
+          onOpenAct4Dev={openAct4Dev}
         />
         <MobileLandscapeGuard />
       </>
@@ -72,8 +140,9 @@ function App() {
         key={screen}
         tutorialOnly={screen === 'tutorial'}
         startFresh={screen === 'new'}
-        onBackToMissions={() => setScreen(screen === 'tutorial' ? 'title' : 'mission')}
-        onBackToTitle={() => setScreen('title')}
+        onBackToMissions={() => setScreen('mission')}
+        onBackToTitle={() => setScreen('mission')}
+        onOpenAct4Dev={openAct4Dev}
       />
       <MobileLandscapeGuard />
     </>

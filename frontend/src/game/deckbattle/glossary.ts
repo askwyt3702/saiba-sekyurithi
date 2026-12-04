@@ -16,7 +16,11 @@ export type GlossaryKey =
   | 'persistent'
   | 'noise'
   | 'weakness'
-  | 'combo';
+  | 'combo'
+  | 'nextTurn'
+  | 'execute'
+  | 'discardCount'
+  | 'spendFw';
 
 export interface GlossaryEntry {
   term: string;
@@ -38,6 +42,10 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
   noise: { term: 'ノイズ', text: '敵が入れてくる使えないカード。手札をふさぐ。戦闘が終わると消える。' },
   weakness: { term: '弱点', text: '敵ごとに弱点(連撃・貫通・ウイルス・全体)がある。合う攻撃は1.5倍。狙うときに「WEAK ×1.5」と出る。' },
   combo: { term: '解析コンボ', text: '1ターンに1回、補助カードの後に攻撃カードを使うと帯域+1。' },
+  nextTurn: { term: '次のターン開始時', text: '次の自分のターンの始めに効果が出る。FWは0に戻ったあとに足されるので、守りを次のターンへ持ち越せる。' },
+  execute: { term: 'HP半分以下', text: '敵のHPが最大HPの半分以下なら、追加のダメージが入る。弱った敵の止めに使う。' },
+  discardCount: { term: '捨て札1枚につき', text: '今の捨て札の枚数で効果が大きくなる。山札が尽きて捨て札を混ぜ直すと0枚に戻る。' },
+  spendFw: { term: 'FWをすべて使う', text: '今のFWを0にして、その分をダメージに変える。敵の攻撃の前に使うと、守りがなくなる。' },
 };
 
 // 説明文の中から言葉を探すときの手がかり(先に書いたものから優先して当てる)
@@ -53,6 +61,10 @@ const KEYWORD_PATTERNS: Array<[GlossaryKey, RegExp]> = [
   ['noise', /ノイズ/],
   ['weakness', /弱点/],
   ['combo', /解析コンボ/],
+  ['nextTurn', /次のターン開始時/],
+  ['execute', /HP半分以下/],
+  ['discardCount', /捨て札1枚につき/],
+  ['spendFw', /FWをすべて使い/],
   ['aoe', /全体/],
   ['fw', /FW/],
   ['energy', /帯域|\dEN/],
@@ -74,4 +86,4 @@ export function findGlossaryKeys(text: string): GlossaryKey[] {
 }
 
 /** 言葉としてそのまま文中に出るもの(数字を含まないので色分けの対象にならない) */
-export const PLAIN_KEYWORD_PATTERN = /毎ターン|ノイズ|弱点|解析コンボ|全体|貫通|ウイルス|脆弱|ジャミング|ジャム|反撃/g;
+export const PLAIN_KEYWORD_PATTERN = /毎ターン|次のターン開始時|HP半分以下|FWをすべて使い|ノイズ|弱点|解析コンボ|全体|貫通|ウイルス|脆弱|ジャミング|ジャム|反撃/g;

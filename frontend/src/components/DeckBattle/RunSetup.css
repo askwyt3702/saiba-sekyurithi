@@ -7,7 +7,7 @@
 .db-setup {
   --setup-green: #22f29c;
   --setup-green-rgb: 34, 242, 156;
-  --setup-mono: ui-monospace, 'Courier New', Consolas, 'Zen Kaku Gothic New', monospace;
+  --setup-mono: var(--mono);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -286,7 +286,21 @@
   color: #020804;
 }
 
-/* ---- セキュリティレベル ---- */
+/* ---- セキュリティレベル＆クイズ難易度（横並び2カラムで高さを増やさない） ---- */
+.db-setup__options-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.db-setup__option-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .db-setup__sec {
   display: flex;
   flex-direction: column;
@@ -329,9 +343,17 @@
   box-shadow: 0 0 12px rgba(var(--setup-green-rgb), 0.4);
 }
 
+.db-setup__sec-pill--quiz-active {
+  background: #38bdf8;
+  border-color: #7dd3fc;
+  color: #031526;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+}
+
 .db-setup__sec-pill--hot.db-setup__sec-pill--active {
   background: #ff9924;
   border-color: #ff9924;
+  color: #140800;
   box-shadow: 0 0 12px rgba(255, 153, 36, 0.45);
 }
 

@@ -9,7 +9,9 @@ export type CardLevel = 1 | 2 | 3;
 
 /** カードの効果1つ。1枚のカードは効果を順番に並べたもの */
 export type CardEffect =
-  | { type: 'cleanse' | 'statusGuard'; amount: number }
+  /** デバフを amount 種類浄化。drawPer / blockPer があれば、浄化した1種類ごとに引く・FWを得る */
+  | { type: 'cleanse'; amount: number; drawPer?: number; blockPer?: number }
+  | { type: 'statusGuard'; amount: number }
   /** ダメージ。hits 回くり返す。target が all なら敵全体。pierce が true なら敵 FW を無視 */
   | { type: 'damage'; amount: number; hits?: number; target: 'single' | 'all'; pierce?: boolean }
   /** ファイアウォール(ブロック)を得る */
@@ -37,7 +39,8 @@ export type CardEffect =
   /** 常駐効果:戦闘中ずっと毎ターン開始時に自動で発動 */
   | { type: 'persistent'; stat: 'turnBlock' | 'turnDraw' | 'turnEnergy' | 'turnAttackBonus' | 'turnRetaliate' | 'turnBurnAll'; amount: number }
   /** 現在の自分のFW(ブロック)の値×multiplierのダメージを与える */
-  | { type: 'shieldBash'; multiplier?: number; cap?: number; target: 'single' | 'all' }
+  /** consume が true なら、使った FW は0になる */
+  | { type: 'shieldBash'; multiplier?: number; cap?: number; target: 'single' | 'all'; consume?: boolean }
   /** 敵のFWをすべて破壊する(steal:trueなら奪って自分のFWに加算) */
   | { type: 'stripBlock'; steal?: boolean; target: 'single' | 'all' }
   /** 敵が状態異常(過熱・脆弱・ジャミング)なら追加ダメージ */
@@ -74,7 +77,17 @@ export type CardEffect =
   /** このターン先に使ったカード枚数に応じた追加ダメージまたはFW */
   | { type: 'playedThisTurnScale'; perCard: number; result: 'damage' | 'block'; target?: 'single' | 'all' }
   /** 稼働中の常駐効果の合計値に応じた追加ダメージまたはFW(上限 cap) */
-  | { type: 'daemonScale'; perBonus: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number };
+  | { type: 'daemonScale'; perBonus: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number }
+  /** 捨て札の枚数×perCard の追加ダメージまたはFW(上限 cap) */
+  | { type: 'discardScale'; perCard: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number }
+  /** 対象の敵のウイルスと同じ量を、ほかの敵全員にも付ける(対象のウイルスは減らない) */
+  | { type: 'spreadBurn' }
+  /** 今の FW×ratio を反撃に加える(上限 cap) */
+  | { type: 'blockToRetaliate'; ratio: number; cap?: number }
+  /** 次の自分のターンの始めに、FW を得る・カードを引く・帯域を得る(FW は次のターンまで持ち越せる) */
+  | { type: 'nextTurn'; block?: number; draw?: number; energy?: number }
+  /** 敵の HP が最大 HP の半分以下なら追加ダメージ */
+  | { type: 'executeDamage'; amount: number; target: 'single' | 'all'; pierce?: boolean };
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
@@ -217,7 +230,11 @@ export type MysteryEventId =
   | 'dark_zero_day'
   | 'overclock_terminal'
   | 'corrupted_forge'
-  | 'abandoned_cache' | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
+  | 'abandoned_cache'
+  | 'shadow_relay'
+  | 'purge_sandbox'
+  | 'emergency_bunker'
+  | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
 
 export interface RelicDefinition {
   id: RelicId;
@@ -311,6 +328,9 @@ export interface BattleState {
   playedThisTurn?: string[];
   attacksThisTurn?: number;
   injectedEnergyNextTurn?: number;
+  /** 次のターンの始めに得る FW・引く枚数(カードの「次のターン開始時に〜」) */
+  nextTurnBlock?: number;
+  nextTurnDraw?: number;
   metrics?: import('./operationReport').CombatMetrics;
   turnDamage?: number;
   relicActivations?: Partial<Record<RelicId, number>>;
@@ -365,6 +385,9 @@ export interface RunMap {
   /** ボスを入れた段の数 */
   floorCount: number;
 }
+
+/** クイズの出題難易度モード */
+export type QuizDifficultyMode = 'progressive' | 'basic' | 'advanced';
 
 /** 起動ノードで選べる強化 */
 export type StartBonusId = 'relic' | 'tools' | 'max_hp' | 'coins' | 'rare_card';
@@ -432,6 +455,8 @@ export interface RunState {
   loadoutId: LoadoutId;
   /** 高難度モード(セキュリティレベル 0〜5) */
   securityLevel: number;
+  /** クイズの出題難易度モード(省略時は階層連動の段階出題) */
+  quizDifficulty?: QuizDifficultyMode;
   /** このランで発生済みのハプニングイベント */
   seenMysteryIds: MysteryEventId[];
   nextUid: number;

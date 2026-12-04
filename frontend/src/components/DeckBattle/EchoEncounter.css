@@ -15,6 +15,9 @@
     linear-gradient(145deg, #140721dd, #0e1323ec), url('/game-bg.jpg') center / cover;
 }
 .echo-skip { position: absolute; top: 14px; right: 20px; }
+.echo-stage { display: contents; }
+.echo-scene--picking { overflow: hidden; }
+.echo-picking-note { margin: 0; color: #c9b8ff; font-size: 13px; }
 .echo-skip[hidden] { display: none; }
 .echo-core { position: relative; display: grid; place-items: center; width: 410px; height: 185px; flex-shrink: 0; }
 .echo-core strong { width: 128px; height: 154px; clip-path: polygon(50% 0%, 100% 38%, 73% 88%, 50% 100%, 27% 88%, 0 38%);

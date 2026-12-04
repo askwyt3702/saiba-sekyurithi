@@ -1,7 +1,11 @@
 // チュートリアルの段階式ポップアップ解説（1ページ1トピックの短文＋「次へ」送り）。
 // 背景から浮き立つ黄金枠モーダルで「どこに説明があるか」迷わせず、閉じた後は1行の再表示バーに収める。
 import { useEffect, useState } from 'react';
-import type { TutorialSlideDeck } from '../../game/deckbattle/tutorial';
+import {
+  hasSeenTutorialSlide,
+  markTutorialSlideSeen,
+  type TutorialSlideDeck,
+} from '../../game/deckbattle/tutorial';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 
@@ -24,7 +28,7 @@ export function TutorialSlideGuide({
   const [openByKey, setOpenByKey] = useState<Record<string, boolean>>({});
   const [pageByKey, setPageByKey] = useState<Record<string, number>>({});
 
-  const isOpen = openByKey[guideKey] ?? autoOpen;
+  const isOpen = openByKey[guideKey] ?? (autoOpen && !hasSeenTutorialSlide(guideKey));
   const total = Math.max(1, deck.slides.length);
   const rawIndex = pageByKey[guideKey] ?? 0;
   const index = Math.max(0, Math.min(total - 1, rawIndex));
@@ -34,6 +38,7 @@ export function TutorialSlideGuide({
 
   const close = () => {
     playSound('click');
+    markTutorialSlideSeen(guideKey);
     setOpenByKey((prev) => ({ ...prev, [guideKey]: false }));
   };
 
@@ -53,6 +58,7 @@ export function TutorialSlideGuide({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        markTutorialSlideSeen(guideKey);
         setOpenByKey((prev) => ({ ...prev, [guideKey]: false }));
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();

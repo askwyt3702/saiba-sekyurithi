@@ -14,7 +14,7 @@
   background-size: cover;
   background-position: center;
   color: #f0f8ff;
-  font-family: 'Chakra Petch', 'Zen Kaku Gothic New', sans-serif;
+  font-family: var(--font-cyber);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -103,7 +103,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-family: var(--heading);
   font-size: 16px;
   letter-spacing: 3.5px;
 }
@@ -125,7 +125,7 @@
 }
 
 .ms-brand-sub {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 2.5px;
   color: #7ee8ff;
@@ -142,7 +142,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -189,7 +189,7 @@
 
 .ms-section-code {
   margin: 0;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 2.5px;
   color: rgba(0, 255, 136, 0.8);
@@ -197,7 +197,7 @@
 
 .ms-recommend-tag {
   margin: 0;
-  font-family: 'JetBrains Mono', 'Zen Kaku Gothic New', monospace;
+  font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.8px;
   color: #6ef7e8;
@@ -217,7 +217,7 @@
 
 .ms-title {
   margin: 0;
-  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-family: var(--heading);
   font-size: 28px;
   font-weight: 900;
   letter-spacing: 5px;
@@ -414,7 +414,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 2px;
@@ -436,7 +436,7 @@
 }
 
 .ms-op-badge {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -463,7 +463,7 @@
 }
 
 .ms-op-kicker {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 2.5px;
@@ -472,7 +472,7 @@
 
 .ms-op-title {
   margin: 0;
-  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-family: var(--heading);
   font-size: 26px;
   font-weight: 900;
   letter-spacing: 2.5px;
@@ -481,7 +481,7 @@
 }
 
 .ms-op-title-jp {
-  font-family: 'Zen Kaku Gothic New', sans-serif;
+  font-family: var(--font-cyber);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -507,7 +507,7 @@
 }
 
 .ms-boss-roster-label {
-  font-family: 'JetBrains Mono', 'Zen Kaku Gothic New', monospace;
+  font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -587,7 +587,7 @@
 }
 
 .ms-boss-name {
-  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-family: var(--heading);
   font-size: 11px;
   font-weight: 800;
   color: #f4fff9;
@@ -625,7 +625,7 @@
   background: rgba(0, 255, 136, 0.12);
   border: 1px solid rgba(0, 255, 136, 0.48);
   color: #a7ffda;
-  font-family: 'JetBrains Mono', 'Zen Kaku Gothic New', monospace;
+  font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
 }
@@ -690,7 +690,7 @@
 }
 
 .ms-op-cta-main {
-  font-family: 'Orbitron', 'Chakra Petch', sans-serif;
+  font-family: var(--heading);
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 2.5px;
@@ -745,7 +745,7 @@
 }
 
 .ms-panel-code {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1.8px;
@@ -780,7 +780,7 @@
 }
 
 .ms-stat-label {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 1.2px;
@@ -788,7 +788,7 @@
 }
 
 .ms-stat-val {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 21px;
   font-weight: 800;
   color: #ffffff;
@@ -890,7 +890,7 @@
 }
 
 .ms-quick-alert {
-  font-family: 'JetBrains Mono', 'Zen Kaku Gothic New', monospace;
+  font-family: var(--mono);
   font-size: 10px;
   font-weight: 800;
   color: #140800;
@@ -900,7 +900,7 @@
 }
 
 .ms-quick-tag {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -929,7 +929,7 @@
   border-left: 3px solid #38e8ff;
   border-radius: 5px;
   padding: 10px 13px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -983,7 +983,7 @@
   border: 1px solid rgba(0, 255, 136, 0.36);
   border-radius: 4px;
   color: #b7e4c7;
-  font-family: 'JetBrains Mono', 'Zen Kaku Gothic New', monospace;
+  font-family: var(--mono);
   font-size: 11.5px;
   letter-spacing: 1.5px;
   cursor: pointer;
@@ -1005,7 +1005,7 @@
 }
 
 .ms-footer-info {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 2px;
   color: rgba(126, 232, 200, 0.45);
@@ -1122,7 +1122,7 @@
   border-radius: 8px;
   background: linear-gradient(180deg, #04170e, #020a07);
   color: #d8efe2;
-  font-family: 'Chakra Petch', 'Zen Kaku Gothic New', sans-serif;
+  font-family: var(--font-cyber);
   letter-spacing: normal;
   text-align: left;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
@@ -1255,6 +1255,14 @@ html[data-compact-landscape="true"] .ms-footer {
   padding-top: 6px;
 }
 
-.ms-op-card--brief { cursor: default; max-width: 760px; background: #172d42; }
+.ms-op-card--brief { cursor: default; max-width: 860px; background: #172d42; }
 .ms-op-card--brief .ms-op-body { padding: 26px; }
 .ms-op-card--brief .ms-op-desc { margin: 12px 0 20px; color: #e3efff; }
+.ms-menu-primary-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.ms-menu-start-btn { font-size: 15px; padding: 12px 22px; }
+.ms-menu-continue-btn { font-size: 15px; padding: 12px 22px; border-color: #38bdf8; }
+.ms-menu-secondary-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(125, 211, 252, 0.22); }
+.ms-menu-dev-btn { border-color: rgba(251, 113, 133, 0.6); color: #fecdd3; }
+.ms-settings-list { display: grid; gap: 14px; margin-top: 14px; }
+.ms-settings-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 12px; border: 1px solid rgba(125, 211, 252, 0.24); border-radius: 6px; }
+.ms-settings-row p { margin: 4px 0 0; font-size: 12px; color: #b8d4ee; }

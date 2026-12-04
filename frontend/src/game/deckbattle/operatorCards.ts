@@ -22,10 +22,15 @@ const vuln = (amount: number): CardEffect => ({ type: 'targetVulnerable', amount
 const counter = (amount: number): CardEffect => ({ type: 'retaliate', amount });
 const discount = (amount: number): CardEffect => ({ type: 'nextCardDiscount', amount });
 const atk = (amount: number): CardEffect => ({ type: 'nextAttackBonus', amount });
-const hand = (perCard: number, target: Target = 'single'): CardEffect => ({ type: 'handScaleDamage', perCard, target });
 const bash = (multiplier: number, target: Target = 'single', cap?: number): CardEffect =>
   ({ type: 'shieldBash', multiplier, target, cap });
 const recover: CardEffect = { type: 'recoverDiscard', amount: 1 };
+const debuffed = (amount: number, target: Target = 'single'): CardEffect => ({ type: 'bonusIfDebuffed', amount, target });
+const discardScale = (perCard: number, result: 'damage' | 'block', target: Target, cap: number): CardEffect =>
+  ({ type: 'discardScale', perCard, result, target, cap });
+const reflect = (ratio: number, cap: number): CardEffect => ({ type: 'blockToRetaliate', ratio, cap });
+const later = (next: { block?: number; draw?: number }): CardEffect => ({ type: 'nextTurn', ...next });
+const jamAll = (amount: number): CardEffect => ({ type: 'jam', amount });
 
 export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   route_switch: {
@@ -67,26 +72,26 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   checkpoint_buffer: {
     id: 'checkpoint_buffer', affiliation: 'balanced', kind: 'defense', rarity: 'common',
-    name: "中継バッファ", lore: "保護回線を確保しつつ次の選択肢を増やす。",
+    name: "中継バッファ", lore: "防御用の通信を中継点にためておき、次のターンまで持ち越す。",
     levels: {
-      1: stats(1, "FW4＋1枚引く。", fw(4), draw(1)),
-      2: stats(1, "FW6＋1枚引く。", fw(6), draw(1)),
+      1: stats(1, "FW4＋次のターン開始時にFW4。", fw(4), later({ block: 4 })),
+      2: stats(1, "FW5＋次のターン開始時にFW6。", fw(5), later({ block: 6 })),
     },
     branches: [
-      branch('checkpoint_buffer_wide', "広域バッファ", stats(1, "FW5＋2枚引く。", fw(5), draw(2))),
-      branch('checkpoint_buffer_lock', "固定バッファ", stats(1, "FW10＋1枚引く。", fw(10), draw(1))),
+      branch('checkpoint_buffer_wide', "広域バッファ", stats(1, "FW4＋次のターン開始時に2枚引く。", fw(4), later({ draw: 2 }))),
+      branch('checkpoint_buffer_lock', "固定バッファ", stats(1, "FW8＋次のターン開始時にFW8。", fw(8), later({ block: 8 }))),
     ],
   },
   adaptive_packet: {
     id: 'adaptive_packet', affiliation: 'balanced', kind: 'attack', rarity: 'uncommon',
-    name: "可変パケット", lore: "手札を温存したときに威力が上がる。",
+    name: "可変パケット", lore: "使い終えた通信を組み直して、捨て札が多いほど大きなパケットにする。",
     levels: {
-      1: stats(2, "残り手札1枚につき敵1体に3ダメージ。", hand(3)),
-      2: stats(2, "残り手札1枚につき敵1体に4ダメージ。", hand(4)),
+      1: stats(1, "4ダメージ＋捨て札1枚につき1ダメージ(最大10)。", hit(4), discardScale(1, 'damage', 'single', 10)),
+      2: stats(1, "5ダメージ＋捨て札1枚につき1ダメージ(最大14)。", hit(5), discardScale(1, 'damage', 'single', 14)),
     },
     branches: [
-      branch('adaptive_packet_spread', "分配パケット", stats(2, "残り手札1枚につき敵全体に3ダメージ。", hand(3, 'all'))),
-      branch('adaptive_packet_cache', "キャッシュ射出", stats(2, "残り手札1枚につき敵1体に5ダメージ＋FW4。", hand(5), fw(4))),
+      branch('adaptive_packet_spread', "分配パケット", stats(1, "敵全体に3ダメージ＋捨て札1枚につき敵全体に1ダメージ(最大10)。", hit(3, 1, 'all'), discardScale(1, 'damage', 'all', 10))),
+      branch('adaptive_packet_cache', "キャッシュ射出", stats(1, "5ダメージ＋捨て札1枚につき1ダメージとFW1(各最大12)。", hit(5), discardScale(1, 'damage', 'single', 12), discardScale(1, 'block', 'single', 12))),
     ],
   },
   fallback_protocol: {
@@ -151,13 +156,13 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   crossfire: {
     id: 'crossfire', affiliation: 'red', kind: 'attack', rarity: 'uncommon',
-    name: "交差射撃", lore: "小さな連撃を敵全体に届け、複数の敵を削る。",
+    name: "交差射撃", lore: "弱った標的に射線を集め、状態異常の敵ほど深く撃ち抜く。",
     levels: {
-      1: stats(1, "敵全体に3ダメージを2回。", hit(3, 2, 'all')),
-      2: stats(1, "敵全体に4ダメージを2回。", hit(4, 2, 'all')),
+      1: stats(1, "敵全体に2ダメージを2回(状態異常の敵にはさらに+4)。", hit(2, 2, 'all'), debuffed(4, 'all')),
+      2: stats(1, "敵全体に3ダメージを2回(状態異常の敵にはさらに+5)。", hit(3, 2, 'all'), debuffed(5, 'all')),
     },
     branches: [
-      branch('crossfire_spread', "散開射撃", stats(1, "敵全体に3ダメージを3回。", hit(3, 3, 'all'))),
+      branch('crossfire_spread', "散開射撃", stats(1, "敵全体に2ダメージを3回(状態異常の敵にはさらに+5)。", hit(2, 3, 'all'), debuffed(5, 'all'))),
       branch('crossfire_pierce', "貫通射線", stats(2, "敵全体にFW貫通5ダメージを2回。", hit(5, 2, 'all', true))),
     ],
   },
@@ -175,14 +180,14 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   mirror_wall: {
     id: 'mirror_wall', affiliation: 'blue', kind: 'defense', rarity: 'common',
-    name: "反射障壁", lore: "軽い防御と反撃を同時に準備する。",
+    name: "反射障壁", lore: "積み上げた防壁の一部を反射板に変え、殴ってきた相手に返す。",
     levels: {
-      1: stats(1, "FW4＋反撃2。", fw(4), counter(2)),
-      2: stats(1, "FW6＋反撃3。", fw(6), counter(3)),
+      1: stats(1, "FW4＋今のFWの半分を反撃に加える(最大5)。", fw(4), reflect(0.5, 5)),
+      2: stats(1, "FW6＋今のFWの半分を反撃に加える(最大7)。", fw(6), reflect(0.5, 7)),
     },
     branches: [
       branch('mirror_wall_plate', "強化反射板", stats(1, "FW10＋反撃3。", fw(10), counter(3))),
-      branch('mirror_wall_spike', "反射棘", stats(1, "FW5＋反撃7。", fw(5), counter(7))),
+      branch('mirror_wall_spike', "反射棘", stats(1, "FW4＋今のFWと同じ値を反撃に加える(最大12)。", fw(4), reflect(1, 12))),
     ],
   },
   shield_lance: {
@@ -235,13 +240,13 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   siege_plate: {
     id: 'siege_plate', affiliation: 'blue', kind: 'defense', rarity: 'rare',
-    name: "攻城装甲", lore: "多めの帯域を使って防御と反撃をまとめる。",
+    name: "攻城装甲", lore: "厚い装甲で攻撃を受け止め、敵全体の通信を鈍らせる。",
     levels: {
-      1: stats(2, "FW12＋反撃7。", fw(12), counter(7)),
-      2: stats(2, "FW16＋反撃9。", fw(16), counter(9)),
+      1: stats(2, "FW12＋反撃7＋敵全体にジャミング1T。", fw(12), counter(7), jamAll(1)),
+      2: stats(2, "FW16＋反撃9＋敵全体にジャミング1T。", fw(16), counter(9), jamAll(1)),
     },
     branches: [
-      branch('siege_plate_fortify', "固定装甲", stats(2, "FW22＋反撃7。", fw(22), counter(7))),
+      branch('siege_plate_fortify', "固定装甲", stats(2, "FW20＋反撃7＋次のターン開始時にFW8。", fw(20), counter(7), later({ block: 8 }))),
       branch('siege_plate_riposte', "迎撃装甲", stats(2, "FW15＋反撃15。", fw(15), counter(15))),
     ],
   },
@@ -295,14 +300,14 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   heat_exchange: {
     id: 'heat_exchange', affiliation: 'thermal', kind: 'utility', rarity: 'uncommon',
-    name: "熱交換回線", lore: "ウイルスの熱を回して、手札と防御を整える。",
+    name: "熱交換回線", lore: "回線の熱を相手側へ逃がし、敵の処理を鈍らせながら守りを固める。",
     levels: {
-      1: stats(1, "FW2。敵1体のウイルスの量(最大4)だけFWを得る＋1枚引く。ウイルスは減らない。", fw(2), heat(4, 'block'), draw(1)),
-      2: stats(1, "FW3。敵1体のウイルスの量(最大6)だけFWを得る＋1枚引く。ウイルスは減らない。", fw(3), heat(6, 'block'), draw(1)),
+      1: stats(1, "敵1体にジャミング1T＋FW4＋1枚引く。", jam(1), fw(4), draw(1)),
+      2: stats(1, "敵1体にジャミング1T＋FW6＋1枚引く。", jam(1), fw(6), draw(1)),
     },
     branches: [
-      branch('heat_exchange_refresh', "更新回線", stats(1, "FW3。敵1体のウイルスの量(最大6)だけFWを得る＋2枚引く。ウイルスは減らない。", fw(3), heat(6, 'block'), draw(2))),
-      branch('heat_exchange_skin', "耐熱回線", stats(1, "敵1体のウイルスの量(最大5)の2倍のFW＋1枚引く。ウイルスは減らない。", heat(5, 'block', 2), draw(1))),
+      branch('heat_exchange_refresh', "更新回線", stats(1, "敵1体にジャミング1T＋FW4＋2枚引く。", jam(1), fw(4), draw(2))),
+      branch('heat_exchange_skin', "耐熱回線", stats(1, "敵1体にジャミング2T＋FW8。", jam(2), fw(8))),
     ],
   },
   thermal_front: {
