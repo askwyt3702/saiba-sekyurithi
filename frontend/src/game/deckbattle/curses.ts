@@ -1,7 +1,7 @@
 import type { CardDefinition, RunState } from './types';
 
 export const CURSES = {
-  corrupt_code: ['破損コード', '手札にある間、毎ターン最初に使うカードのコスト+1。'],
+  corrupt_code: ['破損コード', '手札にある間、そのターンに最初に使うカードのコスト+1。'],
   curse_backdoor: ['バックドア', '手札にあるとターン終了時にHP−2。'],
   memory_leak: ['メモリリーク', '手札にあると次ターンの帯域−1。'],
   infected_file: ['感染ファイル', '手札にあるとターン終了時にノイズ1枚を捨て札へ追加。'],

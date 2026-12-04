@@ -4299,7 +4299,7 @@ function DeckModal({
           const detail = getCardStats(item);
           return <button type="button" key={item.uid} className="db-deck-pill" aria-pressed={item.uid === card?.uid} onClick={() => { playSound('uiTab'); selectCard(item.uid); }}>
             <CardName as="strong" name={detail.name} />
-            <span>{definition.unplayable ? 'NOISE · 使用不可' : `${KIND_LABEL[definition.kind]} · ${detail.cost} EN · Lv.${item.level}`}</span>
+            <span>{definition.unplayable ? `${isCurse(item.defId) ? '呪い' : 'NOISE'} · 使用不可` : `${KIND_LABEL[definition.kind]} · ${detail.cost} EN · Lv.${item.level}`}</span>
           </button>;
         })}
       </div>
