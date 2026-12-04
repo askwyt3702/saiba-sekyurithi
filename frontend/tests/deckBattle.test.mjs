@@ -2575,23 +2575,33 @@ test('強化カード選択画面(GENESIS)は、選べるカードと強化後�
 });
 
 test('追加ハプニング(裏ルート中継機・隔離サンドボックス・緊急退避バンカー)が正しく解決される', () => {
-  const base = { ...run.createRun(), hp: 40 };
+  // 数値は調整で変わるので、定義(LATE_MYSTERY)から読む
+  const { relay: relayDef, sandbox, bunker } = rogue.LATE_MYSTERY;
+  const fresh = run.createRun();
+  // 回復が最大HPで頭打ちにならず、HPの支払いで1まで削られない残りHPにする
+  const base = { ...fresh, hp: fresh.maxHp - Math.max(relayDef.heal, bunker.heal) };
+  assert.ok(base.hp > Math.max(relayDef.hpCost, sandbox.hpCost, bunker.overdriveHpCost));
   const relay = run.resolveMysteryChoice(base, 'shadow_relay', 'hijack_cache', 11);
-  assert.equal(relay.run.hp, 34);
+  assert.equal(relay.run.hp, base.hp - relayDef.hpCost);
   assert.equal(relay.run.deck.length, base.deck.length + 1);
-  assert.equal(relay.run.reconCoins, base.reconCoins + 2);
+  assert.equal(relay.run.reconCoins, base.reconCoins + relayDef.coins);
+  assert.equal(run.resolveMysteryChoice(base, 'shadow_relay', 'patch_line', 11).run.hp, base.hp + relayDef.heal);
 
   const purge = run.resolveMysteryChoice(base, 'purge_sandbox', 'purge_weak', 12);
-  assert.equal(purge.run.hp, 34);
+  assert.equal(purge.run.hp, base.hp - sandbox.hpCost);
   assert.equal(purge.run.deck.length, base.deck.length - 1);
 
   const heal = run.resolveMysteryChoice(base, 'emergency_bunker', 'full_tune', 13);
-  assert.equal(heal.run.hp, 54);
+  assert.equal(heal.run.hp, base.hp + bunker.heal);
 
   const train = run.resolveMysteryChoice(base, 'emergency_bunker', 'overdrive_train', 14);
-  assert.equal(train.run.hp, 32);
-  const totalXp = train.run.deck.reduce((sum, c) => sum + c.xp, 0);
-  assert.ok(totalXp >= 4);
+  assert.equal(train.run.hp, base.hp - bunker.overdriveHpCost);
+  const xpOf = (r) => r.deck.reduce((sum, c) => sum + c.xp, 0);
+  assert.equal(xpOf(train.run) - xpOf(base), bunker.overdriveXp * bunker.overdriveCards);
+
+  // 説明文も同じ数値を使う
+  const relayChoice = rogue.MYSTERY_EVENTS.shadow_relay.choices.find((choice) => choice.id === 'hijack_cache');
+  assert.ok(relayChoice.label.includes(String(relayDef.hpCost)));
 });
 
 test('強化カード選択画面(休憩マス)は、Lv.1→Lv.2と、Lv.2→Lv.3の進化先を実際の強化結果どおりに見せる', () => {

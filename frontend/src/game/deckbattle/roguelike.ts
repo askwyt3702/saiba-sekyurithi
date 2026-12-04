@@ -180,6 +180,16 @@ export interface MysteryEventDefinition {
   choices: MysteryChoiceDef[];
 }
 
+/** 終盤のハプニング3種(裏ルート中継機・隔離サンドボックス・緊急退避バンカー)の数値。説明文・処理(run.ts)・テストはここから読む */
+export const LATE_MYSTERY = {
+  relay: { hpCost: 6, coins: 2, heal: 10 },
+  sandbox: { hpCost: 6, xp: 2, coins: 1 },
+  bunker: { heal: 14, toolCoins: 1, overdriveHpCost: 8, overdriveXp: 2, overdriveCards: 2 },
+  /** 対象のカードや空き枠が無かったときの代わりの解析コイン */
+  fallbackCoins: 2,
+} as const;
+const { relay: RELAY, sandbox: SANDBOX, bunker: BUNKER } = LATE_MYSTERY;
+
 export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
   ...ZERO_EVENTS,
   injection_lab: {
@@ -308,17 +318,17 @@ export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
     choices: [
       {
         id: 'hijack_cache',
-        label: 'HP −6 で高価値キャッシュを強制取得する',
+        label: `HP −${RELAY.hpCost} で高価値キャッシュを強制取得する`,
         riskTag: 'HIGH RISK',
         tone: 'risk',
-        description: 'レアカード1枚と解析コイン +2 を獲得（HPは最低1残る）。',
+        description: `レアカード1枚と解析コイン +${RELAY.coins} を獲得（HPは最低1残る）。`,
       },
       {
         id: 'patch_line',
         label: '中継回線だけ保守して回復する',
         riskTag: 'SAFE',
         tone: 'safe',
-        description: '安全に HP を +10 回復する。',
+        description: `安全に HP を +${RELAY.heal} 回復する。`,
       },
     ],
   },
@@ -330,7 +340,7 @@ export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
     choices: [
       {
         id: 'purge_weak',
-        label: 'HP −6 で不要なカード1枚を自動パージする',
+        label: `HP −${SANDBOX.hpCost} で不要なカード1枚を自動パージする`,
         riskTag: 'TRIM DECK',
         tone: 'risk',
         description: '呪いがあれば優先除去、なければ初期・コモンカード1枚をデッキから削除（HPは最低1残る）。',
@@ -340,7 +350,7 @@ export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
         label: '解析ログだけ安全に回収する',
         riskTag: 'SAFE',
         tone: 'safe',
-        description: '育成可能なカード1枚に EXP +2 と解析コイン +1 を獲得。',
+        description: `育成可能なカード1枚に EXP +${SANDBOX.xp} と解析コイン +${SANDBOX.coins} を獲得。`,
       },
     ],
   },
@@ -355,21 +365,21 @@ export const MYSTERY_EVENTS: Record<MysteryEventId, MysteryEventDefinition> = {
         label: '応急整備で回線耐久を回復する',
         riskTag: 'HEAL',
         tone: 'safe',
-        description: '安全に HP を +14 回復する。',
+        description: `安全に HP を +${BUNKER.heal} 回復する。`,
       },
       {
         id: 'arm_tools',
         label: '緊急ツールと予備コインを補充する',
         riskTag: 'SUPPLIES',
         tone: 'neutral',
-        description: 'ツール枠に空きがあればランダムな緊急ツール1個＋解析コイン +1（満杯なら解析コイン +2）。',
+        description: `ツール枠に空きがあればランダムな緊急ツール1個＋解析コイン +${BUNKER.toolCoins}（満杯なら解析コイン +${LATE_MYSTERY.fallbackCoins}）。`,
       },
       {
         id: 'overdrive_train',
-        label: 'HP −8 で実戦負荷テストを実行する',
+        label: `HP −${BUNKER.overdriveHpCost} で実戦負荷テストを実行する`,
         riskTag: 'HIGH RISK',
         tone: 'risk',
-        description: '育成可能なカード最大2枚に EXP +2 ずつ付与（HPは最低1残る）。',
+        description: `育成可能なカード最大${BUNKER.overdriveCards}枚に EXP +${BUNKER.overdriveXp} ずつ付与（HPは最低1残る）。`,
       },
     ],
   },
