@@ -27,6 +27,8 @@ const PROGRESSIONS: Record<Exclude<StoryMood, 3>, Chord[]> = {
 // 分散和音の並び(和音の構成音の番号。3 は根音の1オクターブ上)
 const ARP_ORDER = [0, 1, 2, 1, 3, 2, 1, 2];
 // 穏やかな場面だけで鳴らす旋律(小節の1拍目と3拍目)
+const ENDING_HARMONY = [chord(48), chord(55), chord(57, true), chord(53)];
+const ENDING_MELODY = [72, 76, 79, 74, 76, 81, 77, 76];
 const MELODY = [76, 72, 77, 76, 72, 67, 74, 71];
 
 class StoryAudioEngine {
@@ -44,15 +46,16 @@ class StoryAudioEngine {
   private mood: StoryMood = 0;
   private lastTick = 0;
   private listening = false;
+  private endingScore = false;
 
   private readonly unlock = () => {
     if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {});
   };
 
   /** 音を出す準備をする。ユーザーの操作(クリック)の中で呼ぶと、ブラウザの自動再生制限に引っかからない */
-  start(): void {
+  start(allowMusic = true, endingScore = false): void {
     if (this.ctx || typeof window === 'undefined') return;
-    const musicOn = isBgmEnabled();
+    const musicOn = allowMusic && isBgmEnabled();
     if (!musicOn && !isSoundEnabled()) return;
     const Ctx = window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -65,6 +68,7 @@ class StoryAudioEngine {
     }
     this.ctx = ctx;
     this.mood = 0;
+    this.endingScore = endingScore;
     void ctx.resume().catch(() => {});
     window.addEventListener('pointerdown', this.unlock, { passive: true });
     window.addEventListener('keydown', this.unlock, { passive: true });
@@ -186,6 +190,44 @@ class StoryAudioEngine {
     else this.titleChime(ctx, t);
   }
 
+  playCoreCollapse(cue: 'fracture' | 'arc' | 'cascade' | 'rupture' | 'residue'): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx || !isSoundEnabled()) return;
+    const time = ctx.currentTime + .015;
+    if (cue === 'rupture') {
+      this.sealDoor(ctx, time);
+      this.noiseBurst(ctx, time + .09, .72, 'lowpass', 420, .24);
+      this.noiseBurst(ctx, time + .27, .7, 'bandpass', 760, .08);
+    } else if (cue === 'cascade') {
+      [0, .11, .28, .43, .66].forEach((delay, i) => this.noiseBurst(ctx, time + delay, .14 + i * .018, 'bandpass', 1300 - i * 155, .18));
+    } else if (cue === 'residue') {
+      this.noiseBurst(ctx, time, .75, 'bandpass', 1880, .055);
+    } else {
+      this.noiseBurst(ctx, time, cue === 'arc' ? .22 : .13, 'bandpass', cue === 'arc' ? 2350 : 1580, .15);
+    }
+  }
+
+  chargeCore(): (() => void) | undefined {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx || !isSoundEnabled()) return;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const time = ctx.currentTime;
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(44, time);
+    oscillator.frequency.exponentialRampToValueAtTime(137, time + 2);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(.16, time + 1.7);
+    oscillator.connect(gain).connect(this.sfx);
+    oscillator.start(time);
+    return () => {
+      const end = ctx.currentTime;
+      gain.gain.cancelScheduledValues(end);
+      gain.gain.setTargetAtTime(0, end, .018);
+      oscillator.stop(end + .09);
+    };
+  }
+
   private envelope(gain: GainNode, time: number, peak: number, length: number, attack = 0.006): void {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.linearRampToValueAtTime(peak, time + attack);
@@ -250,7 +292,7 @@ class StoryAudioEngine {
 
   private playStep(time: number): void {
     if (this.mood === 3) return;
-    const progression = PROGRESSIONS[this.mood];
+    const progression = this.endingScore && this.mood === 0 ? ENDING_HARMONY : PROGRESSIONS[this.mood];
     const current = progression[this.bar % progression.length];
     if (this.step === 0) {
       this.retunePad(current, time);
@@ -261,7 +303,8 @@ class StoryAudioEngine {
     // 不穏になるほど分散和音をまばらにする
     if (this.mood === 0 || this.step % 2 === 0) this.piano(note, time, this.step === 0 ? 0.11 : 0.075, 1.8);
     if (this.mood === 0 && (this.step === 0 || this.step === 4)) {
-      this.piano(MELODY[(this.bar * 2 + this.step / 4) % MELODY.length], time + 0.01, 0.09, 2.4);
+      const melody = this.endingScore ? ENDING_MELODY : MELODY;
+      this.piano(melody[(this.bar * 2 + this.step / 4) % melody.length], time + 0.01, 0.09, 2.4);
     }
   }
 

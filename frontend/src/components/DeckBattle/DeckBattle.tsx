@@ -1,4 +1,7 @@
 import { GameDialog } from './GameDialog';
+import { Act4Ending } from './Act4Ending';
+import { EndingPreview } from './ClassifiedArchive';
+import { endingMode, isFormalEndingVictory, readEndingClears, recordEndingClear, type EndingMode } from '../../game/deckbattle/ending';
 import { BattleHealthBar } from './BattleHealthBar';
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
@@ -187,7 +190,6 @@ import {
 } from '../../game/deckbattle/tutorial';
 import { TutorialSlideGuide } from './TutorialStepperModal';
 import {
-  TRUE_ENDING_QUOTE,
   markStorySeen,
   shouldAutoPlayOpening,
   type StoryChapterId,
@@ -390,6 +392,7 @@ type StagePhase =
   | 'echo'
   | 'forbidden_entry'
   | 'beast_defeat'
+  | 'beast_ending_preview'
   | 'beast_defeat_preview'
   | 'beast_motion_preview'
   | 'ending'
@@ -432,6 +435,7 @@ interface SavedRunView {
   mysteryView: MysteryViewState | null;
   restSummary: string | null;
   resultRecorded?: boolean;
+  endingPresentation?: EndingMode;
 }
 
 interface DeckBattleProps {
@@ -920,10 +924,11 @@ export function DeckBattle({
   const [showMap, setShowMap] = useState(false);
   const startBonusClaimed = useRef(false);
   const [phase, setPhase] = useState<StagePhase>(() =>
-    checkpoint?.run.status === 'lost' || checkpoint?.view.phase === 'beast_defeat'
-      ? 'run_result'
-      : checkpoint?.view.phase ?? (initialTutorial ? 'battle' : 'setup'),
+    checkpoint?.run.status === 'lost' ? 'run_result'
+      : checkpoint?.view.phase === 'beast_defeat' ? 'ending'
+        : checkpoint?.view.phase ?? (initialTutorial ? 'battle' : 'setup'),
   );
+  const [endingPresentation, setEndingPresentation] = useState<EndingMode>(checkpoint?.view.endingPresentation ?? 'first');
   const [postBattle, setPostBattle] = useState<PostBattleSummary | null>(checkpoint?.view.postBattle ?? null);
   const [evolveOrigin, setEvolveOrigin] = useState<SavedRunView['evolveOrigin']>(checkpoint?.view.evolveOrigin ?? 'post_battle');
   const [eventView, setEventView] = useState<EventViewState | null>(checkpoint?.view.eventView ?? null);
@@ -973,18 +978,21 @@ export function DeckBattle({
   const battleToSave = playback?.final ?? battle;
   useLayoutEffect(() => {
     if (forbiddenPreview || tutorialOnly || run.tutorial || (startFresh && phase === 'setup')) return;
+    const act4Victory = isFormalEndingVictory(run);
+    if (act4Victory) recordEndingClear(run);
     if (phase !== 'setup' && run.status !== 'playing' && !resultRecorded.current &&
-      (run.status !== 'won' || (run.act !== FINAL_ACT && run.act !== FORBIDDEN_ROOT_ACT) || phase === 'run_result' || phase === 'beast_defeat')) {
+      (run.status !== 'won' || (run.act !== FINAL_ACT && run.act !== FORBIDDEN_ROOT_ACT) || phase === 'run_result' || act4Victory)) {
       const finishedAt = Date.now();
+      if (!act4Victory) recordEndingClear(run);
       archiveRun(run, finishedAt);
       setEndedAt(finishedAt);
       updateProfileForRun(run, (profile) => recordRunResult(profile, run));
       resultRecorded.current = true;
     }
     saveRunCheckpoint(!shouldKeepRunCheckpoint(phase, run) ? null : { run, battle: battleToSave, view: {
-      phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, resultRecorded: resultRecorded.current,
+      phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation, resultRecorded: resultRecorded.current,
     } });
-  }, [forbiddenPreview, tutorialOnly, startFresh, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary]);
+  }, [forbiddenPreview, tutorialOnly, startFresh, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
@@ -1163,7 +1171,7 @@ export function DeckBattle({
           ? 'forbiddenEntry'
           : phase === 'ending'
             ? run.forbiddenRoot?.outcome === 'won'
-              ? 'trueClear'
+              ? null
               : run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'lost'
                 ? 'forbiddenEntry'
                 : 'actClear'
@@ -1245,7 +1253,9 @@ export function DeckBattle({
         markTutorialCompleted();
       }
       if (resolved.run.act === FORBIDDEN_ROOT_ACT) {
-        setPhase(isBeastDefeated(run, finishedBattle) ? 'beast_defeat' : 'ending');
+        const won = isBeastDefeated(run, finishedBattle);
+        if (won) setEndingPresentation(run.tutorial ? 'first' : endingMode(run.securityLevel, readEndingClears()));
+        setPhase(won ? 'beast_defeat' : 'ending');
         return;
       }
       if (resolved.run.status === 'lost') {
@@ -1398,7 +1408,9 @@ export function DeckBattle({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      const standaloneEnding = phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
+        (phase === 'ending' && run.forbiddenRoot?.outcome === 'won');
+      if (e.key === 'Escape' && !standaloneEnding && !document.querySelector('dialog[open]')) {
         if (selectedUid) {
           playSound('uiCancel');
           setSelectedUid(null);
@@ -1423,7 +1435,7 @@ export function DeckBattle({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedUid, showHowToPlay, showDeckModal, showMap, showMenu, closeHowToPlay]);
+  }, [selectedUid, showHowToPlay, showDeckModal, showMap, showMenu, closeHowToPlay, phase, run.forbiddenRoot?.outcome]);
 
   const startRun = (loadoutId: LoadoutId = run.loadoutId, securityLevel: number = run.securityLevel, fastGrowth = run.fastGrowth) => {
     resultRecorded.current = false;
@@ -1540,6 +1552,7 @@ export function DeckBattle({
   };
 
   const finishBeastDefeat = useCallback(() => setPhase('ending'), []);
+  const finishAct4Ending = useCallback(() => setPhase('run_result'), []);
   const exitBeastDefeatPreview = useCallback(() => setPhase('setup'), []);
   const canSaveActiveRun = !forbiddenPreview && !tutorialOnly && !run.tutorial && shouldKeepRunCheckpoint(phase, run);
 
@@ -1555,6 +1568,7 @@ export function DeckBattle({
           eventView,
           mysteryView,
           restSummary,
+          endingPresentation,
           resultRecorded: resultRecorded.current,
         },
       });
@@ -2142,14 +2156,16 @@ export function DeckBattle({
             ? 'late-1'
             : 'late-2';
 
+  const endingAudio = phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
+    ((phase === 'ending' || phase === 'run_result') && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won');
   useEffect(() => {
-    if (!audioOn || !isBgmEnabled()) {
+    if (endingAudio || !audioOn || !isBgmEnabled()) {
       bgm.stop();
       return;
     }
     bgm.start();
     return () => bgm.stop();
-  }, [audioOn]);
+  }, [audioOn, endingAudio]);
 
   useEffect(() => {
     const intensity =
@@ -2217,6 +2233,11 @@ export function DeckBattle({
       { idle: beastIdle, attack: beastAttack, guard: beastGuard, hurt: beastHurt },
       { idle: beastCrimsonIdle, attack: beastCrimsonAttack, guard: beastCrimsonGuard, hurt: beastCrimsonHurt },
     ]} /></div>;
+  }
+
+  if (phase === 'beast_ending_preview' && forbiddenPreview) return <EndingPreview onClose={exitBeastDefeatPreview} />;
+  if (phase === 'ending' && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') {
+    return <Act4Ending mode={endingPresentation} level={run.securityLevel} onFinish={finishAct4Ending} />;
   }
 
   if (phase === 'beast_defeat' || phase === 'beast_defeat_preview') {
@@ -2329,6 +2350,7 @@ export function DeckBattle({
           }}
           onStartTutorialTrial={startTutorialTrialRun}
           onForbiddenPreview={forbiddenPreview ? startForbiddenPreview : undefined}
+          onEndingPreview={forbiddenPreview ? () => setPhase('beast_ending_preview') : undefined}
           onDefeatPreview={forbiddenPreview ? () => setPhase('beast_defeat_preview') : undefined}
           onMotionPreview={forbiddenPreview ? () => setPhase('beast_motion_preview') : undefined}
           onBack={onBackToMissions}
@@ -2380,17 +2402,9 @@ export function DeckBattle({
         </main>
       ) : phase === 'ending' ? (
         <main className="echo-scene echo-scene--genesis db-zero-ending db-act-clear">
-          <h1>{run.forbiddenRoot?.outcome === 'won' ? 'TRUE OPERATION COMPLETE' : 'OPERATION COMPLETE'}</h1>
+          <h1>OPERATION COMPLETE</h1>
           {run.act === FORBIDDEN_ROOT_ACT ? (
-            run.forbiddenRoot?.outcome === 'won' ? (
-              <>
-                <p>禁忌領域 完全攻略 · ABSOLUTE ROOT DESTROYED</p>
-                <StoryInlineLog chapterId="true_ending" variant="gold" maxBeats={2} />
-                <blockquote className="story-quote-box">{TRUE_ENDING_QUOTE}</blockquote>
-              </>
-            ) : (
-              <p>ACT 04 CHALLENGE FAILED（ACT 03 クリア記録は保持されています）</p>
-            )
+            <p>ACT 04 CHALLENGE FAILED（ACT 03 クリア記録は保持されています）</p>
           ) : (
             <>
               <p>作戦完了 ― {bossDisplayName(getRunBoss(run).id)} 撃破</p>
@@ -4530,6 +4544,7 @@ function RunSetupScreen({
   onStartTutorialTrial,
   onForbiddenPreview,
   onDefeatPreview,
+  onEndingPreview,
   onMotionPreview,
   onBack,
 }: {
@@ -4539,6 +4554,7 @@ function RunSetupScreen({
   onStartTutorialTrial: () => void;
   onForbiddenPreview?: (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => void;
   onDefeatPreview?: () => void;
+  onEndingPreview?: () => void;
   onMotionPreview?: () => void;
   onBack: () => void;
 }) {
@@ -4658,6 +4674,7 @@ function RunSetupScreen({
           </span>
           <div className="db-setup__foot-actions">
             {onForbiddenPreview ? <>
+              <button type="button" className="db-setup__trial" onClick={onEndingPreview}>エンディングを試す</button>
               <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onDefeatPreview?.(); }}>撃破演出を試す</button>
               <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onMotionPreview?.(); }}>戦闘モーションを試す</button>
               <label className="db-setup__trial">開始形態{' '}

@@ -19,6 +19,9 @@ interface StoryIntroProps {
   /** 場面が変わった(リロード後に同じ場面から再開するため) */
   onSceneChange?: (scene: number) => void;
   script?: StoryScript;
+  label?: string;
+  defaultAuto?: boolean;
+  onSkip?: () => void;
 }
 
 type Phase = 'in' | 'typing' | 'done' | 'out';
@@ -26,10 +29,10 @@ type Phase = 'in' | 'typing' | 'done' | 'out';
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 const isBlank = (ch: string | undefined) => !ch || /\s/.test(ch);
 
-export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = INTRO_STORY }: StoryIntroProps) {
+export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = INTRO_STORY, label = 'オープニング', defaultAuto, onSkip }: StoryIntroProps) {
   const lastScene = script.scenes.length; // この番号はタイトル表示
   const [scene, setScene] = useState(() => Math.min(Math.max(0, startScene), lastScene));
-  const [auto, setAuto] = useState(() => isStoryAutoEnabled());
+  const [auto, setAuto] = useState(() => defaultAuto ?? isStoryAutoEnabled());
   const finished = useRef(false);
 
   const finish = useCallback(() => {
@@ -40,9 +43,9 @@ export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = I
 
   // 音:画面を開いたら準備し、閉じたら必ず止める(ゲーム開始後に残さない)
   useEffect(() => {
-    storyAudio.start();
+    storyAudio.start(true, script.id === 'act4-epilogue');
     return () => storyAudio.stop();
-  }, []);
+  }, [script.id]);
 
   // 画像を先に読み込んでおき、場面の切り替えで待たないようにする
   useEffect(() => {
@@ -57,14 +60,15 @@ export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = I
   const toggleAuto = (event: MouseEvent) => {
     event.stopPropagation();
     setAuto((prev) => {
-      setStoryAutoEnabled(!prev);
+      if (defaultAuto === undefined) setStoryAutoEnabled(!prev);
       return !prev;
     });
   };
 
   const skip = (event: MouseEvent) => {
     event.stopPropagation();
-    finish();
+    if (onSkip) onSkip();
+    else finish();
   };
 
   const next = useCallback(() => {
@@ -73,7 +77,7 @@ export function StoryIntro({ startScene = 0, onFinish, onSceneChange, script = I
   }, [scene, lastScene, finish]);
 
   return (
-    <main className="si-root" aria-label="オープニング">
+    <main className="si-root" data-ending={script.id !== 'intro' || undefined} data-story={script.id} aria-label={label}>
       <div className="si-controls">
         <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
           AUTO
@@ -341,7 +345,7 @@ function StoryFinale({ script, auto, onNext }: { script: StoryScript; auto: bool
         </h1>
       </div>
       <div className={`si-hint${titled ? ' is-visible' : ''}`} aria-hidden="true">
-        <span className="si-hint__arrow">▶</span> 作戦を開始する
+        <span className="si-hint__arrow">▶</span> {script.id === 'intro' ? '作戦を開始する' : '次へ進む'}
       </div>
     </section>
   );

@@ -2186,6 +2186,53 @@ test('BEAST delayed damage preview accounts for resistance, armor and current ad
   assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 0);
 });
 
+test('ACT 04 archive unlocks lower files without marking their difficulties cleared', () => {
+  const ending = load(new URL('../src/game/deckbattle/ending.ts', import.meta.url));
+  const { archiveRun } = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const victory = (level) => {
+    const { challenge, state } = forbiddenChallenge(level);
+    return run.finishForbiddenRoot(challenge, { ...state, status: 'won' });
+  };
+
+  for (const level of [0, 1, 2, 3, 4, 5]) {
+    assert.equal(ending.endingMode(level, []), 'first');
+    assert.equal(ending.endingMode(level, [level]), 'repeat');
+  }
+  assert.equal(ending.endingMode(2, [4]), 'new-level');
+  assert.equal(ending.endingMode(5, [0, 4]), 'first-max');
+
+  archiveRun(victory(4), 10, storage);
+  const fromHistory = ending.readEndingClears(storage);
+  assert.equal(fromHistory.join(','), '4');
+  assert.equal(ending.unlockedFileCount(fromHistory), 5);
+  ending.recordEndingClear({ ...victory(5), tutorial: true }, storage);
+  assert.equal(ending.readEndingClears(storage).join(','), '4');
+  ending.recordEndingClear(victory(5), storage);
+  ending.recordEndingClear(victory(5), storage);
+  data.delete('deck-breach:operation-reports');
+  const persisted = ending.readEndingClears(storage);
+  assert.equal(persisted.join(','), '4,5');
+  assert.equal(ending.unlockedFileCount(persisted), 6);
+  assert.equal(ending.endingMode(0, persisted), 'new-level');
+});
+
+test('Lv.5 ending keeps the final memory and dedicated title separate from ordinary clears', () => {
+  const { ACT4_EPILOGUE, ACT4_STORY } = load(new URL('../src/game/story/endingStoryData.ts', import.meta.url));
+  const { readEndingPreferences } = load(new URL('../src/game/deckbattle/ending.ts', import.meta.url));
+  assert.ok(ACT4_EPILOGUE.scenes.some(({ paragraphs }) => paragraphs.some(({ text }) => text.includes('最終残留記憶'))));
+  assert.ok(ACT4_EPILOGUE.scenes.some(({ paragraphs }) => paragraphs.some(({ text }) => text.includes('MEMORY SYSTEM ONLINE'))));
+  assert.equal(ACT4_EPILOGUE.finale.title[0], 'BEYOND THE ABSOLUTE');
+  assert.equal(ACT4_STORY.finale.title[0], '禁忌領域 完全攻略');
+  const defaults = readEndingPreferences({ getItem: () => '{invalid' });
+  assert.equal(defaults.instantErase, false);
+  assert.equal(defaults.skipRepeat, true);
+  const custom = readEndingPreferences({ getItem: () => '{"instantErase":true,"skipRepeat":false}' });
+  assert.equal(custom.instantErase, true);
+  assert.equal(custom.skipRepeat, false);
+});
+
 test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
   const { state } = forbiddenChallenge();
   let next = state;

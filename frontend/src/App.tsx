@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { ClassifiedArchive } from './components/DeckBattle/ClassifiedArchive';
 import { DeckHubModal } from './components/DeckBattle/DeckHubModal';
 import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
@@ -25,6 +26,7 @@ function App() {
     return resume ? { start: resume.scene, next: resume.next } : null;
   });
   const [screen, setScreen] = useState<Screen>(() => (story ? 'story' : 'title'));
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const storyNext = story?.next;
@@ -61,6 +63,10 @@ function App() {
     );
   }
 
+  if (screen === 'title' && archiveOpen) {
+    return <><ClassifiedArchive onClose={() => setArchiveOpen(false)} /><MobileLandscapeGuard /></>;
+  }
+
   if (screen === 'title') {
     const handleStart = () => {
       const needsTutorial = shouldForceFirstTimeTutorial({
@@ -79,6 +85,7 @@ function App() {
           onContinue={readRunCheckpoint() ? () => setScreen('deckbattle') : undefined}
           onTutorial={() => setScreen('tutorial')}
           onStory={() => openStory('title')}
+          onArchive={() => setArchiveOpen(true)}
           onHistory={() => setHistoryOpen(true)}
           onCodex={() => setCodexOpen(true)}
         />

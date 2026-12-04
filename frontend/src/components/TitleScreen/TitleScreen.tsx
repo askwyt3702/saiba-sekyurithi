@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
 import { GameDialog } from '../DeckBattle/GameDialog';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
@@ -12,11 +13,13 @@ interface TitleScreenProps {
   onContinue?: () => void;
   onTutorial: () => void;
   onStory?: () => void;
+  onArchive?: () => void;
   onCodex: () => void;
 }
 
-export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStory, onCodex }: TitleScreenProps) {
+export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStory, onArchive, onCodex }: TitleScreenProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
+  const [endingPrefs, setEndingPrefs] = useState(readEndingPreferences);
   const [bgMotion, setBgMotion] = useState(true);
   const [seEnabled, setSeEnabled] = useState(() => isSoundEnabled());
   const [bgmEnabled, setBgmEnabledState] = useState(() => isBgmEnabled());
@@ -93,6 +96,7 @@ export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStor
             </button>
             {onContinue && <button type="button" className="ts-btn-setting" onClick={onContinue}>続きから</button>}
             <button type="button" className="ts-btn-setting" onClick={onTutorial}>チュートリアル</button>
+            {onArchive && <button type="button" className="ts-btn-setting" onClick={onArchive}>機密アーカイブ</button>}
             {onStory && <button type="button" className="ts-btn-setting" onClick={() => { playSound('click'); onStory(); }}>ストーリーを見る</button>}
             <button
               id="settingButton"
@@ -190,6 +194,20 @@ export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStor
                   {bgMotion ? 'ON' : 'OFF'}
                 </button>
               </div>
+
+              <fieldset className="ts-modal-section">
+                <legend>エンディングの操作</legend>
+                <label><input type="checkbox" checked={endingPrefs.instantErase} onChange={(event) => {
+                  const next = { ...endingPrefs, instantErase: event.target.checked };
+                  setEndingPrefs(next);
+                  saveEndingPreferences(next);
+                }} /> 完全消去を1回押すだけで実行</label><br />
+                <label><input type="checkbox" checked={endingPrefs.skipRepeat} onChange={(event) => {
+                  const next = { ...endingPrefs, skipRepeat: event.target.checked };
+                  setEndingPrefs(next);
+                  saveEndingPreferences(next);
+                }} /> 攻略済み難易度ではコア破壊を省略</label>
+              </fieldset>
 
               {/* クレジット */}
               <div className="ts-modal-section">
