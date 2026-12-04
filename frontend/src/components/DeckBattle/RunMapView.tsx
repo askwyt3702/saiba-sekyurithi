@@ -1,5 +1,5 @@
 // 分岐マップの表示。ノード間の接続と進行条件は run.ts のルールを参照する。
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { BOSS_BRIEFINGS, bossDisplayName, describeEnemyGroup } from '../../game/deckbattle/enemies';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { floorName, MAP_TOTAL_FLOORS } from '../../game/deckbattle/map';
@@ -61,8 +61,21 @@ const PEN_COLORS = [
   { id: 'red', hex: '#fb7185', label: '赤（強敵・注意）' },
 ] as const;
 
-// 同じラン・現在地で開き直したときだけ、直前のスクロール位置や攻略メモ線を復元する。
-const scrollPositions = new WeakMap<RunMap, Map<string, number>>();
+const DRAG_THRESHOLD_PX = 6;
+
+interface MapPanState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startScrollLeft: number;
+  startScrollTop: number;
+  scaleX: number;
+  scaleY: number;
+  moved: boolean;
+}
+
+// 同じラン・現在地で開き直したときだけ、直前の表示位置や攻略メモ線を復元する。
+const scrollPositions = new WeakMap<RunMap, Map<string, { top: number; left: number }>>();
 const savedSketches = new WeakMap<RunMap, SketchStroke[]>();
 let nextSketchStrokeId = 1;
 
@@ -162,7 +175,11 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
 
   const [moving, setMoving] = useState<{ id: string; deadline: number } | null>(null);
   const [moveError, setMoveError] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const moveLocked = useRef(false);
+  const panStateRef = useRef<MapPanState | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<number | null>(null);
   const selected = map.nodes[selectedId] ?? current;
   const inspected = hoveredId ? map.nodes[hoveredId] ?? selected : selected;
   const info = inspected.kind === 'start' && run.act === 2 ? ACT2_START_INFO : NODE_INFO[inspected.kind];
@@ -229,11 +246,106 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
       scrollPositions.set(map, positions);
     }
     const saved = positions.get(scrollKey);
-    if (saved === undefined) revealFloor(box, floorCount, current.floor);
-    else box.scrollTop = saved;
+    if (saved === undefined) {
+      revealFloor(box, floorCount, current.floor);
+    } else {
+      box.scrollTop = saved.top;
+      box.scrollLeft = saved.left;
+    }
     syncParallax(box);
-    return () => { positions.set(scrollKey, box.scrollTop); };
+    return () => { positions.set(scrollKey, { top: box.scrollTop, left: box.scrollLeft }); };
   }, [map, scrollKey, current.floor, floorCount]);
+
+  useEffect(() => () => {
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  }, []);
+
+  const clearPanState = () => {
+    panStateRef.current = null;
+    setIsDragging(false);
+  };
+
+  const onMapPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drawMode || event.button !== 0 || moveLocked.current) return;
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+    suppressNextClickRef.current = false;
+    const box = event.currentTarget;
+    const rect = box.getBoundingClientRect();
+    const scaleX = box.clientWidth > 0 && rect.width > 0 ? rect.width / box.clientWidth : 1;
+    const scaleY = box.clientHeight > 0 && rect.height > 0 ? rect.height / box.clientHeight : 1;
+    panStateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startScrollLeft: box.scrollLeft,
+      startScrollTop: box.scrollTop,
+      scaleX,
+      scaleY,
+      moved: false,
+    };
+  };
+
+  const endMapPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan = panStateRef.current;
+    if (!pan || pan.pointerId !== event.pointerId) return;
+    const didMove = pan.moved;
+    panStateRef.current = null;
+    if (didMove) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      setIsDragging(false);
+      suppressNextClickRef.current = true;
+      if (suppressClickTimerRef.current !== null) {
+        window.clearTimeout(suppressClickTimerRef.current);
+      }
+      suppressClickTimerRef.current = window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+        suppressClickTimerRef.current = null;
+      }, 0);
+    }
+  };
+
+  const onMapPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan = panStateRef.current;
+    if (!pan || pan.pointerId !== event.pointerId || drawMode) return;
+    if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+      endMapPan(event);
+      return;
+    }
+    const dx = event.clientX - pan.startX;
+    const dy = event.clientY - pan.startY;
+    const box = event.currentTarget;
+    if (!pan.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      pan.moved = true;
+      box.setPointerCapture(event.pointerId);
+      setIsDragging(true);
+      setHoveredId(null);
+    }
+    const maxLeft = Math.max(0, box.scrollWidth - box.clientWidth);
+    const maxTop = Math.max(0, box.scrollHeight - box.clientHeight);
+    box.scrollLeft = Math.min(maxLeft, Math.max(0, pan.startScrollLeft - dx / pan.scaleX));
+    box.scrollTop = Math.min(maxTop, Math.max(0, pan.startScrollTop - dy / pan.scaleY));
+    syncParallax(box);
+  };
+
+  const onMapClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!suppressNextClickRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressNextClickRef.current = false;
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  };
 
   const reveal = (floor: number) => {
     if (boxRef.current) revealFloor(boxRef.current, floorCount, floor, true);
@@ -379,6 +491,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
             title="マップ上に攻略予定ルートをフリーハンドで描けます"
             onClick={() => {
               playSound('uiTab');
+              clearPanState();
               setDrawMode((prev) => !prev);
             }}
           >
@@ -495,14 +608,19 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
               </li>
             ))}
           </ol>
-          <span className="rm-direction">↑ 上へスクロール · {floorCount}Fがボス</span>
+          <span className="rm-direction">↕ 左ドラッグで移動 · {floorCount}Fがボス</span>
         </div>
 
         <div
-          className={`rm-box${drawMode ? ' rm-box--drawing' : ''}`}
+          className={`rm-box${isDragging ? ' rm-box--dragging' : ''}${drawMode ? ' rm-box--drawing' : ''}`}
           ref={boxRef}
           aria-label="階層マップ"
           onScroll={(event) => syncParallax(event.currentTarget)}
+          onPointerDown={onMapPointerDown}
+          onPointerMove={onMapPointerMove}
+          onPointerUp={endMapPan}
+          onPointerCancel={endMapPan}
+          onClickCapture={onMapClickCapture}
         >
           <div className="rm-graph" style={{ height: GRAPH_HEIGHT }}>
             <div className="rm-depth-stage" aria-hidden="true" />
@@ -638,7 +756,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
             <span className="rm-move-error" role="alert">移動できませんでした。選択可能なマスをもう一度選んでください。</span>
           ) : (
             <span role="status">{moving ? '接続中…' : drawMode ? '描画モード中 · ドラッグで攻略線を描けます（右上の「完了」で移動に戻る）' : inspectOnly ? '詳細モード中 · タップで確認。移動するにはモードを解除' :
-              canChoose ? '光っている「選択可能」マスを1回選ぶと移動 · ホバーで先のルートを表示' : onClose ? '閲覧モード' : 'ノードにカーソルを合わせると詳細を表示'}</span>
+              canChoose ? '左ドラッグでマップ移動 · 光っている「選択可能」マスを1回選ぶと移動' : onClose ? '閲覧モード · 左ドラッグでマップ移動' : '左ドラッグでマップ移動 · ノードにカーソルを合わせると詳細を表示'}</span>
           )}
           <ul className="rm-legend" aria-label="マップの凡例">
             <li><GameIcon name="target" /> 現在地</li>
