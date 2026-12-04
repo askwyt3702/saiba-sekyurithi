@@ -310,22 +310,6 @@
   white-space: nowrap;
 }
 
-/* 3Dホロテーブル風ステージ（描画モード時だけ自動で真上フラットへ戻して座標ズレを0にする） */
-.rm-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  perspective: 920px;
-  perspective-origin: 50% 40%;
-  overflow: hidden;
-  border: 1px solid var(--rm-box-border);
-  background:
-    radial-gradient(ellipse 85% 34% at 50% 100%, var(--rm-accent-border), transparent 72%),
-    radial-gradient(ellipse 92% 92% at 50% 50%, rgba(4, 10, 24, 0.2), rgba(2, 6, 16, 0.78));
-}
-
 .rm-box {
   flex: 1;
   min-height: 0;
@@ -341,20 +325,9 @@
   background-size: 112% 132%, 112% 132%;
   background-position: center var(--rm-parallax-y, 50%), center var(--rm-parallax-y, 50%);
   background-attachment: scroll;
-  transform-origin: 50% 62%;
-  transform: rotateX(15deg) translateY(-4px) scale(0.95);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
   box-shadow:
-    0 28px 46px rgba(0, 0, 0, 0.74),
-    0 0 0 1px var(--rm-accent-top),
-    0 0 28px var(--rm-accent-border),
-    inset 0 26px 38px rgba(2, 8, 20, 0.6),
-    inset 0 -18px 28px rgba(2, 8, 20, 0.45);
-}
-
-.rm-stage--drawing .rm-box {
-  transform: rotateX(0deg) translateY(0) scale(1);
-  box-shadow: inset 0 0 28px rgba(8, 20, 40, 0.5), 0 0 0 1px rgba(253, 224, 71, 0.55);
+    inset 0 28px 42px rgba(2, 8, 20, 0.62),
+    inset 0 -28px 42px rgba(2, 8, 20, 0.62);
 }
 
 .rm-wrap[data-team='red_team'] .rm-box {
@@ -842,7 +815,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rm-box,
   .rm-node,
   .rm-pen-dot { transition: none; }
   .rm-node--next,
