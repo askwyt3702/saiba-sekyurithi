@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
-import { getCardStats } from '../../game/deckbattle/battle';
-import { injectionIssue } from '../../game/deckbattle/injections';
-import { getEvolutionBranches } from '../../game/deckbattle/cards';
+import { genesisCardCandidates } from '../../game/deckbattle/genesisPicker';
 import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import type { RelicId, RunState } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { GenesisCardPicker } from './GenesisCardPicker';
 import './EchoEncounter.css';
 
 const LINES = getChapterLines('act2_echo');
@@ -19,9 +18,12 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
   const mid = run.intermission;
   const accepted = mid?.step === 'accepted';
   const genesis = mid?.fromAct === 2;
-  const cards = mid?.remaining && run.deck.filter((card) => mid.relicId === 'genesis_rebuild'
-    ? !injectionIssue(card, 'defend')
-    : card.level < 3 && getEvolutionBranches(card.defId, run.loadoutId).length > 0);
+  // 強化するカードを選ぶ一覧(GENESIS の再構築権限・進化の特異点)。目のボタンで隠している間は後ろの画面を操作できる
+  const picking = accepted && genesis && genesisCardCandidates(run).length > 0;
+  const [listHidden, setListHidden] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const scene = useRef<HTMLElement>(null);
+  const covered = picking && !listHidden;
   const [ready, setReady] = useState(() => reduced() || accepted);
   const locked = useRef(false);
   const continueRef = useRef(onContinue);
@@ -38,6 +40,12 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
       return () => window.clearTimeout(timer);
     }
   }, [accepted, genesis, ready]);
+
+  // 一覧を重ねている間は、後ろのボタンにキーボードで移れないようにし、場面のスクロールも先頭に戻す
+  useLayoutEffect(() => {
+    if (stage.current) stage.current.inert = covered;
+    if (covered && scene.current) scene.current.scrollTop = 0;
+  }, [covered]);
 
   useEffect(() => {
     markStorySeen(genesis ? 'act3_genesis' : 'act2_echo');
@@ -67,53 +75,51 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [accepted, genesis, mid?.previousHp, ready, run.hp]);
 
+  const continueLabel = run.pendingEvolutions.length ? '分岐進化を選ぶ' : '零域中枢へ進む';
   return (
-    <main className={`echo-scene${genesis ? ' echo-scene--genesis' : ''}${accepted ? ' echo-scene--accepted' : ''}${ready ? ' echo-scene--ready' : ''}`} aria-labelledby="echo-label">
+    <main ref={scene} className={`echo-scene${covered ? ' echo-scene--picking' : ''}${genesis ? ' echo-scene--genesis' : ''}${accepted ? ' echo-scene--accepted' : ''}${ready ? ' echo-scene--ready' : ''}`} aria-labelledby="echo-label">
       <button type="button" className="db-btn db-btn--ghost echo-skip" onClick={() => {
         playSound('uiCancel');
         if (accepted) onContinue();
         else setReady(true);
       }}
         hidden={ready && (!accepted || genesis)}>演出をスキップ</button>
-      <div className="echo-core" aria-hidden="true"><span /><span /><strong /><i /><i /><i /></div>
-      <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理AI' : '記憶を失ったAI'}</small></h1>
-      <div className="echo-dialogue">
-        {(genesis ? GENESIS_LINES : LINES).map((line, index) => <p key={line} style={{ '--echo-line-delay': `${index * 370}ms` } as CSSProperties}>「{line}」</p>)}
-      </div>
-      <div className="echo-recovery">
-        <strong>SYSTEM RESTORED</strong><span>HP FULL RECOVERY</span>
-        <div className="echo-hp" aria-label={`HP ${run.hp} / ${run.maxHp}`}>
-          <i style={{ '--echo-before': `${Math.min(100, (mid?.previousHp ?? run.hp) / run.maxHp * 100)}%` } as CSSProperties} />
-          <b>{run.hp} / {run.maxHp}</b>
+      <div ref={stage} className="echo-stage">
+        <div className="echo-core" aria-hidden="true"><span /><span /><strong /><i /><i /><i /></div>
+        <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理AI' : '記憶を失ったAI'}</small></h1>
+        <div className="echo-dialogue">
+          {(genesis ? GENESIS_LINES : LINES).map((line, index) => <p key={line} style={{ '--echo-line-delay': `${index * 370}ms` } as CSSProperties}>「{line}」</p>)}
         </div>
-      </div>
-      {accepted && mid.relicId ? (
-        <>
-          <p className="echo-accepted" role="status"><GameIcon name="check" /> 権限獲得 · {RELIC_DEFINITIONS[mid.relicId].name}</p>
-          {Boolean(cards && cards.length) && <div className="genesis-cards" aria-label={`残り${mid.remaining}枚選択可能`}>
-            {cards && cards.map((card) => <button type="button" className="db-btn" key={card.uid} onClick={() => {
-              playSound(mid.relicId === 'genesis_rebuild' ? 'codeInject' : 'levelUp');
-              onSelectCard?.(card.uid);
-            }}>
-              {getCardStats(card).name} ({card.uid}) · Lv.{card.level}
-            </button>)}
-          </div>}
-          {genesis && <button type="button" className="db-btn" onClick={() => { playSound('click'); onContinue(); }}>
-            {run.pendingEvolutions.length ? '分岐進化を選ぶ' : '零域中枢へ進む'}
-          </button>}
-        </>
-      ) : ready && (
-        <div className="echo-options" aria-label={`${genesis ? 'GENESIS' : 'ECHO'}の権限をひとつ選ぶ`}>
-          {mid?.choices?.map((id) => {
-            const def = RELIC_DEFINITIONS[id];
-            return <button type="button" key={id} className="db-btn echo-option" onClick={() => {
-              if (locked.current) return;
-              locked.current = true;
-              onChoose(id);
-            }}><strong><GameIcon name={def.icon} /> {def.name}</strong><span>{def.description}</span></button>;
-          })}
+        <div className="echo-recovery">
+          <strong>SYSTEM RESTORED</strong><span>HP FULL RECOVERY</span>
+          <div className="echo-hp" aria-label={`HP ${run.hp} / ${run.maxHp}`}>
+            <i style={{ '--echo-before': `${Math.min(100, (mid?.previousHp ?? run.hp) / run.maxHp * 100)}%` } as CSSProperties} />
+            <b>{run.hp} / {run.maxHp}</b>
+          </div>
         </div>
-      )}
+        {accepted && mid.relicId ? (
+          <>
+            <p className="echo-accepted" role="status"><GameIcon name="check" /> 権限獲得 · {RELIC_DEFINITIONS[mid.relicId].name}</p>
+            {picking && <p className="echo-picking-note">残り{mid.remaining}枚 · 左の目のボタンでカード一覧に戻れます</p>}
+            {genesis && <button type="button" className="db-btn" onClick={() => { playSound('click'); onContinue(); }}>
+              {continueLabel}
+            </button>}
+          </>
+        ) : ready && (
+          <div className="echo-options" aria-label={`${genesis ? 'GENESIS' : 'ECHO'}の権限をひとつ選ぶ`}>
+            {mid?.choices?.map((id) => {
+              const def = RELIC_DEFINITIONS[id];
+              return <button type="button" key={id} className="db-btn echo-option" onClick={() => {
+                if (locked.current) return;
+                locked.current = true;
+                onChoose(id);
+              }}><strong><GameIcon name={def.icon} /> {def.name}</strong><span>{def.description}</span></button>;
+            })}
+          </div>
+        )}
+      </div>
+      {picking && <GenesisCardPicker run={run} hidden={listHidden} onToggleHidden={() => setListHidden((value) => !value)}
+        onConfirm={(uid) => onSelectCard?.(uid)} continueLabel={continueLabel} onContinue={onContinue} />}
     </main>
   );
 }

@@ -5,6 +5,14 @@ export type QuestionTypeLabel =
   | 'TYPE B: 設定・コード解析（悪用箇所の特定）'
   | 'TYPE C: 実践攻撃コマンド＆ペイロード選択（応用）';
 
+export type QuestionDifficulty = 'basic' | 'standard' | 'advanced';
+
+export const QUESTION_DIFFICULTY_LABEL: Record<QuestionDifficulty, string> = {
+  basic: '基礎',
+  standard: '中級',
+  advanced: '上級',
+};
+
 export interface ExploitChoice {
   id: string;
   title: string;
@@ -1330,6 +1338,7 @@ const CHALLENGE_GROUPS: ChallengeGroupDef[] = [
 export interface DeckQuizQuestion {
   id: string;
   category: string;
+  difficulty: QuestionDifficulty;
   mitreId?: string;
   cweId?: string;
   scanTerminalLog: string;
@@ -1341,7 +1350,26 @@ export interface DeckQuizQuestion {
   defenseMeasure: string;
 }
 
-/** 問題集(135問)から指定タイプ(TYPE A / TYPE B 等)の問題を抽出して返す */
+const BASIC_CATEGORIES = new Set<string>([
+  '認証・パスワード管理の不備 (Brute Force / Weak Auth)',
+  'メール認証不備・なりすまし (SPF / DKIM / DMARC & Phishing)',
+  'ネットワーク境界・ファイアウォール設定不備 (Network Segmentation Failure)',
+  'アクセス制御（ACL）・ストレージ設定不備',
+  '資格情報（クレデンシャル）の平文保存・キャッシュ漏洩',
+]);
+
+const ADVANCED_CATEGORIES = new Set<string>([
+  '暗号・証明書・VPN認証の不備 (Cryptographic Failures)',
+  '権限昇格・特権ID管理の不備 (Privilege Escalation / IAM Misconfig)',
+]);
+
+function inferGroupDifficulty(category: string, questionType: QuestionTypeLabel): QuestionDifficulty {
+  if (questionType.startsWith('TYPE C') || ADVANCED_CATEGORIES.has(category)) return 'advanced';
+  if (BASIC_CATEGORIES.has(category)) return 'basic';
+  return 'standard';
+}
+
+/** 問題集から指定タイプ(TYPE A / TYPE B 等)の問題を抽出して返す */
 export function getQuizQuestionsByType(typePrefix: 'TYPE A' | 'TYPE B' | 'TYPE C'): DeckQuizQuestion[] {
   const result: DeckQuizQuestion[] = [];
   for (const group of CHALLENGE_GROUPS) {
@@ -1350,6 +1378,7 @@ export function getQuizQuestionsByType(typePrefix: 'TYPE A' | 'TYPE B' | 'TYPE C
       result.push({
         id: q.id,
         category: group.category,
+        difficulty: inferGroupDifficulty(group.category, q.questionType),
         mitreId: group.mitreId,
         cweId: group.cweId,
         scanTerminalLog: group.scanTerminalLog,

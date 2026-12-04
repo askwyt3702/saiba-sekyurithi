@@ -24,7 +24,7 @@ const SCENARIOS = [
 ] as const;
 
 export const ZERO_QUESTIONS: DeckQuizQuestion[] = SCENARIOS.map(([category, prompt, answer, wrong1, wrong2, explanation], index) => ({
-  id: `zero-core-${index + 1}`, category, prompt,
+  id: `zero-core-${index + 1}`, category, difficulty: 'advanced', prompt,
   questionType: 'TYPE B: 設定・コード解析（悪用箇所の特定）',
   scanTerminalLog: `零域中枢の監査記録 // ${category}`,
   choices: [answer, wrong1, wrong2].map((_, position, all) => {

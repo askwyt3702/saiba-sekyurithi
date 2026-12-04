@@ -230,7 +230,11 @@ export type MysteryEventId =
   | 'dark_zero_day'
   | 'overclock_terminal'
   | 'corrupted_forge'
-  | 'abandoned_cache' | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
+  | 'abandoned_cache'
+  | 'shadow_relay'
+  | 'purge_sandbox'
+  | 'emergency_bunker'
+  | 'echo_quarantine' | 'echo_archive' | 'echo_exchange' | 'injection_lab';
 
 export interface RelicDefinition {
   id: RelicId;
@@ -382,6 +386,9 @@ export interface RunMap {
   floorCount: number;
 }
 
+/** クイズの出題難易度モード */
+export type QuizDifficultyMode = 'progressive' | 'basic' | 'advanced';
+
 /** 起動ノードで選べる強化 */
 export type StartBonusId = 'relic' | 'tools' | 'max_hp' | 'coins' | 'rare_card';
 
@@ -448,6 +455,8 @@ export interface RunState {
   loadoutId: LoadoutId;
   /** 高難度モード(セキュリティレベル 0〜5) */
   securityLevel: number;
+  /** クイズの出題難易度モード(省略時は階層連動の段階出題) */
+  quizDifficulty?: QuizDifficultyMode;
   /** このランで発生済みのハプニングイベント */
   seenMysteryIds: MysteryEventId[];
   nextUid: number;

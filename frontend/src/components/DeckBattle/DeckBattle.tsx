@@ -6,7 +6,7 @@ import { BattleHealthBar } from './BattleHealthBar';
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { DeckQuizQuestion } from '../../game/data/securityLearningData';
+import { QUESTION_DIFFICULTY_LABEL, type DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsTarget,
   createBattle,
@@ -52,6 +52,7 @@ import {
   type CoinShopAction,
   type RestAction,
   MAX_EVENT_STREAK,
+  QUIZ_DIFFICULTY_MODES,
   REST_HEAL_RATIO,
   applyBattleResult,
   arriveAtEcho,
@@ -127,6 +128,7 @@ import type {
   EnemyState,
   LoadoutId,
   MysteryEventId,
+  QuizDifficultyMode,
   RelicId,
   RunEventId,
   RunState,
@@ -444,6 +446,7 @@ interface DeckBattleProps {
   startFresh?: boolean;
   onBackToMissions: () => void;
   onBackToTitle?: () => void;
+  onOpenAct4Dev?: () => void;
 }
 
 function describeIntent(
@@ -817,9 +820,10 @@ function createRunWithProfileCoins(
   fastGrowth: boolean,
   loadoutId: LoadoutId = 'balanced',
   securityLevel = 0,
+  quizDifficulty: QuizDifficultyMode = 'progressive',
 ): RunState {
   // マップは毎回ランダムな種で作る(種を省くとテスト用の決まったマップになる)
-  const fresh = createRun({ fastGrowth, loadoutId, securityLevel, mapSeed: randomSeed(), startedAt: Date.now() });
+  const fresh = createRun({ fastGrowth, loadoutId, securityLevel, quizDifficulty, mapSeed: randomSeed(), startedAt: Date.now() });
   const { profile, coins } = consumeBonusStartCoins(loadDeckProfile());
   if (coins > 0) saveDeckProfile(profile);
   return coins > 0 ? { ...fresh, reconCoins: fresh.reconCoins + coins } : fresh;
@@ -885,6 +889,7 @@ export function DeckBattle({
   startFresh = false,
   onBackToMissions,
   onBackToTitle = onBackToMissions,
+  onOpenAct4Dev,
 }: DeckBattleProps) {
   const forbiddenPreview = import.meta.env.DEV && previewRequested;
   const [checkpoint] = useState(() =>
@@ -939,7 +944,7 @@ export function DeckBattle({
   const [deckView, setDeckView] = useState<PileViewKind | null>(null);
   const showDeckModal = deckView !== null;
   const [selectedRelic, setSelectedRelic] = useState<RelicId>();
-  const [deployment, setDeployment] = useState<{ loadoutId: LoadoutId; securityLevel: number }>();
+  const [deployment, setDeployment] = useState<{ loadoutId: LoadoutId; securityLevel: number; quizDifficulty: QuizDifficultyMode }>();
   const [showRunHistory, setShowRunHistory] = useState(false);
   const [endedAt, setEndedAt] = useState<number>();
   const [selectedInjection, setSelectedInjection] = useState<{ id: InjectionId; source: string }>();
@@ -1437,7 +1442,12 @@ export function DeckBattle({
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedUid, showHowToPlay, showDeckModal, showMap, showMenu, closeHowToPlay, phase, run.forbiddenRoot?.outcome]);
 
-  const startRun = (loadoutId: LoadoutId = run.loadoutId, securityLevel: number = run.securityLevel, fastGrowth = run.fastGrowth) => {
+  const startRun = (
+    loadoutId: LoadoutId = run.loadoutId,
+    securityLevel: number = run.securityLevel,
+    fastGrowth = run.fastGrowth,
+    quizDifficulty: QuizDifficultyMode = run.quizDifficulty ?? 'progressive',
+  ) => {
     resultRecorded.current = false;
     startBonusClaimed.current = false;
     actionLocked.current = false;
@@ -1445,7 +1455,7 @@ export function DeckBattle({
     cardPositions.current.clear();
     setRunNumber((number) => number + 1);
     playSound('breach');
-    const fresh = createRunWithProfileCoins(fastGrowth, loadoutId, securityLevel);
+    const fresh = createRunWithProfileCoins(fastGrowth, loadoutId, securityLevel, quizDifficulty);
     updateProfile((p) => recordDiscovery(p, fresh.deck.map((c) => c.defId), []));
     setRun(fresh);
     setTurn1CoachActive(false);
@@ -2144,11 +2154,11 @@ export function DeckBattle({
     ? 'boss'
     : isElite
       ? 'elite'
-      : currentFloor <= 3
+      : currentFloor <= 4
         ? (currentFloor + currentNode.col) % 2 === 0
           ? 'early-1'
           : 'early-2'
-        : currentFloor <= 6
+        : currentFloor <= 9
           ? (currentFloor + currentNode.col) % 2 === 0
             ? 'mid-1'
             : 'mid-2'
@@ -2344,9 +2354,10 @@ export function DeckBattle({
         <RunSetupScreen
           initialLoadout={run.tutorial ? 'balanced' : run.loadoutId}
           initialSecurityLevel={run.securityLevel}
-          onDeploy={(loadoutId, securityLevel) => {
-            if (!forbiddenPreview && readRunCheckpoint()) setDeployment({ loadoutId, securityLevel });
-            else startRun(loadoutId, securityLevel);
+          initialQuizDifficulty={run.quizDifficulty ?? 'progressive'}
+          onDeploy={(loadoutId, securityLevel, quizDifficulty) => {
+            if (!forbiddenPreview && readRunCheckpoint()) setDeployment({ loadoutId, securityLevel, quizDifficulty });
+            else startRun(loadoutId, securityLevel, run.fastGrowth, quizDifficulty);
           }}
           onStartTutorialTrial={startTutorialTrialRun}
           onForbiddenPreview={forbiddenPreview ? startForbiddenPreview : undefined}
@@ -3314,7 +3325,7 @@ export function DeckBattle({
         <div className="db-result__actions">
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setDeployment(undefined)}>キャンセル</button>
           <button type="button" className="db-btn db-btn--end" onClick={() => {
-            startRun(deployment.loadoutId, deployment.securityLevel);
+            startRun(deployment.loadoutId, deployment.securityLevel, run.fastGrowth, deployment.quizDifficulty);
             setDeployment(undefined);
           }}>新規作戦を開始</button>
         </div>
@@ -3391,6 +3402,7 @@ export function DeckBattle({
             setShowMenu(false);
             setShowHowToPlay(true);
           }}
+          onOpenAct4Dev={onOpenAct4Dev}
           onAudioChanged={(anyEnabled) => setAudioOn(anyEnabled)}
         />
       )}
@@ -3895,6 +3907,9 @@ function EventScreen({
             </span>
             <span className="db-event-pill db-event-pill--step">
               {step} / {MAX_EVENT_STREAK} 問目
+            </span>
+            <span className={`db-event-pill db-event-pill--diff db-event-pill--diff-${question.difficulty}`}>
+              難易度: {QUESTION_DIFFICULTY_LABEL[question.difficulty]}
             </span>
             {selectedChoiceId !== null && question.mitreId && (
               <span className="db-event-tag db-event-tag--attck">{question.mitreId}</span>
@@ -4540,6 +4555,7 @@ const LOADOUT_ACCENT: Record<LoadoutId, 'green' | 'red' | 'cyan' | 'amber'> = {
 function RunSetupScreen({
   initialLoadout,
   initialSecurityLevel,
+  initialQuizDifficulty,
   onDeploy,
   onStartTutorialTrial,
   onForbiddenPreview,
@@ -4550,7 +4566,8 @@ function RunSetupScreen({
 }: {
   initialLoadout: LoadoutId;
   initialSecurityLevel: number;
-  onDeploy: (loadoutId: LoadoutId, securityLevel: number) => void;
+  initialQuizDifficulty: QuizDifficultyMode;
+  onDeploy: (loadoutId: LoadoutId, securityLevel: number, quizDifficulty: QuizDifficultyMode) => void;
   onStartTutorialTrial: () => void;
   onForbiddenPreview?: (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => void;
   onDefeatPreview?: () => void;
@@ -4560,8 +4577,10 @@ function RunSetupScreen({
 }) {
   const [loadoutId, setLoadoutId] = useState<LoadoutId>(initialLoadout);
   const [secLevel, setSecLevel] = useState<number>(initialSecurityLevel);
+  const [quizDifficulty, setQuizDifficulty] = useState<QuizDifficultyMode>(initialQuizDifficulty);
   const [previewStart, setPreviewStart] = useState<ForbiddenPreviewStart>('normal');
   const activeSec = SECURITY_LEVELS[secLevel] ?? SECURITY_LEVELS[0];
+  const activeQuizMode = QUIZ_DIFFICULTY_MODES.find((m) => m.id === quizDifficulty) ?? QUIZ_DIFFICULTY_MODES[0];
 
   return (
     <main className="db-setup" aria-label="出撃構成の選択">
@@ -4644,33 +4663,63 @@ function RunSetupScreen({
           })}
         </div>
 
-        <div className="db-setup__label">02 // セキュリティレベル(高難度モード)</div>
-        <div className="db-setup__sec">
-          <div className="db-setup__sec-bar" role="radiogroup" aria-label="セキュリティレベル">
-            {SECURITY_LEVELS.map((info) => (
-              <button
-                key={info.level}
-                type="button"
-                role="radio"
-                aria-checked={secLevel === info.level}
-                className={`db-setup__sec-pill${secLevel === info.level ? ' db-setup__sec-pill--active' : ''}${info.level >= 3 ? ' db-setup__sec-pill--hot' : ''}`}
-                onClick={() => {
-                  playSound('click');
-                  setSecLevel(info.level);
-                }}
-              >
-                {info.label}
-              </button>
-            ))}
+        <div className="db-setup__options-row">
+          <div className="db-setup__option-col">
+            <div className="db-setup__label">02 // セキュリティレベル(敵の強さ)</div>
+            <div className="db-setup__sec">
+              <div className="db-setup__sec-bar" role="radiogroup" aria-label="セキュリティレベル">
+                {SECURITY_LEVELS.map((info) => (
+                  <button
+                    key={info.level}
+                    type="button"
+                    role="radio"
+                    aria-checked={secLevel === info.level}
+                    className={`db-setup__sec-pill${secLevel === info.level ? ' db-setup__sec-pill--active' : ''}${info.level >= 3 ? ' db-setup__sec-pill--hot' : ''}`}
+                    onClick={() => {
+                      playSound('click');
+                      setSecLevel(info.level);
+                    }}
+                  >
+                    {info.label}
+                  </button>
+                ))}
+              </div>
+              <p className="db-setup__sec-desc">
+                <span className="db-setup__sec-tag">THREAT</span> {activeSec.summary}
+              </p>
+            </div>
           </div>
-          <p className="db-setup__sec-desc">
-            <span className="db-setup__sec-tag">THREAT</span> {activeSec.summary}
-          </p>
+
+          <div className="db-setup__option-col">
+            <div className="db-setup__label">03 // セキュリティ問題の難易度</div>
+            <div className="db-setup__sec">
+              <div className="db-setup__sec-bar" role="radiogroup" aria-label="セキュリティ問題の難易度">
+                {QUIZ_DIFFICULTY_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={quizDifficulty === mode.id}
+                    className={`db-setup__sec-pill${quizDifficulty === mode.id ? ' db-setup__sec-pill--active db-setup__sec-pill--quiz-active' : ''}${mode.id === 'advanced' ? ' db-setup__sec-pill--hot' : ''}`}
+                    onClick={() => {
+                      playSound('click');
+                      setQuizDifficulty(mode.id);
+                    }}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+              <p className="db-setup__sec-desc">
+                <span className="db-setup__sec-tag">QUIZ</span> {activeQuizMode.summary}
+              </p>
+            </div>
+          </div>
         </div>
 
         <footer className="db-setup__foot">
           <span className="db-setup__foot-info">
-            ENCRYPTED TUNNEL: READY // {LOADOUT_DEFINITIONS[loadoutId].tag} / SEC Lv.{secLevel}
+            ENCRYPTED TUNNEL: READY // {LOADOUT_DEFINITIONS[loadoutId].tag} / SEC Lv.{secLevel} / QUIZ:{activeQuizMode.shortLabel}
           </span>
           <div className="db-setup__foot-actions">
             {onForbiddenPreview ? <>
@@ -4697,7 +4746,7 @@ function RunSetupScreen({
             >
               チュートリアルをプレイ <span className="db-setup__trial-en">// TUTORIAL</span>
             </button>
-            <button type="button" className="db-setup__deploy" onClick={() => onDeploy(loadoutId, secLevel)}>
+            <button type="button" className="db-setup__deploy" onClick={() => onDeploy(loadoutId, secLevel, quizDifficulty)}>
               ▶ この構成で出撃する <span className="db-setup__deploy-en">// DEPLOY</span>
             </button>
             </>}

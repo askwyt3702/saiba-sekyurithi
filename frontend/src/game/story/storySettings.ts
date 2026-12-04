@@ -6,6 +6,7 @@ type StorageLike = ProfileStorage & { removeItem?(key: string): void };
 
 export const INTRO_SEEN_KEY = 'deck-breach:story-intro-seen-v1';
 export const STORY_AUTO_KEY = 'deck-breach:story-auto-v1';
+export const NAME_SETUP_KEY = 'deck-breach:player-name-setup-v1';
 /** 再生中にリロードしたとき、同じ場面から再開するための一時保存(sessionStorage) */
 export const INTRO_RESUME_KEY = 'deck-breach:story-intro-resume-v1';
 
@@ -63,6 +64,30 @@ export function markIntroSeen(storage: StorageLike | null = localStore()): void 
 /** 新規作戦開始のときにオープニングを流すか。見たことがなければ流す(続きからは流さない) */
 export function shouldPlayIntroOnNewRun(storage: StorageLike | null = localStore()): boolean {
   return !hasSeenIntro(storage);
+}
+
+/** 2回目以降の起動時のみオープニングのスキップを許可する(1回目はスキップ不可) */
+export function canSkipIntro(storage: StorageLike | null = localStore()): boolean {
+  return hasSeenIntro(storage);
+}
+
+export function hasCompletedNameSetup(storage: StorageLike | null = localStore()): boolean {
+  return read(storage, NAME_SETUP_KEY) === '1';
+}
+
+export function markNameSetupCompleted(storage: StorageLike | null = localStore()): void {
+  write(storage, NAME_SETUP_KEY, '1');
+}
+
+/** ストーリー終盤の「作戦開始」押下時に名前登録モーダルを出すか(初回未登録のみ true) */
+export function shouldPromptPlayerName({
+  hasRegisteredPlayer,
+  storage = localStore(),
+}: {
+  hasRegisteredPlayer: boolean;
+  storage?: StorageLike | null;
+}): boolean {
+  return !hasRegisteredPlayer && !hasCompletedNameSetup(storage);
 }
 
 export function isStoryAutoEnabled(storage: StorageLike | null = localStore()): boolean {

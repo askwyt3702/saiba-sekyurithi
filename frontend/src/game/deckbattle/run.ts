@@ -31,6 +31,7 @@ import type {
   EnemyDefinition,
   LoadoutId,
   MysteryEventId,
+  QuizDifficultyMode,
   RelicId,
   RunEventId,
   RunNode,
@@ -139,6 +140,34 @@ export const BATTLE_WIN_HEAL_RATIO = 0.1;
 export const VULN_EVENT_FAIL_DAMAGE = 5;
 export const PATCH_EVENT_HEAL = 15;
 export const MAX_EVENT_STREAK = 3;
+
+export interface QuizDifficultyModeDef {
+  id: QuizDifficultyMode;
+  label: string;
+  shortLabel: string;
+  summary: string;
+}
+
+export const QUIZ_DIFFICULTY_MODES: readonly QuizDifficultyModeDef[] = [
+  {
+    id: 'progressive',
+    label: '標準（段階的）',
+    shortLabel: '段階的',
+    summary: '階層が進むにつれて 基礎 → 中級 → 実践・上級 へとステップアップ出題します。',
+  },
+  {
+    id: 'basic',
+    label: '入門（基礎中心）',
+    shortLabel: '入門',
+    summary: 'パスワード・FW・メールなど身近な基礎問題を優先出題します（初心者向け）。',
+  },
+  {
+    id: 'advanced',
+    label: '上級（実践・応用）',
+    shortLabel: '上級',
+    summary: '序盤から暗号・IAM・設定コード解析や実務運用の上級問題を優先出題します。',
+  },
+] as const;
 export const RECON_COIN_DROP_RATE = 0.2;
 export const STARTING_RECON_COINS = 2;
 export const REST_HEAL_RATIO = 0.35;
@@ -220,7 +249,14 @@ function createStarterDeck(ids: string[], loadoutId: LoadoutId): CardInstance[] 
 }
 
 export function createRun(
-  options: { fastGrowth?: boolean; loadoutId?: LoadoutId; securityLevel?: number; mapSeed?: number; startedAt?: number } = {},
+  options: {
+    fastGrowth?: boolean;
+    loadoutId?: LoadoutId;
+    securityLevel?: number;
+    quizDifficulty?: QuizDifficultyMode;
+    mapSeed?: number;
+    startedAt?: number;
+  } = {},
 ): RunState {
   const loadout = LOADOUT_DEFINITIONS[options.loadoutId ?? 'balanced'] ?? LOADOUT_DEFINITIONS.balanced;
   const loadoutId = loadout.id;
@@ -250,6 +286,7 @@ export function createRun(
     fastGrowth: options.fastGrowth ?? false,
     loadoutId,
     securityLevel,
+    quizDifficulty: options.quizDifficulty ?? 'progressive',
     seenMysteryIds: [],
     nextUid: deck.length + 1,
   };
@@ -288,7 +325,7 @@ export function getNextNodes(run: RunState): RunNode[] {
   return getCurrentNode(run).next.map((id) => run.map.nodes[id]);
 }
 
-/** 今いるマスが何段目か(1から数える。ボスは13) */
+/** 今いるマスが何段目か(1から数える。ボスは16) */
 export function getCurrentFloor(run: RunState): number {
   return getCurrentNode(run).floor + 1;
 }
@@ -783,25 +820,84 @@ export function pickRewardCard(run: RunState, defId: string | null): RunState {
 /** イベントマスの問題を1問選ぶ(同じランで同じ問題は出さない) */
 export function pickEventQuestion(run: RunState, eventId: RunEventId, seed: number): DeckQuizQuestion {
   const prefix = eventId === 'vuln_check' ? 'TYPE A' : 'TYPE B';
+  const mode: QuizDifficultyMode = run.quizDifficulty ?? 'progressive';
+  const asked = new Set(run.askedQuestionIds);
+  const pickFirstNonEmpty = (groups: DeckQuizQuestion[][]): DeckQuizQuestion | null => {
+    for (const group of groups) {
+      if (group.length > 0) return shuffled(group, seed).items[0];
+    }
+    return null;
+  };
+
+  if (mode === 'basic') {
+    const act1Preferred = getQuizQuestionsByType(prefix).filter((q) => !asked.has(q.id));
+    const act1All = [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B')].filter((q) => !asked.has(q.id));
+    const deepUnused = DEEP_QUESTIONS.filter((q) => !asked.has(q.id));
+    const zeroUnused = ZERO_QUESTIONS.filter((q) => !asked.has(q.id));
+    const chosen = pickFirstNonEmpty([
+      act1Preferred.filter((q) => q.difficulty === 'basic'),
+      act1All.filter((q) => q.difficulty === 'basic'),
+      act1Preferred.filter((q) => q.difficulty === 'standard'),
+      act1All.filter((q) => q.difficulty === 'standard'),
+      deepUnused.filter((q) => q.difficulty === 'standard'),
+      act1All,
+      deepUnused,
+      zeroUnused,
+    ]);
+    if (chosen) return chosen;
+  }
+
+  if (mode === 'advanced') {
+    const act1All = [...getQuizQuestionsByType('TYPE B'), ...getQuizQuestionsByType('TYPE A')].filter((q) => !asked.has(q.id));
+    const deepUnused = DEEP_QUESTIONS.filter((q) => !asked.has(q.id));
+    const zeroUnused = ZERO_QUESTIONS.filter((q) => !asked.has(q.id));
+    const chosen = pickFirstNonEmpty(
+      run.act === 3
+        ? [zeroUnused, deepUnused.filter((q) => q.difficulty === 'advanced'), act1All.filter((q) => q.difficulty === 'advanced'), act1All]
+        : run.act === 2
+          ? [deepUnused.filter((q) => q.difficulty === 'advanced'), zeroUnused, deepUnused, act1All]
+          : [
+              act1All.filter((q) => q.difficulty === 'advanced'),
+              deepUnused.filter((q) => q.difficulty === 'advanced'),
+              zeroUnused,
+              act1All.filter((q) => q.difficulty === 'standard'),
+              act1All,
+            ],
+    );
+    if (chosen) return chosen;
+  }
+
+  // 標準（progressive）: 階層とACTに合わせて 基礎 → 中級 → 実践・上級 へ段階的に出題
   if (run.act === 3) {
-    const candidates = ZERO_QUESTIONS.filter((question) => !run.askedQuestionIds.includes(question.id));
+    const candidates = ZERO_QUESTIONS.filter((question) => !asked.has(question.id));
     if (candidates.length) return shuffled(candidates, seed).items[0];
   }
   if (run.act === 2) {
-    const unused = DEEP_QUESTIONS.filter((question) => !run.askedQuestionIds.includes(question.id));
+    const unused = DEEP_QUESTIONS.filter((question) => !asked.has(question.id));
     const advanced = unused.filter((question) => DEEP_QUESTIONS.indexOf(question) >= 5);
     const early = unused.filter((question) => DEEP_QUESTIONS.indexOf(question) < 5);
     const preferred = getCurrentFloor(run) >= 7 ? advanced : early;
     if (unused.length) return shuffled(preferred.length ? preferred : unused, seed).items[0];
   }
-  const pool = getQuizQuestionsByType(prefix);
-  const unused = pool.filter((q) => !run.askedQuestionIds.includes(q.id));
-  const candidates = unused.length > 0 ? unused : [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B')]
-    .filter((q) => !run.askedQuestionIds.includes(q.id));
-  if (candidates.length === 0) {
+
+  const pool = getQuizQuestionsByType(prefix).filter((q) => !asked.has(q.id));
+  const fallbackAll = [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B')].filter((q) => !asked.has(q.id));
+  const floor = getCurrentFloor(run);
+  const tierOrder: Array<DeckQuizQuestion['difficulty']> =
+    floor <= 5
+      ? ['basic', 'standard', 'advanced']
+      : floor <= 10
+        ? ['standard', 'basic', 'advanced']
+        : ['advanced', 'standard', 'basic'];
+
+  const chosen = pickFirstNonEmpty([
+    ...tierOrder.map((tier) => pool.filter((q) => q.difficulty === tier)),
+    ...tierOrder.map((tier) => fallbackAll.filter((q) => q.difficulty === tier)),
+  ]);
+  if (!chosen) {
     throw new Error(`no quiz questions found for ${prefix}`);
   }
-  return shuffled(candidates, seed).items[0];
+  return chosen;
 }
 
 /** イベントの回答結果を反映する(出題済み記録 + 不正解ペナルティ) */
@@ -1287,6 +1383,104 @@ export function resolveMysteryChoice(
       };
     }
     return { run: baseRun, summary: '危険を察知してサーバーから切断した。' };
+  }
+
+  if (eventId === 'shadow_relay') {
+    if (choiceId === 'hijack_cache') {
+      const nextHp = Math.max(1, baseRun.hp - 6);
+      const rareId = pickRarePool(baseRun, seed)[0];
+      const def = getCardDefinition(rareId);
+      const withCard = pickRewardCard({ ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 }, rareId);
+      return {
+        run: withCard,
+        summary: `HP−6で中継機を突破し、レアカード「${def.name}」と解析コイン +2 を獲得した！`,
+        discoveredCardId: rareId,
+      };
+    }
+    const nextHp = Math.min(baseRun.maxHp, baseRun.hp + 10);
+    return {
+      run: { ...baseRun, hp: nextHp },
+      summary: `暗号中継機を保守し、HP を +${nextHp - baseRun.hp} 回復した。`,
+    };
+  }
+
+  if (eventId === 'purge_sandbox') {
+    if (choiceId === 'purge_weak') {
+      const nextHp = Math.max(1, baseRun.hp - 6);
+      const curse = baseRun.deck.find((card) => isCurse(card.defId));
+      const removable = curse ?? (baseRun.deck.length > 5
+        ? baseRun.deck.find((card) => getCardDefinition(card.defId).rarity === 'common') ?? baseRun.deck[0]
+        : undefined);
+      if (removable) {
+        const def = getCardDefinition(removable.defId);
+        return {
+          run: removeCardFromDeck({ ...baseRun, hp: nextHp }, removable.uid),
+          summary: `HP−6で「${def.name}」をデッキからパージした！`,
+        };
+      }
+      return {
+        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 },
+        summary: 'デッキ枚数が最小だったため削除を見送り、代わりに解析コイン +2 を回収した（HP−6）。',
+      };
+    }
+    const candidates = baseRun.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
+    if (candidates.length === 0) {
+      return {
+        run: { ...baseRun, reconCoins: baseRun.reconCoins + 2 },
+        summary: '全カードが最大強化済みだったため、代わりに解析コイン +2 を回収した。',
+      };
+    }
+    const picked = shuffled(candidates, seed).items[0];
+    const def = getCardDefinition(picked.defId);
+    const res = addXp(baseRun.deck, baseRun.pendingEvolutions, picked.uid, 2);
+    return {
+      run: { ...baseRun, reconCoins: baseRun.reconCoins + 1, deck: res.deck, pendingEvolutions: res.pendingEvolutions },
+      summary: `解析ログを回収し、「${def.name}」に EXP+2 と解析コイン +1 を獲得した。`,
+    };
+  }
+
+  if (eventId === 'emergency_bunker') {
+    if (choiceId === 'full_tune') {
+      const nextHp = Math.min(baseRun.maxHp, baseRun.hp + 14);
+      return {
+        run: { ...baseRun, hp: nextHp },
+        summary: `退避バンカーで応急整備を行い、HP を +${nextHp - baseRun.hp} 回復した。`,
+      };
+    }
+    if (choiceId === 'arm_tools') {
+      if (baseRun.tools.length < getToolLimit(run)) {
+        const toolId = shuffled(ALL_TOOL_IDS, seed).items[0];
+        return {
+          run: { ...baseRun, tools: [...baseRun.tools, toolId], reconCoins: baseRun.reconCoins + 1 },
+          summary: `緊急ツール「${TOOL_DEFINITIONS[toolId].name}」と解析コイン +1 を補充した！`,
+        };
+      }
+      return {
+        run: { ...baseRun, reconCoins: baseRun.reconCoins + 2 },
+        summary: 'ツール枠が満杯だったため、代わりに解析コイン +2 を補充した！',
+      };
+    }
+    const nextHp = Math.max(1, baseRun.hp - 8);
+    const candidates = baseRun.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
+    if (candidates.length === 0) {
+      return {
+        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 },
+        summary: '全カードが最大強化済みだったため、代わりに解析コイン +2 を獲得した（HP−8）。',
+      };
+    }
+    const targets = shuffled(candidates, seed).items.slice(0, 2);
+    let deck = baseRun.deck;
+    let pending = baseRun.pendingEvolutions;
+    for (const card of targets) {
+      const res = addXp(deck, pending, card.uid, 2);
+      deck = res.deck;
+      pending = res.pendingEvolutions;
+    }
+    const names = targets.map((c) => `「${getCardDefinition(c.defId).name}」`).join('・');
+    return {
+      run: { ...baseRun, hp: nextHp, deck, pendingEvolutions: pending },
+      summary: `HP−8の実戦負荷テストで ${names} に EXP+2 ずつ付与した！`,
+    };
   }
 
   // abandoned_cache

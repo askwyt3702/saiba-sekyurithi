@@ -1,5 +1,5 @@
 // 分岐マップ(docs/deckbattle-plan-v0.3.md の3章)。画面に依存しない純粋な関数で作る。
-// 下から上へ12段＋ボス。1段目は起動ノード(1つだけ)、最後は1体のボスに全部の道が集まる。
+// 下から上へ15段＋ボス(計16階層)。1段目は起動ノード(1つだけ)、最後の16段目に1体のボスへ全部の道が集まる。
 // 段ごとに役割(序盤・中盤・補給・終盤・休憩)を決め、その中で種から同じ結果になるランダムで種類を選ぶ。
 import { nextRandom } from './rng';
 import type { Act, RunEventId, RunMap, RunNode, RunNodeKind } from './types';
@@ -23,11 +23,17 @@ export interface FloorPlan {
 
 const EARLY_BATTLES = [['scanner_bot'], ['ids_sensor', 'ids_sensor']];
 const MID_BATTLES = [['scanner_bot', 'ids_sensor'], ['firewall_ai']];
-const LATE_BATTLES = [['firewall_ai', 'scanner_bot'], ['firewall_ai', 'ids_sensor']];
+const LATE_BATTLES = [['firewall_ai', 'scanner_bot'], ['firewall_ai', 'ids_sensor'], ['ids_sensor', 'scanner_bot', 'ids_sensor']];
+const CLIMAX_BATTLES = [
+  ['firewall_ai', 'scanner_bot'],
+  ['firewall_ai', 'ids_sensor'],
+  ['ids_sensor', 'scanner_bot', 'ids_sensor'],
+  ['firewall_ai', 'firewall_ai'],
+];
 const MID_ELITES = [['zero_trust_gate']];
-const LATE_ELITES = [['zero_trust_gate', 'scanner_bot']];
+const LATE_ELITES = [['zero_trust_gate', 'scanner_bot'], ['zero_trust_gate', 'ids_sensor']];
 
-/** 段の役割(下から)。数値の調整はここで行う */
+/** 段の役割(下から、計15段＋16段目にボス)。数値の調整はここで行う */
 export const FLOOR_PLAN: FloorPlan[] = [
   { name: 'BOOT', fixed: 'start' },
   { name: 'EARLY', weights: { battle: 70, event: 30 }, battles: [['scanner_bot']], eventId: 'vuln_check' },
@@ -36,21 +42,24 @@ export const FLOOR_PLAN: FloorPlan[] = [
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
   { name: 'SUPPLY', fixed: 'shop' },
+  { name: 'MID', weights: { battle: 45, event: 16, mystery: 19, elite: 20 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'patch' },
+  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
+  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
   { name: 'CACHE', fixed: 'cache' },
-  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
-  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 14, elite: 16, rest: 14 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
-  { name: 'LATE', weights: { battle: 46, event: 16, mystery: 16, elite: 18 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
+  { name: 'LATE', weights: { battle: 42, event: 14, mystery: 16, elite: 16, rest: 12 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
+  { name: 'LATE', weights: { battle: 40, event: 14, mystery: 18, elite: 16, rest: 12 }, battles: LATE_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
+  { name: 'LATE', weights: { battle: 42, event: 16, mystery: 22, elite: 20 }, battles: CLIMAX_BATTLES, elites: LATE_ELITES, eventId: 'patch' },
   { name: 'REST', fixed: 'rest' },
 ];
 
 export const MAP_FLOORS = FLOOR_PLAN.length;
-/** ボスを入れた段の数(画面の「◯段目 / 13」) */
+/** ボスを入れた段の数(画面の「◯段目 / 16」) */
 export const MAP_TOTAL_FLOORS = MAP_FLOORS + 1;
 export const MAP_COLUMNS = 7;
 export const MAP_PATHS = 5;
 const CENTER = Math.floor(MAP_COLUMNS / 2);
-/** この段より上では、道が中央に寄りやすくなる(最後にボスへ集まるように) */
-const FUNNEL_FROM_FLOOR = 7;
+/** この段より上では、道が中央に寄りやすくなる(最後に16段目のボスへ集まるように) */
+const FUNNEL_FROM_FLOOR = 10;
 export const BOSS_ENEMY_IDS = ['argus', 'cerberus', 'phantom'];
 export const DEEP_BOSS_ENEMY_IDS = ['nexus', 'leviathan', 'mirage'];
 export const ZERO_BOSS_ENEMY_IDS = ['omega', 'abyss', 'paradox_alpha'];
@@ -61,14 +70,16 @@ const nodeId = (floor: number, col: number) => `${floor}-${col}`;
 const DEEP_PLAN = FLOOR_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor : ({
   ...floor,
   battles: index < 4 ? [['watcher'], ['bulwark'], ['null_process'], ['watcher', 'repair_node']]
+    : index >= 12 ? [['bulwark', 'null_process'], ['watcher', 'watcher', 'repair_node'], ['bulwark', 'watcher'], ['bulwark', 'repair_node']]
     : [['bulwark', 'repair_node'], ['watcher', 'null_process'], ['bulwark', 'watcher'], ['null_process', 'repair_node']],
   elites: [['guardian_proxy'], ['mirror_daemon']],
-  weights: index >= 4 && index !== 7 ? { ...floor.weights, elite: 22, mystery: 19 } : floor.weights,
+  weights: index >= 4 && index !== 10 ? { ...floor.weights, elite: 22, mystery: 19 } : floor.weights,
 }));
 
 const ZERO_PLAN = DEEP_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor : {
   ...floor,
   battles: index < 4 ? [['zero_watcher'], ['black_wall'], ['null_swarm', 'null_swarm'], ['corruptor', 'restore_daemon']]
+    : index >= 12 ? [['black_wall', 'executioner'], ['zero_watcher', 'corruptor', 'restore_daemon'], ['executioner', 'null_swarm'], ['black_wall', 'restore_daemon']]
     : [['zero_watcher', 'corruptor'], ['black_wall', 'restore_daemon'], ['executioner', 'null_swarm'], ['null_swarm', 'null_swarm', 'null_swarm']],
   elites: [['timekeeper'], ['archive_guardian', 'cerberus_guard', 'restore_daemon'], ['pandemic']],
 });

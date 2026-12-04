@@ -19,6 +19,7 @@ interface GameMenuModalProps {
   onAbandonRun: () => void;
   onSkipTutorial?: () => void;
   onOpenHowToPlay: () => void;
+  onOpenAct4Dev?: () => void;
   onAudioChanged: (anyEnabled: boolean) => void;
 }
 
@@ -34,6 +35,7 @@ export function GameMenuModal({
   onAbandonRun,
   onSkipTutorial,
   onOpenHowToPlay,
+  onOpenAct4Dev,
   onAudioChanged,
 }: GameMenuModalProps) {
   const [confirmAbandon, setConfirmAbandon] = useState(false);
@@ -272,6 +274,18 @@ export function GameMenuModal({
           >
             <GameIcon name="help" /> 遊び方・用語ガイドを見る
           </button>
+          {onOpenAct4Dev && (
+            <button
+              type="button"
+              className="gm-guide-link"
+              onClick={() => {
+                playSound('click');
+                onOpenAct4Dev();
+              }}
+            >
+              <GameIcon name="boss" /> 開発用 ACT 04 を開く
+            </button>
+          )}
         </section>
 
         <footer className="gm-footer">
