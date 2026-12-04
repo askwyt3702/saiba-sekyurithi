@@ -2506,3 +2506,20 @@ test('報酬のカードはレア度の割合で選ばれ、カードの種類�
   const many = run.pickWeightedCards(cardDefs.REWARD_CARD_IDS, 20, 5);
   assert.equal(new Set(many).size, 20);
 });
+
+test('クイズ出題は標準モードで階層に応じて基礎→中級→上級へ段階出題し、入門/上級モードも優先出題する', () => {
+  const base = run.createRun({ quizDifficulty: 'progressive' });
+  const findFloorNode = (r, predicate) => Object.values(r.map.nodes).find((n) => predicate(n.floor + 1));
+  const earlyNode = findFloorNode(base, (f) => f >= 2 && f <= 5);
+  const midNode = findFloorNode(base, (f) => f >= 6 && f <= 8);
+  const lateNode = findFloorNode(base, (f) => f >= 9 && f <= 12);
+  assert.equal(run.pickEventQuestion({ ...base, currentNodeId: earlyNode.id }, 'vuln_check', 1).difficulty, 'basic');
+  assert.equal(run.pickEventQuestion({ ...base, currentNodeId: midNode.id }, 'vuln_check', 2).difficulty, 'standard');
+  assert.equal(run.pickEventQuestion({ ...base, currentNodeId: lateNode.id }, 'vuln_check', 3).difficulty, 'advanced');
+
+  const basicRun = run.createRun({ quizDifficulty: 'basic' });
+  assert.equal(run.pickEventQuestion({ ...basicRun, currentNodeId: lateNode.id }, 'vuln_check', 4).difficulty, 'basic');
+
+  const advRun = run.createRun({ quizDifficulty: 'advanced' });
+  assert.equal(run.pickEventQuestion({ ...advRun, currentNodeId: earlyNode.id }, 'vuln_check', 5).difficulty, 'advanced');
+});

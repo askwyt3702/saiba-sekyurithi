@@ -31,6 +31,7 @@ import type {
   EnemyDefinition,
   LoadoutId,
   MysteryEventId,
+  QuizDifficultyMode,
   RelicId,
   RunEventId,
   RunNode,
@@ -139,6 +140,34 @@ export const BATTLE_WIN_HEAL_RATIO = 0.1;
 export const VULN_EVENT_FAIL_DAMAGE = 5;
 export const PATCH_EVENT_HEAL = 15;
 export const MAX_EVENT_STREAK = 3;
+
+export interface QuizDifficultyModeDef {
+  id: QuizDifficultyMode;
+  label: string;
+  shortLabel: string;
+  summary: string;
+}
+
+export const QUIZ_DIFFICULTY_MODES: readonly QuizDifficultyModeDef[] = [
+  {
+    id: 'progressive',
+    label: '標準（段階的）',
+    shortLabel: '段階的',
+    summary: '階層が進むにつれて 基礎 → 中級 → 実践・上級 へとステップアップ出題します。',
+  },
+  {
+    id: 'basic',
+    label: '入門（基礎中心）',
+    shortLabel: '入門',
+    summary: 'パスワード・FW・メールなど身近な基礎問題を優先出題します（初心者向け）。',
+  },
+  {
+    id: 'advanced',
+    label: '上級（実践・応用）',
+    shortLabel: '上級',
+    summary: '序盤から暗号・IAM・設定コード解析や実務運用の上級問題を優先出題します。',
+  },
+] as const;
 export const RECON_COIN_DROP_RATE = 0.2;
 export const STARTING_RECON_COINS = 2;
 export const REST_HEAL_RATIO = 0.35;
@@ -220,7 +249,14 @@ function createStarterDeck(ids: string[], loadoutId: LoadoutId): CardInstance[] 
 }
 
 export function createRun(
-  options: { fastGrowth?: boolean; loadoutId?: LoadoutId; securityLevel?: number; mapSeed?: number; startedAt?: number } = {},
+  options: {
+    fastGrowth?: boolean;
+    loadoutId?: LoadoutId;
+    securityLevel?: number;
+    quizDifficulty?: QuizDifficultyMode;
+    mapSeed?: number;
+    startedAt?: number;
+  } = {},
 ): RunState {
   const loadout = LOADOUT_DEFINITIONS[options.loadoutId ?? 'balanced'] ?? LOADOUT_DEFINITIONS.balanced;
   const loadoutId = loadout.id;
@@ -250,6 +286,7 @@ export function createRun(
     fastGrowth: options.fastGrowth ?? false,
     loadoutId,
     securityLevel,
+    quizDifficulty: options.quizDifficulty ?? 'progressive',
     seenMysteryIds: [],
     nextUid: deck.length + 1,
   };
@@ -783,25 +820,84 @@ export function pickRewardCard(run: RunState, defId: string | null): RunState {
 /** イベントマスの問題を1問選ぶ(同じランで同じ問題は出さない) */
 export function pickEventQuestion(run: RunState, eventId: RunEventId, seed: number): DeckQuizQuestion {
   const prefix = eventId === 'vuln_check' ? 'TYPE A' : 'TYPE B';
+  const mode: QuizDifficultyMode = run.quizDifficulty ?? 'progressive';
+  const asked = new Set(run.askedQuestionIds);
+  const pickFirstNonEmpty = (groups: DeckQuizQuestion[][]): DeckQuizQuestion | null => {
+    for (const group of groups) {
+      if (group.length > 0) return shuffled(group, seed).items[0];
+    }
+    return null;
+  };
+
+  if (mode === 'basic') {
+    const act1Preferred = getQuizQuestionsByType(prefix).filter((q) => !asked.has(q.id));
+    const act1All = [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B')].filter((q) => !asked.has(q.id));
+    const deepUnused = DEEP_QUESTIONS.filter((q) => !asked.has(q.id));
+    const zeroUnused = ZERO_QUESTIONS.filter((q) => !asked.has(q.id));
+    const chosen = pickFirstNonEmpty([
+      act1Preferred.filter((q) => q.difficulty === 'basic'),
+      act1All.filter((q) => q.difficulty === 'basic'),
+      act1Preferred.filter((q) => q.difficulty === 'standard'),
+      act1All.filter((q) => q.difficulty === 'standard'),
+      deepUnused.filter((q) => q.difficulty === 'standard'),
+      act1All,
+      deepUnused,
+      zeroUnused,
+    ]);
+    if (chosen) return chosen;
+  }
+
+  if (mode === 'advanced') {
+    const act1All = [...getQuizQuestionsByType('TYPE B'), ...getQuizQuestionsByType('TYPE A')].filter((q) => !asked.has(q.id));
+    const deepUnused = DEEP_QUESTIONS.filter((q) => !asked.has(q.id));
+    const zeroUnused = ZERO_QUESTIONS.filter((q) => !asked.has(q.id));
+    const chosen = pickFirstNonEmpty(
+      run.act === 3
+        ? [zeroUnused, deepUnused.filter((q) => q.difficulty === 'advanced'), act1All.filter((q) => q.difficulty === 'advanced'), act1All]
+        : run.act === 2
+          ? [deepUnused.filter((q) => q.difficulty === 'advanced'), zeroUnused, deepUnused, act1All]
+          : [
+              act1All.filter((q) => q.difficulty === 'advanced'),
+              deepUnused.filter((q) => q.difficulty === 'advanced'),
+              zeroUnused,
+              act1All.filter((q) => q.difficulty === 'standard'),
+              act1All,
+            ],
+    );
+    if (chosen) return chosen;
+  }
+
+  // 標準（progressive）: 階層とACTに合わせて 基礎 → 中級 → 実践・上級 へ段階的に出題
   if (run.act === 3) {
-    const candidates = ZERO_QUESTIONS.filter((question) => !run.askedQuestionIds.includes(question.id));
+    const candidates = ZERO_QUESTIONS.filter((question) => !asked.has(question.id));
     if (candidates.length) return shuffled(candidates, seed).items[0];
   }
   if (run.act === 2) {
-    const unused = DEEP_QUESTIONS.filter((question) => !run.askedQuestionIds.includes(question.id));
+    const unused = DEEP_QUESTIONS.filter((question) => !asked.has(question.id));
     const advanced = unused.filter((question) => DEEP_QUESTIONS.indexOf(question) >= 5);
     const early = unused.filter((question) => DEEP_QUESTIONS.indexOf(question) < 5);
     const preferred = getCurrentFloor(run) >= 7 ? advanced : early;
     if (unused.length) return shuffled(preferred.length ? preferred : unused, seed).items[0];
   }
-  const pool = getQuizQuestionsByType(prefix);
-  const unused = pool.filter((q) => !run.askedQuestionIds.includes(q.id));
-  const candidates = unused.length > 0 ? unused : [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B')]
-    .filter((q) => !run.askedQuestionIds.includes(q.id));
-  if (candidates.length === 0) {
+
+  const pool = getQuizQuestionsByType(prefix).filter((q) => !asked.has(q.id));
+  const fallbackAll = [...getQuizQuestionsByType('TYPE A'), ...getQuizQuestionsByType('TYPE B')].filter((q) => !asked.has(q.id));
+  const floor = getCurrentFloor(run);
+  const tierOrder: Array<DeckQuizQuestion['difficulty']> =
+    floor <= 5
+      ? ['basic', 'standard', 'advanced']
+      : floor <= 8
+        ? ['standard', 'basic', 'advanced']
+        : ['advanced', 'standard', 'basic'];
+
+  const chosen = pickFirstNonEmpty([
+    ...tierOrder.map((tier) => pool.filter((q) => q.difficulty === tier)),
+    ...tierOrder.map((tier) => fallbackAll.filter((q) => q.difficulty === tier)),
+  ]);
+  if (!chosen) {
     throw new Error(`no quiz questions found for ${prefix}`);
   }
-  return shuffled(candidates, seed).items[0];
+  return chosen;
 }
 
 /** イベントの回答結果を反映する(出題済み記録 + 不正解ペナルティ) */
