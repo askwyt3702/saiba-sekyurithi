@@ -2260,6 +2260,66 @@
   gap: 10px;
 }
 
+/* 共通の枠(DialogFrame.css の .db-frame)を付けたカード基地。
+   TerminalTheme.css の .db-overlay .db-result(緑の上線・緑の角飾り)より強い指定で、枠の変数に置き換える。
+   題名の帯とタブは固定し、中身(.db-hub__body)だけスクロールする */
+.db-overlay.db-frame-backdrop {
+  background: radial-gradient(ellipse at 50% 45%, rgba(4, 16, 30, 0.62), rgba(1, 4, 10, 0.9));
+  backdrop-filter: blur(2px);
+}
+.db-overlay .db-result.db-hub.db-frame {
+  display: flex;
+  flex-direction: column;
+  width: min(calc(var(--app-w) - 64px), 960px);
+  max-width: none;
+  height: min(640px, calc(var(--app-h) - 64px));
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: var(--frame-border);
+  background: var(--frame-bg);
+  box-shadow: var(--frame-shadow);
+  color: #e2effc;
+  text-align: left;
+  font-size: 16px;
+}
+.db-overlay .db-result.db-hub.db-frame::after { display: none; }
+.db-hub.db-frame .db-hub__head {
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 16px 28px 14px;
+}
+.db-hub.db-frame .db-hub__head .db-muted { color: #9fbcd6; font-size: 14px; }
+.db-hub.db-frame .db-hub__head .db-btn { min-height: 36px; padding: 6px 16px; font-size: 14px; }
+.db-hub.db-frame .db-hub__tabs {
+  flex: none;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 28px;
+  border-bottom: 1px solid rgba(79, 195, 232, 0.28);
+}
+.db-overlay .db-hub.db-frame .db-hub__tab {
+  padding: 6px 14px;
+  border-color: rgba(79, 195, 232, 0.4);
+  background: rgba(8, 26, 43, 0.9);
+  color: #cfe6f7;
+  font-size: 14px;
+  font-weight: 400;
+}
+.db-overlay .db-hub.db-frame .db-hub__tab--active {
+  border-color: #4fc3e8;
+  background: rgba(79, 195, 232, 0.22);
+  color: #ffffff;
+  box-shadow: inset 0 -2px 0 #7fd8f2;
+}
+.db-hub.db-frame > .db-hub__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 28px 24px;
+}
+
 .db-hub__sub {
   margin: 12px 0 4px;
   font-size: 13px;
@@ -5670,9 +5730,6 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-ux-head h2 { margin-top: 0; }
 .db-ux-head small { color: #c4d5e8; font-weight: 500; }
 .db-shell :focus-visible, .db-ux-dialog :focus-visible { outline: 2px solid #93e7ff; outline-offset: 2px; }
-@media (prefers-color-scheme: light) {
-  .db-ux-head small { color: #314e67; }
-}
 
 .db-relic-detail-link { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {

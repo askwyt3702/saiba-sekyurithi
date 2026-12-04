@@ -6,6 +6,7 @@ import type { SyncStatus } from '../../game/deckbattle/playerSync';
 import { playSound } from '../../game/sound/soundEffects';
 import { usePlayerSync } from '../DeckBattle/usePlayerSync';
 import { GameIcon } from '../GameIcon/GameIcon';
+import '../DeckBattle/DialogFrame.css';
 
 const STATUS_LABEL: Record<SyncStatus, string> = {
   unregistered: 'ブラウザだけに保存中',
@@ -75,9 +76,9 @@ export function PlayerPanel() {
       )}
 
       {open && (
-        <div className="ms-modal" role="dialog" aria-modal="true" aria-labelledby="ms-register-title" onClick={() => { if (!busy) { playSound('uiCancel'); setOpen(false); } }}>
-          <form className="ms-modal__box" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-            <h2 id="ms-register-title" className="ms-modal__title">プレイヤー登録</h2>
+        <div className="ms-modal db-frame-backdrop" role="dialog" aria-modal="true" aria-labelledby="ms-register-title" onClick={() => { if (!busy) { playSound('uiCancel'); setOpen(false); } }}>
+          <form className="ms-modal__box db-frame" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+            <h2 id="ms-register-title" className="ms-modal__title db-frame-head db-frame-title">プレイヤー登録</h2>
             <p className="ms-modal__text">
               名前を登録すると、カード基地(図鑑・弱点ノート・戦績・実績)がサーバーに保存されます。今までこのブラウザで遊んだ分も引き継ぎます。パスワードは使わず、このブラウザが登録を覚えておきます。
             </p>
