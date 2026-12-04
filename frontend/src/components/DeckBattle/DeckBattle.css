@@ -5674,3 +5674,489 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
     25% { color: #fff; filter: drop-shadow(0 0 7px #8fffe1); transform: scale(1.25); }
   }
 }
+
+/* ---------- セキュリティクイズ画面：不要な小ボックス撤去・回路ノード分岐＋下線レーザー＋六角スイッチ ---------- */
+.db-event-card--quiz .db-event-head__left {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.db-event-card--quiz .db-event-heading {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 19px;
+  font-weight: 900;
+  color: #6ee7b7;
+  letter-spacing: 0.4px;
+}
+
+.db-event-card--quiz .db-event-meta-step {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.db-event-card--quiz .db-event-meta-diff {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.db-event-card--quiz .db-event-meta-diff--basic { color: #6ee7b7; }
+.db-event-card--quiz .db-event-meta-diff--standard { color: #7dd3fc; }
+.db-event-card--quiz .db-event-meta-diff--advanced { color: #fde68a; }
+
+.db-event-card--quiz .db-event-recon-mini {
+  padding: 6px 13px;
+  font-size: 12.5px;
+  border-width: 1.5px;
+  box-shadow: 0 2px 0 rgba(69, 26, 3, 0.9);
+}
+
+.db-event-card--quiz .db-event-question-box {
+  padding: 16px 20px;
+}
+
+.db-event-card--quiz .db-event-prompt {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.65;
+  color: #ffffff;
+}
+
+.db-event-card--quiz .db-event-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.db-event-card--quiz .db-event-rule {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.db-event-card--quiz .db-event-rule--ok {
+  background: transparent;
+  border: none;
+  color: #6ee7b7;
+}
+
+.db-event-card--quiz .db-event-rule--ng {
+  background: transparent;
+  border: none;
+  color: #fda4af;
+}
+
+.db-event-card--quiz .db-event-rule-sep {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.db-event-card--quiz .db-event-scanlog {
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  border: none;
+  border-top: 1px solid rgba(125, 211, 252, 0.18);
+  background: transparent;
+  color: #bfd9f5;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.db-event-card--quiz .db-event-guide {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.db-event-card--quiz .db-event-choice__title {
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.db-event-card--quiz .db-event-choice__desc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #d4e4f7;
+}
+
+/* 案②＋④：回路ノード分岐 × 下線レーザー発光（クイズ画面の選択肢） */
+.db-event-card--quiz .db-event-choices {
+  position: relative;
+  gap: 4px;
+  padding-left: 10px;
+}
+
+.db-event-card--quiz .db-event-choices::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 26px;
+  bottom: 26px;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.78) 0%, rgba(52, 245, 168, 0.55) 100%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+  pointer-events: none;
+}
+
+.db-event-card--quiz .db-event-choice {
+  position: relative;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 12px 13px 34px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid rgba(103, 215, 255, 0.22);
+  background: transparent;
+  box-shadow: none;
+  transition: background 140ms ease;
+}
+
+.db-event-card--quiz .db-event-choice::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 26px;
+  height: 2px;
+  transform: translateY(-50%);
+  background: rgba(103, 215, 255, 0.55);
+  transition: background 140ms ease, height 140ms ease, box-shadow 140ms ease;
+  pointer-events: none;
+}
+
+.db-event-card--quiz .db-event-choice::after {
+  content: '';
+  position: absolute;
+  left: 34px;
+  bottom: -1px;
+  width: 0;
+  height: 2px;
+  background: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+  transition: width 200ms ease, background 140ms ease, height 140ms ease, box-shadow 140ms ease;
+  pointer-events: none;
+}
+
+.db-event-card--quiz .db-event-choice:hover:not(:disabled) {
+  transform: none;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.14) 0%, rgba(56, 189, 248, 0.03) 86%, transparent 100%);
+  box-shadow: none;
+}
+
+.db-event-card--quiz .db-event-choice:hover:not(:disabled)::before {
+  background: #7dd3fc;
+  height: 3px;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+}
+
+.db-event-card--quiz .db-event-choice:hover:not(:disabled)::after {
+  width: calc(100% - 34px);
+}
+
+.db-event-card--quiz .db-event-choice[aria-pressed="true"]:not(:disabled) {
+  outline: none;
+  background: linear-gradient(90deg, rgba(52, 245, 168, 0.18) 0%, rgba(52, 245, 168, 0.04) 88%, transparent 100%);
+  box-shadow: none;
+}
+
+.db-event-card--quiz .db-event-choice[aria-pressed="true"]:not(:disabled)::before {
+  background: #34f5a8;
+  height: 3px;
+  box-shadow: 0 0 12px rgba(52, 245, 168, 0.95);
+}
+
+.db-event-card--quiz .db-event-choice[aria-pressed="true"]:not(:disabled)::after {
+  width: calc(100% - 34px);
+  height: 3px;
+  background: #34f5a8;
+  box-shadow: 0 0 14px rgba(52, 245, 168, 0.95);
+}
+
+.db-event-card--quiz .db-event-choice__num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  background: #0c1b30;
+  color: #bae6fd;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.db-event-card--quiz .db-event-choice:hover:not(:disabled) .db-event-choice__num {
+  border-color: #ffffff;
+  background: rgba(56, 189, 248, 0.32);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
+}
+
+.db-event-card--quiz .db-event-choice[aria-pressed="true"]:not(:disabled) .db-event-choice__num {
+  background: #34f5a8;
+  border-color: #ffffff;
+  color: #03221c;
+  box-shadow: 0 0 16px rgba(52, 245, 168, 0.95);
+}
+
+.db-event-card--quiz .db-event-choice__chevron {
+  flex-shrink: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(125, 211, 252, 0.65);
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.db-event-card--quiz .db-event-choice:hover:not(:disabled) .db-event-choice__chevron {
+  color: #7dd3fc;
+  transform: translateX(3px);
+}
+
+.db-event-card--quiz .db-event-choice[aria-pressed="true"]:not(:disabled) .db-event-choice__chevron {
+  color: #34f5a8;
+  font-size: 18px;
+}
+
+.db-event-card--quiz .db-event-choice--ok,
+.db-event-card--quiz .db-event-choice--reveal-ok {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.24) 0%, rgba(16, 185, 129, 0.04) 88%, transparent 100%);
+}
+.db-event-card--quiz .db-event-choice--ok::before,
+.db-event-card--quiz .db-event-choice--reveal-ok::before,
+.db-event-card--quiz .db-event-choice--ok::after,
+.db-event-card--quiz .db-event-choice--reveal-ok::after {
+  background: #34f5a8;
+}
+.db-event-card--quiz .db-event-choice--ok::after,
+.db-event-card--quiz .db-event-choice--reveal-ok::after {
+  width: calc(100% - 34px);
+  height: 3px;
+}
+
+.db-event-card--quiz .db-event-choice--ng {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.24) 0%, rgba(244, 63, 94, 0.04) 88%, transparent 100%);
+}
+.db-event-card--quiz .db-event-choice--ng::before,
+.db-event-card--quiz .db-event-choice--ng::after {
+  background: #fb7185;
+}
+.db-event-card--quiz .db-event-choice--ng::after {
+  width: calc(100% - 34px);
+  height: 3px;
+}
+
+/* 回答を確定／次のマスへ進む：左右の回路レールと繋がる六角サイバー起動スイッチ */
+.db-event-submit-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.db-event-submit-wrap--multi {
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+
+.db-event-submit-wrap::before,
+.db-event-submit-wrap::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(103, 215, 255, 0.35) 100%);
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.db-event-submit-wrap::after {
+  background: linear-gradient(270deg, transparent 0%, rgba(103, 215, 255, 0.35) 100%);
+}
+
+.db-event-submit-wrap--ready::before {
+  background: linear-gradient(90deg, transparent 0%, #34f5a8 100%);
+  box-shadow: 0 0 10px rgba(52, 245, 168, 0.7);
+}
+
+.db-event-submit-wrap--ready::after {
+  background: linear-gradient(270deg, transparent 0%, #34f5a8 100%);
+  box-shadow: 0 0 10px rgba(52, 245, 168, 0.7);
+}
+
+.db-event-submit {
+  position: relative;
+  overflow: hidden;
+  min-width: 240px;
+  min-height: 46px;
+  padding: 10px 34px;
+  border: none;
+  background: linear-gradient(180deg, rgba(24, 46, 76, 0.9) 0%, rgba(14, 28, 50, 0.95) 100%);
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  clip-path: polygon(16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%);
+  cursor: not-allowed;
+  transition: transform 140ms ease, filter 140ms ease, background 180ms ease, color 180ms ease;
+}
+
+.db-event-submit:not(:disabled) {
+  background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 52%, #10b981 100%);
+  color: #031c1a;
+  font-size: 16px;
+  cursor: pointer;
+  filter: drop-shadow(0 0 14px rgba(52, 245, 168, 0.65));
+}
+
+.db-event-submit:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+  transform: translateX(-110%);
+  animation: db-submit-sweep 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.db-event-submit:hover:not(:disabled) {
+  transform: scale(1.04);
+  filter: drop-shadow(0 0 22px rgba(52, 245, 168, 0.92)) brightness(1.06);
+}
+
+.db-event-submit:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.db-event-submit--ghost:not(:disabled) {
+  background: linear-gradient(180deg, rgba(24, 52, 86, 0.96) 0%, rgba(15, 34, 60, 0.98) 100%);
+  color: #bae6fd;
+  font-size: 14px;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.35));
+}
+
+.db-event-submit--ghost:not(:disabled)::after {
+  display: none;
+}
+
+.db-event-submit--ghost:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(32, 68, 112, 0.98) 0%, rgba(20, 46, 78, 0.98) 100%);
+  color: #ffffff;
+  filter: drop-shadow(0 0 14px rgba(103, 215, 255, 0.65));
+}
+
+.db-event-submit__label {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes db-submit-sweep {
+  0%, 35% { transform: translateX(-110%); }
+  70%, 100% { transform: translateX(110%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-event-submit:not(:disabled)::after { animation: none; }
+}
+
+/* ハプニング画面（クイズと同じ回路ノード×下線レーザー＋六角スイッチで統一） */
+.db-event-card--mystery .db-event-heading--mystery {
+  color: #d8b4fe;
+}
+
+.db-event-card--mystery .db-event-question-box--mystery {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.db-event-card--mystery .db-mystery-head-copy {
+  min-width: 0;
+}
+
+.db-event-card--mystery .db-mystery-lead {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #d8e6f5;
+}
+
+.db-event-card--mystery .db-mystery-tag {
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.db-event-card--mystery .db-mystery-tag--risk { color: #fda4af; }
+.db-event-card--mystery .db-mystery-tag--safe { color: #6ee7b7; }
+.db-event-card--mystery .db-mystery-tag--neutral { color: #fde68a; }
+
+/* ハプニングの種別色に合わせた回路通電カラー */
+.db-event-card--mystery .db-mystery-choice--risk .db-event-choice__num {
+  border-color: #fb7185;
+  color: #fecdd3;
+}
+.db-event-card--mystery .db-mystery-choice--risk:hover:not(:disabled),
+.db-event-card--mystery .db-mystery-choice--risk[aria-pressed="true"]:not(:disabled) {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.2) 0%, rgba(244, 63, 94, 0.04) 88%, transparent 100%);
+}
+.db-event-card--mystery .db-mystery-choice--risk:hover:not(:disabled)::before,
+.db-event-card--mystery .db-mystery-choice--risk:hover:not(:disabled)::after,
+.db-event-card--mystery .db-mystery-choice--risk[aria-pressed="true"]:not(:disabled)::before,
+.db-event-card--mystery .db-mystery-choice--risk[aria-pressed="true"]:not(:disabled)::after {
+  background: #fb7185;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.9);
+}
+.db-event-card--mystery .db-mystery-choice--risk[aria-pressed="true"]:not(:disabled) .db-event-choice__num {
+  background: #fb7185;
+  border-color: #ffffff;
+  color: #2b0711;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.9);
+}
+.db-event-card--mystery .db-mystery-choice--risk:hover:not(:disabled) .db-event-choice__chevron,
+.db-event-card--mystery .db-mystery-choice--risk[aria-pressed="true"]:not(:disabled) .db-event-choice__chevron {
+  color: #fda4af;
+}
+
+.db-event-card--mystery .db-mystery-choice--safe .db-event-choice__num {
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.db-event-card--mystery .db-mystery-choice--neutral .db-event-choice__num {
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+.db-event-card--mystery .db-mystery-choice--neutral:hover:not(:disabled),
+.db-event-card--mystery .db-mystery-choice--neutral[aria-pressed="true"]:not(:disabled) {
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.18) 0%, rgba(251, 191, 36, 0.04) 88%, transparent 100%);
+}
+.db-event-card--mystery .db-mystery-choice--neutral:hover:not(:disabled)::before,
+.db-event-card--mystery .db-mystery-choice--neutral:hover:not(:disabled)::after,
+.db-event-card--mystery .db-mystery-choice--neutral[aria-pressed="true"]:not(:disabled)::before,
+.db-event-card--mystery .db-mystery-choice--neutral[aria-pressed="true"]:not(:disabled)::after {
+  background: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
+}
+.db-event-card--mystery .db-mystery-choice--neutral[aria-pressed="true"]:not(:disabled) .db-event-choice__num {
+  background: #fbbf24;
+  border-color: #ffffff;
+  color: #261702;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
+}
+.db-event-card--mystery .db-mystery-choice--neutral:hover:not(:disabled) .db-event-choice__chevron,
+.db-event-card--mystery .db-mystery-choice--neutral[aria-pressed="true"]:not(:disabled) .db-event-choice__chevron {
+  color: #fde68a;
+}
