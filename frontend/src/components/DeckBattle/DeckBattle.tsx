@@ -2140,11 +2140,11 @@ export function DeckBattle({
     ? 'boss'
     : isElite
       ? 'elite'
-      : currentFloor <= 3
+      : currentFloor <= 4
         ? (currentFloor + currentNode.col) % 2 === 0
           ? 'early-1'
           : 'early-2'
-        : currentFloor <= 6
+        : currentFloor <= 9
           ? (currentFloor + currentNode.col) % 2 === 0
             ? 'mid-1'
             : 'mid-2'

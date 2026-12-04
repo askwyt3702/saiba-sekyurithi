@@ -325,7 +325,7 @@ export function getNextNodes(run: RunState): RunNode[] {
   return getCurrentNode(run).next.map((id) => run.map.nodes[id]);
 }
 
-/** 今いるマスが何段目か(1から数える。ボスは13) */
+/** 今いるマスが何段目か(1から数える。ボスは16) */
 export function getCurrentFloor(run: RunState): number {
   return getCurrentNode(run).floor + 1;
 }
@@ -886,7 +886,7 @@ export function pickEventQuestion(run: RunState, eventId: RunEventId, seed: numb
   const tierOrder: Array<DeckQuizQuestion['difficulty']> =
     floor <= 5
       ? ['basic', 'standard', 'advanced']
-      : floor <= 8
+      : floor <= 10
         ? ['standard', 'basic', 'advanced']
         : ['advanced', 'standard', 'basic'];
 
@@ -1383,6 +1383,104 @@ export function resolveMysteryChoice(
       };
     }
     return { run: baseRun, summary: '危険を察知してサーバーから切断した。' };
+  }
+
+  if (eventId === 'shadow_relay') {
+    if (choiceId === 'hijack_cache') {
+      const nextHp = Math.max(1, baseRun.hp - 6);
+      const rareId = pickRarePool(baseRun, seed)[0];
+      const def = getCardDefinition(rareId);
+      const withCard = pickRewardCard({ ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 }, rareId);
+      return {
+        run: withCard,
+        summary: `HP−6で中継機を突破し、レアカード「${def.name}」と解析コイン +2 を獲得した！`,
+        discoveredCardId: rareId,
+      };
+    }
+    const nextHp = Math.min(baseRun.maxHp, baseRun.hp + 10);
+    return {
+      run: { ...baseRun, hp: nextHp },
+      summary: `暗号中継機を保守し、HP を +${nextHp - baseRun.hp} 回復した。`,
+    };
+  }
+
+  if (eventId === 'purge_sandbox') {
+    if (choiceId === 'purge_weak') {
+      const nextHp = Math.max(1, baseRun.hp - 6);
+      const curse = baseRun.deck.find((card) => isCurse(card.defId));
+      const removable = curse ?? (baseRun.deck.length > 5
+        ? baseRun.deck.find((card) => getCardDefinition(card.defId).rarity === 'common') ?? baseRun.deck[0]
+        : undefined);
+      if (removable) {
+        const def = getCardDefinition(removable.defId);
+        return {
+          run: removeCardFromDeck({ ...baseRun, hp: nextHp }, removable.uid),
+          summary: `HP−6で「${def.name}」をデッキからパージした！`,
+        };
+      }
+      return {
+        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 },
+        summary: 'デッキ枚数が最小だったため削除を見送り、代わりに解析コイン +2 を回収した（HP−6）。',
+      };
+    }
+    const candidates = baseRun.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
+    if (candidates.length === 0) {
+      return {
+        run: { ...baseRun, reconCoins: baseRun.reconCoins + 2 },
+        summary: '全カードが最大強化済みだったため、代わりに解析コイン +2 を回収した。',
+      };
+    }
+    const picked = shuffled(candidates, seed).items[0];
+    const def = getCardDefinition(picked.defId);
+    const res = addXp(baseRun.deck, baseRun.pendingEvolutions, picked.uid, 2);
+    return {
+      run: { ...baseRun, reconCoins: baseRun.reconCoins + 1, deck: res.deck, pendingEvolutions: res.pendingEvolutions },
+      summary: `解析ログを回収し、「${def.name}」に EXP+2 と解析コイン +1 を獲得した。`,
+    };
+  }
+
+  if (eventId === 'emergency_bunker') {
+    if (choiceId === 'full_tune') {
+      const nextHp = Math.min(baseRun.maxHp, baseRun.hp + 14);
+      return {
+        run: { ...baseRun, hp: nextHp },
+        summary: `退避バンカーで応急整備を行い、HP を +${nextHp - baseRun.hp} 回復した。`,
+      };
+    }
+    if (choiceId === 'arm_tools') {
+      if (baseRun.tools.length < getToolLimit(run)) {
+        const toolId = shuffled(ALL_TOOL_IDS, seed).items[0];
+        return {
+          run: { ...baseRun, tools: [...baseRun.tools, toolId], reconCoins: baseRun.reconCoins + 1 },
+          summary: `緊急ツール「${TOOL_DEFINITIONS[toolId].name}」と解析コイン +1 を補充した！`,
+        };
+      }
+      return {
+        run: { ...baseRun, reconCoins: baseRun.reconCoins + 2 },
+        summary: 'ツール枠が満杯だったため、代わりに解析コイン +2 を補充した！',
+      };
+    }
+    const nextHp = Math.max(1, baseRun.hp - 8);
+    const candidates = baseRun.deck.filter((c) => c.level < 3 && !getCardDefinition(c.defId).unplayable);
+    if (candidates.length === 0) {
+      return {
+        run: { ...baseRun, hp: nextHp, reconCoins: baseRun.reconCoins + 2 },
+        summary: '全カードが最大強化済みだったため、代わりに解析コイン +2 を獲得した（HP−8）。',
+      };
+    }
+    const targets = shuffled(candidates, seed).items.slice(0, 2);
+    let deck = baseRun.deck;
+    let pending = baseRun.pendingEvolutions;
+    for (const card of targets) {
+      const res = addXp(deck, pending, card.uid, 2);
+      deck = res.deck;
+      pending = res.pendingEvolutions;
+    }
+    const names = targets.map((c) => `「${getCardDefinition(c.defId).name}」`).join('・');
+    return {
+      run: { ...baseRun, hp: nextHp, deck, pendingEvolutions: pending },
+      summary: `HP−8の実戦負荷テストで ${names} に EXP+2 ずつ付与した！`,
+    };
   }
 
   // abandoned_cache
