@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { playSound, type SoundEffectType } from '../../game/sound/soundEffects';
+import { BEAST_DISSOLVE_SECONDS, prepareBeastDissolve } from './beastDissolve';
 import './BeastDefeatSequence.css';
 
 interface BeastDefeatSequenceProps {
@@ -9,8 +10,10 @@ interface BeastDefeatSequenceProps {
 }
 
 // 効果音を接続する場合も、このタイムラインを基準にする。
+const dissolve = 3.08;
 const CUES = {
-  fatal: 0, chain: .6, charge: 2, blast: 2.68, dissolve: 3.08, complete: 4.5, end: 6,
+  fatal: 0, chain: .6, charge: 2, blast: 2.68, dissolve,
+  complete: dissolve + BEAST_DISSOLVE_SECONDS, end: dissolve + BEAST_DISSOLVE_SECONDS + 1.5,
 };
 
 const BURSTS = [
@@ -38,9 +41,68 @@ function BurstChain({ rear }: { rear: boolean }) {
   });
 }
 
+function DefeatPortrait({ sprite, speed, light }: { sprite: string; speed: number; light: boolean }) {
+  const image = useRef<HTMLImageElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useLayoutEffect(() => {
+    const art = image.current;
+    const surface = canvas.current;
+    if (!art || !surface) return;
+    let animation = 0;
+    let renderer: ReturnType<typeof prepareBeastDissolve>;
+    const prepare = () => {
+      if (renderer) return;
+      try { renderer = prepareBeastDissolve(art, surface, light); } catch { /* Leave the original portrait visible if Canvas is unavailable. */ }
+    };
+    if (art.complete) prepare();
+    art.addEventListener('load', prepare);
+    const observer = new ResizeObserver(() => renderer?.resize());
+    observer.observe(surface);
+    const startsAt = performance.now() + CUES.dissolve * 1000 / speed;
+    const timer = window.setTimeout(() => {
+      if (!renderer) {
+        art.classList.add('beast-victory__beast--fallback');
+        return;
+      }
+      surface.dataset.active = 'true';
+      art.style.visibility = 'hidden';
+      renderer.resize();
+      const tick = (now: number) => {
+        const elapsed = Math.max(0, (now - startsAt) * speed / 1000);
+        renderer?.draw(elapsed);
+        if (elapsed < BEAST_DISSOLVE_SECONDS) animation = requestAnimationFrame(tick);
+        else delete surface.dataset.active;
+      };
+      animation = requestAnimationFrame(tick);
+    }, CUES.dissolve * 1000 / speed);
+    return () => {
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(animation);
+      art.removeEventListener('load', prepare);
+      observer.disconnect();
+      delete surface.dataset.active;
+      art.classList.remove('beast-victory__beast--fallback');
+      art.style.removeProperty('visibility');
+    };
+  }, [light, sprite, speed]);
+
+  return <>
+    <canvas className="beast-victory__dissolve" ref={canvas} />
+    <div className="beast-victory__portrait">
+      <BurstChain rear />
+      <img ref={image} className="beast-victory__beast" src={sprite} alt="" draggable={false} />
+      <BurstChain rear={false} />
+      <span className="beast-victory__charge" />
+      <span className="beast-victory__blast"><i /><b /><em /></span>
+    </div>
+  </>;
+}
+
 export function BeastDefeatSequence({ sprite, onDone, preview = false }: BeastDefeatSequenceProps) {
   const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed, setSpeed] = useState(1);
+  const [light, setLight] = useState(() => (navigator.hardwareConcurrency || 8) <= 4);
   const [take, setTake] = useState(0);
   const [finished, setFinished] = useState(false);
   const finish = useCallback(() => {
@@ -87,8 +149,7 @@ export function BeastDefeatSequence({ sprite, onDone, preview = false }: BeastDe
     '--chain-start': cue(CUES.chain),
     '--charge-start': cue(CUES.charge),
     '--blast-start': cue(CUES.blast),
-    '--dissolve-start': cue(CUES.dissolve),
-    '--complete-start': cue(CUES.complete),
+
   } as CSSProperties;
 
   return (
@@ -96,14 +157,7 @@ export function BeastDefeatSequence({ sprite, onDone, preview = false }: BeastDe
       <div key={take} className={`beast-victory__timeline${finished ? ' beast-victory__timeline--finished' : ''}`} style={timeline}>
         {!finished && !reduced && <div className="beast-victory__scene" aria-hidden="true">
           <div className="beast-victory__floor" />
-          <div className="beast-victory__portrait">
-            <BurstChain rear />
-            <img className="beast-victory__beast" src={sprite} alt="" draggable={false} />
-            <BurstChain rear={false} />
-            <span className="beast-victory__charge" />
-            <span className="beast-victory__blast"><i /><b /><em /></span>
-            <span className="beast-victory__debris" />
-          </div>
+          <DefeatPortrait sprite={sprite} speed={speed} light={light} />
         </div>}
         <div className="beast-victory__message" aria-label="禁忌領域 完全攻略">
           {MESSAGES.map((message, i) => (
@@ -120,6 +174,7 @@ export function BeastDefeatSequence({ sprite, onDone, preview = false }: BeastDe
               <option value={2}>2×</option>
             </select>
           </label>
+          <label><input type="checkbox" checked={light} onChange={(event) => { setLight(event.target.checked); restart(); }} /> 粒子を軽量化</label>
           <button type="button" className="db-btn" onClick={() => { playSound('click'); restart(); }}>最初から再生</button>
         </>}
         <button type="button" autoFocus className="db-btn" onClick={() => { playSound('uiCancel'); finish(); }} disabled={finished}>
