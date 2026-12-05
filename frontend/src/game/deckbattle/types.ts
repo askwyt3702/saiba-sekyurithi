@@ -91,6 +91,7 @@ export type CardEffect =
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
+  oncePerTurn?: boolean;
   cost: number;
   effects: CardEffect[];
   /** 画面に出す効果の説明 */
@@ -216,6 +217,7 @@ export type RelicId =
   | 'auto_scraper'
   | 'packet_cache'
   | 'zero_trust_key'
+  | 'tactical_processor'
   | 'adaptive_filter'
   | 'forensics_lab'
   | 'thermal_core'
@@ -340,6 +342,7 @@ export interface BattleState {
   metrics?: import('./operationReport').CombatMetrics;
   turnDamage?: number;
   relicActivations?: Partial<Record<RelicId, number>>;
+  tacticalProcessorUsed?: boolean;
   damageTaken?: number;
   player: PlayerState;
   enemies: EnemyState[];

@@ -1,5 +1,6 @@
 // 全カードの一覧(CARD_DEFINITIONS)。共通カードは commonCards.ts、オペレーター専用カードはこのファイルと
 // operatorCards.ts・archetypeCards.ts・expansionCards.ts、呪いは curses.ts にある。数値の考え方は docs/deckbattle-plan-v0.3.md の6章。
+import { applyPhase2CardBalance } from './phase2Cards';
 import { ARCHETYPE_CARDS } from './archetypeCards';
 import { OPERATOR_CARDS } from './operatorCards';
 import { CURSE_DEFINITIONS } from './curses';
@@ -56,7 +57,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     branches: [
       { id: 'zd_rce', name: 'RCE特化型', cost: 2, effects: [{ type: 'damage', amount: 28, target: 'single', pierce: true }], text: 'FW貫通28ダメージ。' },
       { id: 'zd_worm', name: 'ワーム拡散', cost: 2, effects: [{ type: 'damage', amount: 18, target: 'all', pierce: true }], text: '敵全体にFW貫通18ダメージ。' },
-      { id: 'zd_chain', name: 'エクスプロイト連鎖', cost: 0, effects: [{ type: 'damage', amount: 14, target: 'single', pierce: true }, { type: 'draw', amount: 2 }], text: '0EN・FW貫通14＋2枚引く。' },
+      { id: 'zd_chain', oncePerTurn: true, name: 'エクスプロイト連鎖', cost: 0, effects: [{ type: 'damage', amount: 14, target: 'single', pierce: true }, { type: 'draw', amount: 2 }], text: '0EN・FW貫通14＋2枚引く。同じカードは1ターンに1回。' },
     ],
   },
   backdoor: {
@@ -431,11 +432,13 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
 
 /** 標準侵入者の初期デッキ */
 export const STARTER_DECK_IDS: string[] = [
-  'ssh_brute', 'ssh_brute', 'ssh_brute', 'route_switch',
-  'firewall', 'firewall', 'firewall', 'firewall',
+  'ssh_brute', 'ssh_brute', 'route_switch', 'route_switch',
+  'firewall', 'firewall', 'firewall', 'load_balancer',
   'port_scan',
   'session_hijack',
 ];
+
+applyPhase2CardBalance(CARD_DEFINITIONS);
 
 /** 図鑑・入手候補の全カード(ノイズを除く) */
 export const REWARD_CARD_IDS: string[] = Object.keys(CARD_DEFINITIONS).filter((id) => !CARD_DEFINITIONS[id].unplayable);

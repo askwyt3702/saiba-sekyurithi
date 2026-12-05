@@ -6562,3 +6562,17 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 @media (prefers-reduced-motion: reduce) {
   .db-enemy[data-phoenix-rebuilding="true"] .db-elite-placeholder { animation: none; }
 }
+
+.db-card__turn-limit {
+  position: absolute;
+  z-index: 2;
+  top: 30px;
+  right: 6px;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: #fff1c2;
+  background: #191923;
+  font-size: 11px;
+  pointer-events: none;
+}

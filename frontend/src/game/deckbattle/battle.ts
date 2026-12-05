@@ -1,6 +1,6 @@
 import { ACT3_PATTERNS, act3Intent, adaptSource, archiveGuards, type DamageSource } from './act3Elites';
 import { ACT2_PATTERNS, CHRONOS_STABILITY, PARASITE_CAP, REFLECTION_CAP, REFLECTION_RATE, act2Intent, reduceStability, replicas, usedCardKinds, withdrawReplica } from './act2Elites';
-import { ELITE_PATTERNS, TRAP_LABEL, eliteChoice, eliteIntent, eliteRoll, eliteTrap } from './act1Elites';
+import { ELITE_PATTERNS, OVERDRIVE_START_GAUGE, TRAPPER_ATTACK_FW, TRAP_LABEL, eliteChoice, eliteIntent, eliteRoll, eliteTrap } from './act1Elites';
 // 戦闘のルール(docs/deckbattle-plan-v0.3.md の4章・7章・8章)。
 // すべて「今の状態を受け取って、新しい状態を返す」純粋な関数。画面からもテストからも同じように呼ぶ。
 import { CARD_DEFINITIONS } from './cards';
@@ -8,7 +8,7 @@ import { ENEMY_DEFINITIONS } from './enemies';
 import { INJECTIONS, type InjectionId } from './injections';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
-import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, TACTICAL_PROCESSOR_FW, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import {
   BEAST_ID, BEAST_STATS, beastAction, beastAdaptScale, beastEnrage, beastFwKeep, beastMaxHp, beastRegen, beastState, learnBeast,
   nextBeastPhase, trackBeastCard,
@@ -105,7 +105,9 @@ export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
 }
 
 export function hasReachedCardTurnLimit(state: BattleState, card: CardInstance): boolean {
-  const limited = getCardDefinition(card.defId).oncePerTurn || (card.injection === 'fast' && getCardStats(card).cost === 0);
+  const def = getCardDefinition(card.defId);
+  const stats = getCardStats(card);
+  const limited = def.oncePerTurn || stats.oncePerTurn || (card.injection === 'fast' && stats.cost === 0);
   return Boolean(limited && state.playedThisTurn?.includes(card.uid));
 }
 
@@ -286,7 +288,7 @@ export function createBattle({
       act2Elite: act === 2 && ACT2_PATTERNS[id]
         ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0) } : undefined,
       act1Elite: ELITE_PATTERNS[id] && (id !== 'zero_trust_gate' || act === 1)
-        ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0), gauge: 0, armor: id === 'breaker' ? 20 : 0 }
+        ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0), gauge: id === 'overdrive' ? OVERDRIVE_START_GAUGE : 0, armor: id === 'breaker' ? 20 : 0 }
         : undefined,
       weakness: def.weakness,
       attackBonus: 0,
@@ -520,6 +522,7 @@ function startPlayerTurn(state: BattleState): void {
   state.turn += 1;
   state.turnDamage = 0;
   state.playedThisTurn = [];
+  delete state.tacticalProcessorUsed;
   state.attacksThisTurn = 0;
   state.player.block = 0;
   gainBlock(state, state.player.turnBlockBonus + (state.nextTurnBlock ?? 0));
@@ -1214,7 +1217,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     const elite = enemy.act1Elite;
     if (elite?.trap !== def.kind) continue;
     delete elite.trap;
-    if (def.kind === 'attack') enemy.block += 5;
+    if (def.kind === 'attack') enemy.block += TRAPPER_ATTACK_FW;
     if (def.kind === 'defense') state.player.block = Math.max(0, state.player.block - 4);
     if (def.kind === 'utility') pollute(state, 1, 'discard');
     addLog(state, `${enemy.name} // ${TRAP_LABEL[def.kind]} 発動`, 'bad', 'enemy', 'status');
@@ -1265,6 +1268,20 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   }
   updatePhases(state);
   checkVictory(state);
+  if (state.status === 'playing' && state.relics.includes('tactical_processor') && !state.tacticalProcessorUsed) {
+    const kinds = usedCardKinds(state, CARD_DEFINITIONS);
+    if (kinds.includes('attack') && kinds.includes('defense') && kinds.includes('utility')) {
+      state.tacticalProcessorUsed = true;
+      activateRelic(state, 'tactical_processor');
+      const previous = state.player.block;
+      gainBlock(state, TACTICAL_PROCESSOR_FW);
+      const gained = state.player.block - previous;
+      metrics.fw += gained;
+      const handSize = state.hand.length;
+      drawCards(state, 1);
+      addLog(state, `[戦術演算コア] FW+${gained} · ${state.hand.length - handSize}ドロー`, 'good', 'player');
+    }
+  }
   if (state.status !== 'playing' || !livingEnemies(state).some((enemy) => enemy.defId === 'null_overseer')) delete state.domain;
   return { state, accepted: true, attackFrames };
 }

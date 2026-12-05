@@ -20,6 +20,8 @@ const block = (label: string, amount: number): EnemyMove => ({ type: 'block', am
 const special = (label: string): EnemyMove => block(label, 0);
 
 export const TRAP_LABEL = { attack: '攻撃捕縛', defense: '防衛捕縛', utility: '演算捕縛' };
+export const OVERDRIVE_START_GAUGE = 2;
+export const TRAPPER_ATTACK_FW = 6;
 export const ELITE_PATTERNS: Record<string, EnemyMove[]> = {
   overdrive: [attack('高速打撃', 5, 2), attack('加速演算', 6), attack('突進連撃', 4, 3), special('限界駆動')],
   breaker: [attack('装甲打撃', 12), block('防壁展開', 12), attack('破砕拳', 16), special('装甲補修'), attack('リミットブレイク', 22), special('緊急排熱')],

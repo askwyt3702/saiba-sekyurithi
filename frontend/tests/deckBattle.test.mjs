@@ -863,7 +863,7 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
   assert.equal(m1.run.reconCoins, 3);
   const m2 = run.resolveMysteryChoice(run.createRun(), 'overclock_terminal', 'extract_relic', 7);
   assert.equal(m2.run.hp, 57);
-  assert.equal(m2.run.relics.length, 1);
+  assert.equal(m2.run.relics.length, run.createRun().relics.length + 1);
 });
 
 test('高難度の攻撃力の上乗せは1回の攻撃ぶんで、連撃では1発あたりに分けられ、強化解除では消えない', () => {
@@ -2824,20 +2824,38 @@ const act1Battle = (enemyIds, deck = []) => battle.createBattle({ deck, playerHp
 
 test('OVERDRIVE: 固定初動、予告と4ヒット、冷却、保存復元', () => {
   let state = act1Battle(['overdrive']);
-  for (let i = 0; i < 4; i++) {
+  assert.equal(state.enemies[0].act1Elite.gauge, eliteModule.OVERDRIVE_START_GAUGE);
+  for (let i = 0; i < 3; i++) {
     assert.equal(battle.getEnemyIntent(state.enemies[0]).label, eliteModule.ELITE_PATTERNS.overdrive[i].label);
     state = battle.endTurn(state);
   }
   const intent = battle.getEnemyIntent(state.enemies[0]);
+  assert.match(intent.label, /オーバードライブ/);
+  assert.equal(state.turn, 4);
   const restored = JSON.parse(JSON.stringify(state));
   assert.equal(battle.getEnemyIntent(restored.enemies[0]).label, intent.label);
   state = battle.endTurn(restored);
-  assert.equal(state.lastEnemyActions.filter((action) => action.kind === 'attack').length, intent.hits);
+  const hits = state.lastEnemyActions.filter((action) => action.kind === 'attack');
+  assert.equal(hits.length, intent.hits);
+  assert.equal(hits.reduce((damage, hit) => damage + hit.damage, 0), intent.amount * intent.hits);
   const hpBefore = state.enemies[0].hp;
   state = battle.endTurn(state);
   assert.ok(state.enemies[0].hp < hpBefore);
   assert.equal(state.enemies[0].act1Elite.gauge, 0);
   assert.equal(state.enemies[0].vulnerable, 2);
+});
+
+test('OVERDRIVE: 保存済みの旧ゲージを維持し、高難度の予告を実攻撃に適用する', () => {
+  const state = battle.createBattle({ deck:[], playerHp:1000, playerMaxHp:1000,
+    enemyIds:['overdrive'], seed:601, act:1, securityLevel:5 });
+  state.enemies[0].act1Elite.gauge = 0;
+  let restored = JSON.parse(JSON.stringify(state));
+  for (let index=0;index<4;index++) restored=battle.endTurn(restored);
+  assert.equal(restored.turn,5);
+  const intent=battle.getEnemyIntent(restored.enemies[0]);
+  assert.match(intent.label,/オーバードライブ/);
+  const after=battle.endTurn(restored);
+  assert.equal(restored.player.hp-after.player.hp,intent.amount*intent.hits);
 });
 
 test('BREAKER: FWを先に処理し、装甲破壊ヒットは軽減なし、補修は一度', () => {
@@ -2872,6 +2890,19 @@ test('TRAPPER: 予告の罠を設置し、該当カードの効果後に一回�
   assert.equal(result.player.block, battle.getCardStats(deck[0]).effects[0].amount - 4);
 });
 
+test('TRAPPER: 復元した攻撃罠は攻撃を1回通した後にFWを得る', () => {
+  const deck=['c1','c2'].map(uid=>({uid,defId:'ssh_brute',level:1,xp:0}));
+  const state=act1Battle(['trapper'],deck);
+  state.enemies[0].act1Elite.trap='attack';
+  const restored=JSON.parse(JSON.stringify(state));
+  const triggered=play(restored,'c1');
+  assert.ok(triggered.enemies[0].hp<restored.enemies[0].hp);
+  assert.equal(triggered.enemies[0].block,eliteModule.TRAPPER_ATTACK_FW);
+  assert.equal(triggered.enemies[0].act1Elite.trap,undefined);
+  const twice=play(triggered,'c2');
+  assert.ok(twice.enemies[0].block<triggered.enemies[0].block);
+});
+
 test('HIVE: 護衛復活は一度だけで復活ターンは行動せず、本体撃破で停止', () => {
   const deck = [{ uid: 'c1', defId: 'ssh_brute', level: 1, xp: 0 }];
   let state = act1Battle(eliteModule.act1EliteFormation('hive', ''), deck);
@@ -2898,7 +2929,7 @@ test('ACT1強敵: 全6難易度で初期化、階層と編成の抽選を再現'
     for (let securityLevel = 0; securityLevel <= 5; securityLevel++) {
       const enemyIds = eliteModule.act1EliteFormation(id, '');
       const state = battle.createBattle({ deck: [], playerHp: 100, playerMaxHp: 100, enemyIds, seed: 1, securityLevel, act: 1 });
-      assert.equal(state.enemies[0].act1Elite.gauge, 0);
+      assert.equal(state.enemies[0].act1Elite.gauge, id === 'overdrive' ? eliteModule.OVERDRIVE_START_GAUGE : 0);
       assert.ok(battle.getEnemyIntent(state.enemies[0], state.enemies).label);
     }
   }
@@ -2950,7 +2981,7 @@ const relicSprites = load(new URL('../src/game/deckbattle/relicSprites.ts', impo
 
 test('レリックのドット絵:全レリックに16×16の別々の絵があり、縁取りと陰影が付く', () => {
   const { RELIC_SPRITES, RELIC_SPRITE_SIZE, RELIC_SPRITE_MATERIALS, RELIC_SPRITE_FLAT, RELIC_SPRITE_OUTLINE } = relicSprites;
-  const ids = Object.keys(relics.RELIC_DEFINITIONS);
+  const ids = Object.keys(relics.RELIC_DEFINITIONS).filter((id) => id !== 'tactical_processor');
   const known = new Set(['.', ...Object.keys(RELIC_SPRITE_MATERIALS), ...Object.keys(RELIC_SPRITE_FLAT)]);
   const seen = new Map();
   for (const id of ids) {
@@ -3364,4 +3395,168 @@ test('ACT3強敵: 全チーム・難易度で初期化し、出現候補と護�
     }
   }
   assert.equal(seen.size, act3.ACT3_ELITES.length);
+});
+
+test('エクスプロイト連鎖: 個体別、再ドローとセーブを経ても再使用不可、次ターンに解除', () => {
+  const cards = ['a','b'].map(uid=>({uid,defId:'zero_day',level:3,branchId:'zd_chain',xp:5}));
+  let state = battle.createBattle({deck:cards,enemyIds:['beast_absolute'],act:4,seed:42,playerHp:65,playerMaxHp:65});
+  state.hand=['a'];state.drawPile=[];state.discard=['b'];
+  const stats=battle.getCardStats(cards[0]);
+  assert.equal(stats.cost,0);
+  assert.equal(stats.effects[0].pierce,true);
+  assert.equal(stats.effects[0].amount,14);
+  assert.equal(stats.effects[1].amount,2);
+  state = play(state,'a');
+  state = play(state,'b');
+  const checkpoints=load(new URL('../src/game/deckbattle/runCheckpoint.ts',import.meta.url));
+  let record;
+  checkpoints.saveRunCheckpoint({run:run.createRun(),battle:state,view:{phase:'battle'}},{setItem:(_,data)=>record=data});
+  state=checkpoints.readRunCheckpoint({getItem:()=>record}).battle;
+  const oldRun={...run.createRun(),relics:[],deck:[{uid:'legacy',defId:'ssh_brute',level:1,xp:0}]};
+  checkpoints.saveRunCheckpoint({run:oldRun,battle:state,view:{phase:'battle'}},{setItem:(_,data)=>record=data});
+  const restoredRun=checkpoints.readRunCheckpoint({getItem:()=>record}).run;
+  assert.equal(restoredRun.deck[0].uid,'legacy');
+  assert.equal(restoredRun.relics.length,0);
+  const rejected=battle.playCard(state,'a');
+  assert.equal(rejected.accepted,false);
+  assert.equal(rejected.state,state);
+  assert.equal(battle.hasReachedCardTurnLimit(state,{...cards[0],branchId:'zd_rce'}),false);
+  state=battle.endTurn(state);
+  assert.equal(battle.hasReachedCardTurnLimit(state,cards[0]),false);
+});
+
+test('エクスプロイト連鎖: 再帰改造の同一解決内の効果は残り、回収は使用済みを除外', () => {
+  const state = setup([{defId:'zero_day',level:3,branchId:'zd_chain',injection:'recurse'}],['argus'],['c1']);
+  const hp = state.enemies[0].hp;
+  const after=play(state,'c1');
+  const damage=battle.getCardStats(state.cards.c1).effects[0].amount;
+  assert.equal(hp-after.enemies[0].hp,Math.floor(damage*1.5)*2);
+  assert.equal(battle.hasReachedCardTurnLimit(after,state.cards.c1),true);
+  const recovery=setup([{defId:'zero_day',level:3,branchId:'zd_chain'},{defId:'buffer_restore'}],['argus'],['c2']);
+  recovery.discard=['c1'];
+  recovery.drawPile=[];
+  recovery.playedThisTurn=['c1'];
+  assert.ok(!play(recovery,'c2').hand.includes('c1'));
+});
+
+test('標準の新規ランに指定デッキと戦術演算コアを付与し、抽選と他チームに混ぜない', () => {
+  const standard=run.createRun({loadoutId:'balanced'});
+  assert.equal(standard.hp,65);
+  assert.deepEqual({...Object.fromEntries([...new Set(standard.deck.map(c=>c.defId))].map(id=>[id,standard.deck.filter(c=>c.defId===id).length]))},
+    {ssh_brute:2,firewall:3,route_switch:2,port_scan:1,session_hijack:1,load_balancer:1});
+  assert.ok(standard.relics.includes('tactical_processor'));
+  assert.ok(!relics.ALL_RELIC_IDS.includes('tactical_processor'));
+  for(const id of rogue.ALL_LOADOUT_IDS.filter(id=>id!=='balanced'))assert.ok(!run.createRun({loadoutId:id}).relics.includes('tactical_processor'));
+});
+
+test('戦術演算コア: 種別、順序、FW補正、次ターン、旧セーブの除外', () => {
+  for(const order of [['c1','c2','c3'],['c3','c1','c2']]) {
+    const fresh=setup([{defId:'route_switch'},{defId:'firewall'},{defId:'port_scan'}],['argus']);
+    fresh.relics=['tactical_processor'];
+    fresh.player.energy=9;
+    fresh.player.conditions={collapse:{amount:1,turns:2}};
+    let state=fresh;
+    for(const uid of order.slice(0,2))state=play(state,uid);
+    assert.equal(state.tacticalProcessorUsed,undefined);
+    const before=state;
+    state=play(state,order[2]);
+    assert.equal(state.tacticalProcessorUsed,true);
+    assert.equal(state.relicActivations.tactical_processor,1);
+    const without={...before,relics:[]};
+    assert.equal(state.player.block-play(without,order[2]).player.block,Math.floor(relics.TACTICAL_PROCESSOR_FW*.65));
+    if(order[0]==='c3')assert.equal(state.modifiers.reconCombo,'done');
+    const repeated={...state,hand:['c2'],discard:state.discard.filter(uid=>uid!=='c2')};
+    assert.equal(play(repeated,'c2').relicActivations.tactical_processor,1);
+    state=battle.endTurn(state);
+    assert.equal(state.tacticalProcessorUsed,undefined);
+    state.player.energy=9;
+    for(const uid of order)state=play(state,uid);
+    assert.equal(state.relicActivations.tactical_processor,2);
+  }
+});
+
+test('経路切替: 全レベルと既存分岐の実効果とコスト', () => {
+  for(const [level,branchId,damage,fw,draw] of [
+    [1,undefined,5,4,0],[2,undefined,7,6,0],[3,'route_switch_shortcut',10,0,1],[3,'route_switch_fallback',7,10,0],
+  ]){
+    const stats=battle.getCardStats({uid:'route',defId:'route_switch',level,branchId,xp:0});
+    assert.equal(stats.cost,1);
+    for(const [type,amount] of [['damage',damage],['block',fw],['draw',draw]])assert.equal(stats.effects.find(e=>e.type===type)?.amount??0,amount);
+  }
+});
+
+test('戦術演算コア: 自動ダメージは種別に数えず、発動済み保存と手札上限を保持', () => {
+  const input = [{defId:'route_switch'}, {defId:'firewall'}, {defId:'port_scan'},
+    ...Array.from({length:12},()=>({defId:'ssh_brute'}))];
+  let state=setup(input,['argus'],Array.from({length:10},(_,i)=>'c'+(i+1)));
+  state.relics=['tactical_processor'];
+  state.enemies[0].burn={amount:1,turns:2};
+  state.player.turnBlockBonus=8;
+  state=battle.endTurn(state);
+  assert.equal(state.tacticalProcessorUsed,undefined);
+  state.hand=Array.from({length:10},(_,i)=>'c'+(i+1));
+  state.drawPile=['c11','c12','c13','c14','c15'];
+  state.discard=[];
+  state.player.energy=9;
+  for(const uid of ['c1','c2'])state=play(state,uid);
+  state.hand=['c3',...Array.from({length:9},(_,i)=>'c'+(i+4))];
+  state.drawPile=['c13','c14','c15'];
+  state.discard=['c1','c2'];
+  state=play(state,'c3');
+  assert.equal(state.hand.length,battle.MAX_HAND_SIZE);
+  assert.equal(state.relicActivations.tactical_processor,1);
+  const restored=JSON.parse(JSON.stringify(state));
+  assert.equal(restored.tacticalProcessorUsed,true);
+  assert.equal(play(restored,restored.hand[0]).relicActivations.tactical_processor,1);
+  const legacy={...restored,relics:[],tacticalProcessorUsed:undefined};
+  assert.equal(play(legacy,legacy.hand[0]).tacticalProcessorUsed,undefined);
+});
+
+test('Phase 2: 実際に循環した全構成が2枚の使用で止まり、1ターン後に解除される', () => {
+  const { PHASE2_REPEAT_LIMITS } = load(new URL('../src/game/deckbattle/phase2Cards.ts', import.meta.url));
+  for (const [defId, variants] of Object.entries(PHASE2_REPEAT_LIMITS)) for (const variant of variants) {
+    const branchId = typeof variant === 'string' ? variant : undefined;
+    const level = branchId ? 3 : variant;
+    const deck = ['a', 'b'].map(uid => ({ uid, defId, level, branchId, xp: 0 }));
+    let state = battle.createBattle({ deck, enemyIds: ['beast_absolute'], act: 4, seed: 42, playerHp: 65, playerMaxHp: 65 });
+    state.hand = ['a']; state.drawPile = []; state.discard = ['b'];
+    state = play(state, 'a');
+    state = play(state, 'b');
+    const rejected = battle.playCard(JSON.parse(JSON.stringify(state)), 'a');
+    assert.equal(rejected.accepted, false, defId + '/' + variant);
+    assert.match(rejected.reason, /同じターンに1回/);
+    assert.equal(battle.hasReachedCardTurnLimit(battle.endTurn(state), deck[0]), false);
+  }
+});
+
+test('Phase 2: ヒープ破壊は連撃を維持し、HP半分以下で追加6ダメージ', () => {
+  const state = setup([{ defId: 'buffer_overflow', level: 3, branchId: 'overflow_heap' }], ['argus'], ['c1']);
+  const stats = battle.getCardStats(state.cards.c1);
+  assert.equal(stats.effects.find(effect => effect.type === 'damage').hits, 2);
+  const full = state.enemies[0].hp;
+  assert.equal(full - play(state, 'c1').enemies[0].hp, 6);
+  state.enemies[0].hp = Math.floor(full / 2);
+  assert.equal(state.enemies[0].hp - play(state, 'c1').enemies[0].hp, 12);
+  assert.match(stats.text, /6/);
+});
+
+test('Phase 3: 回収・再帰と異なる軽減札で循環できず、復元後も帯域や手札は変化しない', () => {
+  const deck = [
+    { uid: 'sniff', defId: 'packet_sniff', level: 2, xp: 0, injection: 'retrieve' },
+    { uid: 'waf', defId: 'waf_rule', level: 3, branchId: 'waf_cache', xp: 0, injection: 'recurse' },
+  ];
+  let state = battle.createBattle({ deck, enemyIds: ['beast_absolute'], act: 4, seed: 42,
+    playerHp: 65, playerMaxHp: 65, relics: ['tactical_processor', 'packet_cache', 'echo_analysis'] });
+  state.hand = ['sniff'];
+  state.drawPile = [];
+  state.discard = ['waf'];
+  state = play(state, 'sniff');
+  assert.equal(battle.getPlayCost(state, 'waf'), 0);
+  state = play(state, 'waf');
+  const restored = JSON.parse(JSON.stringify(state));
+  const result = battle.playCard(restored, 'sniff');
+  assert.equal(result.accepted, false);
+  assert.match(result.reason, /同じターンに1回/);
+  assert.equal(result.state, restored);
+  assert.equal(battle.hasReachedCardTurnLimit(battle.endTurn(restored), deck[0]), false);
 });

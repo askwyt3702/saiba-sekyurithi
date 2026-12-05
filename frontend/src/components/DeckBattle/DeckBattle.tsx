@@ -32,7 +32,7 @@ import { CARD_AFFILIATION_LABEL } from '../../game/deckbattle/cards';
 import { generateRunMap } from '../../game/deckbattle/map';
 import { ACT3_ELITES, ARCHIVE_FORMATION, DAMAGE_LABELS, DOMAIN_LABELS, archiveGuards, type Domain } from '../../game/deckbattle/act3Elites';
 import { ACT2_ELITES, CHRONOS_STABILITY, PARASITE_CAP, REPLICATION_CAP, replicas } from '../../game/deckbattle/act2Elites';
-import { ACT1_ELITES, TRAP_LABEL, act1EliteFormation } from '../../game/deckbattle/act1Elites';
+import { ACT1_ELITES, TRAPPER_ATTACK_FW, TRAP_LABEL, act1EliteFormation } from '../../game/deckbattle/act1Elites';
 import { bossDisplayName, ENEMY_DEFINITIONS, WEAKNESS_LABEL } from '../../game/deckbattle/enemies';
 import {
   type DeckProfile,
@@ -3161,7 +3161,7 @@ export function DeckBattle({
                       {!dead && enemy.act1Elite && <span className="db-act1-elite-status">
                         {enemy.defId === 'overdrive' && <span title="演算6で6×4の大技。次の敵ターンは強制冷却" data-ready={enemy.act1Elite.gauge >= 5}>演算 {enemy.act1Elite.gauge}/6</span>}
                         {enemy.defId === 'breaker' && <span title="直接ダメージ25%軽減。貫通は軽減を無視して装甲を1.5倍削る">装甲 <meter min={0} max={20} value={enemy.act1Elite.armor} /> {enemy.act1Elite.armor}/20</span>}
-                        {enemy.act1Elite.trap && <span title={"このターンの該当カード使用後に1回だけ発動"} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
+                        {enemy.act1Elite.trap && <span title={enemy.act1Elite.trap === 'attack' ? `攻撃カード使用後に敵FW+${TRAPPER_ATTACK_FW}。このターンに1回。` : 'このターンの該当カード使用後に1回だけ発動'} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
                         {enemy.defId === 'zero_trust_gate' && <span>認証 {enemy.act1Elite.step % 6 + 1}/6</span>}
                         {enemy.defId === 'hive' && <span>接続 {shown.enemies.filter((ally) => ally.defId === 'hive_drone' && ally.hp > 0).length}/2 · 再起動 {enemy.act1Elite.revived ? 0 : 1}</span>}
                       </span>}
@@ -3353,7 +3353,7 @@ export function DeckBattle({
                           .join(' ')}
                         {...(lockedByCoach || touchMode ? {} : hoverProps(card, cost))}
                         onClick={(e) => {
-                          if (lockedByCoach) return;
+                          if (lockedByCoach || turnLimit) return;
                           if (touchMode || affordable) onCardClick(uid, e.currentTarget);
                           else playSound('alert');
                         }}
@@ -3370,6 +3370,7 @@ export function DeckBattle({
                               : undefined
                         }
                       >
+                        {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
                         {touchMode && selectedUid === uid && affordable && (
                           <span className="db-card__touch-cue">
                             {cardNeedsTarget(stats) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
@@ -3548,6 +3549,16 @@ export function DeckBattle({
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setSelectedRelic(undefined)}>閉じる</button>
         </header>
         <p>{RELIC_DEFINITIONS[selectedRelic].description}</p>
+        {phase === 'battle' && selectedRelic === 'tactical_processor' && <>
+          <p>{battle.tacticalProcessorUsed ? 'このターンは発動済み' : 'このターンは未発動'}</p>
+          <p>{(['attack', 'defense', 'utility'] as const).map((kind, index) => {
+            const used = battle.playedThisTurn?.some((uid) => {
+              const card = battle.cards[uid];
+              return card && getCardDefinition(card.defId).kind === kind;
+            });
+            return `${['攻撃', '防御', '補助'][index]} ${used ? '済' : '未'}`;
+          }).join(' · ')}</p>
+        </>}
         {phase === 'battle' && <p>この戦闘での発動 {battle.relicActivations?.[selectedRelic] ?? 0}回</p>}
       </GameDialog>}
       {showRunHistory && <RunHistory onClose={() => setShowRunHistory(false)} />}

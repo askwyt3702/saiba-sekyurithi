@@ -26,7 +26,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     description: '手札温存バースト・常駐デーモン蓄積・高速サイクル連打の3ルートへ柔軟に伸びる万能構成。',
     maxHp: 65,
     deckIds: [...STARTER_DECK_IDS],
-    relics: [],
+    relics: ['tactical_processor'],
     tools: ['hotfix'],
   },
   red_team: {

@@ -37,12 +37,12 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'route_switch', affiliation: 'balanced', kind: 'attack', rarity: 'common',
     name: "経路切替", lore: "通信路を切り替え、攻撃と防御を同時に行う。",
     levels: {
-      1: stats(1, "4ダメージ＋FW3。", hit(4), fw(3)),
-      2: stats(1, "6ダメージ＋FW4。", hit(6), fw(4)),
+      1: stats(1, "5ダメージ＋FW4。", hit(5), fw(4)),
+      2: stats(1, "7ダメージ＋FW6。", hit(7), fw(6)),
     },
     branches: [
-      branch('route_switch_shortcut', "短絡経路", stats(1, "8ダメージ＋1枚引く。", hit(8), draw(1))),
-      branch('route_switch_fallback', "待避経路", stats(1, "5ダメージ＋FW8。", hit(5), fw(8))),
+      branch('route_switch_shortcut', "短絡経路", stats(1, "10ダメージ＋1枚引く。", hit(10), draw(1))),
+      branch('route_switch_fallback', "待避経路", stats(1, "7ダメージ＋FW10。", hit(7), fw(10))),
     ],
   },
   buffer_restore: {
