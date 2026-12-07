@@ -8,6 +8,7 @@ import { CardArtwork } from './CardArtwork';
 import { cardTileClass } from './cardTile';
 import { CardName } from './CardName';
 import { EffectText } from './EffectText';
+import { tip } from './tip';
 
 const KIND_LABEL: Record<CardKind, string> = { attack: '攻撃', defense: '防御', utility: '補助', curse: '呪い' };
 
@@ -18,7 +19,7 @@ export function CardFace({ card }: { card: CardInstance }) {
     <>
       <span className="db-card__cost">{def.unplayable ? '×' : stats.cost}</span>
       <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : def.unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
-        {card.injection && <span className="db-card__injection" title={`${INJECTIONS[card.injection][0]} · ${INJECTIONS[card.injection][1]}`}> ◆</span>}
+        {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> ◆</span>}
       </span>
       <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
       <CardName className="db-card__name" name={stats.name} />
