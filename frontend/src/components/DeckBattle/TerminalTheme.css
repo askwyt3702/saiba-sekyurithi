@@ -546,16 +546,13 @@
 }
 
 .db-shell .db-energy {
-  border-color: #c9ffe0;
-  background: radial-gradient(circle at 35% 30%, #5dffa0, #047a3b 70%);
-  box-shadow: 0 0 18px rgba(var(--term-green-rgb), 0.5);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
-.db-shell .db-energy__value {
-  text-shadow: 0 0 10px rgba(var(--term-green-rgb), 0.8);
-}
-
-.db-shell .db-energy__label {
+.db-shell .db-energy__label,
+.db-shell .db-energy__sub {
   font-family: var(--term-mono);
 }
 
