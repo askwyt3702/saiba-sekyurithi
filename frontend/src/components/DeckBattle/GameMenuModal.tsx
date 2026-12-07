@@ -5,6 +5,7 @@ import type { RunState } from '../../game/deckbattle/types';
 import { bgm, isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import './DialogFrame.css';
 import './GameMenuModal.css';
 
 interface GameMenuModalProps {
@@ -72,22 +73,17 @@ export function GameMenuModal({
 
   return (
     <div
-      className="gm-backdrop"
+      className="gm-backdrop db-frame-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="gm-menu-title"
       onClick={onResume}
     >
-      <div className="gm-panel" onClick={(e) => e.stopPropagation()}>
-        <span className="gm-corner gm-corner--tl" aria-hidden="true" />
-        <span className="gm-corner gm-corner--tr" aria-hidden="true" />
-        <span className="gm-corner gm-corner--bl" aria-hidden="true" />
-        <span className="gm-corner gm-corner--br" aria-hidden="true" />
-
-        <header className="gm-header">
+      <div className="gm-panel db-frame" onClick={(e) => e.stopPropagation()}>
+        <header className="gm-header db-frame-head">
           <div className="gm-title-wrap">
             <span className="gm-kicker">// SYSTEM_PAUSE_TERMINAL</span>
-            <h2 id="gm-menu-title" className="gm-title">
+            <h2 id="gm-menu-title" className="gm-title db-frame-title">
               <GameIcon name="settings" /> SYSTEM MENU
             </h2>
           </div>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { buildHowToPlayPages } from '../../game/deckbattle/howToPlay';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import './DialogFrame.css';
 import './HowToPlayModal.css';
 
 interface HowToPlayModalProps {
@@ -43,10 +44,10 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
   }, [handleClose, index, pages.length]);
 
   return (
-    <div className="htp-overlay" role="dialog" aria-modal="true" aria-labelledby="htp-title" onClick={handleClose}>
-      <div className="htp-box" onClick={(e) => e.stopPropagation()}>
-        <header className="htp-head">
-          <span className="htp-tag">HOW TO PLAY // 遊び方</span>
+    <div className="htp-overlay db-frame-backdrop" role="dialog" aria-modal="true" aria-labelledby="htp-title" onClick={handleClose}>
+      <div className="htp-box db-frame" onClick={(e) => e.stopPropagation()}>
+        <header className="htp-head db-frame-head">
+          <span className="htp-tag db-frame-title">HOW TO PLAY // 遊び方</span>
           <button type="button" className="htp-close" onClick={handleClose} aria-label="遊び方を閉じる">
             <GameIcon name="cross" />
           </button>

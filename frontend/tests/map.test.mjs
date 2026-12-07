@@ -45,12 +45,19 @@ test('深層マップでも分岐の制約と16階層を維持し、通常敵と
     assert.ok(mapMod.DEEP_BOSS_ENEMY_IDS.includes(deep.nodes[deep.bossId].enemyIds[0]));
     for (const node of Object.values(deep.nodes)) {
       for (const id of node.next) assert.equal(deep.nodes[id].floor, node.floor + 1);
-      if (node.kind === 'elite') node.enemyIds.forEach((id) => elites.add(id));
+      if (node.kind === 'elite') {
+        assert.equal(node.enemyIds.length, 1);
+        const [id] = node.enemyIds;
+        if (id === 'chronos') assert.ok(node.floor >= 7);
+        if (id === 'replicator') assert.ok(node.floor >= 11);
+        elites.add(id);
+      }
       if (node.kind === 'battle') assert.ok(node.enemyIds.every((id) =>
         ['watcher', 'bulwark', 'repair_node', 'null_process'].includes(id)));
     }
   }
-  assert.deepEqual([...elites].sort(), ['guardian_proxy', 'mirror_daemon']);
+  assert.deepEqual([...elites].sort(), ['chronos', 'guardian_proxy', 'mirror_daemon', 'parasite', 'reflector', 'replicator']);
+  assert.equal(JSON.stringify(generateRunMap(1, 2)), JSON.stringify(generateRunMap(1, 2)));
   assert.notEqual(JSON.stringify(generateRunMap(1, 2)), JSON.stringify(generateRunMap(2, 2)));
 });
 

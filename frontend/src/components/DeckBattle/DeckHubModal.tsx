@@ -27,6 +27,7 @@ import { GameIcon } from '../GameIcon/GameIcon';
 import { CARD_KIND_ICON as KIND_ICON } from '../../game/deckbattle/icons';
 import { EffectText } from './EffectText';
 import { StoryOverlay } from './StoryOverlay';
+import './DialogFrame.css';
 import './DeckBattle.css';
 import './TerminalTheme.css';
 import { CardName } from './CardName';
@@ -95,13 +96,11 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
   };
 
   return (
-    <div className="db-overlay" role="dialog" aria-modal="true" aria-label="カード基地" onClick={handleClose}>
-      <div className="db-result db-result--wide db-hub" onClick={(e) => e.stopPropagation()}>
-        <div className="db-hub__head">
+    <div className="db-overlay db-frame-backdrop" role="dialog" aria-modal="true" aria-label="カード基地" onClick={handleClose}>
+      <div className="db-result db-result--wide db-hub db-frame" onClick={(e) => e.stopPropagation()}>
+        <div className="db-hub__head db-frame-head">
           <div>
-            <div className="db-result__title" style={{ fontSize: 18 }}>
-              DECK BREACH // カード基地
-            </div>
+            <h2 className="db-frame-title db-hub__title">DECK BREACH // カード基地</h2>
             <p className="db-muted" style={{ margin: '2px 0 0' }}>
               図鑑・進化ツリー・弱点ノート復習・戦績・実績（次回開始コインボーナス: <GameIcon name="coin" /> {profile.bonusStartCoins} / {MAX_BONUS_START_COINS}）
             </p>

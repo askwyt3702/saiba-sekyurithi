@@ -26,7 +26,7 @@ export const RELIC_SPRITE_FLAT = {
 
 export const RELIC_SPRITE_OUTLINE = '#02060c';
 
-export const RELIC_SPRITES: Record<RelicId, readonly string[]> = {
+export const RELIC_SPRITES: Record<Exclude<RelicId, 'tactical_processor'>, readonly string[]> = {
   // ── 防御(シアン) ─────────────────────────
   adaptive_filter: [ // レンガの盾(ファイアウォール)
     '................',

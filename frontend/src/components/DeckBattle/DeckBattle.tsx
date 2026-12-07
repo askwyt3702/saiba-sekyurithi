@@ -29,7 +29,10 @@ import {
 } from '../../game/deckbattle/battle';
 import { getCardTelemetry } from '../../game/deckbattle/attackTelemetry';
 import { CARD_AFFILIATION_LABEL } from '../../game/deckbattle/cards';
-import { ACT1_ELITES, TRAP_LABEL, act1EliteFormation } from '../../game/deckbattle/act1Elites';
+import { generateRunMap } from '../../game/deckbattle/map';
+import { ACT3_ELITES, ARCHIVE_FORMATION, DAMAGE_LABELS, DOMAIN_LABELS, archiveGuards, type Domain } from '../../game/deckbattle/act3Elites';
+import { ACT2_ELITES, CHRONOS_STABILITY, PARASITE_CAP, REPLICATION_CAP, replicas } from '../../game/deckbattle/act2Elites';
+import { ACT1_ELITES, TRAPPER_ATTACK_FW, TRAP_LABEL, act1EliteFormation } from '../../game/deckbattle/act1Elites';
 import { bossDisplayName, ENEMY_DEFINITIONS, WEAKNESS_LABEL } from '../../game/deckbattle/enemies';
 import {
   type DeckProfile,
@@ -452,7 +455,7 @@ interface SavedRunView {
 
 interface DeckBattleProps {
   forbiddenPreview?: boolean;
-  act1Preview?: boolean;
+  elitePreviewAct?: 1 | 2 | 3;
   tutorialOnly?: boolean;
   startFresh?: boolean;
   onBackToMissions: () => void;
@@ -600,7 +603,7 @@ function bannerForEnemyEvent(ev: EnemyActionEvent, base: BattleState): Omit<Acti
         actor: 'enemy',
         kind: 'enemy',
         icon,
-        title: `${name} の攻撃${ev.hits > 1 ? ` ${ev.hit}/${ev.hits}` : ''}`,
+        title: `${ev.label ?? `${name} の攻撃`}${ev.hits > 1 ? ` ${ev.hit}/${ev.hits}` : ''}`,
         detail: ev.damage > 0 ? `→ あなた · ${ev.damage} ダメージ` : '→ あなた · FWで防御',
         power: ev.damage > 0 ? damagePower(ev.damage) : 'normal',
       };
@@ -643,6 +646,7 @@ function countNoiseCards(state: BattleState): number {
 function fxForEnemyDamage(before: BattleSnapshot['enemies'], after: BattleSnapshot['enemies'], burn = false): FxSpec[] {
   const specs: FxSpec[] = [];
   for (const enemy of after) {
+    if (enemy.act2Elite?.withdrawn) continue;
     const prev = before.find((e) => e.uid === enemy.uid);
     if (!prev) continue;
     const hpLost = prev.hp - enemy.hp;
@@ -675,6 +679,14 @@ function fxForPlay(before: BattleState, after: BattleState): FxSpec[] {
   for (const enemy of after.enemies) {
     const prev = before.enemies.find((e) => e.uid === enemy.uid);
     if (!prev) continue;
+    const reflected = (prev.act2Elite?.reflection ?? 0) - (enemy.act2Elite?.reflection ?? 0);
+    if (reflected > 0) specs.push({ at: 'player', icon: 'shield', text: `反射 ${reflected}`, tone: 'bad', impact: 'debuff' });
+    if (enemy.act2Elite?.interrupted && !prev.act2Elite?.interrupted) {
+      specs.push({ at: enemy.uid, icon: 'jam', text: '演算中断', tone: 'bad', impact: 'debuff' });
+    }
+    if (enemy.act3Elite?.revived && !prev.act3Elite?.revived) {
+      specs.push({ at: enemy.uid, icon: 'burn', text: 'PHOENIX 再構築', tone: 'burn', impact: 'buff', power: 'heavy' });
+    }
     if ((prev.act1Elite?.armor ?? 0) > 0 && enemy.act1Elite?.armor === 0) {
       specs.push({ at: enemy.uid, icon: 'shield', text: '装甲破壊', tone: 'hit', impact: 'strike', power: 'heavy' });
     }
@@ -778,11 +790,16 @@ function snapshotState(base: BattleState, event: { after: BattleSnapshot }): Bat
   return {
     ...base,
     turnDamage: after.turnDamage ?? base.turnDamage,
+    domain: after.domain,
     player: { ...base.player, hp: after.playerHp, block: after.playerBlock, conditions: after.playerConditions ?? base.player.conditions },
-    enemies: base.enemies.map((e) => {
-      const snap = after.enemies.find((s) => s.uid === e.uid);
-      return snap ? { ...e, hp: snap.hp, block: snap.block, burn: snap.burn, act1Elite: snap.act1Elite ?? e.act1Elite } : e;
-    }),
+    enemies: [
+      ...base.enemies.map((e) => {
+        const snap = after.enemies.find((s) => s.uid === e.uid);
+        return snap ? { ...e, hp: snap.hp, block: snap.block, burn: snap.burn,
+          act1Elite: snap.act1Elite ?? e.act1Elite, act2Elite: snap.act2Elite ?? e.act2Elite, act3Elite: snap.act3Elite ?? e.act3Elite } : e;
+      }),
+      ...after.enemies.flatMap((snap) => snap.summoned && !base.enemies.some((enemy) => enemy.uid === snap.uid) ? [snap.summoned] : []),
+    ],
   };
 }
 
@@ -792,6 +809,7 @@ function playerFrames(final: BattleState, frames: BattleSnapshot[] = []) {
     playerHp: final.player.hp,
     playerBlock: final.player.block,
     turnDamage: final.turnDamage,
+    domain: final.domain,
     playerConditions: final.player.conditions ?? {},
     enemies: final.enemies,
   };
@@ -903,17 +921,19 @@ function TutorialHintBanner({
 
 export function DeckBattle({
   forbiddenPreview: previewRequested = false,
-  act1Preview: act1PreviewRequested = false,
+  elitePreviewAct,
   tutorialOnly = false,
   startFresh = false,
   onBackToMissions,
   onBackToTitle = onBackToMissions,
   onOpenAct4Dev,
 }: DeckBattleProps) {
-  const act1Preview = import.meta.env.DEV && act1PreviewRequested;
-  const forbiddenPreview = import.meta.env.DEV && (previewRequested || act1Preview);
+  const previewAct = import.meta.env.DEV ? elitePreviewAct : undefined;
+  const isolatedElitePreview = previewAct !== undefined;
+  const previewEnemies: readonly string[] = previewAct === 3 ? ACT3_ELITES : previewAct === 2 ? ACT2_ELITES : ACT1_ELITES;
+  const forbiddenPreview = import.meta.env.DEV && (previewRequested || isolatedElitePreview);
   const [elitePreviewOutcome, setElitePreviewOutcome] = useState<string>();
-  const [elitePreview, setElitePreview] = useState({ enemy: ACT1_ELITES.find((id) => id === new URLSearchParams(window.location.search).get("enemy")) ?? "overdrive", team: "balanced" as LoadoutId, security: 0, trained: false });
+  const [elitePreview, setElitePreview] = useState({ enemy: previewEnemies.find((id) => id === new URLSearchParams(window.location.search).get('enemy')) ?? (previewAct === 3 ? 'adapt' : previewAct === 2 ? 'reflector' : 'overdrive'), team: "balanced" as LoadoutId, security: 0, trained: false, encounterReady: false });
   const [checkpoint] = useState(() =>
     forbiddenPreview || tutorialOnly || startFresh ? null : readRunCheckpoint<SavedRunView>(),
   );
@@ -1264,7 +1284,7 @@ export function DeckBattle({
 
   const handleBattleFinished = useCallback(
     (finishedBattle: BattleState) => {
-      if (act1Preview) {
+      if (isolatedElitePreview) {
         setElitePreviewOutcome(finishedBattle.status === 'won' ? '試戦勝利' : '試戦敗北');
         setPhase('setup');
         return;
@@ -1303,7 +1323,7 @@ export function DeckBattle({
       });
       setPhase('post_battle');
     },
-    [act1Preview, run, showLevelUps],
+    [isolatedElitePreview, run, showLevelUps],
   );
 
   useLayoutEffect(() => {
@@ -1596,7 +1616,7 @@ export function DeckBattle({
   };
 
   const startElitePreview = () => {
-    const { enemy, team, security, trained } = elitePreview;
+    const { enemy, team, security, trained, encounterReady } = elitePreview;
     setElitePreviewOutcome(undefined);
     setSelectedUid(null);
     setNotice(null);
@@ -1607,17 +1627,69 @@ export function DeckBattle({
     const deck = trained ? fresh.deck.map((card, index) => ({
       ...card, level: index < 6 ? 2 as const : card.level,
     })) : fresh.deck;
-    const enemyIds = act1EliteFormation(enemy, '');
-    const node = fresh.map.nodes[fresh.currentNodeId];
-    const run = { ...fresh, tutorial: true as const, deck, currentBattleElite: true, map: {
-      ...fresh.map, nodes: { ...fresh.map.nodes, [node.id]: { ...node, kind: 'elite' as const, enemyIds } },
+    const enemyIds = previewAct === 3 && enemy === 'archive_guardian' ? [...ARCHIVE_FORMATION]
+      : previewAct === 1 ? act1EliteFormation(enemy, '') : [enemy];
+    const map = previewAct && previewAct !== 1 ? generateRunMap(fresh.mapSeed, previewAct) : fresh.map;
+    const node = map.nodes[fresh.currentNodeId];
+    const run = { ...fresh, act: previewAct ?? 1, tutorial: true as const, deck, currentBattleElite: true, map: {
+      ...map, nodes: { ...map.nodes, [node.id]: { ...node, kind: 'elite' as const, enemyIds } },
     } };
     clearMotion();
     actionLocked.current = false;
     setRunNumber((number) => number + 1);
     setRun(run);
-    setBattle(createBattle({ deck, playerHp: run.hp, playerMaxHp: run.maxHp, enemyIds,
-      seed: 601, relics: run.relics, tools: run.tools, securityLevel: security, act: 1 }));
+    let preview = createBattle({ deck, playerHp: run.hp, playerMaxHp: run.maxHp, enemyIds,
+      seed: 601, relics: run.relics, tools: run.tools, securityLevel: security, act: previewAct ?? 1 });
+    if (previewAct === 2 && encounterReady) {
+      const steps: Record<string, number> = { reflector: 2, parasite: 4, chronos: 2, replicator: 4, guardian_proxy: 3, mirror_daemon: 0 };
+      // 実際の敵行動を経由して、機構が有効なターンを作る。
+      for (let step = 0; step < steps[enemy]; step++) {
+        preview.player.block = 100;
+        preview = endTurn(preview);
+      }
+      preview.player.hp = run.hp;
+      preview.lastEnemyActions = [];
+    }
+    if (previewAct === 3 && encounterReady) {
+      const target = preview.enemies[0];
+      const elite = target.act3Elite!;
+      const fixture = new URLSearchParams(window.location.search).get('state');
+      if (enemy === 'adapt') elite.resistance = { source: 'direct', until: preview.turn + 1, remaining: 15 };
+      if (enemy === 'judgement') { elite.step = 4; elite.energy = 100; }
+      if (enemy === 'null_overseer') {
+        const fields: Domain[] = ['compression', 'reversal', 'stasis', 'liberation'];
+        const chosen = fields.find((field) => field === fixture) ?? 'compression';
+        const steps = { compression: 1, reversal: 3, stasis: 5, liberation: 6 };
+        for (let i = 0; i < steps[chosen]; i++) {
+          preview.player.block = 100;
+          preview = endTurn(preview);
+        }
+      }
+      if (enemy === 'phoenix') {
+        if (fixture === 'revived') {
+          elite.revived = true;
+          target.hp = Math.round(target.maxHp * .4);
+          target.attackBonus += 2;
+        } else target.hp = 1;
+      }
+      if (enemy === 'archive_guardian') {
+        target.hp = Math.floor(target.maxHp * .45);
+        target.phase = 2;
+        elite.step = 0;
+      }
+      if (enemy === 'pandemic') {
+        target.hp = Math.floor(target.maxHp * .55);
+        preview.player.block = 100;
+        preview = endTurn(preview);
+        const infection = preview.enemies[0].act3Elite!;
+        infection.step = 3;
+        infection.generated = 6;
+        infection.infection = 6;
+      }
+      preview.player.hp = run.hp;
+      preview.lastEnemyActions = [];
+    }
+    setBattle(preview);
     setPhase('battle');
   };
 
@@ -2355,7 +2427,7 @@ export function DeckBattle({
             <GameIcon name="hp" /> HP {phase === 'battle' ? shown.player.hp : run.hp}/{phase === 'battle' ? shown.player.maxHp : run.maxHp}
           </span>
           {forbiddenPreview && phase === 'battle' && <button type="button" className="db-btn db-btn--ghost"
-            onClick={openSetupScreen} disabled={playback !== null}>{act1Preview ? "ACT 1設定へ" : "ACT 04設定へ"}</button>}
+            onClick={openSetupScreen} disabled={playback !== null}>{previewAct ? `ACT ${previewAct}設定へ` : 'ACT 04設定へ'}</button>}
           <span className="db-chip db-chip--buff"><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
           <button
             type="button"
@@ -2418,12 +2490,12 @@ export function DeckBattle({
         </button>
       </div>
 
-      {phase === 'setup' && act1Preview ? (
+      {phase === 'setup' && isolatedElitePreview ? (
         <div className="db-elite-preview">
-          <h2>ACT 1 強敵テスト</h2>
+          <h2>ACT {previewAct} 強敵テスト</h2>
           {elitePreviewOutcome && <output>{elitePreviewOutcome}</output>}
           <label>強敵<select value={elitePreview.enemy} onChange={(e) => setElitePreview({ ...elitePreview, enemy: e.target.value as typeof elitePreview.enemy })}>
-            {ACT1_ELITES.map((id) => <option key={id} value={id}>{ENEMY_DEFINITIONS[id].name}</option>)}
+            {previewEnemies.map((id) => <option key={id} value={id}>{ENEMY_DEFINITIONS[id].name}</option>)}
           </select></label>
           <label>チーム<select value={elitePreview.team} onChange={(e) => setElitePreview({ ...elitePreview, team: e.target.value as LoadoutId })}>
             {ALL_LOADOUT_IDS.map((id) => <option key={id} value={id}>{LOADOUT_DEFINITIONS[id].name}</option>)}
@@ -2432,6 +2504,8 @@ export function DeckBattle({
             {[0, 1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>Lv.{level}</option>)}
           </select></label>
           <label><input type="checkbox" checked={elitePreview.trained} onChange={(e) => setElitePreview({ ...elitePreview, trained: e.target.checked })} />育成済みデッキ</label>
+          {(previewAct === 2 || previewAct === 3) && <label><input type="checkbox" checked={elitePreview.encounterReady}
+            onChange={(e) => setElitePreview({ ...elitePreview, encounterReady: e.target.checked })} />固有行動を確認できるターンから開始</label>}
           <button className="db-btn" type="button" onClick={startElitePreview}>試戦開始</button>
         </div>
       ) : phase === 'setup' ? (
@@ -2963,15 +3037,26 @@ export function DeckBattle({
                   </div>
                 </div>
               </div>
+              {shown.domain && <div className="db-act3-domain" data-domain={shown.domain.kind} role="status">
+                {DOMAIN_LABELS[shown.domain.kind]}
+              </div>}
               <div className="db-enemies">
-                {shown.enemies.map((enemy) => {
+                {shown.enemies.filter((enemy) => enemy.defId !== 'replicator_clone' || enemy.hp > 0).map((enemy) => {
                   const dead = enemy.hp <= 0;
-                  const move = getEnemyIntent(enemy, shown.enemies);
+                  const move = getEnemyIntent(enemy, shown.enemies, shown);
                   const intent = describeIntent(move, predictConditionalMove(shown, move));
                   if (move.label) {
                     intent.text = move.type === 'block' && !move.amount ? move.label : `${move.label} · ${intent.text}`;
                     intent.title = move.type === 'block' && !move.amount ? move.label : `${move.label} · ${intent.title}`;
                   }
+                  const elite = enemy.act2Elite;
+                  const act3 = enemy.act3Elite;
+                  const played = shown.playedThisTurn?.length ?? 0;
+                  const reflectionPreview = elite?.reflection && selectedUid && !busy
+                    ? playCard(battle, selectedUid, enemy.uid).state : null;
+                  const reflected = reflectionPreview
+                    ? (elite?.reflection ?? 0) - (reflectionPreview.enemies.find((ally) => ally.uid === enemy.uid)?.act2Elite?.reflection ?? 0)
+                    : 0;
                   const beastMove = enemy.beast ? beastAction(enemy) : undefined;
                   if (beastMove) {
                     const details = [
@@ -3006,14 +3091,21 @@ export function DeckBattle({
                       key={`${enemy.defId}-${enemy.uid}`}
                       className={[
                         'db-enemy',
-                        enemy.act1Elite ? 'db-enemy--act1-elite' : '',
+                        enemy.act1Elite || elite || act3 ? 'db-enemy--act1-elite' : '',
                         dead ? 'db-enemy--dead' : '',
                         selectedUid && !dead ? 'db-enemy--targetable' : '',
                         actingUid === enemy.uid ? 'db-enemy--acting' : '',
                         def.phase2 || enemy.beast ? 'db-enemy--boss' : '',
                       ].join(' ')}
-                      data-elite-model={enemy.act1Elite ? enemy.defId : undefined}
-                      data-elite-action={enemy.act1Elite && actingUid === enemy.uid ? activeEnemyAction?.kind : undefined}
+                      data-elite-model={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
+                      data-elite-action={(enemy.act1Elite || elite) && actingUid === enemy.uid ? activeEnemyAction?.kind : undefined}
+                      data-act2-action={actingUid === enemy.uid && activeEnemyAction?.kind === 'elite' ? activeEnemyAction.action : undefined}
+                      data-act2-mode={elite?.offensive ? 'offense' : undefined}
+                      data-act3-state={act3?.revived ? 'rebuilt' : act3?.resistance ? 'adapted' : (act3?.energy ?? 0) >= 40 && enemy.defId === 'judgement' ? 'charged' : undefined}
+                      data-act3-strike={act3 && activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid ? activeEnemyAction.label : undefined}
+                      data-phoenix-rebuilding={enemy.defId === 'phoenix' && enemyFx.some((effect) => effect.text === 'PHOENIX 再構築') || undefined}
+                      data-archive-guard={!dead && !act3 && shown.enemies.some((ally) => ally.defId === 'archive_guardian' && ally.act3Elite && ally.phase === 1 && ally.hp > 0) || undefined}
+                      data-act2-strike={elite && activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid ? activeEnemyAction.label : undefined}
                       onClick={() => onEnemyClick(enemy)}
                       disabled={dead || !selectedUid || busy}
                       aria-label={`${enemy.name}、HP ${enemy.hp}/${enemy.maxHp}${enemy.block > 0 ? `、FW ${enemy.block}` : ''}${enemy.burn ? `、ウイルスは敵の行動後に ${delayedDamage.enemies.get(enemy.uid) ?? 0} ダメージ` : ''}${dead ? '、撃破済み' : `、次の行動 ${intent.title}、弱点 ${WEAKNESS_LABEL[enemy.weakness]}`}`}
@@ -3024,7 +3116,7 @@ export function DeckBattle({
                         {!dead && (
                           <span
                             className={`db-intent db-intent--${intent.tone}${turn1Coach?.highlightIntentEnemyUid === enemy.uid ? ' db-intent--coach-spotlight' : ''}`}
-                            data-elite-intent={enemy.act1Elite ? enemy.defId : undefined}
+                            data-elite-intent={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
                             title={intent.title}
                           >
                             <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
@@ -3037,6 +3129,8 @@ export function DeckBattle({
                         )}
                       </span>
                       <span className="db-enemy__stage" data-battle-anchor={enemy.uid} aria-hidden="true">
+                        {activeEnemyAction?.kind === 'elite' && activeEnemyAction.action === 'absorb' && actingUid === enemy.uid &&
+                          <span className="db-act2-energy-path" />}
                         <span
                           key={enemy.beast ? 'beast' : attacking ? `attack-${playback?.index}` : impact?.id ?? 'idle'}
                           data-beast-windup={enemy.beast && beastFrame?.stage === 'windup' || undefined}
@@ -3062,7 +3156,7 @@ export function DeckBattle({
                                 : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
                           </> : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
-                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} />
+                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
                           } />}
                         </span>
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}
@@ -3081,9 +3175,41 @@ export function DeckBattle({
                       {!dead && enemy.act1Elite && <span className="db-act1-elite-status">
                         {enemy.defId === 'overdrive' && <span title="演算6で6×4の大技。次の敵ターンは強制冷却" data-ready={enemy.act1Elite.gauge >= 5}>演算 {enemy.act1Elite.gauge}/6</span>}
                         {enemy.defId === 'breaker' && <span title="直接ダメージ25%軽減。貫通は軽減を無視して装甲を1.5倍削る">装甲 <meter min={0} max={20} value={enemy.act1Elite.armor} /> {enemy.act1Elite.armor}/20</span>}
-                        {enemy.act1Elite.trap && <span title={"このターンの該当カード使用後に1回だけ発動"} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
+                        {enemy.act1Elite.trap && <span title={enemy.act1Elite.trap === 'attack' ? `攻撃カード使用後に敵FW+${TRAPPER_ATTACK_FW}。このターンに1回。` : 'このターンの該当カード使用後に1回だけ発動'} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
                         {enemy.defId === 'zero_trust_gate' && <span>認証 {enemy.act1Elite.step % 6 + 1}/6</span>}
                         {enemy.defId === 'hive' && <span>接続 {shown.enemies.filter((ally) => ally.defId === 'hive_drone' && ally.hp > 0).length}/2 · 再起動 {enemy.act1Elite.revived ? 0 : 1}</span>}
+                      </span>}
+                      {!dead && elite && <span className="db-act1-elite-status db-act2-status">
+                        {enemy.defId === 'reflector' && elite.reflection !== undefined && <span title="攻撃カードの実HPダメージの30%を反射。FWで防御可能">
+                          <GameIcon name="shield" /> 反射30% · 残り{elite.reflection}/10{reflected > 0 ? ` · 予想 ${reflected}` : ''}
+                        </span>}
+                        {enemy.defId === 'parasite' && <span title="最大6FW吸収。蓄積分は攻撃や防御に消費">
+                          寄生 <meter min={0} max={PARASITE_CAP} value={elite.energy ?? 0} /> {elite.energy ?? 0}/{PARASITE_CAP}
+                        </span>}
+                        {enemy.defId === 'chronos' && (elite.countdown !== undefined || elite.interrupted) && <span title="実HPダメージか新規ジャミングで安定度が減少">
+                          {elite.interrupted ? '演算中断' : `崩壊まで${elite.countdown}T · 安定度 ${elite.stability}/${CHRONOS_STABILITY}`}
+                        </span>}
+                        {enemy.defId === 'replicator' && <span title="同時に最大2体。再統合の対象を倒すと阻止できる">
+                          分身 {replicas(shown.enemies).length}/2 · 残り{REPLICATION_CAP - (elite.spawned ?? 0)}
+                        </span>}
+                        {enemy.defId === 'guardian_proxy' && <span><GameIcon name={elite.offensive ? 'attack' : 'shield'} /> {elite.offensive ? '攻撃モード' : '防衛モード'}</span>}
+                        {enemy.defId === 'mirror_daemon' && /模倣$/.test(move.label ?? '') && <span title="最多のカード分類を模倣。同数なら最後に使った分類">
+                          <GameIcon name={move.type === 'blockAttack' ? 'shield' : move.type === 'status' ? 'energy' : 'attack'} /> {move.label}
+                        </span>}
+                      </span>}
+                      {!dead && act3 && <span className="db-act1-elite-status db-act3-status">
+                        {act3.resistance && <span title="対象ダメージ25%軽減。1ターン最大15">
+                          <GameIcon name="shield" /> {DAMAGE_LABELS[act3.resistance.source]}耐性 · 残り{Math.max(0, act3.resistance.until - shown.turn + 1)}T · 上限{act3.resistance.remaining}
+                        </span>}
+                        {enemy.defId === 'judgement' && <span title="終極審判の発動前にHPダメージ・ジャミングで弱体化">
+                          審判 <meter max={100} value={act3.energy ?? 0} /> {act3.energy ?? 0}/100
+                        </span>}
+                        {enemy.defId === 'phoenix' && <span><GameIcon name="burn" /> {act3.revived ? '再構築済み · 攻撃型' : '再構築 1回'}</span>}
+                        {enemy.defId === 'timekeeper' && <span title="時間監視は5枚で追撃5、8枚で追撃8">
+                          監視 {played}枚 · {played >= 8 ? '過負荷' : played >= 5 ? '警戒' : '通常'}
+                        </span>}
+                        {enemy.defId === 'archive_guardian' && <span><GameIcon name="shield" /> {enemy.phase === 1 ? `護衛 ${archiveGuards(shown.enemies, enemy).length}体` : '最終防衛'}</span>}
+                        {enemy.defId === 'pandemic' && <span><GameIcon name="burn" /> 感染 {act3.infection ?? 0}/8 · {(act3.infection ?? 0) >= 6 ? '臨界' : (act3.infection ?? 0) >= 3 ? '拡大' : '潜伏'} · 生成残り{8 - (act3.generated ?? 0)}</span>}
                       </span>}
                       {enemy.beast && <span className="db-forbidden-meters">
                         <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
@@ -3241,7 +3367,7 @@ export function DeckBattle({
                           .join(' ')}
                         {...(lockedByCoach || touchMode ? {} : hoverProps(card, cost))}
                         onClick={(e) => {
-                          if (lockedByCoach) return;
+                          if (lockedByCoach || turnLimit) return;
                           if (touchMode || affordable) onCardClick(uid, e.currentTarget);
                           else playSound('alert');
                         }}
@@ -3258,6 +3384,7 @@ export function DeckBattle({
                               : undefined
                         }
                       >
+                        {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
                         {touchMode && selectedUid === uid && affordable && (
                           <span className="db-card__touch-cue">
                             {cardNeedsTarget(stats) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
@@ -3436,6 +3563,16 @@ export function DeckBattle({
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setSelectedRelic(undefined)}>閉じる</button>
         </header>
         <p>{RELIC_DEFINITIONS[selectedRelic].description}</p>
+        {phase === 'battle' && selectedRelic === 'tactical_processor' && <>
+          <p>{battle.tacticalProcessorUsed ? 'このターンは発動済み' : 'このターンは未発動'}</p>
+          <p>{(['attack', 'defense', 'utility'] as const).map((kind, index) => {
+            const used = battle.playedThisTurn?.some((uid) => {
+              const card = battle.cards[uid];
+              return card && getCardDefinition(card.defId).kind === kind;
+            });
+            return `${['攻撃', '防御', '補助'][index]} ${used ? '済' : '未'}`;
+          }).join(' · ')}</p>
+        </>}
         {phase === 'battle' && <p>この戦闘での発動 {battle.relicActivations?.[selectedRelic] ?? 0}回</p>}
       </GameDialog>}
       {showRunHistory && <RunHistory onClose={() => setShowRunHistory(false)} />}

@@ -77,86 +77,113 @@ export function MissionScreen({
           </div>
         </header>
 
-        <section className="ms-hero">
-          <h1 className="ms-title">作戦メニュー</h1>
-        </section>
+        <section className="ms-gate-stage">
+          <div className="ms-gate-halo" aria-hidden="true">
+            <span className="ms-gate-beam" />
+            <span className="ms-gate-ring ms-gate-ring--outer" />
+            <span className="ms-gate-ring ms-gate-ring--mid" />
+            <span className="ms-gate-ring ms-gate-ring--inner" />
+          </div>
 
-        <section className="ms-op-card ms-op-card--brief">
-          <div className="ms-op-body">
-            <h2 className="ms-op-title">DECK BREACH</h2>
-            <p className="ms-op-desc">カードを使って監視網を突破し、ネットワークの最深部を目指します。</p>
-            <div className="ms-menu-primary-actions">
+          <div className="ms-gate-hero">
+            <div className="ms-gate-meta">
+              <span className="ms-gate-tag">{'// SECTOR 06 BREACH GATE'}</span>
+              <span className="ms-gate-status">
+                <span className="ms-status-dot" aria-hidden="true" />
+                LINK READY
+              </span>
+            </div>
+            <h1 className="ms-gate-logo">DECK BREACH</h1>
+            <p className="ms-gate-sub">作戦メニュー — カードを使って監視網を突破し、ネットワークの最深部を目指します。</p>
+            <div className="ms-gate-rule" aria-hidden="true" />
+          </div>
+
+          <div className={`ms-gate-switches${onContinue ? ' ms-gate-switches--multi' : ''}`}>
+            <button
+              type="button"
+              className="ms-gate-hex ms-gate-hex--primary"
+              onClick={() => {
+                playSound('breach');
+                onSelectMission(6);
+              }}
+            >
+              <span className="ms-gate-hex__label">▶ 新規作戦を開始</span>
+              <span className="ms-gate-hex__sub">オペレーター・難易度選択</span>
+            </button>
+            {onContinue && (
               <button
                 type="button"
-                className="ms-hub-btn ms-menu-start-btn"
+                className="ms-gate-hex ms-gate-hex--continue"
                 onClick={() => {
                   playSound('breach');
-                  onSelectMission(6);
+                  onContinue();
                 }}
               >
-                ▶ 新規作戦を開始（オペレーターと難易度を選ぶ）
+                <span className="ms-gate-hex__label">▶ 続きから再開</span>
+                <span className="ms-gate-hex__sub">中断データをロード</span>
               </button>
-              {onContinue && (
-                <button
-                  type="button"
-                  className="ms-hub-btn ms-menu-continue-btn"
-                  onClick={() => {
-                    playSound('breach');
-                    onContinue();
-                  }}
-                >
-                  ▶ 続きから再開
-                </button>
-              )}
-            </div>
-            <div className="ms-menu-secondary-actions">
-              <button
-                type="button"
-                className="ms-hub-btn ms-hub-btn--ghost"
-                onClick={() => {
-                  playSound('click');
-                  onTutorial();
-                }}
-              >
-                <GameIcon name="target" /> チュートリアル
-              </button>
-              <button
-                type="button"
-                className="ms-hub-btn ms-hub-btn--ghost"
-                onClick={() => {
-                  playSound('click');
-                  onStory();
-                }}
-              >
-                <GameIcon name="book" /> ストーリーを見る
-              </button>
-              <button
-                type="button"
-                className="ms-hub-btn ms-hub-btn--ghost"
-                onClick={() => {
-                  playSound('modalOpen');
-                  setHistoryOpen(true);
-                }}
-              >
-                <GameIcon name="stats" /> 作戦記録
-              </button>
-              <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={onArchive}>
-                <GameIcon name="book" /> 機密アーカイブ
-              </button>
-              {onOpenAct4Dev && (
-                <button
-                  type="button"
-                  className="ms-hub-btn ms-hub-btn--ghost ms-menu-dev-btn"
-                  onClick={() => {
-                    playSound('click');
-                    onOpenAct4Dev();
-                  }}
-                >
-                  <GameIcon name="boss" /> 開発用 ACT 04
-                </button>
-              )}
-            </div>
+            )}
           </div>
+
+          <nav className="ms-gate-dock" aria-label="サブメニュー">
+            <button
+              type="button"
+              className="ms-gate-dock-item"
+              onClick={() => {
+                playSound('click');
+                onTutorial();
+              }}
+            >
+              <span className="ms-gate-dock-item__icon"><GameIcon name="target" /></span>
+              <span>チュートリアル</span>
+            </button>
+            <button
+              type="button"
+              className="ms-gate-dock-item"
+              onClick={() => {
+                playSound('click');
+                onStory();
+              }}
+            >
+              <span className="ms-gate-dock-item__icon"><GameIcon name="book" /></span>
+              <span>ストーリーを見る</span>
+            </button>
+            <button
+              type="button"
+              className="ms-gate-dock-item"
+              onClick={() => {
+                playSound('modalOpen');
+                setHistoryOpen(true);
+              }}
+            >
+              <span className="ms-gate-dock-item__icon"><GameIcon name="stats" /></span>
+              <span>作戦記録</span>
+            </button>
+            <button
+              type="button"
+              className="ms-gate-dock-item"
+              onClick={() => {
+                playSound('click');
+                onArchive();
+              }}
+            >
+              <span className="ms-gate-dock-item__icon"><GameIcon name="book" /></span>
+              <span>機密アーカイブ</span>
+            </button>
+            {onOpenAct4Dev && (
+              <button
+                type="button"
+                className="ms-gate-dock-item ms-gate-dock-item--dev"
+                onClick={() => {
+                  playSound('click');
+                  onOpenAct4Dev();
+                }}
+              >
+                <span className="ms-gate-dock-item__icon"><GameIcon name="boss" /></span>
+                <span>開発用 ACT 04</span>
+              </button>
+            )}
+          </nav>
         </section>
 
         <footer className="ms-footer" />

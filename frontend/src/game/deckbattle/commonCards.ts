@@ -391,7 +391,7 @@ const NEW_COMMON_CARDS = cardTable([
     l2: stats(1, dmg(6), execute(8)),
     branches: [
       branch('overflow_rop', 'ROPチェーン', stats(1, dmg(5, { pierce: true }), execute(8))),
-      branch('overflow_heap', 'ヒープ破壊', stats(1, dmg(3, { hits: 2 }), execute(5))),
+      branch('overflow_heap', 'ヒープ破壊', stats(1, dmg(3, { hits: 2 }), execute(6))),
     ],
   }),
   card({

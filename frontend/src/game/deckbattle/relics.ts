@@ -4,6 +4,8 @@ import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { GENESIS_IDS, GENESIS_RIGHTS, type GenesisId } from './genesis';
 
 export const ADAPTIVE_FILTER_FW = 3;
+export const AUTO_SCRAPER_ATTACK_BONUS = 6;
+export const TACTICAL_PROCESSOR_FW = 5;
 export const FORENSICS_LAB_XP = 1;
 export const THERMAL_CORE_BURN = 1;
 export const THORN_DAEMON_RETALIATE = 3;
@@ -39,7 +41,7 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
     id: 'auto_scraper',
     name: '自動スクレイパー',
     icon: 'scraper',
-    description: '毎ターン開始時に「次の攻撃+3」を得る。',
+    description: `毎ターン開始時に「次の攻撃+${AUTO_SCRAPER_ATTACK_BONUS}」を得る。`,
   },
   packet_cache: {
     id: 'packet_cache',
@@ -52,6 +54,10 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
     name: 'ゼロトラスト鍵',
     icon: 'key',
     description: '毎ターン開始時の帯域 +1。',
+  },
+  tactical_processor: {
+    id: 'tactical_processor', name: '戦術演算コア', icon: 'balanced',
+    description: 'TACTICAL PROCESSOR · 同じターンに攻撃・防御・補助を全て使うとFW5と1ドロー。各ターン1回。',
   },
   adaptive_filter: {
     id: 'adaptive_filter',
@@ -105,4 +111,4 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
 
 export const ECHO_RELIC_IDS = Object.values(RELIC_DEFINITIONS).map(({ id }) => id).filter((id) => id.startsWith('echo_'));
 export const ALL_RELIC_IDS = Object.values(RELIC_DEFINITIONS).map(({ id }) => id)
-  .filter((id) => !ECHO_RELIC_IDS.includes(id) && !id.startsWith('genesis_'));
+  .filter((id) => id !== 'tactical_processor' && !ECHO_RELIC_IDS.includes(id) && !id.startsWith('genesis_'));
