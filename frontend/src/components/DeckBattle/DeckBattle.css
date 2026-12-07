@@ -7801,3 +7801,298 @@ html[data-compact-landscape="true"] .db-pile__label {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   帯域リアクター（左端）：右端の円形ターン終了コアと対になる二重回転リング・コア
+   ========================================================================== */
+.db-shell .db-energy,
+.db-shell .db-energy__halo,
+.db-shell .db-energy__arc,
+.db-shell .db-energy__ring,
+.db-shell .db-energy__core {
+  border-radius: 50% !important;
+}
+
+.db-energy {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 100px;
+  height: 100px;
+  margin-bottom: 29px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  animation: none;
+  filter: drop-shadow(0 6px 14px rgba(2, 10, 26, 0.72));
+  transition: filter 180ms ease, opacity 180ms ease;
+}
+
+.db-energy::after {
+  display: none;
+}
+
+/* 背面エネルギーオーラ（ターン開始の回復時に波紋が広がる） */
+.db-energy__halo {
+  position: absolute;
+  inset: 6px;
+  border: 1.5px solid rgba(56, 189, 248, 0.7);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 外周回転アーク（右端ターン終了コアと対になる二重ネオン弧） */
+.db-energy__arc {
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid transparent;
+  border-top-color: #7dd3fc;
+  border-bottom-color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.42);
+  pointer-events: none;
+  animation: db-end-turn-spin 8s linear infinite;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+/* 内周逆回転・破線サイバーリング */
+.db-energy__ring {
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed rgba(186, 230, 253, 0.62);
+  pointer-events: none;
+  animation: db-end-turn-spin 13s linear infinite reverse;
+  transition: border-color 180ms ease;
+}
+
+/* 中央リアクターコア本体（78×78px：右端 .db-end-turn__core と完全同径） */
+.db-energy__core {
+  position: absolute;
+  inset: 11px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 2px solid #bae6fd;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(224, 242, 254, 0.52) 0%, transparent 44%),
+    radial-gradient(circle at 50% 54%, #0ea5e9 0%, #0369a1 56%, #082f49 100%);
+  box-shadow:
+    inset 0 0 16px rgba(186, 230, 253, 0.48),
+    0 0 18px rgba(56, 189, 248, 0.62);
+  animation: db-energy-reactor 2.8s ease-in-out infinite;
+  transition: border-color 180ms ease, background 200ms ease, box-shadow 180ms ease;
+}
+
+.db-energy__sub {
+  position: relative;
+  z-index: 1;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #e0f2fe;
+  line-height: 1;
+  opacity: 0.9;
+  transition: color 180ms ease;
+}
+
+.db-energy__value {
+  position: relative;
+  z-index: 1;
+  margin-top: 1px;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 12px rgba(186, 230, 253, 0.9), 0 1px 4px rgba(2, 16, 36, 0.7);
+  transition: color 180ms ease, text-shadow 180ms ease;
+}
+
+.db-energy__value small {
+  font-size: 12px;
+  opacity: 0.82;
+}
+
+.db-energy__label {
+  position: relative;
+  z-index: 1;
+  margin-top: 2px;
+  color: #e0f2fe;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  transition: color 180ms ease;
+}
+
+/* 残り1EN：穏やかなシアン×アンバー警告トーン */
+.db-energy--low .db-energy__arc {
+  border-top-color: #38bdf8;
+  border-bottom-color: #fbbf24;
+  animation-duration: 11s;
+}
+
+.db-energy--low .db-energy__core {
+  border-color: #7dd3fc;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(186, 230, 253, 0.36) 0%, transparent 44%),
+    radial-gradient(circle at 50% 54%, #0284c7 0%, #0c4a6e 58%, #071e36 100%);
+  box-shadow:
+    inset 0 0 12px rgba(125, 211, 252, 0.35),
+    0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+/* オーバーチャージ（最大帯域超え）：シアン×ゴールド高速回転 */
+.db-energy--over .db-energy__arc {
+  border-top-color: #fde047;
+  border-bottom-color: #34f5a8;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
+  animation-duration: 3.4s;
+}
+
+.db-energy--over .db-energy__ring {
+  border-color: rgba(254, 240, 138, 0.85);
+  animation-duration: 6s;
+}
+
+.db-energy--over .db-energy__core {
+  border-color: #fef08a;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(254, 249, 195, 0.65) 0%, transparent 45%),
+    radial-gradient(circle at 50% 54%, #38bdf8 0%, #0d9488 55%, #064e3b 100%);
+  box-shadow:
+    inset 0 0 18px rgba(254, 240, 138, 0.55),
+    0 0 24px rgba(56, 189, 248, 0.85);
+}
+
+.db-energy--over .db-energy__sub {
+  color: #fef08a;
+}
+
+/* 帯域0（使い切り）：回転停止＋休眠コア（右端のターン終了コア発光と美しい対比に） */
+.db-energy--empty {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+.db-energy--empty .db-energy__arc,
+.db-energy--empty .db-energy__ring,
+.db-energy--empty .db-energy__core {
+  animation: none;
+}
+
+.db-energy--empty .db-energy__arc {
+  border-top-color: rgba(100, 116, 139, 0.42);
+  border-bottom-color: rgba(100, 116, 139, 0.32);
+  box-shadow: none;
+}
+
+.db-energy--empty .db-energy__ring {
+  border-color: rgba(100, 116, 139, 0.3);
+}
+
+.db-energy--empty .db-energy__core {
+  border-color: rgba(100, 116, 139, 0.48);
+  background: radial-gradient(circle at 50% 50%, #172336 0%, #0a1220 100%);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.6);
+}
+
+.db-energy--empty .db-energy__sub,
+.db-energy--empty .db-energy__label {
+  color: #64748b;
+}
+
+.db-energy--empty .db-energy__value {
+  color: #94a3b8;
+  text-shadow: none;
+}
+
+/* ターン開始の帯域回復フラッシュ演出 */
+.db-energy--restored .db-energy__halo {
+  animation: db-energy-restore-wave 680ms ease-out 1;
+}
+
+.db-energy--restored .db-energy__core {
+  animation: db-energy-restore-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) 1, db-energy-reactor 2.8s ease-in-out 520ms infinite;
+}
+
+/* チュートリアル・スポットライト時は丸型コア＋リングをゴールド発光 */
+.db-left--tutorial .db-energy--coach-spotlight {
+  border-color: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 22px rgba(250, 204, 21, 0.95));
+}
+
+.db-left--tutorial .db-energy--coach-spotlight .db-energy__arc {
+  border-top-color: #fde047;
+  border-bottom-color: #f59e0b;
+}
+
+.db-left--tutorial .db-energy--coach-spotlight .db-energy__core {
+  border-color: #fde047;
+  box-shadow:
+    0 0 0 2px #fde047,
+    0 0 26px rgba(56, 189, 248, 0.9),
+    inset 0 0 14px rgba(224, 242, 254, 0.55);
+}
+
+@keyframes db-energy-restore-wave {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.92;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes db-energy-restore-pop {
+  0% {
+    transform: scale(0.9);
+    filter: brightness(1.45);
+  }
+  55% {
+    transform: scale(1.09);
+    filter: brightness(1.25);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+html[data-compact-landscape="true"] .db-energy {
+  width: 86px;
+  height: 86px;
+  margin-bottom: 35px;
+}
+
+html[data-compact-landscape="true"] .db-energy__core {
+  inset: 9px;
+}
+
+html[data-compact-landscape="true"] .db-energy__sub {
+  font-size: 7.5px;
+}
+
+html[data-compact-landscape="true"] .db-energy__value {
+  font-size: 20px;
+}
+
+html[data-compact-landscape="true"] .db-energy__label {
+  font-size: 9.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-energy__arc,
+  .db-energy__ring,
+  .db-energy__core,
+  .db-energy--restored .db-energy__halo,
+  .db-energy--restored .db-energy__core {
+    animation: none;
+  }
+}

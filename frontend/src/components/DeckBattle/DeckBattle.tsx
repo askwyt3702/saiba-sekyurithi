@@ -3778,19 +3778,46 @@ export function DeckBattle({
             </div>
 
             <div className="db-table">
-              <div
-                className={`db-energy${yourTurnCue ? ' db-energy--restored' : ''}${isGuidedCoach && coachSpotlights.has('energy') ? ' db-energy--coach-spotlight' : ''}`}
-                {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${player.maxEnergy + player.turnEnergyBonus}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
-              >
-                {isGuidedCoach && coachSpotlights.has('energy') && (
-                  <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
-                )}
-                <span className="db-energy__value">
-                  {player.energy}
-                  <small>/{player.maxEnergy + player.turnEnergyBonus}</small>
-                </span>
-                <span className="db-energy__label">帯域</span>
-              </div>
+              {(() => {
+                const maxEnergy = player.maxEnergy + player.turnEnergyBonus;
+                const energyState =
+                  player.energy <= 0
+                    ? 'db-energy--empty'
+                    : player.energy > maxEnergy
+                      ? 'db-energy--over'
+                      : player.energy === 1
+                        ? 'db-energy--low'
+                        : '';
+                const energySub = player.energy <= 0 ? 'EMPTY' : player.energy > maxEnergy ? 'OVER' : 'EN';
+                return (
+                  <div
+                    className={[
+                      'db-energy',
+                      energyState,
+                      yourTurnCue ? 'db-energy--restored' : '',
+                      isGuidedCoach && coachSpotlights.has('energy') ? 'db-energy--coach-spotlight' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${maxEnergy}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
+                  >
+                    {isGuidedCoach && coachSpotlights.has('energy') && (
+                      <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
+                    )}
+                    <span className="db-energy__halo" aria-hidden="true" />
+                    <span className="db-energy__arc" aria-hidden="true" />
+                    <span className="db-energy__ring" aria-hidden="true" />
+                    <span className="db-energy__core">
+                      <span className="db-energy__sub" aria-hidden="true">{energySub}</span>
+                      <span className="db-energy__value">
+                        {player.energy}
+                        <small>/{maxEnergy}</small>
+                      </span>
+                      <span className="db-energy__label">帯域</span>
+                    </span>
+                  </div>
+                );
+              })()}
               <button
                 type="button"
                 className={[
