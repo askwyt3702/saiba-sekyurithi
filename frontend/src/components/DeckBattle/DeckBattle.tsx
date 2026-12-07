@@ -2602,7 +2602,7 @@ export function DeckBattle({
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
-  let music: BgmScene = 'ambient';
+  let music: BgmScene = phase === 'map' ? 'map' : 'ambient';
   if (phase === 'ending' && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') music = 'ending';
   else if (phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
     run.act === FORBIDDEN_ROOT_ACT && (phase === 'ending' || phase === 'run_result')) music = 'silent';
@@ -2612,8 +2612,10 @@ export function DeckBattle({
   }
   const beastBackground = music === 'phase1' || music === 'phase2' ? music : undefined;
   useEffect(() => {
-    if (run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) bgm.preloadBeast(import.meta.env.BASE_URL);
-  }, [run.act, forbiddenPreview]);
+    if (phase === 'map' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
+      bgm.preloadBeast(import.meta.env.BASE_URL);
+    }
+  }, [phase, run.act, forbiddenPreview]);
   useEffect(() => {
     bgm.setScene(music);
   }, [music]);

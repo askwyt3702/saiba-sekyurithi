@@ -2,9 +2,9 @@
 //   作戦開始の前(atGate):オープニングの最後の画面と同じ見た目(スキップしたときに出す)
 //   作戦開始の後:ロゴの下に作戦メニュー(続きから・新規作戦・チュートリアル)を出す
 // ロゴと作戦開始ボタンの見た目は、オープニングと完全にそろえるため StoryIntro.css のクラスをそのまま使う。
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
-import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
+import { bgm, isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { isLiteModeEnabled, setLiteModeEnabled } from '../../game/performanceMode';
 import { DeckHubModal } from '../DeckBattle/DeckHubModal';
@@ -55,6 +55,11 @@ export function MissionScreen({
 }: MissionScreenProps) {
   const [selected, setSelected] = useState(0);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  useEffect(() => {
+    bgm.preloadBeast(import.meta.env.BASE_URL);
+    bgm.setScene('title');
+    return () => bgm.stop();
+  }, []);
   const [hubOpen, setHubOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);

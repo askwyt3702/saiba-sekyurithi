@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
 import { GameDialog } from '../DeckBattle/GameDialog';
-import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
+import { bgm, isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
@@ -18,6 +18,11 @@ interface TitleScreenProps {
 }
 
 export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStory, onArchive, onCodex }: TitleScreenProps) {
+  useEffect(() => {
+    bgm.preloadBeast(import.meta.env.BASE_URL);
+    bgm.setScene('title');
+    return () => bgm.stop();
+  }, []);
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const [endingPrefs, setEndingPrefs] = useState(readEndingPreferences);
   const [bgMotion, setBgMotion] = useState(true);
