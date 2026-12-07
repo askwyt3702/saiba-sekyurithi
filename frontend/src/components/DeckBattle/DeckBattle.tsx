@@ -3736,7 +3736,14 @@ export function DeckBattle({
               </div>
               <button
                 type="button"
-                className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
+                className={[
+                  'db-pile',
+                  'db-pile--draw',
+                  shown.drawPile.length === 0 ? 'db-pile--empty' : shown.drawPile.length <= 2 ? 'db-pile--thin' : '',
+                  isGuidedCoach && coachSpotlights.has('piles') ? 'db-pile--coach-spotlight' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 {...tip(`これから引くカード(${shown.drawPile.length}枚)。尽きたら捨て札を混ぜて山札にする。クリックで一覧。`, '山札', 'info')}
                 aria-label={`山札を確認（${shown.drawPile.length}枚）`}
                 data-battle-anchor="draw"
@@ -3745,8 +3752,13 @@ export function DeckBattle({
                   setDeckView('draw');
                 }}
               >
-                <span className="db-pile__count">{shown.drawPile.length}</span>
-                <span>山札</span>
+                <span className="db-pile__layer db-pile__layer--back" aria-hidden="true" />
+                <span className="db-pile__layer db-pile__layer--mid" aria-hidden="true" />
+                <span className="db-pile__card">
+                  <span className="db-pile__tag" aria-hidden="true">DRAW</span>
+                  <span className="db-pile__count">{shown.drawPile.length}</span>
+                  <span className="db-pile__label">山札</span>
+                </span>
               </button>
 
               <div className="db-hand" role="group" aria-label="手札">
@@ -3842,7 +3854,14 @@ export function DeckBattle({
 
               <button
                 type="button"
-                className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
+                className={[
+                  'db-pile',
+                  'db-pile--discard',
+                  shown.discard.length === 0 ? 'db-pile--empty' : shown.discard.length <= 2 ? 'db-pile--thin' : '',
+                  isGuidedCoach && coachSpotlights.has('piles') ? 'db-pile--coach-spotlight' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 {...tip(`使ったカードと、ターン終了時に残った手札(${shown.discard.length}枚)。クリックで一覧。`, '捨て札', 'info')}
                 aria-label={`捨て札を確認（${shown.discard.length}枚）`}
                 data-battle-anchor="discard"
@@ -3851,8 +3870,13 @@ export function DeckBattle({
                   setDeckView('discard');
                 }}
               >
-                <span className="db-pile__count">{shown.discard.length}</span>
-                <span>捨て札</span>
+                <span className="db-pile__layer db-pile__layer--back" aria-hidden="true" />
+                <span className="db-pile__layer db-pile__layer--mid" aria-hidden="true" />
+                <span className="db-pile__card">
+                  <span className="db-pile__tag" aria-hidden="true">USED</span>
+                  <span className="db-pile__count">{shown.discard.length}</span>
+                  <span className="db-pile__label">捨て札</span>
+                </span>
               </button>
               {(() => {
                 const hasPlayableCard = shown.hand.some((uid) => {
