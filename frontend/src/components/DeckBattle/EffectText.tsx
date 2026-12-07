@@ -1,8 +1,9 @@
 // カードの説明文や戦闘ログの中の数値を、効果の種類ごとに色分けして表示する。
-// 過熱・脆弱などの言葉は点線の下線を付け、カーソルを合わせると意味を出す。
+// 過熱・脆弱などの言葉は点線の下線を付け、カーソルを合わせると意味を出す(GameTooltip)。
 // 分け方のルールは game/deckbattle/effectText.ts、言葉の意味は game/deckbattle/glossary.ts(テストもそちら)。
 import { splitEffectText } from '../../game/deckbattle/effectText';
 import { findGlossaryKeys, GLOSSARY } from '../../game/deckbattle/glossary';
+import { tip } from './tip';
 
 export function EffectText({ text }: { text: string }) {
   return (
@@ -13,7 +14,7 @@ export function EffectText({ text }: { text: string }) {
           .filter(Boolean)
           .join(' ');
         return (
-          <span key={i} className={className || undefined} title={help ? `${help.term}:${help.text}` : undefined}>
+          <span key={i} className={className || undefined} {...tip(help?.text, help?.term, 'info')}>
             {part.text}
           </span>
         );

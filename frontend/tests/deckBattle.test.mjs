@@ -3585,3 +3585,38 @@ test('Phase 3: 回収・再帰と異なる軽減札で循環できず、復元�
   assert.equal(result.state, restored);
   assert.equal(battle.hasReachedCardTurnLimit(battle.endTurn(restored), deck[0]), false);
 });
+
+test('ホバー説明の位置:上に出し、入らなければ下へ。左右は画面の内側に収め、矢印は対象の中央を指す', () => {
+  const place = load(new URL('../src/components/DeckBattle/tooltipPlacement.ts', import.meta.url));
+  const bounds = { width: 1280, height: 720 };
+  const size = { width: 300, height: 120 };
+  const { TIP_GAP: gap, TIP_MARGIN: margin } = place;
+  const center = (anchor, p) => anchor.left + anchor.width / 2 - p.left;
+
+  // 画面の中ほど:上に、中央をそろえて出す
+  const middle = { left: 600, top: 400, width: 80, height: 30 };
+  const above = place.placeTooltip(middle, size, bounds);
+  assert.equal(above.side, 'top');
+  assert.equal(above.top, middle.top - gap - size.height);
+  assert.equal(above.left, middle.left + middle.width / 2 - size.width / 2);
+  assert.equal(above.arrowX, size.width / 2);
+
+  // 画面の上端(レリックの帯など):下に出す
+  const topEdge = { left: 600, top: 20, width: 80, height: 24 };
+  const below = place.placeTooltip(topEdge, size, bounds);
+  assert.equal(below.side, 'bottom');
+  assert.equal(below.top, topEdge.top + topEdge.height + gap);
+
+  // 左右の端:画面の内側に寄せ、矢印は対象の中央を指したまま
+  for (const anchor of [{ left: 0, top: 400, width: 40, height: 30 }, { left: bounds.width - 40, top: 400, width: 40, height: 30 }]) {
+    const p = place.placeTooltip(anchor, size, bounds);
+    assert.ok(p.left >= margin && p.left + size.width <= bounds.width - margin);
+    assert.equal(p.arrowX, Math.min(size.width - 14, Math.max(14, center(anchor, p))));
+  }
+
+  // 上にも下にも入らない大きさ:広い方に出し、画面の中に収める
+  const tall = { width: 300, height: 700 };
+  const p = place.placeTooltip({ left: 600, top: 500, width: 80, height: 30 }, tall, bounds);
+  assert.equal(p.side, 'top');
+  assert.equal(p.top, margin);
+});

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import './BattleHealthBar.css';
+import { tip } from './tip';
 
 interface BattleHealthBarProps {
   hp: number;
@@ -52,7 +53,7 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
       <span>{block > 0 ? block : null}</span>
     </span>
     <span className={`db-bar${player ? ' db-bar--player' : ''}`}
-      title={block > 0 ? `FW ${block}` : undefined}>
+      {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '自分のターンの始めに0に戻る。' : ''}` : undefined, `FW ${block}`, 'info', 'shield')}>
       <span className="db-bar__fill db-bar__fill--enemy" style={{ width: `${solidEnd}%` }} />
       <span className="db-health__pending" aria-hidden="true" style={{ left: `${solidEnd}%`, width: `${totalEnd - solidEnd}%` }} />
       <span className="db-health__pending db-health__trail" aria-hidden="true" ref={trail} />

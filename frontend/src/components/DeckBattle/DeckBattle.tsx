@@ -181,6 +181,8 @@ import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
+import { GameTooltip } from './GameTooltip';
+import { tip } from './tip';
 import { cacheAct, showsBattleBackground } from './stageBackground';
 import { GameMenuModal } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
@@ -2402,6 +2404,7 @@ export function DeckBattle({
 
   return (
     <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}`}>
+      <GameTooltip />
       <header className="db-topbar">
         <div className="db-brand">
           <span className="db-brand__tag">SECTOR 06</span>
@@ -2412,28 +2415,28 @@ export function DeckBattle({
         </div>
 
         {phase !== 'setup' && phase !== 'map' && phase !== 'start_bonus' && phase !== 'act_clear' && phase !== 'echo' && (
-          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => { playSound('modalOpen'); setShowMap(true); }} title="マップを見る">
+          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => { playSound('modalOpen'); setShowMap(true); }} {...tip('今いる場所と、この先のルートを確認する。')}>
             <GameIcon name="map" /> マップを見る
           </button>
         )}
 
         <div className="db-topbar__right">
           {run.securityLevel > 0 && (
-            <span className="db-chip db-chip--bad" title={`セキュリティLv.${run.securityLevel}`}>
+            <span className="db-chip db-chip--bad" {...tip('作戦開始時に選んだ難易度。高いほど敵が強くなる。', `セキュリティLv.${run.securityLevel}`, 'bad', 'lock')}>
               <GameIcon name="lock" /> SEC Lv.{run.securityLevel}
             </span>
           )}
-          <span className="db-chip db-chip--hp" title="今の HP / 最大 HP">
+          <span className="db-chip db-chip--hp" {...tip('今のHP / 最大HP。0になると作戦失敗。戦闘が終わっても回復しない。', 'HP', 'info', 'hp')}>
             <GameIcon name="hp" /> HP {phase === 'battle' ? shown.player.hp : run.hp}/{phase === 'battle' ? shown.player.maxHp : run.maxHp}
           </span>
           {forbiddenPreview && phase === 'battle' && <button type="button" className="db-btn db-btn--ghost"
             onClick={openSetupScreen} disabled={playback !== null}>{previewAct ? `ACT ${previewAct}設定へ` : 'ACT 04設定へ'}</button>}
-          <span className="db-chip db-chip--buff"><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
+          <span className="db-chip db-chip--buff" {...tip('闇市でのカード購入・削除や、クイズのヒントに使う。', '解析コイン', 'buff', 'coin')}><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
           <button
             type="button"
             className="db-btn db-btn--ghost db-topbar__audio-btn"
             onClick={toggleAudio}
-            title={audioOn ? 'サウンド: ON（クリックで消音）' : 'サウンド: OFF（クリックで有効）'}
+            {...tip(audioOn ? 'サウンド: ON(クリックで消音)' : 'サウンド: OFF(クリックで有効)')}
             aria-label={audioOn ? 'サウンドをオフにする' : 'サウンドをオンにする'}
           >
             {audioOn ? '🔊' : '🔇'}
@@ -2441,7 +2444,7 @@ export function DeckBattle({
           <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setDeckView('deck'); }}>
             デッキ ({run.deck.length})
           </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }} title="遊び方と用語の説明">
+          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }} {...tip('遊び方と用語の説明を開く。')}>
             <GameIcon name="help" /> 遊び方
           </button>
           <button
@@ -2451,7 +2454,7 @@ export function DeckBattle({
               playSound('click');
               setShowMenu(true);
             }}
-            title="セーブ・中断・リタイア・設定（Escキー）"
+            {...tip('セーブ・中断・リタイア・設定(Escキー)')}
           >
             <GameIcon name="settings" /> メニュー
           </button>
@@ -2467,7 +2470,8 @@ export function DeckBattle({
               const r = RELIC_DEFINITIONS[id];
               return (
                 <button key={id} type="button" className="db-chip db-chip--buff db-relic-detail-link"
-                  onClick={() => setSelectedRelic(id)} title={r.description}>
+                  onClick={() => setSelectedRelic(id)}
+                  {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff')}>
                   <span key={battle.relicActivations?.[id] ?? 0}
                     className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
                     <RelicIcon id={id} />
@@ -2484,7 +2488,7 @@ export function DeckBattle({
           type="button"
           className={`db-btn db-fast-toggle ${run.fastGrowth ? 'db-fast-toggle--on' : ''}`}
           onClick={toggleFastGrowth}
-          title="試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます"
+          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。')}
         >
           {run.fastGrowth ? <><GameIcon name="energy" /> 試用高速成長:ON</> : '試用高速成長:OFF'}
         </button>
@@ -2955,11 +2959,11 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
-                    {player.retaliate > 0 && <span className="db-chip db-chip--buff"><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
+                    {player.retaliate > 0 && <span className="db-chip db-chip--buff" {...tip(`次に受ける攻撃1回で、攻撃してきた敵に${player.retaliate}ダメージを返す。FWで全部防いでも発動する。`, `反撃 ${player.retaliate}`, 'buff', 'retaliate')}><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
                     {getDaemonScore(player) > 0 && (
                       <span
                         className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('playerFw') ? ' db-chip--coach-spotlight' : ''}`}
-                        title={[
+                        {...tip([
                           player.turnBlockBonus > 0 ? `毎ターンFW+${player.turnBlockBonus}` : '',
                           player.turnAttackBonus > 0 ? `毎ターン攻撃+${player.turnAttackBonus}` : '',
                           player.turnEnergyBonus > 0 ? `毎ターン帯域+${player.turnEnergyBonus}` : '',
@@ -2968,7 +2972,7 @@ export function DeckBattle({
                           (player.turnBurnAllBonus ?? 0) > 0 ? `毎ターン全体ウイルス+${player.turnBurnAllBonus}` : '',
                         ]
                           .filter(Boolean)
-                          .join(' ／ ')}
+                          .join('\n') + '\nこの戦闘のあいだ、毎ターンの始めに自動で効果が出る。', `常駐効果 ${getDaemonScore(player)}`, 'buff', 'persistent')}
                       >
                         <GameIcon name="persistent" /> 常駐 {getDaemonScore(player)}
                       </span>
@@ -2976,24 +2980,24 @@ export function DeckBattle({
                     {modifiers.reconCombo === 'ready' && (
                       <span
                         className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('combo') ? ' db-chip--coach-spotlight' : ''}`}
-                        title="このターン中に攻撃カードを使うと帯域+1"
+                        {...tip('補助カードを使ったので、このターン中に攻撃カードを使うと帯域+1。1ターンに1回。', '解析コンボ準備中', 'buff', 'combo')}
                       >
                         <GameIcon name="combo" /> 解析コンボ準備中(攻撃で+1EN)
                       </span>
                     )}
-                    {modifiers.nextAttackBonus > 0 && <span className="db-chip db-chip--buff"><GameIcon name="nextAttack" /> 次の攻撃+{modifiers.nextAttackBonus}</span>}
-                    {modifiers.repeatNextAttack && <span className="db-chip db-chip--buff"><GameIcon name="repeat" /> 次の攻撃×2</span>}
-                    {modifiers.nextCardDiscount > 0 && <span className="db-chip db-chip--buff"><GameIcon name="discount" /> 次のカード−{modifiers.nextCardDiscount}EN</span>}
-                    {player.energyPenalty > 0 && <span className="db-chip db-chip--bad"><GameIcon name="detect" /> 検知 −{player.energyPenalty}</span>}
+                    {modifiers.nextAttackBonus > 0 && <span className="db-chip db-chip--buff" {...tip(`次に使う攻撃カードのダメージ+${modifiers.nextAttackBonus}。連撃は1ヒット目、全体攻撃は1体目にだけ乗る。使うまで次のターンにも残る。`, `次の攻撃+${modifiers.nextAttackBonus}`, 'buff', 'nextAttack', { terms: false })}><GameIcon name="nextAttack" /> 次の攻撃+{modifiers.nextAttackBonus}</span>}
+                    {modifiers.repeatNextAttack && <span className="db-chip db-chip--buff" {...tip('次に使う攻撃カードの効果が丸ごと2回起きる。「次の攻撃+N」は1回目にだけ乗る。', '次の攻撃×2', 'buff', 'repeat', { terms: false })}><GameIcon name="repeat" /> 次の攻撃×2</span>}
+                    {modifiers.nextCardDiscount > 0 && <span className="db-chip db-chip--buff" {...tip(`次に使うカード1枚(種類は問わない)の帯域コスト−${modifiers.nextCardDiscount}。0未満にはならない。`, `次のカード−${modifiers.nextCardDiscount}EN`, 'buff', 'discount')}><GameIcon name="discount" /> 次のカード−{modifiers.nextCardDiscount}EN</span>}
+                    {player.energyPenalty > 0 && <span className="db-chip db-chip--bad" {...tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')}><GameIcon name="detect" /> 検知 −{player.energyPenalty}</span>}
                     <span className="db-zero-status">{(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
                       const condition = player.conditions?.[id];
                       return condition && <span className={`db-chip${id === 'erosion' ? ' db-chip--virus' : ''}`} key={`${id}-${condition.amount}-${condition.turns}`}
-                        tabIndex={0} title={id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ · 自分のターン終了時。${STATUSES[id].description}` : STATUSES[id].description}>
+                        tabIndex={0} {...tip(id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ(自分のターン終了時)。\n${STATUSES[id].description}` : `${STATUSES[id].description}\n残り${condition.turns}ターン。`, STATUSES[id].name, 'bad', STATUSES[id].icon)}>
                         <GameIcon name={STATUSES[id].icon} /> {STATUSES[id].name} {id === 'overload'
                           ? `${shown.playedThisTurn?.length ?? 0}/${condition.amount}` : condition.amount} · {condition.turns}T
                       </span>;
                     })}</span>
-                    {Boolean(player.statusGuard) && <span className="db-chip db-chip--buff" title="次に受ける特殊状態異常を防ぐ">
+                    {Boolean(player.statusGuard) && <span className="db-chip db-chip--buff" {...tip(`次に受ける特殊状態異常(侵食・権限封鎖など)を${player.statusGuard}回防ぐ。`, '状態異常防止', 'buff', 'shield')}>
                       <GameIcon name="shield" /> 状態異常防止 {player.statusGuard}
                     </span>}
                     {shown.tools.length > 0 && (
@@ -3015,7 +3019,7 @@ export function DeckBattle({
                                 .join(' ')}
                               disabled={busy || lockedToolByCoach}
                               onClick={() => onUseTool(idx)}
-                              title={`帯域0で使用: ${t.description}`}
+                              {...tip(`${t.description}\n帯域0で使える使い捨てツール。`, t.name, 'buff', t.icon)}
                             >
                               {isCoachTool && turn1Coach?.toolBadge && (
                                 <span className="db-tool-btn__coach-tag">▼ {turn1Coach.toolBadge}</span>
@@ -3117,7 +3121,7 @@ export function DeckBattle({
                           <span
                             className={`db-intent db-intent--${intent.tone}${turn1Coach?.highlightIntentEnemyUid === enemy.uid ? ' db-intent--coach-spotlight' : ''}`}
                             data-elite-intent={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
-                            title={intent.title}
+                            {...tip(intent.title, `次の行動:${intent.text}`, 'enemy', intent.icon[0])}
                           >
                             <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
                             <span>{intent.text}</span>
@@ -3173,43 +3177,43 @@ export function DeckBattle({
                         delayedHit={activeEnemyAction?.kind === 'burn' && actingUid === enemy.uid || activePlayerFrame?.damageKind === 'burn'}
                         blockHit={Boolean(activePlayerFrame && activePlayerFrame.damageKind !== 'burn')} />
                       {!dead && enemy.act1Elite && <span className="db-act1-elite-status">
-                        {enemy.defId === 'overdrive' && <span title="演算6で6×4の大技。次の敵ターンは強制冷却" data-ready={enemy.act1Elite.gauge >= 5}>演算 {enemy.act1Elite.gauge}/6</span>}
-                        {enemy.defId === 'breaker' && <span title="直接ダメージ25%軽減。貫通は軽減を無視して装甲を1.5倍削る">装甲 <meter min={0} max={20} value={enemy.act1Elite.armor} /> {enemy.act1Elite.armor}/20</span>}
-                        {enemy.act1Elite.trap && <span title={enemy.act1Elite.trap === 'attack' ? `攻撃カード使用後に敵FW+${TRAPPER_ATTACK_FW}。このターンに1回。` : 'このターンの該当カード使用後に1回だけ発動'} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
-                        {enemy.defId === 'zero_trust_gate' && <span>認証 {enemy.act1Elite.step % 6 + 1}/6</span>}
-                        {enemy.defId === 'hive' && <span>接続 {shown.enemies.filter((ally) => ally.defId === 'hive_drone' && ally.hp > 0).length}/2 · 再起動 {enemy.act1Elite.revived ? 0 : 1}</span>}
+                        {enemy.defId === 'overdrive' && <span {...tip('演算6で6×4の大技。次の敵ターンは強制冷却。', 'オーバードライブ演算', 'enemy')} data-ready={enemy.act1Elite.gauge >= 5}>演算 {enemy.act1Elite.gauge}/6</span>}
+                        {enemy.defId === 'breaker' && <span {...tip('直接ダメージ25%軽減。貫通は軽減を無視して装甲を1.5倍削る。', '装甲', 'enemy', 'shield')}>装甲 <meter min={0} max={20} value={enemy.act1Elite.armor} /> {enemy.act1Elite.armor}/20</span>}
+                        {enemy.act1Elite.trap && <span {...tip(enemy.act1Elite.trap === 'attack' ? `攻撃カード使用後に敵FW+${TRAPPER_ATTACK_FW}。このターンに1回。` : 'このターンの該当カード使用後に1回だけ発動。', TRAP_LABEL[enemy.act1Elite.trap], 'enemy')} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
+                        {enemy.defId === 'zero_trust_gate' && <span {...tip('6手の認証サイクルの何手目か。6手目の認証再構築でFWが消え、脆弱2Tになる。', '認証サイクル', 'enemy')}>認証 {enemy.act1Elite.step % 6 + 1}/6</span>}
+                        {enemy.defId === 'hive' && <span {...tip('生きている護衛ドローンの数。多いほど同期攻撃・集中砲火が強い。本体は戦闘中1回だけ最大HPの半分で再起動する。本体を倒すと護衛も止まる。', '群体接続', 'enemy')}>接続 {shown.enemies.filter((ally) => ally.defId === 'hive_drone' && ally.hp > 0).length}/2 · 再起動 {enemy.act1Elite.revived ? 0 : 1}</span>}
                       </span>}
                       {!dead && elite && <span className="db-act1-elite-status db-act2-status">
-                        {enemy.defId === 'reflector' && elite.reflection !== undefined && <span title="攻撃カードの実HPダメージの30%を反射。FWで防御可能">
+                        {enemy.defId === 'reflector' && elite.reflection !== undefined && <span {...tip('攻撃カードで与えた実HPダメージの30%を反射する。FWで防げる。', '反射', 'enemy', 'shield')}>
                           <GameIcon name="shield" /> 反射30% · 残り{elite.reflection}/10{reflected > 0 ? ` · 予想 ${reflected}` : ''}
                         </span>}
-                        {enemy.defId === 'parasite' && <span title="最大6FW吸収。蓄積分は攻撃や防御に消費">
+                        {enemy.defId === 'parasite' && <span {...tip(`FWを最大${PARASITE_CAP}吸収する。蓄積分は攻撃や防御に使われる。`, '寄生', 'enemy')}>
                           寄生 <meter min={0} max={PARASITE_CAP} value={elite.energy ?? 0} /> {elite.energy ?? 0}/{PARASITE_CAP}
                         </span>}
-                        {enemy.defId === 'chronos' && (elite.countdown !== undefined || elite.interrupted) && <span title="実HPダメージか新規ジャミングで安定度が減少">
+                        {enemy.defId === 'chronos' && (elite.countdown !== undefined || elite.interrupted) && <span {...tip('実HPダメージか、新しいジャミングで安定度が減る。0にすると崩壊を止められる。', '時間崩壊', 'enemy')}>
                           {elite.interrupted ? '演算中断' : `崩壊まで${elite.countdown}T · 安定度 ${elite.stability}/${CHRONOS_STABILITY}`}
                         </span>}
-                        {enemy.defId === 'replicator' && <span title="同時に最大2体。再統合の対象を倒すと阻止できる">
+                        {enemy.defId === 'replicator' && <span {...tip('分身は同時に最大2体。再統合の対象を倒すと阻止できる。', '分身', 'enemy')}>
                           分身 {replicas(shown.enemies).length}/2 · 残り{REPLICATION_CAP - (elite.spawned ?? 0)}
                         </span>}
-                        {enemy.defId === 'guardian_proxy' && <span><GameIcon name={elite.offensive ? 'attack' : 'shield'} /> {elite.offensive ? '攻撃モード' : '防衛モード'}</span>}
-                        {enemy.defId === 'mirror_daemon' && /模倣$/.test(move.label ?? '') && <span title="最多のカード分類を模倣。同数なら最後に使った分類">
+                        {enemy.defId === 'guardian_proxy' && <span {...tip('6手の周期で防衛と攻撃を切り替える。3手目でFWを解除して攻撃モードへ、6手目で防衛モードに戻る。', elite.offensive ? '攻撃モード' : '防衛モード', 'enemy')}><GameIcon name={elite.offensive ? 'attack' : 'shield'} /> {elite.offensive ? '攻撃モード' : '防衛モード'}</span>}
+                        {enemy.defId === 'mirror_daemon' && /模倣$/.test(move.label ?? '') && <span {...tip('このターンに一番多く使ったカードの分類を模倣する。同数なら最後に使った分類。', '模倣', 'enemy')}>
                           <GameIcon name={move.type === 'blockAttack' ? 'shield' : move.type === 'status' ? 'energy' : 'attack'} /> {move.label}
                         </span>}
                       </span>}
                       {!dead && act3 && <span className="db-act1-elite-status db-act3-status">
-                        {act3.resistance && <span title="対象ダメージ25%軽減。1ターン最大15">
+                        {act3.resistance && <span {...tip('この種類のダメージを25%軽減する(1ターン最大15)。別の種類で攻めると軽減されない。', '耐性', 'enemy', 'shield')}>
                           <GameIcon name="shield" /> {DAMAGE_LABELS[act3.resistance.source]}耐性 · 残り{Math.max(0, act3.resistance.until - shown.turn + 1)}T · 上限{act3.resistance.remaining}
                         </span>}
-                        {enemy.defId === 'judgement' && <span title="終極審判の発動前にHPダメージ・ジャミングで弱体化">
+                        {enemy.defId === 'judgement' && <span {...tip('100で終極審判。発動前にHPダメージやジャミングを与えると弱体化する。', '審判', 'enemy')}>
                           審判 <meter max={100} value={act3.energy ?? 0} /> {act3.energy ?? 0}/100
                         </span>}
-                        {enemy.defId === 'phoenix' && <span><GameIcon name="burn" /> {act3.revived ? '再構築済み · 攻撃型' : '再構築 1回'}</span>}
-                        {enemy.defId === 'timekeeper' && <span title="時間監視は5枚で追撃5、8枚で追撃8">
+                        {enemy.defId === 'phoenix' && <span {...tip(act3.revived ? '再構築済み。もう復活しない。復活後は攻撃が強くなっている。' : '初めて倒されたとき、最大HPの40%で1回だけ復活する(FW消去・攻撃+2)。', '再構築', 'enemy')}><GameIcon name="burn" /> {act3.revived ? '再構築済み · 攻撃型' : '再構築 1回'}</span>}
+                        {enemy.defId === 'timekeeper' && <span {...tip('このターンに使ったカードの枚数を監視する。5枚で追撃5、8枚で追撃8。', '時間監視', 'enemy')}>
                           監視 {played}枚 · {played >= 8 ? '過負荷' : played >= 5 ? '警戒' : '通常'}
                         </span>}
-                        {enemy.defId === 'archive_guardian' && <span><GameIcon name="shield" /> {enemy.phase === 1 ? `護衛 ${archiveGuards(shown.enemies, enemy).length}体` : '最終防衛'}</span>}
-                        {enemy.defId === 'pandemic' && <span><GameIcon name="burn" /> 感染 {act3.infection ?? 0}/8 · {(act3.infection ?? 0) >= 6 ? '臨界' : (act3.infection ?? 0) >= 3 ? '拡大' : '潜伏'} · 生成残り{8 - (act3.generated ?? 0)}</span>}
+                        {enemy.defId === 'archive_guardian' && <span {...tip('生きている護衛1体につき、行動前に本体FW+4。HP45%以下か護衛全滅で最終防衛に移る。', '記録防衛', 'enemy')}><GameIcon name="shield" /> {enemy.phase === 1 ? `護衛 ${archiveGuards(shown.enemies, enemy).length}体` : '最終防衛'}</span>}
+                        {enemy.defId === 'pandemic' && <span {...tip('汚染カードを1枚生成するたびに感染+1、消すと−1(0〜8)。6以上で臨界になり、強い行動に変わる。', '感染', 'enemy')}><GameIcon name="burn" /> 感染 {act3.infection ?? 0}/8 · {(act3.infection ?? 0) >= 6 ? '臨界' : (act3.infection ?? 0) >= 3 ? '拡大' : '潜伏'} · 生成残り{8 - (act3.generated ?? 0)}</span>}
                       </span>}
                       {enemy.beast && <span className="db-forbidden-meters">
                         <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
@@ -3223,29 +3227,29 @@ export function DeckBattle({
                         {!dead && (
                           <span
                             className={`db-chip db-chip--weak${isGuidedCoach && coachSpotlights.has('weakness') ? ' db-chip--coach-spotlight' : ''}`}
-                            title={`弱点:${WEAKNESS_LABEL[enemy.weakness]}(1.5倍ダメージ)`}
+                            {...tip(`この敵には「${WEAKNESS_LABEL[enemy.weakness]}」の攻撃が1.5倍のダメージになる。カードを選ぶと、合う敵に「WEAK ×1.5」と出る。`, `弱点:${WEAKNESS_LABEL[enemy.weakness]}`, 'enemy', 'weakness')}
                           >
                             <GameIcon name="weakness" /> 弱点:{WEAKNESS_LABEL[enemy.weakness]}
                           </span>
                         )}
                         {!dead && selectedUid && battle.cards[selectedUid] && doesCardHitWeakness(getCardStats(battle.cards[selectedUid]), enemy) && (
-                          <span className="db-chip db-chip--burn"><GameIcon name="target" /> WEAK ×1.5</span>
+                          <span className="db-chip db-chip--burn" {...tip('選んでいるカードは、この敵の弱点に合う。ダメージ1.5倍。', 'WEAK ×1.5', 'buff', 'target')}><GameIcon name="target" /> WEAK ×1.5</span>
                         )}
-                        {enemy.attackBonus > 0 && <span className="db-chip db-chip--bad"><GameIcon name="buff" /> +{enemy.attackBonus}</span>}
+                        {enemy.attackBonus > 0 && <span className="db-chip db-chip--bad" {...tip(`この敵の攻撃ダメージ+${enemy.attackBonus}(予告の数字に含まれている)。`, `攻撃強化 +${enemy.attackBonus}`, 'bad', 'buff')}><GameIcon name="buff" /> +{enemy.attackBonus}</span>}
                         {enemy.vulnerable && enemy.vulnerable > 0 && (
-                          <span className="db-chip db-chip--burn" title="受けるダメージ1.5倍">
+                          <span className="db-chip db-chip--burn" {...tip(`この敵が受けるダメージが1.5倍。残り${enemy.vulnerable}ターン(敵のターンの終わりに1減る)。`, '脆弱', 'buff', 'vulnerable')}>
                             <GameIcon name="vulnerable" /> 脆弱 {enemy.vulnerable}T
                           </span>
                         )}
                         {enemy.jammed && enemy.jammed > 0 && (
-                          <span className="db-chip db-chip--shield" title="与えるダメージ-30%">
+                          <span className="db-chip db-chip--shield" {...tip(`この敵の攻撃ダメージ−30%(予告の数字にも反映)。残り${enemy.jammed}ターン。`, 'ジャミング', 'buff', 'jam')}>
                             <GameIcon name="jam" /> ジャム {enemy.jammed}T
                           </span>
                         )}
                         {enemy.burn && (
                           <span
                             className={`db-chip db-chip--virus${isGuidedCoach && !dead && coachSpotlights.has('burn') ? ' db-chip--coach-spotlight' : ''}`}
-                            title={`ウイルス · 次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ · 敵の行動後`}
+                            {...tip(`次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ(FWを無視)。残り${enemy.burn.turns}ターン。`, `ウイルス ${enemy.burn.amount}`, 'buff', 'burn')}
                           >
                             {isGuidedCoach && !dead && coachSpotlights.has('burn') && (
                               <span className="db-chip__coach-tag">▼ ウイルス付与中！</span>
@@ -3291,7 +3295,7 @@ export function DeckBattle({
             <div className="db-table">
               <div
                 className={`db-energy${yourTurnCue ? ' db-energy--restored' : ''}${isGuidedCoach && coachSpotlights.has('energy') ? ' db-energy--coach-spotlight' : ''}`}
-                title="帯域(マナ/EN):カードを使うのに必要"
+                {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${player.maxEnergy + player.turnEnergyBonus}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
               >
                 {isGuidedCoach && coachSpotlights.has('energy') && (
                   <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
@@ -3305,7 +3309,7 @@ export function DeckBattle({
               <button
                 type="button"
                 className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
-                title="山札を確認する（クリックで一覧表示）"
+                {...tip(`これから引くカード(${shown.drawPile.length}枚)。尽きたら捨て札を混ぜて山札にする。クリックで一覧。`, '山札', 'info')}
                 aria-label={`山札を確認（${shown.drawPile.length}枚）`}
                 data-battle-anchor="draw"
                 onClick={() => {
@@ -3374,15 +3378,16 @@ export function DeckBattle({
                         disabled={busy || lockedByCoach}
                         aria-disabled={!affordable || lockedByCoach}
                         aria-pressed={selectedUid === uid}
-                        title={
+                        {...tip(
                           lockedByCoach
-                            ? 'チュートリアル案内のボタンを押してください'
+                            ? 'チュートリアル案内のボタンを押してください。'
                             : !affordable
                               ? unplayable
-                                ? '使用不可'
-                                : turnLimit ? 'このターンは使用済み' : '帯域不足'
-                              : undefined
-                        }
+                                ? 'このカードは使えない。'
+                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。' : '帯域が足りない。'
+                              : undefined,
+                          lockedByCoach ? undefined : '使用できない', 'bad',
+                        )}
                       >
                         {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
                         {touchMode && selectedUid === uid && affordable && (
@@ -3395,7 +3400,7 @@ export function DeckBattle({
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
                         <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
-                          {card.injection && <span className="db-card__injection" title={INJECTIONS[card.injection][1]}> · ◆ {INJECTIONS[card.injection][0]}</span>}
+                          {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> · ◆ {INJECTIONS[card.injection][0]}</span>}
                         </span>
                         <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
                         <CardName className="db-card__name" name={stats.name} />
@@ -3410,7 +3415,7 @@ export function DeckBattle({
               <button
                 type="button"
                 className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
-                title="捨て札を確認する（クリックで一覧表示）"
+                {...tip(`使ったカードと、ターン終了時に残った手札(${shown.discard.length}枚)。クリックで一覧。`, '捨て札', 'info')}
                 aria-label={`捨て札を確認（${shown.discard.length}枚）`}
                 data-battle-anchor="discard"
                 onClick={() => {
