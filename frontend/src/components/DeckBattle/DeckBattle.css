@@ -7148,3 +7148,398 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   font-size: 11px;
   pointer-events: none;
 }
+
+/* ==========================================================================
+   戦闘画面「ターン終了」円形イグニッション・コア（左の帯域リアクターと左右対称）
+   ========================================================================== */
+.db-shell .db-end-turn,
+.db-shell .db-end-turn__halo,
+.db-shell .db-end-turn__arc,
+.db-shell .db-end-turn__ring,
+.db-shell .db-end-turn__core,
+.db-shell .db-end-turn__core::before,
+.db-shell .db-end-turn__pip {
+  border-radius: 50% !important;
+}
+
+.db-end-turn {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 100px;
+  height: 100px;
+  margin-bottom: 29px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  font-family: inherit;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 14px rgba(2, 8, 22, 0.72));
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease, opacity 160ms ease;
+}
+
+/* 背面パルスオーラ（レディ時・ホバー時に広がるエネルギー波） */
+.db-end-turn__halo {
+  position: absolute;
+  inset: 6px;
+  border: 1.5px solid rgba(52, 245, 168, 0.55);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+/* 外周回転アーク（上下2本のネオン孤が回転） */
+.db-end-turn__arc {
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid transparent;
+  border-top-color: rgba(56, 189, 248, 0.85);
+  border-bottom-color: rgba(52, 245, 168, 0.65);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+  pointer-events: none;
+  animation: db-end-turn-spin 9s linear infinite;
+  transition: border-color 180ms ease, box-shadow 180ms ease, inset 180ms ease;
+}
+
+/* 内周逆回転・破線サイバーリング（左の帯域リアクターと対になる意匠） */
+.db-end-turn__ring {
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed rgba(103, 232, 249, 0.52);
+  pointer-events: none;
+  animation: db-end-turn-spin 14s linear infinite reverse;
+  transition: border-color 180ms ease;
+}
+
+/* 中央コア本体（78×78px：左端 .db-energy と完全同径） */
+.db-end-turn__core {
+  position: absolute;
+  inset: 11px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 2px solid rgba(103, 232, 249, 0.82);
+  background:
+    radial-gradient(circle at 34% 26%, rgba(125, 211, 252, 0.32) 0%, transparent 45%),
+    radial-gradient(circle at 50% 55%, #163d66 0%, #0b203a 58%, #05101f 100%);
+  box-shadow:
+    inset 0 0 14px rgba(56, 189, 248, 0.32),
+    0 0 12px rgba(56, 189, 248, 0.28);
+  transition: border-color 180ms ease, background 200ms ease, box-shadow 180ms ease;
+}
+
+/* ホバー時の中心点火グラデーション（内側から一気に広がる） */
+.db-end-turn__core::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  background: radial-gradient(circle at 38% 30%, #7dd3fc 0%, #34f5a8 52%, #059669 100%);
+  transform: scale(0.05);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 230ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+/* 光スイープ */
+.db-end-turn__core::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.48) 50%, transparent 78%);
+  opacity: 0;
+  transform: translateX(-115%);
+  pointer-events: none;
+}
+
+.db-end-turn__sub {
+  position: relative;
+  z-index: 1;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #7dd3fc;
+  line-height: 1;
+  transition: color 180ms ease;
+}
+
+.db-end-turn__label {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  color: #f0f9ff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+  transition: color 180ms ease, text-shadow 180ms ease;
+}
+
+.db-end-turn__pip {
+  position: relative;
+  z-index: 1;
+  width: 5px;
+  height: 5px;
+  margin-top: 3px;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+/* 使用可能なカードが残っていないとき（全カード消化）：コアがエメラルド通電＋回転加速 */
+.db-end-turn--ready:not(:disabled) .db-end-turn__halo {
+  opacity: 1;
+  animation: db-end-turn-halo 1.8s ease-out infinite;
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__arc {
+  border-top-color: #34f5a8;
+  border-bottom-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(52, 245, 168, 0.65);
+  animation-duration: 3.2s;
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__ring {
+  border-color: rgba(110, 231, 183, 0.78);
+  animation-duration: 6.5s;
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__core {
+  border-color: #6ee7b7;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(167, 243, 208, 0.45) 0%, transparent 46%),
+    radial-gradient(circle at 50% 55%, #0f766e 0%, #094a4f 58%, #04252d 100%);
+  box-shadow:
+    inset 0 0 16px rgba(52, 245, 168, 0.52),
+    0 0 20px rgba(52, 245, 168, 0.68);
+  animation: db-end-turn-core-pulse 1.8s ease-in-out infinite;
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__core::after {
+  opacity: 0.7;
+  animation: db-submit-sweep 2.4s ease-in-out infinite;
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__sub {
+  color: #6ee7b7;
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__label {
+  color: #ecfdf5;
+  text-shadow: 0 0 10px rgba(52, 245, 168, 0.6);
+}
+
+.db-end-turn--ready:not(:disabled) .db-end-turn__pip {
+  background: #6ee7b7;
+  box-shadow: 0 0 10px #34f5a8;
+}
+
+/* ホバー・フォーカス時：コア全面点火＋外周リング拡大高速回転 */
+.db-end-turn:hover:not(:disabled),
+.db-end-turn:focus-visible:not(:disabled) {
+  outline: none;
+  transform: translateY(-2px) scale(1.06);
+  filter: drop-shadow(0 0 22px rgba(52, 245, 168, 0.92));
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__arc,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__arc {
+  inset: -4px;
+  border-top-color: #a7f3d0;
+  border-bottom-color: #7dd3fc;
+  box-shadow: 0 0 16px rgba(52, 245, 168, 0.85);
+  animation-duration: 1.8s;
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__ring,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__ring {
+  border-color: rgba(255, 255, 255, 0.82);
+  animation-duration: 4s;
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__core,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__core {
+  border-color: #ecfdf5;
+  box-shadow:
+    inset 0 0 18px rgba(255, 255, 255, 0.45),
+    0 0 24px rgba(52, 245, 168, 0.9);
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__core::before,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__core::before {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__core::after,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__core::after {
+  opacity: 1;
+  animation: db-submit-sweep 1.15s ease-in-out infinite;
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__sub,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__sub {
+  color: #05332d;
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__label,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__label {
+  color: #031c1a;
+  text-shadow: none;
+}
+
+.db-end-turn:hover:not(:disabled) .db-end-turn__pip,
+.db-end-turn:focus-visible:not(:disabled) .db-end-turn__pip {
+  background: #ffffff;
+  box-shadow: 0 0 10px #ffffff;
+}
+
+.db-end-turn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.94);
+}
+
+/* 敵ターン・演出中などの無効状態（リング停止＆休眠コア） */
+.db-end-turn:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+
+.db-end-turn:disabled .db-end-turn__arc,
+.db-end-turn:disabled .db-end-turn__ring {
+  animation: none;
+  border-top-color: rgba(100, 116, 139, 0.45);
+  border-bottom-color: rgba(100, 116, 139, 0.35);
+  box-shadow: none;
+}
+
+.db-end-turn:disabled .db-end-turn__ring {
+  border-color: rgba(100, 116, 139, 0.32);
+}
+
+.db-end-turn:disabled .db-end-turn__core {
+  border-color: rgba(100, 116, 139, 0.5);
+  background: radial-gradient(circle at 50% 50%, #172336 0%, #0b1322 100%);
+  box-shadow: none;
+}
+
+.db-end-turn:disabled .db-end-turn__sub {
+  color: #64748b;
+}
+
+.db-end-turn:disabled .db-end-turn__label {
+  color: #94a3b8;
+  text-shadow: none;
+}
+
+.db-end-turn:disabled .db-end-turn__pip {
+  background: #475569;
+  box-shadow: none;
+}
+
+/* チュートリアル案内ハイライト時はゴールドリング＆コア発光 */
+.db-end-turn.db-btn--coach-pulse,
+.db-left--tutorial .db-table .db-end-turn.db-btn--coach-pulse {
+  box-shadow: none;
+  filter: drop-shadow(0 0 22px rgba(250, 204, 21, 0.95));
+}
+
+.db-end-turn.db-btn--coach-pulse .db-end-turn__arc {
+  border-top-color: #fde047;
+  border-bottom-color: #f59e0b;
+  animation-duration: 2.6s;
+}
+
+.db-end-turn.db-btn--coach-pulse .db-end-turn__ring {
+  border-color: rgba(254, 240, 138, 0.85);
+}
+
+.db-end-turn.db-btn--coach-pulse .db-end-turn__core {
+  border-color: #fde047;
+  box-shadow:
+    inset 0 0 16px rgba(250, 204, 21, 0.55),
+    0 0 22px rgba(250, 204, 21, 0.85);
+}
+
+.db-end-turn.db-btn--coach-pulse .db-end-turn__sub,
+.db-end-turn.db-btn--coach-pulse .db-end-turn__pip {
+  color: #fde047;
+}
+
+.db-end-turn.db-btn--coach-pulse .db-end-turn__pip {
+  background: #fde047;
+  box-shadow: 0 0 10px #fde047;
+}
+
+.db-end-turn.db-btn--coach-pulse .db-btn__coach-tag {
+  top: -30px;
+}
+
+.db-end-turn.db-btn--coach-locked {
+  opacity: 0.38;
+  filter: brightness(0.65);
+  pointer-events: none;
+}
+
+@keyframes db-end-turn-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes db-end-turn-halo {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.82;
+  }
+  100% {
+    transform: scale(1.34);
+    opacity: 0;
+  }
+}
+
+@keyframes db-end-turn-core-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+html[data-compact-landscape="true"] .db-end-turn {
+  width: 86px;
+  height: 86px;
+  margin-bottom: 35px;
+}
+
+html[data-compact-landscape="true"] .db-end-turn__core {
+  inset: 9px;
+}
+
+html[data-compact-landscape="true"] .db-end-turn__sub {
+  font-size: 8px;
+}
+
+html[data-compact-landscape="true"] .db-end-turn__label {
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-end-turn__arc,
+  .db-end-turn__ring,
+  .db-end-turn--ready:not(:disabled) .db-end-turn__halo,
+  .db-end-turn--ready:not(:disabled) .db-end-turn__core,
+  .db-end-turn--ready:not(:disabled) .db-end-turn__core::after,
+  .db-end-turn:hover:not(:disabled) .db-end-turn__core::after,
+  .db-end-turn:focus-visible:not(:disabled) .db-end-turn__core::after {
+    animation: none;
+  }
+}

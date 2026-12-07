@@ -3854,17 +3854,47 @@ export function DeckBattle({
                 <span className="db-pile__count">{shown.discard.length}</span>
                 <span>捨て札</span>
               </button>
-              <button
-                type="button"
-                className={`db-btn db-btn--end${isGuidedCoach && turn1Coach?.highlightEndTurn ? ' db-btn--coach-pulse' : ''}${isGuidedCoach && !turn1Coach?.highlightEndTurn ? ' db-btn--coach-locked' : ''}`}
-                onClick={onEndTurn}
-                disabled={busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn)}
-              >
-                {isGuidedCoach && turn1Coach?.highlightEndTurn && (
-                  <span className="db-btn__coach-tag">▼ ここを押す！</span>
-                )}
-                ターン終了
-              </button>
+              {(() => {
+                const hasPlayableCard = shown.hand.some((uid) => {
+                  const card = shown.cards[uid];
+                  const def = getCardDefinition(card.defId);
+                  return !def.unplayable && !hasReachedCardTurnLimit(shown, card) && getPlayCost(shown, uid) <= player.energy;
+                });
+                const endTurnDisabled = busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn);
+                const endTurnReady = !endTurnDisabled && !isGuidedCoach && !hasPlayableCard;
+                const endTurnSub = busy ? 'WAIT' : endTurnReady ? 'READY' : 'END';
+                return (
+                  <button
+                    type="button"
+                    className={[
+                      'db-end-turn',
+                      endTurnReady ? 'db-end-turn--ready' : '',
+                      isGuidedCoach && turn1Coach?.highlightEndTurn ? 'db-btn--coach-pulse' : '',
+                      isGuidedCoach && !turn1Coach?.highlightEndTurn ? 'db-btn--coach-locked' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={onEndTurn}
+                    disabled={endTurnDisabled}
+                    aria-label="ターン終了"
+                  >
+                    {isGuidedCoach && turn1Coach?.highlightEndTurn && (
+                      <span className="db-btn__coach-tag">▼ ここを押す！</span>
+                    )}
+                    <span className="db-end-turn__halo" aria-hidden="true" />
+                    <span className="db-end-turn__arc" aria-hidden="true" />
+                    <span className="db-end-turn__ring" aria-hidden="true" />
+                    <span className="db-end-turn__core">
+                      <span className="db-end-turn__sub" aria-hidden="true">{endTurnSub}</span>
+                      <span className="db-end-turn__label">
+                        <span>ターン</span>
+                        <span>終了</span>
+                      </span>
+                      <span className="db-end-turn__pip" aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </section>
 
