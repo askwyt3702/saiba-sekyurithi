@@ -4,6 +4,7 @@ import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { GENESIS_IDS, GENESIS_RIGHTS, type GenesisId } from './genesis';
 
 export const ADAPTIVE_FILTER_FW = 3;
+export const AUTO_SCRAPER_ATTACK_BONUS = 6;
 export const TACTICAL_PROCESSOR_FW = 5;
 export const FORENSICS_LAB_XP = 1;
 export const THERMAL_CORE_BURN = 1;
@@ -40,7 +41,7 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
     id: 'auto_scraper',
     name: '自動スクレイパー',
     icon: 'scraper',
-    description: '毎ターン開始時に「次の攻撃+3」を得る。',
+    description: `毎ターン開始時に「次の攻撃+${AUTO_SCRAPER_ATTACK_BONUS}」を得る。`,
   },
   packet_cache: {
     id: 'packet_cache',

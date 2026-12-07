@@ -181,6 +181,8 @@ import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
+import { GameTooltip } from './GameTooltip';
+import { tip } from './tip';
 import { BEAST_BACKGROUNDS, cacheAct, showsBattleBackground } from './stageBackground';
 import { GameMenuModal, VolumeControl } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
@@ -212,7 +214,14 @@ import operatorRedImg from '../../assets/operator-red.png';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
 import operatorRedAttackVideo from '../../assets/operator-red-attack.mp4';
 import operatorBlueImg from '../../assets/operator-blue.png';
-import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
+import operatorBlueAttack01 from '../../assets/operator-blue-attack-01.png';
+import operatorBlueAttack02 from '../../assets/operator-blue-attack-02.png';
+import operatorBlueAttack03 from '../../assets/operator-blue-attack-03.png';
+import operatorBlueAttack04 from '../../assets/operator-blue-attack-04.png';
+import operatorBlueGuard01 from '../../assets/operator-blue-guard-01.png';
+import operatorBlueGuard02 from '../../assets/operator-blue-guard-02.png';
+import operatorBlueGuard03 from '../../assets/operator-blue-guard-03.png';
+import operatorBlueGuard04 from '../../assets/operator-blue-guard-04.png';
 import operatorVirusImg from '../../assets/operator-virus.png';
 import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
@@ -241,12 +250,32 @@ type BattleSpriteMode =
   | 'mask-blue-attack'
   | 'mask-balanced-attack'
   | 'mask-virus-attack';
+type SpriteStepMotion = 'blend' | 'charge' | 'lunge' | 'recover' | 'crouch' | 'barrier' | 'spark';
+type SpriteOutroMotion = 'settle' | 'standup';
+
+interface SpriteFrameSequence {
+  frames: readonly string[];
+  frameDurationsMs: readonly number[];
+  stepMotions?: readonly SpriteStepMotion[];
+  outroMs?: number;
+  outroMotion?: SpriteOutroMotion;
+  className?: string;
+}
+interface ActiveSpriteSeq {
+  kind: 'attack' | 'guard';
+  frameIndex: number;
+  prevFrameIndex: number | null;
+  phase: 'playing' | 'outro';
+  runId: number;
+}
 interface LoadoutBattleSprites {
   idle: { src: string; mode: BattleSpriteMode };
-  attack?: { src: string; mode: BattleSpriteMode };
+  attack?: { src: string; mode: BattleSpriteMode; className?: string };
   attackVideo?: { src: string; durationMs: number; className?: string };
-  guard?: { src: string; mode: BattleSpriteMode };
-  hurt?: { src: string; mode: BattleSpriteMode };
+  attackFrames?: SpriteFrameSequence;
+  guard?: { src: string; mode: BattleSpriteMode; className?: string };
+  guardFrames?: SpriteFrameSequence;
+  hurt?: { src: string; mode: BattleSpriteMode; className?: string };
 }
 
 const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
@@ -261,7 +290,24 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'alpha' },
-    attack: { src: operatorBlueAttack, mode: 'mask-blue-attack' },
+    attack: { src: operatorBlueAttack03, mode: 'alpha', className: 'db-fighter__human-img--blue-attack-seq' },
+    attackFrames: {
+      frames: [operatorBlueAttack01, operatorBlueAttack02, operatorBlueAttack03, operatorBlueAttack04],
+      frameDurationsMs: [85, 125, 290, 175],
+      stepMotions: ['blend', 'charge', 'lunge', 'recover'],
+      outroMs: 190,
+      outroMotion: 'settle',
+      className: 'db-fighter__human-img--blue-attack-seq',
+    },
+    guard: { src: operatorBlueGuard03, mode: 'alpha', className: 'db-fighter__human-img--blue-guard-seq' },
+    guardFrames: {
+      frames: [operatorBlueGuard01, operatorBlueGuard02, operatorBlueGuard03, operatorBlueGuard04],
+      frameDurationsMs: [80, 130, 260, 220],
+      stepMotions: ['blend', 'crouch', 'barrier', 'spark'],
+      outroMs: 210,
+      outroMotion: 'standup',
+      className: 'db-fighter__human-img--blue-guard-seq',
+    },
   },
   thermal_ops: {
     idle: { src: operatorVirusImg, mode: 'alpha' },
@@ -1134,6 +1180,63 @@ export function DeckBattle({
   const attackVideoActiveRef = useRef(false);
   const [attackVideoActive, setAttackVideoActive] = useState(false);
 
+  const spriteSeqTimerRef = useRef<number | null>(null);
+  const spriteSeqRunRef = useRef(0);
+  const spriteSeqActiveRef = useRef<'attack' | 'guard' | null>(null);
+  const [spriteSeq, setSpriteSeq] = useState<ActiveSpriteSeq | null>(null);
+
+  const stopSpriteSeq = useCallback(() => {
+    if (spriteSeqTimerRef.current !== null) {
+      window.clearTimeout(spriteSeqTimerRef.current);
+      spriteSeqTimerRef.current = null;
+    }
+    spriteSeqRunRef.current += 1;
+    spriteSeqActiveRef.current = null;
+    setSpriteSeq(null);
+  }, []);
+
+  const triggerSpriteSeq = useCallback((kind: 'attack' | 'guard', seq: SpriteFrameSequence, startIndex = 0) => {
+    if (reduceBattleMotion() || seq.frames.length === 0) return false;
+    if (spriteSeqTimerRef.current !== null) {
+      window.clearTimeout(spriteSeqTimerRef.current);
+      spriteSeqTimerRef.current = null;
+    }
+    const runId = spriteSeqRunRef.current + 1;
+    spriteSeqRunRef.current = runId;
+    spriteSeqActiveRef.current = kind;
+    const initialIndex = Math.min(Math.max(0, startIndex), seq.frames.length - 1);
+    setSpriteSeq({ kind, frameIndex: initialIndex, prevFrameIndex: null, phase: 'playing', runId });
+
+    const stepFrom = (idx: number) => {
+      const duration = seq.frameDurationsMs[idx] ?? 140;
+      spriteSeqTimerRef.current = window.setTimeout(() => {
+        if (spriteSeqRunRef.current !== runId) return;
+        const nextIdx = idx + 1;
+        if (nextIdx >= seq.frames.length) {
+          const outroMs = seq.outroMs ?? 0;
+          if (outroMs > 0) {
+            setSpriteSeq({ kind, frameIndex: idx, prevFrameIndex: null, phase: 'outro', runId });
+            spriteSeqTimerRef.current = window.setTimeout(() => {
+              if (spriteSeqRunRef.current !== runId) return;
+              spriteSeqTimerRef.current = null;
+              spriteSeqActiveRef.current = null;
+              setSpriteSeq(null);
+            }, outroMs);
+            return;
+          }
+          spriteSeqTimerRef.current = null;
+          spriteSeqActiveRef.current = null;
+          setSpriteSeq(null);
+          return;
+        }
+        setSpriteSeq({ kind, frameIndex: nextIdx, prevFrameIndex: idx, phase: 'playing', runId });
+        stepFrom(nextIdx);
+      }, duration);
+    };
+    stepFrom(initialIndex);
+    return true;
+  }, []);
+
   const stopAttackVideo = useCallback(() => {
     if (attackVideoTimerRef.current !== null) {
       window.clearTimeout(attackVideoTimerRef.current);
@@ -1176,6 +1279,9 @@ export function DeckBattle({
   useEffect(() => () => {
     if (attackVideoTimerRef.current !== null) {
       window.clearTimeout(attackVideoTimerRef.current);
+    }
+    if (spriteSeqTimerRef.current !== null) {
+      window.clearTimeout(spriteSeqTimerRef.current);
     }
   }, []);
   const settling = playback !== null && playback.index === playback.events.length;
@@ -1367,6 +1473,7 @@ export function DeckBattle({
     if (skipped || isBeastDefeated(run, current.final)) {
       clearMotion(current.index < current.events.length);
       stopAttackVideo();
+      stopSpriteSeq();
       setFx([]);
       setBanner(null);
       setBossPhaseCutin(null);
@@ -1379,7 +1486,7 @@ export function DeckBattle({
       playSound(current.final.status === 'won' ? 'extract' : 'enemyHit');
       handleBattleFinished(current.final);
     }
-  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2, run, stopAttackVideo]);
+  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2, run, stopAttackVideo, stopSpriteSeq]);
 
   useEffect(() => {
     if (!playback) return;
@@ -1415,14 +1522,29 @@ export function DeckBattle({
         const power = damage.find((spec) => spec.power === 'crit')?.power ??
           damage.find((spec) => spec.power === 'heavy')?.power ?? 'normal';
         const finalFrame = next === events.length - 1;
-        pushFx(finalFrame ? [...damage, ...fxForPlay(base, final)] : damage);
+        const playSpecs = finalFrame ? fxForPlay(base, final) : [];
+        pushFx(finalFrame ? [...damage, ...playSpecs] : damage);
         const { banner: action } = playback;
+        const spriteSet = LOADOUT_BATTLE_SPRITE[run.loadoutId];
         if (action.kind === 'attack' && frame.damageKind !== 'burn') {
-          const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
-          if (videoSpec && !attackVideoActiveRef.current) {
-            triggerAttackVideo(videoSpec.durationMs);
+          if (spriteSet.attackVideo && !attackVideoActiveRef.current) {
+            triggerAttackVideo(spriteSet.attackVideo.durationMs);
+          } else if (spriteSet.attackFrames && spriteSeqActiveRef.current !== 'attack') {
+            triggerSpriteSeq('attack', spriteSet.attackFrames);
           }
           pushFx([{ at: 'player-launch', text: '', tone: 'buff', power }], PLAYER_POSE_MS);
+        } else if (action.kind === 'defense' && finalFrame && !playSpecs.some((spec) => spec.at === 'player' && spec.impact === 'guard')) {
+          if (spriteSet.guardFrames && spriteSeqActiveRef.current !== 'guard') {
+            triggerSpriteSeq('guard', spriteSet.guardFrames);
+          }
+          pushFx([{ at: 'player', text: '', tone: 'shield', impact: 'guard' }], PLAYER_POSE_MS);
+        } else if (
+          finalFrame &&
+          playSpecs.some((spec) => spec.at === 'player' && spec.impact === 'guard') &&
+          spriteSet.guardFrames &&
+          spriteSeqActiveRef.current === null
+        ) {
+          triggerSpriteSeq('guard', spriteSet.guardFrames);
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
@@ -1457,7 +1579,16 @@ export function DeckBattle({
       const ev = event.kind === 'attack' ? { ...event, damage: previousHp - event.after.playerHp } : event;
       if (ev.kind === 'attack') {
         playSound(playback.heavyEnemy ? 'bossBeam' : 'enemyBeam');
-        if (ev.damage === 0) playSound('recover', 0.08);
+        if (ev.damage === 0) {
+          playSound('recover', 0.08);
+          const guardFrames = LOADOUT_BATTLE_SPRITE[run.loadoutId].guardFrames;
+          if (guardFrames) {
+            // 敵の攻撃をFWで完全防御した瞬間は、展開済みバリア→被弾スパークを即座に表示する
+            triggerSpriteSeq('guard', guardFrames, Math.min(2, guardFrames.frames.length - 1));
+          }
+        } else if (spriteSeqActiveRef.current !== null) {
+          stopSpriteSeq();
+        }
       }
       else if (ev.kind === 'hazard') playSound('enemyHit');
       else if (ev.kind === 'burn' || ev.kind === 'erosion') playSound('burn');
@@ -1487,7 +1618,7 @@ export function DeckBattle({
       };
     }
     return schedule(impact, next === 0 ? TURN_CUE_MS : event.kind === 'attack' && event.hit > 1 ? HIT_STEP_MS : ENEMY_STEP_MS);
-  }, [playback, settling, animateDiscard, completePlayback, pushFx, run, showBanner, beastAttacker, beastKind, beastImpactKind, triggerAttackVideo]);
+  }, [playback, settling, animateDiscard, completePlayback, pushFx, run, showBanner, beastAttacker, beastKind, beastImpactKind, triggerAttackVideo, triggerSpriteSeq, stopSpriteSeq]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1530,6 +1661,8 @@ export function DeckBattle({
     startBonusClaimed.current = false;
     actionLocked.current = false;
     clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
     cardPositions.current.clear();
     setRunNumber((number) => number + 1);
     playSound('breach');
@@ -1562,6 +1695,8 @@ export function DeckBattle({
     resultRecorded.current = false;
     actionLocked.current = false;
     clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
     cardPositions.current.clear();
     clearSeenTutorialSlides();
     playSound('breach');
@@ -1601,6 +1736,8 @@ export function DeckBattle({
     if (tutorialOnly) { onBackToTitle(); return; }
     actionLocked.current = false;
     clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
     playSound('click');
     setTurn1CoachActive(false);
     setCoachAckStep(0);
@@ -1627,6 +1764,8 @@ export function DeckBattle({
     resultRecorded.current = false;
     actionLocked.current = false;
     clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
     cardPositions.current.clear();
     setRunNumber((number) => number + 1);
     setRun(next.run);
@@ -1660,6 +1799,8 @@ export function DeckBattle({
       ...map, nodes: { ...map.nodes, [node.id]: { ...node, kind, enemyIds } },
     } };
     clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
     actionLocked.current = false;
     setRunNumber((number) => number + 1);
     setRun(run);
@@ -1762,6 +1903,8 @@ export function DeckBattle({
         report: recordReportBattle(run, battleToSave) } : abandoned);
     setPlayback(null);
     actionLocked.current = false;
+    stopAttackVideo();
+    stopSpriteSeq();
     setLastSavedAt(null);
     setShowMenu(false);
     setPhase('run_result');
@@ -1784,6 +1927,8 @@ export function DeckBattle({
     actionLocked.current = false;
     beastCrimsonSpokenRef.current = false;
     clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
     cardPositions.current.clear();
     const node = getCurrentNode(nextRun);
     setSelectedUid(null);
@@ -1829,6 +1974,8 @@ export function DeckBattle({
 
   /** マスを終えたらマップに戻り、次のマスを選んでもらう */
   const goToMap = (nextRun: RunState) => {
+    stopAttackVideo();
+    stopSpriteSeq();
     setRun(nextRun);
     setSelectedUid(null);
     setDeckView(null);
@@ -1943,11 +2090,15 @@ export function DeckBattle({
       hitsWeakness,
     };
     launchCard(uid, kind === 'attack' ? 'discard' : 'player');
+    const spriteSet = LOADOUT_BATTLE_SPRITE[run.loadoutId];
     if (kind === 'attack') {
-      const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
-      if (videoSpec) {
-        triggerAttackVideo(videoSpec.durationMs);
+      if (spriteSet.attackVideo) {
+        triggerAttackVideo(spriteSet.attackVideo.durationMs);
+      } else if (spriteSet.attackFrames) {
+        triggerSpriteSeq('attack', spriteSet.attackFrames);
       }
+    } else if (kind === 'defense' && spriteSet.guardFrames) {
+      triggerSpriteSeq('guard', spriteSet.guardFrames);
     }
     actionLocked.current = true;
     setSelectedUid(null);
@@ -2349,12 +2500,26 @@ export function DeckBattle({
     bgm.setIntensity(intensity);
   }, [phase, isBoss, run.currentBattleElite, hpRatio]);
 
-  // 初回の攻撃タイミングで画像読み込み待ちの一瞬のチラつきが起きないよう先読みする
+  // 初回の攻撃・防御タイミングで画像デコード待ちの一瞬のチラつきが起きないよう先読み＋デコード保持する
+  const preloadedSpritesRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
-    const attackSrc = LOADOUT_BATTLE_SPRITE[run.loadoutId].attack?.src;
-    if (!attackSrc) return;
-    const img = new Image();
-    img.src = attackSrc;
+    const set = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+    const urls = new Set<string>();
+    for (const sprite of [set.idle, set.attack, set.guard, set.hurt]) {
+      if (sprite?.src) urls.add(sprite.src);
+    }
+    for (const src of [...(set.attackFrames?.frames ?? []), ...(set.guardFrames?.frames ?? [])]) {
+      urls.add(src);
+    }
+    const imgs: HTMLImageElement[] = [];
+    for (const src of urls) {
+      const img = new Image();
+      img.decoding = 'sync';
+      img.src = src;
+      img.decode?.().catch(() => {});
+      imgs.push(img);
+    }
+    preloadedSpritesRef.current = imgs;
   }, [run.loadoutId]);
   const bossPhase = shown.enemies.reduce((max, enemy) => Math.max(max, enemy.phase), 1);
   const freeCoachKey = `${runNumber}:${run.currentNodeId}:p${bossPhase}`;
@@ -2424,6 +2589,7 @@ export function DeckBattle({
 
   return (
     <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}`}>
+      <GameTooltip />
       <header className="db-topbar">
         <div className="db-brand">
           <span className="db-brand__tag">SECTOR 06</span>
@@ -2434,28 +2600,28 @@ export function DeckBattle({
         </div>
 
         {phase !== 'setup' && phase !== 'map' && phase !== 'start_bonus' && phase !== 'act_clear' && phase !== 'echo' && (
-          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => { playSound('modalOpen'); setShowMap(true); }} title="マップを見る">
+          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => { playSound('modalOpen'); setShowMap(true); }} {...tip('今いる場所と、この先のルートを確認する。')}>
             <GameIcon name="map" /> マップを見る
           </button>
         )}
 
         <div className="db-topbar__right">
           {run.securityLevel > 0 && (
-            <span className="db-chip db-chip--bad" title={`セキュリティLv.${run.securityLevel}`}>
+            <span className="db-chip db-chip--bad" {...tip('作戦開始時に選んだ難易度。高いほど敵が強くなる。', `セキュリティLv.${run.securityLevel}`, 'bad', 'lock')}>
               <GameIcon name="lock" /> SEC Lv.{run.securityLevel}
             </span>
           )}
-          <span className="db-chip db-chip--hp" title="今の HP / 最大 HP">
+          <span className="db-chip db-chip--hp" {...tip('今のHP / 最大HP。0になると作戦失敗。戦闘が終わっても回復しない。', 'HP', 'info', 'hp')}>
             <GameIcon name="hp" /> HP {phase === 'battle' ? shown.player.hp : run.hp}/{phase === 'battle' ? shown.player.maxHp : run.maxHp}
           </span>
           {forbiddenPreview && phase === 'battle' && <button type="button" className="db-btn db-btn--ghost"
             onClick={openSetupScreen} disabled={playback !== null}>{previewAct ? `ACT ${previewAct}設定へ` : 'ACT 04設定へ'}</button>}
-          <span className="db-chip db-chip--buff"><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
+          <span className="db-chip db-chip--buff" {...tip('闇市でのカード購入・削除や、クイズのヒントに使う。', '解析コイン', 'buff', 'coin')}><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
           <button
             type="button"
             className="db-btn db-btn--ghost db-topbar__audio-btn"
             onClick={toggleAudio}
-            title={audioOn ? 'サウンド: ON（クリックで消音）' : 'サウンド: OFF（クリックで有効）'}
+            {...tip(audioOn ? 'サウンド: ON(クリックで消音)' : 'サウンド: OFF(クリックで有効)')}
             aria-label={audioOn ? 'サウンドをオフにする' : 'サウンドをオンにする'}
           >
             {audioOn ? '🔊' : '🔇'}
@@ -2463,7 +2629,7 @@ export function DeckBattle({
           <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setDeckView('deck'); }}>
             デッキ ({run.deck.length})
           </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }} title="遊び方と用語の説明">
+          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }} {...tip('遊び方と用語の説明を開く。')}>
             <GameIcon name="help" /> 遊び方
           </button>
           <button
@@ -2473,7 +2639,7 @@ export function DeckBattle({
               playSound('click');
               setShowMenu(true);
             }}
-            title="セーブ・中断・リタイア・設定（Escキー）"
+            {...tip('セーブ・中断・リタイア・設定(Escキー)')}
           >
             <GameIcon name="settings" /> メニュー
           </button>
@@ -2489,7 +2655,8 @@ export function DeckBattle({
               const r = RELIC_DEFINITIONS[id];
               return (
                 <button key={id} type="button" className="db-chip db-chip--buff db-relic-detail-link"
-                  onClick={() => setSelectedRelic(id)} title={r.description}>
+                  onClick={() => setSelectedRelic(id)}
+                  {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff')}>
                   <span key={battle.relicActivations?.[id] ?? 0}
                     className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
                     <RelicIcon id={id} />
@@ -2506,7 +2673,7 @@ export function DeckBattle({
           type="button"
           className={`db-btn db-fast-toggle ${run.fastGrowth ? 'db-fast-toggle--on' : ''}`}
           onClick={toggleFastGrowth}
-          title="試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます"
+          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。')}
         >
           {run.fastGrowth ? <><GameIcon name="energy" /> 試用高速成長:ON</> : '試用高速成長:OFF'}
         </button>
@@ -2960,41 +3127,151 @@ export function DeckBattle({
                   </svg>
                   {(() => {
                     const set = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+                    const reduced = reduceBattleMotion();
                     const hasAttackVideo = Boolean(set.attackVideo);
                     const showAttackVideo = hasAttackVideo && !playerHurt && attackVideoActive;
+                    const activeSeqDef =
+                      !playerHurt && spriteSeq
+                        ? spriteSeq.kind === 'attack'
+                          ? set.attackFrames
+                          : set.guardFrames
+                        : undefined;
+                    const showAttackSeq = Boolean(activeSeqDef && spriteSeq?.kind === 'attack');
+                    const showGuardSeq = Boolean(activeSeqDef && spriteSeq?.kind === 'guard');
+                    const showSpriteSeq = showAttackSeq || showGuardSeq;
+                    const seqInOutro = showSpriteSeq && spriteSeq?.phase === 'outro';
+                    const seqOutroMotion: SpriteOutroMotion = activeSeqDef?.outroMotion ?? 'settle';
+                    const seqStepMotion: SpriteStepMotion =
+                      (showSpriteSeq && activeSeqDef?.stepMotions?.[spriteSeq!.frameIndex]) || 'blend';
+                    const seqCurrSrc = showSpriteSeq
+                      ? (activeSeqDef!.frames[spriteSeq!.frameIndex] ?? set.idle.src)
+                      : null;
+                    const seqPrevSrc =
+                      showSpriteSeq && !seqInOutro && spriteSeq!.prevFrameIndex !== null
+                        ? (activeSeqDef!.frames[spriteSeq!.prevFrameIndex] ?? null)
+                        : null;
+                    const seqExtraClass = activeSeqDef?.className ?? '';
+                    const usesAttackFrames = Boolean(set.attackFrames && !reduced);
+                    const usesGuardFrames = Boolean(set.guardFrames && !reduced);
                     const videoPower: FxPower = launch?.power ?? 'normal';
-                    const activeSprite =
-                      (playerAttacking && !showAttackVideo && set.attack) ||
-                      (playerGuarding && set.guard) ||
+                    const fallbackSprite =
+                      (playerAttacking && !showAttackVideo && !usesAttackFrames && set.attack) ||
+                      (playerGuarding && !usesGuardFrames && set.guard) ||
                       (playerHurt && set.hurt) ||
                       set.idle;
+                    const fallbackExtraClass = 'className' in fallbackSprite ? (fallbackSprite.className ?? '') : '';
+                    const avatarKey = hasAttackVideo
+                      ? (playerHurt || playerGuarding ? (playerMotion?.id ?? 'idle') : 'idle')
+                      : (usesAttackFrames || usesGuardFrames)
+                        ? (playerHurt ? (playerMotion?.id ?? 'idle') : 'idle')
+                        : (playerMotion?.id ?? 'idle');
                     return (
                       <>
                         <span
-                          key={hasAttackVideo ? (playerHurt || playerGuarding ? (playerMotion?.id ?? 'idle') : 'idle') : (playerMotion?.id ?? 'idle')}
+                          key={avatarKey}
                           className={[
                             'db-fighter__avatar',
-                            activeSprite.mode === 'lighten'
+                            fallbackSprite.mode === 'lighten'
                               ? 'db-fighter__avatar--cutout-lighten'
                               : 'db-fighter__avatar--cutout-mask',
                             hasAttackVideo ? 'db-fighter__avatar--video-base' : '',
                             showAttackVideo ? 'db-fighter__avatar--video-hidden' : '',
-                            playerAttacking && !showAttackVideo ? 'db-fighter__avatar--launch' : '',
-                            playerGuarding ? 'db-fighter__avatar--guard' : '',
+                            showAttackSeq ? 'db-fighter__avatar--seq-glow-attack' : '',
+                            showAttackSeq && videoPower !== 'normal' ? `db-fighter__avatar--seq-attack-${videoPower}` : '',
+                            showGuardSeq ? 'db-fighter__avatar--seq-glow-guard' : '',
+                            playerAttacking && !showAttackVideo && !usesAttackFrames ? 'db-fighter__avatar--launch' : '',
+                            playerGuarding && !usesGuardFrames ? 'db-fighter__avatar--guard' : '',
                             playerHurt ? 'db-fighter__avatar--hit' : '',
                             playerHurt ? powerClass(playerHit, 'db-fighter__avatar--hit') : '',
-                            playerAttacking && !showAttackVideo ? powerClass(playerMotion, 'db-fighter__avatar--launch') : '',
+                            playerAttacking && !showAttackVideo && !usesAttackFrames ? powerClass(playerMotion, 'db-fighter__avatar--launch') : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
                         >
-                          <span className="db-fighter__poses db-fighter__poses--human">
+                          <span className={`db-fighter__poses db-fighter__poses--human${showSpriteSeq ? ' db-fighter__poses--seq' : ''}`}>
                             <img
-                              src={activeSprite.src}
+                              src={fallbackSprite.src}
                               alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
-                              className={`db-fighter__human-img db-fighter__human-img--${activeSprite.mode}`}
+                              className={[
+                                'db-fighter__human-img',
+                                `db-fighter__human-img--${fallbackSprite.mode}`,
+                                fallbackExtraClass,
+                                showSpriteSeq && !seqInOutro ? 'db-fighter__human-img--seq-base-hidden' : '',
+                                seqInOutro ? `db-fighter__human-img--seq-base-return db-fighter__human-img--seq-base-return-${seqOutroMotion}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              decoding="sync"
                               draggable={false}
                             />
+                            {showSpriteSeq && seqCurrSrc && spriteSeq && (
+                              <span
+                                key={`seq-stage-${spriteSeq.runId}`}
+                                className={[
+                                  'db-fighter__seq-stage',
+                                  showAttackSeq ? 'db-fighter__seq-stage--attack' : '',
+                                  showGuardSeq ? 'db-fighter__seq-stage--guard' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                              >
+                                {seqPrevSrc && (
+                                  <span
+                                    key={`prev-${spriteSeq.runId}-${spriteSeq.frameIndex}`}
+                                    className={`db-fighter__seq-slot db-fighter__seq-slot--out db-fighter__seq-slot--out-${seqStepMotion}`}
+                                  >
+                                    <img
+                                      src={seqPrevSrc}
+                                      alt=""
+                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
+                                      decoding="sync"
+                                      draggable={false}
+                                    />
+                                  </span>
+                                )}
+                                {!seqInOutro && seqStepMotion === 'lunge' && (
+                                  <span
+                                    key={`ghost-${spriteSeq.runId}-${spriteSeq.frameIndex}`}
+                                    className="db-fighter__seq-slot db-fighter__seq-slot--afterimage"
+                                  >
+                                    <img
+                                      src={seqCurrSrc}
+                                      alt=""
+                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
+                                      decoding="sync"
+                                      draggable={false}
+                                    />
+                                  </span>
+                                )}
+                                {seqInOutro ? (
+                                  <span
+                                    key={`outro-${spriteSeq.runId}`}
+                                    className={`db-fighter__seq-slot db-fighter__seq-slot--outro db-fighter__seq-slot--outro-${seqOutroMotion}`}
+                                  >
+                                    <img
+                                      src={seqCurrSrc}
+                                      alt=""
+                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
+                                      decoding="sync"
+                                      draggable={false}
+                                    />
+                                  </span>
+                                ) : (
+                                  <span
+                                    key={`curr-${spriteSeq.runId}-${spriteSeq.frameIndex}`}
+                                    className={`db-fighter__seq-slot db-fighter__seq-slot--in db-fighter__seq-slot--in-${seqStepMotion}`}
+                                  >
+                                    <img
+                                      src={seqCurrSrc}
+                                      alt=""
+                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
+                                      decoding="sync"
+                                      draggable={false}
+                                    />
+                                  </span>
+                                )}
+                              </span>
+                            )}
                           </span>
                         </span>
                         {set.attackVideo && (
@@ -3025,7 +3302,7 @@ export function DeckBattle({
                     );
                   })()}
                   {playerImpact && <span key={`impact-${playerImpact.id}`} className={`db-impact db-impact--${playerImpact.impact}${powerClass(playerImpact, "db-impact--power")}`} />}
-                  {shield && <span key={`shield-${shield.id}`} className="db-player-shield" />}
+                  {shield && !(spriteSeq?.kind === 'guard' && !playerHurt) && <span key={`shield-${shield.id}`} className="db-player-shield" />}
                   {heal && <span key={`heal-${heal.id}`} className="db-player-repair" />}
                 </div>
                 <div className="db-player">
@@ -3034,11 +3311,11 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
-                    {player.retaliate > 0 && <span className="db-chip db-chip--buff"><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
+                    {player.retaliate > 0 && <span className="db-chip db-chip--buff" {...tip(`次に受ける攻撃1回で、攻撃してきた敵に${player.retaliate}ダメージを返す。FWで全部防いでも発動する。`, `反撃 ${player.retaliate}`, 'buff', 'retaliate')}><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
                     {getDaemonScore(player) > 0 && (
                       <span
                         className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('playerFw') ? ' db-chip--coach-spotlight' : ''}`}
-                        title={[
+                        {...tip([
                           player.turnBlockBonus > 0 ? `毎ターンFW+${player.turnBlockBonus}` : '',
                           player.turnAttackBonus > 0 ? `毎ターン攻撃+${player.turnAttackBonus}` : '',
                           player.turnEnergyBonus > 0 ? `毎ターン帯域+${player.turnEnergyBonus}` : '',
@@ -3047,7 +3324,7 @@ export function DeckBattle({
                           (player.turnBurnAllBonus ?? 0) > 0 ? `毎ターン全体ウイルス+${player.turnBurnAllBonus}` : '',
                         ]
                           .filter(Boolean)
-                          .join(' ／ ')}
+                          .join('\n') + '\nこの戦闘のあいだ、毎ターンの始めに自動で効果が出る。', `常駐効果 ${getDaemonScore(player)}`, 'buff', 'persistent')}
                       >
                         <GameIcon name="persistent" /> 常駐 {getDaemonScore(player)}
                       </span>
@@ -3055,24 +3332,24 @@ export function DeckBattle({
                     {modifiers.reconCombo === 'ready' && (
                       <span
                         className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('combo') ? ' db-chip--coach-spotlight' : ''}`}
-                        title="このターン中に攻撃カードを使うと帯域+1"
+                        {...tip('補助カードを使ったので、このターン中に攻撃カードを使うと帯域+1。1ターンに1回。', '解析コンボ準備中', 'buff', 'combo')}
                       >
                         <GameIcon name="combo" /> 解析コンボ準備中(攻撃で+1EN)
                       </span>
                     )}
-                    {modifiers.nextAttackBonus > 0 && <span className="db-chip db-chip--buff"><GameIcon name="nextAttack" /> 次の攻撃+{modifiers.nextAttackBonus}</span>}
-                    {modifiers.repeatNextAttack && <span className="db-chip db-chip--buff"><GameIcon name="repeat" /> 次の攻撃×2</span>}
-                    {modifiers.nextCardDiscount > 0 && <span className="db-chip db-chip--buff"><GameIcon name="discount" /> 次のカード−{modifiers.nextCardDiscount}EN</span>}
-                    {player.energyPenalty > 0 && <span className="db-chip db-chip--bad"><GameIcon name="detect" /> 検知 −{player.energyPenalty}</span>}
+                    {modifiers.nextAttackBonus > 0 && <span className="db-chip db-chip--buff" {...tip(`次に使う攻撃カードのダメージ+${modifiers.nextAttackBonus}。連撃は1ヒット目、全体攻撃は1体目にだけ乗る。使うまで次のターンにも残る。`, `次の攻撃+${modifiers.nextAttackBonus}`, 'buff', 'nextAttack', { terms: false })}><GameIcon name="nextAttack" /> 次の攻撃+{modifiers.nextAttackBonus}</span>}
+                    {modifiers.repeatNextAttack && <span className="db-chip db-chip--buff" {...tip('次に使う攻撃カードの効果が丸ごと2回起きる。「次の攻撃+N」は1回目にだけ乗る。', '次の攻撃×2', 'buff', 'repeat', { terms: false })}><GameIcon name="repeat" /> 次の攻撃×2</span>}
+                    {modifiers.nextCardDiscount > 0 && <span className="db-chip db-chip--buff" {...tip(`次に使うカード1枚(種類は問わない)の帯域コスト−${modifiers.nextCardDiscount}。0未満にはならない。`, `次のカード−${modifiers.nextCardDiscount}EN`, 'buff', 'discount')}><GameIcon name="discount" /> 次のカード−{modifiers.nextCardDiscount}EN</span>}
+                    {player.energyPenalty > 0 && <span className="db-chip db-chip--bad" {...tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')}><GameIcon name="detect" /> 検知 −{player.energyPenalty}</span>}
                     <span className="db-zero-status">{(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
                       const condition = player.conditions?.[id];
                       return condition && <span className={`db-chip${id === 'erosion' ? ' db-chip--virus' : ''}`} key={`${id}-${condition.amount}-${condition.turns}`}
-                        tabIndex={0} title={id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ · 自分のターン終了時。${STATUSES[id].description}` : STATUSES[id].description}>
+                        tabIndex={0} {...tip(id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ(自分のターン終了時)。\n${STATUSES[id].description}` : `${STATUSES[id].description}\n残り${condition.turns}ターン。`, STATUSES[id].name, 'bad', STATUSES[id].icon)}>
                         <GameIcon name={STATUSES[id].icon} /> {STATUSES[id].name} {id === 'overload'
                           ? `${shown.playedThisTurn?.length ?? 0}/${condition.amount}` : condition.amount} · {condition.turns}T
                       </span>;
                     })}</span>
-                    {Boolean(player.statusGuard) && <span className="db-chip db-chip--buff" title="次に受ける特殊状態異常を防ぐ">
+                    {Boolean(player.statusGuard) && <span className="db-chip db-chip--buff" {...tip(`次に受ける特殊状態異常(侵食・権限封鎖など)を${player.statusGuard}回防ぐ。`, '状態異常防止', 'buff', 'shield')}>
                       <GameIcon name="shield" /> 状態異常防止 {player.statusGuard}
                     </span>}
                     {shown.tools.length > 0 && (
@@ -3094,7 +3371,7 @@ export function DeckBattle({
                                 .join(' ')}
                               disabled={busy || lockedToolByCoach}
                               onClick={() => onUseTool(idx)}
-                              title={`帯域0で使用: ${t.description}`}
+                              {...tip(`${t.description}\n帯域0で使える使い捨てツール。`, t.name, 'buff', t.icon)}
                             >
                               {isCoachTool && turn1Coach?.toolBadge && (
                                 <span className="db-tool-btn__coach-tag">▼ {turn1Coach.toolBadge}</span>
@@ -3196,7 +3473,7 @@ export function DeckBattle({
                           <span
                             className={`db-intent db-intent--${intent.tone}${turn1Coach?.highlightIntentEnemyUid === enemy.uid ? ' db-intent--coach-spotlight' : ''}`}
                             data-elite-intent={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
-                            title={intent.title}
+                            {...tip(intent.title, `次の行動:${intent.text}`, 'enemy', intent.icon[0])}
                           >
                             <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
                             <span>{intent.text}</span>
@@ -3252,47 +3529,43 @@ export function DeckBattle({
                         delayedHit={activeEnemyAction?.kind === 'burn' && actingUid === enemy.uid || activePlayerFrame?.damageKind === 'burn'}
                         blockHit={Boolean(activePlayerFrame && activePlayerFrame.damageKind !== 'burn')} />
                       {!dead && enemy.act1Elite && <span className="db-act1-elite-status">
-                        {enemy.defId === 'overdrive' && <span title={`演算6で基礎${OVERDRIVE_HIT}×4の大技。次の敵ターンは強制冷却`} data-ready={enemy.act1Elite.gauge >= 5}>演算 {enemy.act1Elite.gauge}/6</span>}
-                        {enemy.defId === 'breaker' && <span title={`直接ダメージ${Math.round(BREAKER_REDUCTION * 100)}%軽減。貫通は軽減を無視して装甲を1.5倍削る`}>装甲 <meter min={0} max={BREAKER_ARMOR} value={enemy.act1Elite.armor} /> {enemy.act1Elite.armor}/{BREAKER_ARMOR}</span>}
-                        {enemy.act1Elite.trap && <span title={({
-                          attack: `攻撃カード使用後に敵FW+${TRAPPER_ATTACK_FW}`,
-                          defense: `防御カード使用後にプレイヤーFW−${TRAPPER_FW_LOSS}`,
-                          utility: `補助カード使用後に捨て札にノイズ最大${TRAPPER_NOISE}枚`,
-                        })[enemy.act1Elite.trap] + '。このターンに1回。'} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
-                        {enemy.defId === 'zero_trust_gate' && <span>認証 {enemy.act1Elite.step % 6 + 1}/6</span>}
-                        {enemy.defId === 'hive' && <span>接続 {shown.enemies.filter((ally) => ally.defId === 'hive_drone' && ally.hp > 0).length}/2 · 再起動 {enemy.act1Elite.revived ? 0 : 1}</span>}
+                        {enemy.defId === 'overdrive' && <span {...tip(`演算6で基礎${OVERDRIVE_HIT}×4の大技。次の敵ターンは強制冷却。`, 'オーバードライブ演算', 'enemy')} data-ready={enemy.act1Elite.gauge >= 5}>演算 {enemy.act1Elite.gauge}/6</span>}
+                        {enemy.defId === 'breaker' && <span {...tip(`直接ダメージ${Math.round(BREAKER_REDUCTION * 100)}%軽減。貫通は軽減を無視して装甲を1.5倍削る。`, '装甲', 'enemy', 'shield')}>装甲 <meter min={0} max={BREAKER_ARMOR} value={enemy.act1Elite.armor} /> {enemy.act1Elite.armor}/{BREAKER_ARMOR}</span>}
+                        {enemy.act1Elite.trap && <span {...tip(enemy.act1Elite.trap === 'attack' ? `攻撃カード使用後に敵FW+${TRAPPER_ATTACK_FW}。このターンに1回。` : `${enemy.act1Elite.trap === 'defense' ? '防御カード使用後にFW−' + TRAPPER_FW_LOSS : '補助カード使用後に捨て札にノイズ最大' + TRAPPER_NOISE + '枚'}。このターンに1回。`, TRAP_LABEL[enemy.act1Elite.trap], 'enemy')} data-trap={enemy.act1Elite.trap}>{TRAP_LABEL[enemy.act1Elite.trap]}</span>}
+                        {enemy.defId === 'zero_trust_gate' && <span {...tip('6手の認証サイクルの何手目か。6手目の認証再構築でFWが消え、脆弱2Tになる。', '認証サイクル', 'enemy')}>認証 {enemy.act1Elite.step % 6 + 1}/6</span>}
+                        {enemy.defId === 'hive' && <span {...tip('生きている護衛ドローンの数。多いほど同期攻撃・集中砲火が強い。本体は戦闘中1回だけ最大HPの半分で再起動する。本体を倒すと護衛も止まる。', '群体接続', 'enemy')}>接続 {shown.enemies.filter((ally) => ally.defId === 'hive_drone' && ally.hp > 0).length}/2 · 再起動 {enemy.act1Elite.revived ? 0 : 1}</span>}
                       </span>}
                       {!dead && elite && <span className="db-act1-elite-status db-act2-status">
-                        {enemy.defId === 'reflector' && elite.reflection !== undefined && <span title="攻撃カードの実HPダメージの一部を反射。FWで防御可能">
+                        {enemy.defId === 'reflector' && elite.reflection !== undefined && <span {...tip('攻撃カードで与えた実HPダメージの一部を反射する。FWで防げる。', '反射', 'enemy', 'shield')}>
                           <GameIcon name="shield" /> 反射{REFLECTION_RATE * 100}% · 残り{elite.reflection}/{REFLECTION_CAP}{reflected > 0 ? ` · 予想 ${reflected}` : ''}
                         </span>}
-                        {enemy.defId === 'parasite' && <span title={`最大${PARASITE_ABSORB}FW吸収。蓄積分は攻撃や防御に消費`}>
+                        {enemy.defId === 'parasite' && <span {...tip(`FWを最大${PARASITE_ABSORB}吸収する。蓄積分は攻撃や防御に使われる。`, '寄生', 'enemy')}>
                           寄生 <meter min={0} max={PARASITE_CAP} value={elite.energy ?? 0} /> {elite.energy ?? 0}/{PARASITE_CAP}
                         </span>}
-                        {enemy.defId === 'chronos' && (elite.countdown !== undefined || elite.interrupted) && <span title="実HPダメージか新規ジャミングで安定度が減少">
+                        {enemy.defId === 'chronos' && (elite.countdown !== undefined || elite.interrupted) && <span {...tip('実HPダメージか、新しいジャミングで安定度が減る。0にすると崩壊を止められる。', '時間崩壊', 'enemy')}>
                           {elite.interrupted ? '演算中断' : `崩壊まで${elite.countdown}T · 安定度 ${elite.stability}/${CHRONOS_STABILITY}`}
                         </span>}
-                        {enemy.defId === 'replicator' && <span title="同時に最大2体。再統合の対象を倒すと阻止できる">
+                        {enemy.defId === 'replicator' && <span {...tip('分身は同時に最大2体。再統合の対象を倒すと阻止できる。', '分身', 'enemy')}>
                           分身 {replicas(shown.enemies).length}/2 · 残り{REPLICATION_CAP - (elite.spawned ?? 0)}
                         </span>}
-                        {enemy.defId === 'guardian_proxy' && <span><GameIcon name={elite.offensive ? 'attack' : 'shield'} /> {elite.offensive ? '攻撃モード' : '防衛モード'}</span>}
-                        {enemy.defId === 'mirror_daemon' && /模倣$/.test(move.label ?? '') && <span title="最多のカード分類を模倣。同数なら最後に使った分類">
+                        {enemy.defId === 'guardian_proxy' && <span {...tip('6手の周期で防衛と攻撃を切り替える。3手目でFWを解除して攻撃モードへ、6手目で防衛モードに戻る。', elite.offensive ? '攻撃モード' : '防衛モード', 'enemy')}><GameIcon name={elite.offensive ? 'attack' : 'shield'} /> {elite.offensive ? '攻撃モード' : '防衛モード'}</span>}
+                        {enemy.defId === 'mirror_daemon' && /模倣$/.test(move.label ?? '') && <span {...tip('このターンに一番多く使ったカードの分類を模倣する。同数なら最後に使った分類。', '模倣', 'enemy')}>
                           <GameIcon name={move.type === 'blockAttack' ? 'shield' : move.type === 'status' ? 'energy' : 'attack'} /> {move.label}
                         </span>}
                       </span>}
                       {!dead && act3 && <span className="db-act1-elite-status db-act3-status">
-                        {act3.resistance && <span title={`対象ダメージ${ADAPT_REDUCTION * 100}%軽減。1ターン最大${ADAPT_CAP}`}>
+                        {act3.resistance && <span {...tip(`この種類のダメージを${ADAPT_REDUCTION * 100}%軽減する（1ターン最大${ADAPT_CAP}）。別の種類で攻めると軽減されない。`, '耐性', 'enemy', 'shield')}>
                           <GameIcon name="shield" /> {DAMAGE_LABELS[act3.resistance.source]}耐性 · 残り{Math.max(0, act3.resistance.until - shown.turn + 1)}T · 上限{act3.resistance.remaining}
                         </span>}
-                        {enemy.defId === 'judgement' && <span title="終極審判の発動前にHPダメージ・ジャミングで弱体化">
+                        {enemy.defId === 'judgement' && <span {...tip('100で終極審判。発動前にHPダメージやジャミングを与えると弱体化する。', '審判', 'enemy')}>
                           審判 <meter max={100} value={act3.energy ?? 0} /> {act3.energy ?? 0}/100
                         </span>}
-                        {enemy.defId === 'phoenix' && <span><GameIcon name="burn" /> {act3.revived ? '再構築済み · 攻撃型' : '再構築 1回'}</span>}
-                        {enemy.defId === 'timekeeper' && <span title={`時間監視は5枚で基礎追撃${TIMEKEEPER_EXTRA.warning}、8枚で基礎追撃${TIMEKEEPER_EXTRA.overload}`}>
+                        {enemy.defId === 'phoenix' && <span {...tip(act3.revived ? '再構築済み。もう復活しない。復活後は攻撃が強くなっている。' : `初めて倒されたとき、最大HPの${PHOENIX_REVIVE_RATIO * 100}%で1回だけ復活する（FW消去・攻撃+2）。`, '再構築', 'enemy')}><GameIcon name="burn" /> {act3.revived ? '再構築済み · 攻撃型' : '再構築 1回'}</span>}
+                        {enemy.defId === 'timekeeper' && <span {...tip(`このターンに使ったカードの枚数を監視する。5枚で基礎追撃${TIMEKEEPER_EXTRA.warning}、8枚で基礎追撃${TIMEKEEPER_EXTRA.overload}。`, '時間監視', 'enemy')}>
                           監視 {played}枚 · {played >= 8 ? '過負荷' : played >= 5 ? '警戒' : '通常'}
                         </span>}
-                        {enemy.defId === 'archive_guardian' && <span><GameIcon name="shield" /> {enemy.phase === 1 ? `護衛 ${archiveGuards(shown.enemies, enemy).length}体` : '最終防衛'}</span>}
-                        {enemy.defId === 'pandemic' && <span><GameIcon name="burn" /> 感染 {act3.infection ?? 0}/8 · {(act3.infection ?? 0) >= 6 ? '臨界' : (act3.infection ?? 0) >= 3 ? '拡大' : '潜伏'} · 生成残り{8 - (act3.generated ?? 0)}</span>}
+                        {enemy.defId === 'archive_guardian' && <span {...tip('生きている護衛1体につき、行動前に本体FW+4。HP45%以下か護衛全滅で最終防衛に移る。', '記録防衛', 'enemy')}><GameIcon name="shield" /> {enemy.phase === 1 ? `護衛 ${archiveGuards(shown.enemies, enemy).length}体` : '最終防衛'}</span>}
+                        {enemy.defId === 'pandemic' && <span {...tip('汚染カードを1枚生成するたびに感染+1、消すと−1(0〜8)。6以上で臨界になり、強い行動に変わる。', '感染', 'enemy')}><GameIcon name="burn" /> 感染 {act3.infection ?? 0}/8 · {(act3.infection ?? 0) >= 6 ? '臨界' : (act3.infection ?? 0) >= 3 ? '拡大' : '潜伏'} · 生成残り{8 - (act3.generated ?? 0)}</span>}
                       </span>}
                       {enemy.beast && <span className="db-forbidden-meters">
                         <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
@@ -3306,29 +3579,29 @@ export function DeckBattle({
                         {!dead && (
                           <span
                             className={`db-chip db-chip--weak${isGuidedCoach && coachSpotlights.has('weakness') ? ' db-chip--coach-spotlight' : ''}`}
-                            title={`弱点:${WEAKNESS_LABEL[enemy.weakness]}(1.5倍ダメージ)`}
+                            {...tip(`この敵には「${WEAKNESS_LABEL[enemy.weakness]}」の攻撃が1.5倍のダメージになる。カードを選ぶと、合う敵に「WEAK ×1.5」と出る。`, `弱点:${WEAKNESS_LABEL[enemy.weakness]}`, 'enemy', 'weakness')}
                           >
                             <GameIcon name="weakness" /> 弱点:{WEAKNESS_LABEL[enemy.weakness]}
                           </span>
                         )}
                         {!dead && selectedUid && battle.cards[selectedUid] && doesCardHitWeakness(getCardStats(battle.cards[selectedUid]), enemy) && (
-                          <span className="db-chip db-chip--burn"><GameIcon name="target" /> WEAK ×1.5</span>
+                          <span className="db-chip db-chip--burn" {...tip('選んでいるカードは、この敵の弱点に合う。ダメージ1.5倍。', 'WEAK ×1.5', 'buff', 'target')}><GameIcon name="target" /> WEAK ×1.5</span>
                         )}
-                        {enemy.attackBonus > 0 && <span className="db-chip db-chip--bad"><GameIcon name="buff" /> +{enemy.attackBonus}</span>}
+                        {enemy.attackBonus > 0 && <span className="db-chip db-chip--bad" {...tip(`この敵の攻撃ダメージ+${enemy.attackBonus}(予告の数字に含まれている)。`, `攻撃強化 +${enemy.attackBonus}`, 'bad', 'buff')}><GameIcon name="buff" /> +{enemy.attackBonus}</span>}
                         {enemy.vulnerable && enemy.vulnerable > 0 && (
-                          <span className="db-chip db-chip--burn" title="受けるダメージ1.5倍">
+                          <span className="db-chip db-chip--burn" {...tip(`この敵が受けるダメージが1.5倍。残り${enemy.vulnerable}ターン(敵のターンの終わりに1減る)。`, '脆弱', 'buff', 'vulnerable')}>
                             <GameIcon name="vulnerable" /> 脆弱 {enemy.vulnerable}T
                           </span>
                         )}
                         {enemy.jammed && enemy.jammed > 0 && (
-                          <span className="db-chip db-chip--shield" title="与えるダメージ-30%">
+                          <span className="db-chip db-chip--shield" {...tip(`この敵の攻撃ダメージ−30%(予告の数字にも反映)。残り${enemy.jammed}ターン。`, 'ジャミング', 'buff', 'jam')}>
                             <GameIcon name="jam" /> ジャム {enemy.jammed}T
                           </span>
                         )}
                         {enemy.burn && (
                           <span
                             className={`db-chip db-chip--virus${isGuidedCoach && !dead && coachSpotlights.has('burn') ? ' db-chip--coach-spotlight' : ''}`}
-                            title={`ウイルス · 次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ · 敵の行動後`}
+                            {...tip(`次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ(FWを無視)。残り${enemy.burn.turns}ターン。`, `ウイルス ${enemy.burn.amount}`, 'buff', 'burn')}
                           >
                             {isGuidedCoach && !dead && coachSpotlights.has('burn') && (
                               <span className="db-chip__coach-tag">▼ ウイルス付与中！</span>
@@ -3374,7 +3647,7 @@ export function DeckBattle({
             <div className="db-table">
               <div
                 className={`db-energy${yourTurnCue ? ' db-energy--restored' : ''}${isGuidedCoach && coachSpotlights.has('energy') ? ' db-energy--coach-spotlight' : ''}`}
-                title="帯域(マナ/EN):カードを使うのに必要"
+                {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${player.maxEnergy + player.turnEnergyBonus}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
               >
                 {isGuidedCoach && coachSpotlights.has('energy') && (
                   <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
@@ -3388,7 +3661,7 @@ export function DeckBattle({
               <button
                 type="button"
                 className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
-                title="山札を確認する（クリックで一覧表示）"
+                {...tip(`これから引くカード(${shown.drawPile.length}枚)。尽きたら捨て札を混ぜて山札にする。クリックで一覧。`, '山札', 'info')}
                 aria-label={`山札を確認（${shown.drawPile.length}枚）`}
                 data-battle-anchor="draw"
                 onClick={() => {
@@ -3457,15 +3730,16 @@ export function DeckBattle({
                         disabled={busy || lockedByCoach}
                         aria-disabled={!affordable || lockedByCoach}
                         aria-pressed={selectedUid === uid}
-                        title={
+                        {...tip(
                           lockedByCoach
-                            ? 'チュートリアル案内のボタンを押してください'
+                            ? 'チュートリアル案内のボタンを押してください。'
                             : !affordable
                               ? unplayable
-                                ? '使用不可'
-                                : turnLimit ? 'このターンは使用済み' : '帯域不足'
-                              : undefined
-                        }
+                                ? 'このカードは使えない。'
+                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。' : '帯域が足りない。'
+                              : undefined,
+                          lockedByCoach ? undefined : '使用できない', 'bad',
+                        )}
                       >
                         {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
                         {touchMode && selectedUid === uid && affordable && (
@@ -3478,7 +3752,7 @@ export function DeckBattle({
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
                         <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
-                          {card.injection && <span className="db-card__injection" title={INJECTIONS[card.injection][1]}> · ◆ {INJECTIONS[card.injection][0]}</span>}
+                          {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> · ◆ {INJECTIONS[card.injection][0]}</span>}
                         </span>
                         <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
                         <CardName className="db-card__name" name={stats.name} />
@@ -3493,7 +3767,7 @@ export function DeckBattle({
               <button
                 type="button"
                 className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
-                title="捨て札を確認する（クリックで一覧表示）"
+                {...tip(`使ったカードと、ターン終了時に残った手札(${shown.discard.length}枚)。クリックで一覧。`, '捨て札', 'info')}
                 aria-label={`捨て札を確認（${shown.discard.length}枚）`}
                 data-battle-anchor="discard"
                 onClick={() => {

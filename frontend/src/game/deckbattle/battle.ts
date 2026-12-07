@@ -8,7 +8,7 @@ import { ENEMY_DEFINITIONS } from './enemies';
 import { INJECTIONS, type InjectionId } from './injections';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
-import { ADAPTIVE_FILTER_FW, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, TACTICAL_PROCESSOR_FW, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { ADAPTIVE_FILTER_FW, AUTO_SCRAPER_ATTACK_BONUS, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, TACTICAL_PROCESSOR_FW, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import {
   BEAST_ID, BEAST_STATS, beastAction, beastAdaptScale, beastEnrage, beastFwKeep, beastMaxHp, beastRegen, beastState, learnBeast,
   nextBeastPhase, trackBeastCard,
@@ -335,7 +335,7 @@ export function createBattle({
       turnDrawBonus: Number(relics.includes('packet_cache')) + (relics.includes('echo_compression') ? 2 : 0) +
         Number(relics.includes('genesis_compute')),
       turnEnergyBonus: Number(relics.includes('zero_trust_key')) + Number(relics.includes('genesis_bandwidth')),
-      turnAttackBonus: relics.includes('auto_scraper') ? 3 : 0,
+      turnAttackBonus: relics.includes('auto_scraper') ? AUTO_SCRAPER_ATTACK_BONUS : 0,
     },
     enemies,
     cards,
@@ -803,7 +803,8 @@ function applyEffect(
       for (let i = 0; i < hits; i++) {
         const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
         for (const enemy of targets) {
-          const baseDmg = effect.amount + attackBonus;
+          // 「次の攻撃+N」は連撃なら1ヒット目、全体攻撃なら1体目にだけ乗る(ヒット数・敵の数の分だけ掛け算で増えないように)
+          const baseDmg = effect.amount + (i === 0 && enemy === targets[0] ? attackBonus : 0);
           const weakDmg = doesCardHitWeakness({ effects: cardEffects }, enemy) ? Math.floor(baseDmg * 1.5) : baseDmg;
           hit(enemy, weakDmg, Boolean(effect.pierce));
         }
@@ -928,7 +929,7 @@ function applyEffect(
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       let totalDealt = 0;
       for (const enemy of targets) {
-        const baseDmg = effect.amount + attackBonus;
+        const baseDmg = effect.amount + (enemy === targets[0] ? attackBonus : 0);
         const weakDmg = doesCardHitWeakness({ effects: cardEffects }, enemy) ? Math.floor(baseDmg * 1.5) : baseDmg;
         totalDealt += hit(enemy, weakDmg, Boolean(effect.pierce));
       }

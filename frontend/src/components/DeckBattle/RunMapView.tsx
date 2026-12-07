@@ -263,13 +263,59 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     }
   }, []);
 
+  // #root の zoom 環境下でもマウスホイール・タッチパッド二本指スクロールを確実に効かせる
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    let remX = 0;
+    let remY = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      const maxTop = Math.max(0, box.scrollHeight - box.clientHeight);
+      const maxLeft = Math.max(0, box.scrollWidth - box.clientWidth);
+      if (maxTop <= 0 && maxLeft <= 0) return;
+
+      const unitY = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? box.clientHeight : 1;
+      const unitX = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? box.clientWidth : 1;
+      const rect = box.getBoundingClientRect();
+      const scaleX = box.clientWidth > 0 && rect.width > 0 ? rect.width / box.clientWidth : 1;
+      const scaleY = box.clientHeight > 0 && rect.height > 0 ? rect.height / box.clientHeight : 1;
+
+      const dx = (event.deltaX * unitX) / scaleX;
+      const dy = (event.deltaY * unitY) / scaleY;
+      if (dx === 0 && dy === 0) return;
+
+      event.preventDefault();
+      remX += dx;
+      remY += dy;
+      const stepX = Math.trunc(remX);
+      const stepY = Math.trunc(remY);
+      remX -= stepX;
+      remY -= stepY;
+
+      if (maxLeft > 0 && stepX !== 0) {
+        const nextLeft = Math.min(maxLeft, Math.max(0, box.scrollLeft + stepX));
+        if (nextLeft === box.scrollLeft) remX = 0;
+        box.scrollLeft = nextLeft;
+      }
+      if (maxTop > 0 && stepY !== 0) {
+        const nextTop = Math.min(maxTop, Math.max(0, box.scrollTop + stepY));
+        if (nextTop === box.scrollTop) remY = 0;
+        box.scrollTop = nextTop;
+      }
+      syncParallax(box);
+    };
+    box.addEventListener('wheel', onWheel, { passive: false });
+    return () => box.removeEventListener('wheel', onWheel);
+  }, []);
+
   const clearPanState = () => {
     panStateRef.current = null;
     setIsDragging(false);
   };
 
   const onMapPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (drawMode || event.button !== 0 || moveLocked.current) return;
+    if (drawMode || event.button !== 0 || moveLocked.current || event.pointerType === 'touch') return;
     if (suppressClickTimerRef.current !== null) {
       window.clearTimeout(suppressClickTimerRef.current);
       suppressClickTimerRef.current = null;
@@ -279,6 +325,10 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     const rect = box.getBoundingClientRect();
     const scaleX = box.clientWidth > 0 && rect.width > 0 ? rect.width / box.clientWidth : 1;
     const scaleY = box.clientHeight > 0 && rect.height > 0 ? rect.height / box.clientHeight : 1;
+    // スクロールバー操作時はドラッグ移動を開始しない
+    if ((event.clientX - rect.left) / scaleX > box.clientWidth || (event.clientY - rect.top) / scaleY > box.clientHeight) {
+      return;
+    }
     panStateRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -608,7 +658,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
               </li>
             ))}
           </ol>
-          <span className="rm-direction">↕ 左ドラッグで移動 · {floorCount}Fがボス</span>
+          <span className="rm-direction">↕ スクロール / 左ドラッグで移動 · {floorCount}Fがボス</span>
         </div>
 
         <div

@@ -1277,3 +1277,359 @@ html[data-compact-landscape="true"] .ms-footer {
 .ms-credits a { color: #9fe6fb; text-decoration: underline; text-underline-offset: 2px; }
 .ms-credits a:hover, .ms-credits a:focus-visible { color: #ffffff; }
 .ms-credits p { margin: 6px 0 0; font-size: 16px; color: #9fbcd6; }
+
+/* =========================================================
+   パターン2（B）：中央シンメトリー「起動ゲート型」
+   （ORACLE画面と世界観統一・背景全面活用）
+   ========================================================= */
+.ms-gate-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 12px 16px 20px;
+  text-align: center;
+  isolation: isolate;
+}
+
+.ms-gate-halo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ms-gate-beam {
+  position: absolute;
+  top: -20px;
+  bottom: 0;
+  width: 360px;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 165, 233, 0.14) 0%,
+    rgba(52, 245, 168, 0.08) 52%,
+    transparent 100%
+  );
+  clip-path: polygon(22% 0%, 78% 0%, 100% 100%, 0% 100%);
+  filter: blur(12px);
+}
+
+.ms-gate-ring {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.ms-gate-ring--outer {
+  width: 470px;
+  height: 470px;
+  border: 1px dashed rgba(103, 232, 249, 0.26);
+  box-shadow: 0 0 34px rgba(14, 165, 233, 0.16);
+  animation: ms-gate-spin 42s linear infinite;
+}
+
+.ms-gate-ring--mid {
+  width: 360px;
+  height: 360px;
+  border: 1.5px dotted rgba(52, 245, 168, 0.34);
+  animation: ms-gate-spin-rev 28s linear infinite;
+}
+
+.ms-gate-ring--inner {
+  width: 248px;
+  height: 248px;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.14) 0%, rgba(52, 245, 168, 0.05) 45%, transparent 72%);
+}
+
+.ms-gate-hero {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 760px;
+  padding: 14px 36px 8px;
+  background: linear-gradient(90deg, transparent 0%, rgba(5, 16, 34, 0.62) 20%, rgba(5, 16, 34, 0.62) 80%, transparent 100%);
+}
+
+.ms-gate-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+
+.ms-gate-tag {
+  color: #7dd3fc;
+}
+
+.ms-gate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.ms-gate-logo {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 62px;
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: 0.16em;
+  color: #f4fffc;
+  text-shadow:
+    -2px 0 rgba(14, 165, 233, 0.72),
+    2px 0 rgba(52, 245, 168, 0.72),
+    0 0 36px rgba(52, 245, 168, 0.42);
+}
+
+.ms-gate-sub {
+  margin: 12px 0 0;
+  color: #d8ecff;
+  font-size: 14.5px;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 10px rgba(2, 6, 23, 0.95);
+}
+
+.ms-gate-rule {
+  width: min(560px, 90%);
+  height: 2px;
+  margin-top: 16px;
+  background: linear-gradient(90deg, transparent 0%, rgba(14, 165, 233, 0.7) 22%, #34f5a8 50%, rgba(14, 165, 233, 0.7) 78%, transparent 100%);
+  box-shadow: 0 0 12px rgba(52, 245, 168, 0.65);
+}
+
+/* 中央の左右回路レール付き六角起動スイッチ */
+.ms-gate-switches {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: min(820px, 100%);
+}
+
+.ms-gate-switches::before,
+.ms-gate-switches::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(52, 245, 168, 0.55) 100%);
+  box-shadow: 0 0 8px rgba(52, 245, 168, 0.35);
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.ms-gate-switches::after {
+  background: linear-gradient(270deg, transparent 0%, rgba(52, 245, 168, 0.55) 100%);
+}
+
+.ms-gate-switches:has(.ms-gate-hex:hover)::before,
+.ms-gate-switches:has(.ms-gate-hex:focus-visible)::before {
+  background: linear-gradient(90deg, transparent 0%, #34f5a8 100%);
+  box-shadow: 0 0 14px rgba(52, 245, 168, 0.9);
+}
+
+.ms-gate-switches:has(.ms-gate-hex:hover)::after,
+.ms-gate-switches:has(.ms-gate-hex:focus-visible)::after {
+  background: linear-gradient(270deg, transparent 0%, #34f5a8 100%);
+  box-shadow: 0 0 14px rgba(52, 245, 168, 0.9);
+}
+
+.ms-gate-hex {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 268px;
+  min-height: 60px;
+  padding: 10px 38px;
+  border: none;
+  background: linear-gradient(180deg, rgba(24, 62, 102, 0.96) 0%, rgba(12, 34, 62, 0.98) 100%);
+  color: #e0f2fe;
+  font-family: inherit;
+  clip-path: polygon(18px 0%, calc(100% - 18px) 0%, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0% 50%);
+  box-shadow: inset 0 1px 0 rgba(103, 232, 249, 0.55), inset 0 -1px 0 rgba(52, 245, 168, 0.45);
+  filter: drop-shadow(0 0 12px rgba(52, 245, 168, 0.32));
+  cursor: pointer;
+  transition: transform 150ms ease, filter 160ms ease, background 180ms ease, color 160ms ease;
+}
+
+.ms-gate-hex--continue {
+  min-width: 244px;
+  background: linear-gradient(180deg, rgba(20, 50, 86, 0.95) 0%, rgba(10, 28, 54, 0.98) 100%);
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.28));
+}
+
+.ms-gate-hex::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+  transform: translateX(-115%);
+  pointer-events: none;
+}
+
+.ms-gate-hex__label {
+  position: relative;
+  z-index: 1;
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.ms-gate-hex__sub {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  color: #a5f3fc;
+  opacity: 0.85;
+  transition: color 160ms ease;
+}
+
+.ms-gate-hex:hover,
+.ms-gate-hex:focus-visible {
+  background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 52%, #10b981 100%);
+  color: #031c1a;
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 22px rgba(52, 245, 168, 0.92));
+  outline: none;
+}
+
+.ms-gate-hex:hover::after,
+.ms-gate-hex:focus-visible::after {
+  animation: ms-gate-sweep 1.2s ease-in-out infinite;
+}
+
+.ms-gate-hex:hover .ms-gate-hex__sub,
+.ms-gate-hex:focus-visible .ms-gate-hex__sub {
+  color: #042f2e;
+}
+
+.ms-gate-hex:active {
+  transform: scale(0.98);
+}
+
+/* 下端の枠なし横並びホログラムコマンド帯 */
+.ms-gate-dock {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 6px;
+  padding: 8px 20px;
+  background: linear-gradient(90deg, transparent 0%, rgba(6, 18, 38, 0.68) 14%, rgba(6, 18, 38, 0.68) 86%, transparent 100%);
+}
+
+.ms-gate-dock-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px 12px;
+  border: none;
+  background: transparent;
+  color: #dbeafe;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 160ms ease, transform 160ms ease;
+}
+
+.ms-gate-dock-item + .ms-gate-dock-item::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 28%;
+  bottom: 32%;
+  width: 1px;
+  background: rgba(103, 215, 255, 0.25);
+}
+
+.ms-gate-dock-item::after {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 2px;
+  height: 2px;
+  background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 100%);
+  box-shadow: 0 0 10px rgba(52, 245, 168, 0.85);
+  transform: scaleX(0);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ms-gate-dock-item__icon {
+  display: inline-flex;
+  align-items: center;
+  color: #6ee7b7;
+  font-size: 15px;
+}
+
+.ms-gate-dock-item:hover,
+.ms-gate-dock-item:focus-visible {
+  color: #a7f3d0;
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.ms-gate-dock-item:hover::after,
+.ms-gate-dock-item:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.ms-gate-dock-item--dev .ms-gate-dock-item__icon {
+  color: #fda4af;
+}
+
+.ms-gate-dock-item--dev:hover,
+.ms-gate-dock-item--dev:focus-visible {
+  color: #fecdd3;
+}
+
+.ms-gate-dock-item--dev::after {
+  background: linear-gradient(90deg, #f43f5e 0%, #fb7185 100%);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.8);
+}
+
+@keyframes ms-gate-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ms-gate-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes ms-gate-sweep {
+  0% { transform: translateX(-115%); }
+  55%, 100% { transform: translateX(115%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-gate-ring--outer,
+  .ms-gate-ring--mid,
+  .ms-gate-hex::after {
+    animation: none;
+  }
+}

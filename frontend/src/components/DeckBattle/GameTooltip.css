@@ -1,0 +1,94 @@
+/* 戦闘画面のホバー説明「解析ポップアップ」(GameTooltip.tsx)。
+   ダイアログの枠(DialogFrame.css)と同じ紺 × シアン。大きさは 1280×720 の画面で見たときの px。
+   DotGothic16 は 16px のドット格子の書体なので、題名と本文は 16px、用語の説明は 14px にする。 */
+.db-tip {
+  --tip-line: rgba(79, 195, 232, 0.7);
+  --tip-accent: #4fc3e8;
+  --tip-title: #e6fbff;
+  position: fixed;
+  z-index: 2000;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 320px;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--tip-line);
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.035) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #0d2033 0%, #07111d 60%, #050b14 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(191, 243, 255, 0.08),
+    0 0 0 1px #02060c,
+    0 0 18px rgba(79, 195, 232, 0.22),
+    0 12px 28px rgba(0, 0, 0, 0.65);
+  color: #d6e8f7;
+  font-family: var(--mono, inherit);
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: none;
+  color-scheme: dark;
+}
+
+/* 種類の色(良い効果・悪い効果・敵の情報・中立) */
+.db-tip--buff { --tip-accent: #34d399; --tip-line: rgba(52, 211, 153, 0.7); }
+.db-tip--bad { --tip-accent: #ff5c77; --tip-line: rgba(255, 92, 119, 0.75); --tip-title: #ffe3e8; }
+.db-tip--enemy { --tip-accent: #ffad33; --tip-line: rgba(255, 173, 51, 0.72); --tip-title: #fff1db; }
+
+/* 対象を指す矢印(枠線の色の三角+中の色の三角) */
+.db-tip::before,
+.db-tip::after {
+  content: '';
+  position: absolute;
+  left: var(--tip-arrow-x, 50%);
+  width: 0;
+  height: 0;
+  border: 7px solid transparent;
+  transform: translateX(-50%);
+}
+.db-tip--top::before { top: 100%; border-top-color: var(--tip-line); }
+.db-tip--top::after { top: calc(100% - 1px); border-width: 6px; border-top-color: #050b14; }
+.db-tip--bottom::before { bottom: 100%; border-bottom-color: var(--tip-line); }
+.db-tip--bottom::after { bottom: calc(100% - 1px); border-width: 6px; border-bottom-color: #0d2033; }
+
+.db-tip__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--tip-accent);
+  color: var(--tip-title);
+  font-size: 16px;
+  letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(79, 195, 232, 0.35);
+}
+.db-tip__title .game-icon { flex: none; color: var(--tip-accent); }
+
+.db-tip__body {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* 本文に出てくる用語の意味 */
+.db-tip__terms {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(79, 195, 232, 0.35);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.db-tip__term dt { color: #7fd8f2; }
+.db-tip__term dd { margin: 0; color: #a9c3da; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .db-tip--top { animation: db-tip-in-top 0.12s ease-out; }
+  .db-tip--bottom { animation: db-tip-in-bottom 0.12s ease-out; }
+}
+@keyframes db-tip-in-top { from { opacity: 0; transform: translateY(4px); } }
+@keyframes db-tip-in-bottom { from { opacity: 0; transform: translateY(-4px); } }
+
+/* 説明が付いている小さな表示は、カーソルを合わせると分かるように少し明るくする */
+[data-tip]:not(button):not(.db-card) { cursor: help; }

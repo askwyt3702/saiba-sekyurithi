@@ -173,9 +173,13 @@ export function CardUpgradePicker({
                     ))}
                   </div>
                 )}
-                <div className="upgrade-picker__actions">
-                  <button type="button" className="db-btn db-btn--ghost" onClick={cancel}>取り消す</button>
-                  <button type="button" className="db-btn upgrade-picker__confirm" onClick={confirm}>{confirmLabel(preview)}</button>
+                <div className="upgrade-picker__actions upgrade-skew-bar">
+                  <button type="button" className="upgrade-skew upgrade-skew--cancel" onClick={cancel}>
+                    <span className="upgrade-skew__label">× 取り消す</span>
+                  </button>
+                  <button type="button" className="upgrade-skew upgrade-skew--confirm" onClick={confirm}>
+                    <span className="upgrade-skew__label">▶ {confirmLabel(preview)}</span>
+                  </button>
                 </div>
               </>
             ) : (

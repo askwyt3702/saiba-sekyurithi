@@ -354,6 +354,7 @@
 }
 
 .db-fighter__poses--human {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -505,6 +506,470 @@
   filter: brightness(1.15) saturate(1.14) drop-shadow(0 0 22px var(--fighter-aura));
 }
 
+/* 連番透過スプライト＋60fpsモーション連動クロスフェード（ブルーチーム等） */
+.db-fighter__poses--seq {
+  animation: none;
+  overflow: visible;
+}
+
+.db-fighter__poses .db-fighter__human-img--blue-attack-seq {
+  flex-shrink: 0;
+  width: auto;
+  height: 102%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translate3d(7.8%, 1.2%, 0);
+}
+
+.db-fighter__poses .db-fighter__human-img--blue-guard-seq {
+  flex-shrink: 0;
+  width: auto;
+  height: 102%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translate3d(2%, 1.2%, 0);
+}
+
+/* 待機立ち絵の滑らかな退場・復帰（透過落ちを防ぐため先立ちフェード） */
+.db-fighter__human-img--seq-base-hidden {
+  opacity: 0;
+  transition: opacity 75ms ease-out 35ms;
+}
+
+.db-fighter__human-img--seq-base-return {
+  transform-origin: center bottom;
+  will-change: opacity, transform;
+}
+
+.db-fighter__human-img--seq-base-return-settle {
+  animation: db-seq-base-return-settle 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__human-img--seq-base-return-standup {
+  animation: db-seq-base-return-standup 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes db-seq-base-return-settle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 2px, 0);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes db-seq-base-return-standup {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(1.03, 0.95);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(1.006, 0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+.db-fighter__avatar--seq-glow-attack {
+  filter:
+    brightness(1.06)
+    drop-shadow(0 0 14px rgba(56, 189, 248, 0.85))
+    drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
+}
+
+.db-fighter__avatar--seq-attack-heavy {
+  filter:
+    brightness(1.12)
+    saturate(1.1)
+    drop-shadow(0 0 20px rgba(56, 189, 248, 0.95))
+    drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
+}
+
+.db-fighter__avatar--seq-attack-crit {
+  filter:
+    brightness(1.18)
+    saturate(1.16)
+    drop-shadow(0 0 26px rgba(103, 232, 249, 1))
+    drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
+}
+
+.db-fighter__avatar--seq-glow-guard {
+  filter:
+    brightness(1.08)
+    saturate(1.12)
+    drop-shadow(0 0 18px rgba(56, 189, 248, 0.88))
+    drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
+}
+
+.db-fighter__seq-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+.db-fighter__seq-stage--attack {
+  animation: db-seq-attack 865ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-stage--guard {
+  animation: db-seq-guard 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes db-seq-attack {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  12% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  23% {
+    transform: translate3d(-8px, 3px, 0) rotate(-1.2deg);
+  }
+  31% {
+    transform: translate3d(22px, 0, 0) rotate(1.2deg);
+  }
+  56% {
+    transform: translate3d(16px, 0, 0) rotate(0.4deg);
+  }
+  76% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+@keyframes db-seq-guard {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-6px, 2px, 0);
+  }
+  32% {
+    transform: translate3d(3px, 1px, 0);
+  }
+  72% {
+    transform: translate3d(1px, 0, 0);
+  }
+}
+
+.db-fighter__seq-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.db-fighter__seq-slot--out {
+  z-index: 1;
+}
+
+.db-fighter__seq-slot--afterimage {
+  z-index: 2;
+  filter: brightness(1.55) saturate(1.85) hue-rotate(-8deg) blur(1.4px);
+  animation: db-seq-afterimage 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.db-fighter__seq-slot--in,
+.db-fighter__seq-slot--outro {
+  z-index: 3;
+}
+
+/* 退場スロット：前半35%を不透明に保ってから溶かすことで透過落ち（半透明抜け）を防ぐ */
+.db-fighter__seq-slot--out-blend {
+  animation: db-seq-out-soft 90ms ease-out both;
+}
+
+.db-fighter__seq-slot--out-charge {
+  animation: db-seq-out-soft 125ms ease-out both;
+}
+
+.db-fighter__seq-slot--out-lunge {
+  animation: db-seq-out-lunge 100ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.db-fighter__seq-slot--out-recover {
+  animation: db-seq-out-recover 155ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-slot--out-crouch {
+  animation: db-seq-out-crouch 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-slot--out-barrier,
+.db-fighter__seq-slot--out-spark {
+  animation: db-seq-out-hold 175ms ease-out both;
+}
+
+/* 登場スロット：60fpsの加減速・伸縮・脈動を付けてフレーム間を連続補間する */
+.db-fighter__seq-slot--in-blend {
+  animation: db-seq-in-blend 85ms ease-out both;
+}
+
+.db-fighter__seq-slot--in-charge {
+  animation: db-seq-in-charge 125ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-slot--in-lunge {
+  animation: db-seq-in-lunge 290ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.db-fighter__seq-slot--in-recover {
+  animation: db-seq-in-recover 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-slot--in-crouch {
+  animation: db-seq-in-crouch 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-slot--in-barrier {
+  animation: db-seq-in-barrier 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.db-fighter__seq-slot--in-spark {
+  animation: db-seq-in-spark 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 最終フレーム→待機立ち絵のシームレス退場 */
+.db-fighter__seq-slot--outro-settle {
+  animation: db-seq-outro-settle 190ms ease-out both;
+}
+
+.db-fighter__seq-slot--outro-standup {
+  animation: db-seq-outro-standup 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes db-seq-out-soft {
+  0%, 35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes db-seq-out-hold {
+  0%, 42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes db-seq-out-lunge {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  38% {
+    opacity: 0.92;
+    transform: translate3d(12px, 2px, 0) scale(1.03, 0.97);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(26px, 5px, 0) scale(1.05, 0.95);
+  }
+}
+
+@keyframes db-seq-out-recover {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    opacity: 0.9;
+    transform: translate3d(-6px, -1px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-18px, -4px, 0);
+  }
+}
+
+@keyframes db-seq-out-crouch {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  36% {
+    opacity: 0.92;
+    transform: translate3d(0, 7px, 0) scale(1.015, 0.975);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(1.03, 0.94);
+  }
+}
+
+@keyframes db-seq-afterimage {
+  0% {
+    opacity: 0.54;
+    transform: translate3d(-28px, -3px, 0) scale(0.98, 1.02);
+  }
+  45% {
+    opacity: 0.28;
+    transform: translate3d(-14px, -1px, 0) scale(1.01, 0.99);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-4px, 0, 0) scale(1.02, 1);
+  }
+}
+
+@keyframes db-seq-in-blend {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0);
+  }
+  70%, 100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes db-seq-in-charge {
+  0% {
+    opacity: 0;
+    transform: translate3d(3px, 2px, 0) scale(0.99, 1.01);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-1px, 0, 0) scale(1.01, 0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes db-seq-in-lunge {
+  0% {
+    opacity: 0;
+    transform: translate3d(-22px, -4px, 0) scale(0.96, 1.03);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(5px, 0, 0) scale(1.035, 0.975);
+  }
+  48% {
+    opacity: 1;
+    transform: translate3d(2px, -1px, 0) scale(1.015, 0.99);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0) scale(1.02, 0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes db-seq-in-recover {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, 4px, 0) scale(1.02, 0.98);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(2px, 1px, 0) scale(1.005, 0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes db-seq-in-crouch {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0) scale(0.98, 1.05);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.02, 0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes db-seq-in-barrier {
+  0% {
+    opacity: 0;
+    transform: scale(0.985, 0.985);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.016, 1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes db-seq-in-spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.995);
+    filter: brightness(1.12);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.01);
+    filter: brightness(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes db-seq-outro-settle {
+  0%, 24% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+@keyframes db-seq-outro-standup {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  24% {
+    opacity: 0.96;
+    transform: translate3d(0, -3px, 0) scale(0.995, 1.01);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.98, 1.04);
+  }
+}
+
 /* 攻撃時の斬撃・エネルギー波エフェクト（キャラのオーラ色に連動） */
 .db-fighter__avatar--launch::after {
   content: '';
@@ -544,6 +1009,11 @@
 
 .db-fighter__avatar--guard {
   transform-origin: center bottom;
+  filter:
+    brightness(1.16)
+    saturate(1.18)
+    drop-shadow(0 0 18px var(--fighter-rim))
+    drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
   animation: db-player-guard 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -3967,6 +4437,9 @@
   .db-arena-shockwave,
   .db-fighter::after,
   .db-fighter__poses,
+  .db-fighter__seq-stage,
+  .db-fighter__seq-slot,
+  .db-fighter__human-img--seq-base-return,
   .db-fighter__avatar--launch-heavy,
   .db-fighter__avatar--launch-crit,
   .db-fighter__avatar--hit-heavy,
