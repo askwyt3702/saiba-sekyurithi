@@ -2719,7 +2719,7 @@ export function DeckBattle({
   }
 
   return (
-    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}`}>
+    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}${phase === 'setup' && !forbiddenPreview && !isolatedElitePreview ? ' db-shell--setup' : ''}`}>
       <GameTooltip />
       <header className="db-topbar">
         <div className="db-brand">
@@ -3793,7 +3793,14 @@ export function DeckBattle({
               </div>
               <button
                 type="button"
-                className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
+                className={[
+                  'db-pile',
+                  'db-pile--draw',
+                  shown.drawPile.length === 0 ? 'db-pile--empty' : shown.drawPile.length <= 2 ? 'db-pile--thin' : '',
+                  isGuidedCoach && coachSpotlights.has('piles') ? 'db-pile--coach-spotlight' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 {...tip(`これから引くカード(${shown.drawPile.length}枚)。尽きたら捨て札を混ぜて山札にする。クリックで一覧。`, '山札', 'info')}
                 aria-label={`山札を確認（${shown.drawPile.length}枚）`}
                 data-battle-anchor="draw"
@@ -3802,8 +3809,13 @@ export function DeckBattle({
                   setDeckView('draw');
                 }}
               >
-                <span className="db-pile__count">{shown.drawPile.length}</span>
-                <span>山札</span>
+                <span className="db-pile__layer db-pile__layer--back" aria-hidden="true" />
+                <span className="db-pile__layer db-pile__layer--mid" aria-hidden="true" />
+                <span className="db-pile__card">
+                  <span className="db-pile__tag" aria-hidden="true">DRAW</span>
+                  <span className="db-pile__count">{shown.drawPile.length}</span>
+                  <span className="db-pile__label">山札</span>
+                </span>
               </button>
 
               <div className="db-hand" role="group" aria-label="手札">
@@ -3899,7 +3911,14 @@ export function DeckBattle({
 
               <button
                 type="button"
-                className={`db-pile${isGuidedCoach && coachSpotlights.has('piles') ? ' db-pile--coach-spotlight' : ''}`}
+                className={[
+                  'db-pile',
+                  'db-pile--discard',
+                  shown.discard.length === 0 ? 'db-pile--empty' : shown.discard.length <= 2 ? 'db-pile--thin' : '',
+                  isGuidedCoach && coachSpotlights.has('piles') ? 'db-pile--coach-spotlight' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 {...tip(`使ったカードと、ターン終了時に残った手札(${shown.discard.length}枚)。クリックで一覧。`, '捨て札', 'info')}
                 aria-label={`捨て札を確認（${shown.discard.length}枚）`}
                 data-battle-anchor="discard"
@@ -3908,20 +3927,55 @@ export function DeckBattle({
                   setDeckView('discard');
                 }}
               >
-                <span className="db-pile__count">{shown.discard.length}</span>
-                <span>捨て札</span>
+                <span className="db-pile__layer db-pile__layer--back" aria-hidden="true" />
+                <span className="db-pile__layer db-pile__layer--mid" aria-hidden="true" />
+                <span className="db-pile__card">
+                  <span className="db-pile__tag" aria-hidden="true">USED</span>
+                  <span className="db-pile__count">{shown.discard.length}</span>
+                  <span className="db-pile__label">捨て札</span>
+                </span>
               </button>
-              <button
-                type="button"
-                className={`db-btn db-btn--end${isGuidedCoach && turn1Coach?.highlightEndTurn ? ' db-btn--coach-pulse' : ''}${isGuidedCoach && !turn1Coach?.highlightEndTurn ? ' db-btn--coach-locked' : ''}`}
-                onClick={onEndTurn}
-                disabled={busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn)}
-              >
-                {isGuidedCoach && turn1Coach?.highlightEndTurn && (
-                  <span className="db-btn__coach-tag">▼ ここを押す！</span>
-                )}
-                ターン終了
-              </button>
+              {(() => {
+                const hasPlayableCard = shown.hand.some((uid) => {
+                  const card = shown.cards[uid];
+                  const def = getCardDefinition(card.defId);
+                  return !def.unplayable && !hasReachedCardTurnLimit(shown, card) && getPlayCost(shown, uid) <= player.energy;
+                });
+                const endTurnDisabled = busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn);
+                const endTurnReady = !endTurnDisabled && !isGuidedCoach && !hasPlayableCard;
+                const endTurnSub = busy ? 'WAIT' : endTurnReady ? 'READY' : 'END';
+                return (
+                  <button
+                    type="button"
+                    className={[
+                      'db-end-turn',
+                      endTurnReady ? 'db-end-turn--ready' : '',
+                      isGuidedCoach && turn1Coach?.highlightEndTurn ? 'db-btn--coach-pulse' : '',
+                      isGuidedCoach && !turn1Coach?.highlightEndTurn ? 'db-btn--coach-locked' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={onEndTurn}
+                    disabled={endTurnDisabled}
+                    aria-label="ターン終了"
+                  >
+                    {isGuidedCoach && turn1Coach?.highlightEndTurn && (
+                      <span className="db-btn__coach-tag">▼ ここを押す！</span>
+                    )}
+                    <span className="db-end-turn__halo" aria-hidden="true" />
+                    <span className="db-end-turn__arc" aria-hidden="true" />
+                    <span className="db-end-turn__ring" aria-hidden="true" />
+                    <span className="db-end-turn__core">
+                      <span className="db-end-turn__sub" aria-hidden="true">{endTurnSub}</span>
+                      <span className="db-end-turn__label">
+                        <span>ターン</span>
+                        <span>終了</span>
+                      </span>
+                      <span className="db-end-turn__pip" aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </section>
 
@@ -5201,7 +5255,7 @@ function RunSetupScreen({
               : '初期ビルド(オペレーター)と難易度を選んで出撃する。'}</p>
           </div>
           <button type="button" className="db-setup__back" onClick={() => { playSound('uiCancel'); onBack(); }}>
-            <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'RETURN (ミッション選択へ)'}
+            <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'タイトルへ戻る'}
           </button>
         </header>
 
@@ -5254,15 +5308,6 @@ function RunSetupScreen({
                     <span className="db-setup-op__key">RELIC</span>
                     <span className="db-setup-op__val">{relicNames || 'なし(汎用デッキ)'}</span>
                   </span>
-                </span>
-                <span className="db-setup-op__foot">
-                  {selected ? (
-                    <>
-                      <GameIcon name="check" /> READY
-                    </>
-                  ) : (
-                    <>▶ SELECT</>
-                  )}
                 </span>
               </button>
             );

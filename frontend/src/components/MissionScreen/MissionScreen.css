@@ -1,1027 +1,251 @@
 /* =============================================
-   CYBER LABYRINTH — ホーム画面（作戦司令ハブ）
-   ※ AGENTS.md 制約: vh / vw は使用せず var(--app-h) / var(--app-w) / % / px を使用
+   タイトル画面(MissionScreen.tsx)
+   オープニングの最後(StoryIntro.css の .si-finale)と同じ黒い画面に、同じ位置でロゴを出す。
+   ロゴと作戦開始ボタンは StoryIntro.css のクラスを使い、ここでは置き場所とメニューだけを決める。
+   ※ AGENTS.md:vh / vw は使わず var(--app-h) / var(--app-w) と 1280×720 の px で書く
    ============================================= */
 
 .ms-root {
   position: relative;
-  height: var(--app-h);
-  width: 100%;
-  background-color: #102138;
-  background-image:
-    radial-gradient(circle at 28% 35%, rgba(28, 72, 114, 0.22) 0%, rgba(14, 32, 58, 0.54) 62%, rgba(10, 22, 42, 0.74) 100%),
-    url('/mission-bg.jpg');
-  background-size: cover;
-  background-position: center;
-  color: #f0f8ff;
-  font-family: var(--font-cyber);
+  width: var(--app-w, 1280px);
+  height: var(--app-h, 720px);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  background: #000;
+  color: #d6e8f7;
+  color-scheme: dark;
+  font-family: var(--font-dot);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* グリッド＋CRT走査線 */
-.ms-bg-overlay {
-  position: fixed;
+/* うっすらとした走査線と、ロゴの後ろの淡い光。オープニングから切り替わったときに目立たないよう、ゆっくり出す */
+.ms-backdrop {
+  position: absolute;
   inset: 0;
-  z-index: 1;
+  pointer-events: none;
   background:
-    repeating-linear-gradient(
-      0deg,
-      transparent 0px,
-      transparent 3px,
-      rgba(8, 18, 34, 0.06) 3px,
-      rgba(8, 18, 34, 0.06) 4px
-    ),
-    linear-gradient(rgba(56, 210, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 210, 255, 0.055) 1px, transparent 1px);
-  background-size: 100% 4px, 36px 36px, 36px 36px;
-  pointer-events: none;
+    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.03) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse 52% 38% at 50% 40%, rgba(56, 189, 248, 0.08), transparent 70%);
+  animation: ms-fade 1.6s ease-out both;
 }
 
-/* 監視スキャンレーザー */
-.ms-scan-beam {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: -110px;
-  height: 110px;
-  z-index: 2;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(0, 255, 136, 0.03) 74%,
-    rgba(0, 229, 255, 0.12) 97%,
-    rgba(0, 255, 136, 0.3) 100%
-  );
-  pointer-events: none;
-  will-change: transform;
-  animation: ms-global-scan 9.5s linear infinite;
+/* 1280×720 の枠。16:9 以外の画面では中央に寄せる(オープニングの .si-stage と同じ) */
+.ms-stage {
+  position: absolute;
+  top: calc((var(--app-h, 720px) - 720px) / 2);
+  left: calc((var(--app-w, 1280px) - 1280px) / 2);
+  width: 1280px;
+  height: 720px;
 }
 
-@keyframes ms-global-scan {
-  0% {
-    transform: translate3d(0, -110px, 0);
-  }
-  100% {
-    transform: translate3d(0, calc(var(--app-h) * 1.16), 0);
-  }
-}
-
-/* ---- コンテナ（1280×720 1画面最適化） ---- */
-
-.ms-container {
-  position: relative;
-  z-index: 5;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding:
-    max(16px, calc(var(--safe-t, 0px) + 8px))
-    max(28px, calc(var(--safe-r, 0px) + 14px))
-    max(16px, calc(var(--safe-b, 0px) + 8px))
-    max(28px, calc(var(--safe-l, 0px) + 14px));
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* ---- ヘッダー ---- */
-
-.ms-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(0, 255, 136, 0.24);
-}
-
-.ms-brand {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--heading);
-  font-size: 16px;
-  letter-spacing: 3.5px;
-}
-
-.ms-brand-cyber {
-  color: #f4fff9;
-  font-weight: 800;
-}
-
-.ms-brand-labyrinth {
-  color: #00ff88;
-  font-weight: 800;
-  text-shadow: 0 0 12px rgba(0, 255, 136, 0.55);
-}
-
-.ms-brand-divider {
-  color: rgba(0, 229, 255, 0.5);
-  margin: 0 2px;
-}
-
-.ms-brand-sub {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 2.5px;
-  color: #7ee8ff;
-}
-
-.ms-status {
-  display: flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ms-link-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  color: #7ef0b8;
-  background: rgba(2, 24, 15, 0.78);
-  border: 1px solid rgba(0, 255, 136, 0.32);
-  padding: 6px 11px;
-  border-radius: 4px;
-}
-
-.ms-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #00ff88;
-  box-shadow: 0 0 8px #00ff88;
-  animation: ms-dot-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes ms-dot-pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-/* ---- ヒーロー見出し ---- */
-
+/* ロゴと、その下(作戦開始ボタン/作戦メニュー)。位置はオープニングの .si-finale__hero と同じ */
 .ms-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ms-hero-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ms-section-code {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 2.5px;
-  color: rgba(0, 255, 136, 0.8);
-}
-
-.ms-recommend-tag {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.8px;
-  color: #6ef7e8;
-  background: rgba(0, 38, 36, 0.7);
-  border: 1px solid rgba(0, 229, 255, 0.34);
-  padding: 3px 11px;
-  border-radius: 3px;
-}
-
-.ms-hero-headline {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-
-.ms-title {
-  margin: 0;
-  font-family: var(--heading);
-  font-size: 28px;
-  font-weight: 900;
-  letter-spacing: 5px;
-  color: #f4fff9;
-  text-shadow:
-    -1.5px 0 rgba(0, 229, 255, 0.55),
-    1.5px 0 rgba(0, 255, 136, 0.55);
-  will-change: transform;
-  animation: ms-title-glitch 6.5s infinite;
-}
-
-@keyframes ms-title-glitch {
-  0%, 94%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  95% {
-    transform: translate3d(-2px, 0, 0);
-  }
-  96% {
-    transform: translate3d(2px, 0, 0);
-  }
-  97% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.ms-subtitle {
-  margin: 0;
-  font-size: 12.5px;
-  color: #cde3f5;
-  letter-spacing: 0.5px;
-}
-
-/* ---- メイン2カラムコマンドハブ ---- */
-
-.ms-hub-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1.42fr 1fr;
-  gap: 18px;
-  min-height: 0;
-  align-items: stretch;
-}
-
-/* ---- 左：メイン作戦ヒーローカード ---- */
-
-.ms-op-card {
-  position: relative;
-  background: linear-gradient(155deg, rgba(24, 50, 84, 0.93) 0%, rgba(16, 35, 62, 0.95) 100%);
-  border: 1px solid rgba(56, 224, 194, 0.58);
-  border-top: 2px solid #22f29c;
-  border-radius: 7px;
-  padding: 20px 22px 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  cursor: pointer;
-  overflow: hidden;
-  box-shadow:
-    0 14px 36px rgba(5, 14, 30, 0.5),
-    inset 0 1px 0 rgba(160, 228, 255, 0.2),
-    inset 0 0 32px rgba(56, 189, 248, 0.1);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-  animation: ms-card-enter 0.45s ease-out both;
-}
-
-.ms-op-card:hover,
-.ms-op-card:focus-visible {
-  transform: translate3d(0, -4px, 0);
-  border-color: #4effad;
-  box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.8),
-    0 0 28px rgba(0, 255, 136, 0.25);
-  outline: none;
-}
-
-/* ホバー時のスキャンレーザー */
-.ms-card-scanner {
   position: absolute;
+  top: 205px;
   left: 0;
   right: 0;
-  top: -100%;
-  height: 60%;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(0, 255, 136, 0.12) 95%,
-    rgba(0, 229, 255, 0.7) 100%
-  );
-  opacity: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.ms-op-card:hover .ms-card-scanner {
-  opacity: 1;
-  animation: ms-card-scan 1.6s linear infinite;
-}
-
-@keyframes ms-card-scan {
-  0% {
-    transform: translate3d(0, -10%, 0);
-  }
-  100% {
-    transform: translate3d(0, 280%, 0);
-  }
-}
-
-/* 背景レーダーSVG */
-.ms-op-radar {
-  position: absolute;
-  top: -22px;
-  right: -22px;
-  width: 210px;
-  height: 210px;
-  opacity: 0.18;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.ms-radar-ring {
-  fill: none;
-  stroke: #00ff88;
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-}
-
-.ms-radar-axis {
-  stroke: rgba(0, 229, 255, 0.55);
-  stroke-width: 0.8;
-}
-
-.ms-radar-sweep {
-  fill: rgba(0, 255, 136, 0.28);
-  transform-origin: 90px 90px;
-  animation: ms-radar-spin 6.5s linear infinite;
-}
-
-@keyframes ms-radar-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* 四隅のL字ブラケット装飾 */
-.ms-corner {
-  position: absolute;
-  width: 11px;
-  height: 11px;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.ms-corner--tl {
-  top: 6px;
-  left: 6px;
-  border-top: 2px solid #00ff88;
-  border-left: 2px solid #00ff88;
-}
-
-.ms-corner--tr {
-  top: 6px;
-  right: 6px;
-  border-top: 2px solid #00e5ff;
-  border-right: 2px solid #00e5ff;
-}
-
-.ms-corner--bl {
-  bottom: 6px;
-  left: 6px;
-  border-bottom: 2px solid #00e5ff;
-  border-left: 2px solid #00e5ff;
-}
-
-.ms-corner--br {
-  bottom: 6px;
-  right: 6px;
-  border-bottom: 2px solid #00ff88;
-  border-right: 2px solid #00ff88;
-}
-
-.ms-op-head {
-  position: relative;
-  z-index: 2;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(0, 255, 136, 0.2);
+  gap: 36px;
 }
 
-.ms-op-code {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: #00ff88;
+/* オープニングの .si-finale__title と同じ箱にする(ロゴの大きさが箱の幅から決まるため) */
+.ms-logo {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
 }
 
-.ms-op-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #00ff88;
-  box-shadow: 0 0 8px #00ff88;
-}
-
-.ms-op-badges {
+.ms-gate {
   display: flex;
+  justify-content: center;
+  animation: ms-fade 0.9s 0.2s ease-out both;
+}
+
+/* 作戦開始の前:接続の表示(オープニングの最後と同じ位置・薄さ) */
+.ms-system {
+  position: absolute;
+  top: 545px;
+  left: 50%;
+  width: 420px;
+  transform: translateX(-50%);
+  opacity: 0.32;
+  font: 600 16px/1.9 var(--mono);
+  letter-spacing: 0.12em;
+  color: #7fd8f2;
+}
+.ms-system > .is-final { color: #bff3ff; text-shadow: 0 0 10px #38bdf8aa; }
+
+/* ---- 作戦メニュー(ロゴの下) ---- */
+.ms-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ms-menu__list {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 6px;
-}
-
-.ms-op-badge {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  padding: 3px 8px;
-  border-radius: 3px;
-  color: #9beed0;
-  background: rgba(0, 255, 136, 0.12);
-  border: 1px solid rgba(0, 255, 136, 0.32);
-}
-
-.ms-op-badge--accent {
-  color: #ffd166;
-  background: rgba(255, 153, 36, 0.14);
-  border-color: rgba(255, 153, 36, 0.45);
-}
-
-.ms-op-body {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  margin: 12px 0;
-}
-
-.ms-op-kicker {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 2.5px;
-  color: #5ef2d6;
-}
-
-.ms-op-title {
   margin: 0;
-  font-family: var(--heading);
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: 2.5px;
-  color: #ffffff;
-  text-shadow: 0 0 16px rgba(0, 255, 136, 0.35);
+  padding: 0;
+  list-style: none;
 }
 
-.ms-op-title-jp {
-  font-family: var(--font-cyber);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: #9beed0;
-}
+.ms-menu__list > li { animation: ms-menu-in 0.32s calc(var(--i, 0) * 70ms) ease-out both; }
 
-.ms-op-desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.62;
-  color: #e2effc;
-}
-
-/* ボス候補ロスター */
-.ms-boss-roster {
-  background: rgba(18, 40, 70, 0.88);
-  border: 1px solid rgba(72, 202, 255, 0.38);
-  border-radius: 5px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ms-boss-roster-label {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  color: #a6d8fa;
-}
-
-.ms-boss-chips {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ms-boss-chips--compact {
-  /* ボス6体(ACT 1・ACT 2 の各3体)を1行に並べる。2行にすると画面の下のボタンが見切れる */
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.ms-boss-chips--compact .ms-boss-chip {
-  padding: 6px 7px;
-  min-width: 0;
-}
-
-.ms-boss-chips--compact .ms-boss-name {
-  font-size: 10px;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ms-boss-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.ms-boss-chip--red {
-  border-color: rgba(255, 82, 102, 0.42);
-  background: rgba(255, 60, 85, 0.08);
-}
-
-.ms-boss-chip--cyan {
-  border-color: rgba(56, 210, 255, 0.42);
-  background: rgba(30, 180, 255, 0.08);
-}
-
-.ms-boss-chip--purple {
-  border-color: rgba(192, 132, 252, 0.42);
-  background: rgba(168, 85, 247, 0.09);
-}
-
-.ms-boss-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.ms-boss-chip--red .ms-boss-dot {
-  background: #ff5266;
-  box-shadow: 0 0 8px #ff5266;
-}
-
-.ms-boss-chip--cyan .ms-boss-dot {
-  background: #38d2ff;
-  box-shadow: 0 0 8px #38d2ff;
-}
-
-.ms-boss-chip--purple .ms-boss-dot {
-  background: #c084fc;
-  box-shadow: 0 0 8px #c084fc;
-}
-
-.ms-boss-name {
-  font-family: var(--heading);
-  font-size: 11px;
-  font-weight: 800;
-  color: #f4fff9;
-  letter-spacing: 0.8px;
-}
-
-.ms-boss-role {
-  font-size: 10px;
-  color: #9dc2ae;
-}
-
-/* スペックチップ */
-.ms-spec-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.ms-spec-pill {
-  font-size: 11px;
-  font-weight: 600;
-  color: #c8f5df;
-  background: rgba(0, 229, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  padding: 4px 10px;
-  border-radius: 999px;
-}
-
-.ms-save-banner {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 11px;
-  border-radius: 4px;
-  background: rgba(0, 255, 136, 0.12);
-  border: 1px solid rgba(0, 255, 136, 0.48);
-  color: #a7ffda;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.ms-save-banner-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #00ff88;
-  box-shadow: 0 0 8px #00ff88;
-  flex-shrink: 0;
-}
-
-/* 下部CTAバー */
-.ms-op-foot {
+.ms-menu__item {
   position: relative;
-  overflow: hidden;
-  z-index: 2;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 13px 18px;
-  background: linear-gradient(95deg, rgba(0, 145, 75, 0.85) 0%, rgba(0, 175, 130, 0.82) 55%, rgba(235, 145, 25, 0.82) 100%);
-  border: 1.5px solid #4effad;
-  border-radius: 5px;
-  color: #ffffff;
-  box-shadow: 0 4px 20px rgba(0, 255, 136, 0.28);
-  transition: box-shadow 0.2s ease, filter 0.2s ease;
+  justify-content: center;
+  width: 340px;
+  height: 46px;
+  padding: 0 24px;
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(127, 216, 242, 0.62);
+  font: 400 24px/1 var(--font-dot);
+  letter-spacing: 0.22em;
+  -webkit-font-smoothing: none;
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s, background 0.12s, box-shadow 0.12s;
 }
 
-.ms-op-foot::after {
-  content: '';
+.ms-menu__label { margin-right: -0.22em; }
+
+.ms-menu__arrow {
   position: absolute;
-  top: 0;
-  left: -130%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
-  transform: skewX(-20deg);
-  animation: ms-cta-sheen 4s ease-in-out infinite;
-  pointer-events: none;
+  left: 22px;
+  top: 50%;
+  width: 12px;
+  height: 14px;
+  margin-top: -7px;
+  color: #8cf6ff;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px rgba(140, 246, 255, 0.85));
+  transition: opacity 0.12s, transform 0.12s;
+  transform: translateX(-4px);
 }
 
-@keyframes ms-cta-sheen {
-  0%, 62% {
-    left: -130%;
-  }
-  100% {
-    left: 165%;
-  }
-}
-
-.ms-op-card:hover .ms-op-foot {
-  box-shadow: 0 6px 28px rgba(0, 255, 136, 0.5);
-  filter: brightness(1.08);
-}
-
-.ms-op-cta-text {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.ms-op-cta-main {
-  font-family: var(--heading);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 2.5px;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
-}
-
-.ms-op-cta-sub {
-  font-size: 11px;
-  font-weight: 600;
-  color: #e6fff5;
-  opacity: 0.92;
-}
-
-.ms-action-arrow {
-  font-size: 18px;
-  font-weight: 800;
-  transition: transform 0.2s ease;
-}
-
-.ms-op-card:hover .ms-action-arrow {
-  transform: translate3d(6px, 0, 0);
-}
-
-/* ---- 右：オペレーター・テレメトリ＆クイックコマンド ---- */
-
-.ms-side-stack {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 0;
-}
-
-.ms-telemetry-panel {
-  background: linear-gradient(160deg, rgba(24, 48, 80, 0.92) 0%, rgba(16, 36, 64, 0.95) 100%);
-  border: 1px solid rgba(72, 202, 255, 0.45);
-  border-radius: 6px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  box-shadow: 0 10px 26px rgba(5, 14, 30, 0.42);
-  animation: ms-card-enter 0.5s ease-out 0.06s both;
-}
-
-.ms-panel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(72, 202, 255, 0.28);
-}
-
-.ms-panel-code {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
-  color: #34f5a8;
-}
-
-.ms-panel-sub {
-  font-size: 11px;
-  color: #bcd9f2;
-}
-
-.ms-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.ms-stat-tile {
-  background: rgba(29, 58, 96, 0.88);
-  border: 1px solid rgba(72, 202, 255, 0.36);
-  border-left: 3px solid #22f29c;
-  border-radius: 4px;
-  padding: 9px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.ms-stat-tile--amber {
-  border-left-color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.46);
-}
-
-.ms-stat-label {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  color: #b4d6f2;
-}
-
-.ms-stat-val {
-  font-family: var(--mono);
-  font-size: 21px;
-  font-weight: 800;
+/* 選んでいる項目は、作戦開始ボタンと同じ枠で光らせる */
+.ms-menu__item.is-selected {
+  border-color: #8cf6ff;
+  background: linear-gradient(180deg, rgba(10, 34, 52, 0.9), rgba(4, 14, 24, 0.96));
   color: #ffffff;
-  line-height: 1.15;
+  text-shadow: 0 0 12px rgba(140, 246, 255, 0.65);
+  box-shadow:
+    0 0 20px rgba(140, 246, 255, 0.32),
+    inset 0 0 0 2px rgba(140, 246, 255, 0.14);
+}
+.ms-menu__item.is-selected .ms-menu__arrow { opacity: 1; transform: none; }
+.ms-menu__item:focus-visible { outline: none; border-color: #d8fbff; }
+
+/* 選んでいる項目の説明(端末の1行) */
+.ms-menu__desc {
+  margin: 0;
+  min-height: 24px;
+  color: rgba(127, 216, 242, 0.72);
+  font: 400 16px/1.5 var(--font-dot);
+  letter-spacing: 0.06em;
+  animation: ms-fade 0.5s 0.25s ease-out both;
+}
+.ms-menu__cursor {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  margin-left: 6px;
+  vertical-align: -2px;
+  background: currentColor;
+  animation: ms-blink 1.1s steps(1) infinite;
 }
 
-.ms-stat-tile--amber .ms-stat-val {
-  color: #ffd166;
-}
-
-.ms-stat-unit {
-  font-size: 11px;
-  font-weight: 600;
-  color: #c2dff5;
-  margin-left: 3px;
-}
-
-.ms-stat-sub {
-  font-size: 10.5px;
-  color: #c2daf0;
-}
-
-.ms-codex-bar {
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-  margin-top: 3px;
-}
-
-.ms-codex-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #00ff88, #00e5ff);
-  border-radius: 999px;
-}
-
-/* クイックコマンドボタン（2列） */
-.ms-quick-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  animation: ms-card-enter 0.55s ease-out 0.12s both;
-}
-
-.ms-quick-btn {
-  text-align: left;
-  padding: 13px 14px;
-  border-radius: 6px;
-  background: rgba(28, 58, 92, 0.94);
-  border: 1px solid rgba(52, 245, 168, 0.52);
-  color: #f4fbff;
-  font-family: inherit;
-  cursor: pointer;
+/* ---- その他のメニュー(下の1列) ---- */
+.ms-sub {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  right: 0;
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  box-shadow: 0 6px 18px rgba(5, 14, 30, 0.35);
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  justify-content: center;
+  gap: 36px;
+  animation: ms-fade 0.6s 0.35s ease-out both;
 }
 
-.ms-quick-btn--cyan {
-  border-color: rgba(72, 210, 255, 0.54);
-  background: rgba(26, 54, 92, 0.94);
-}
-
-.ms-quick-btn:hover,
-.ms-quick-btn:focus-visible {
-  transform: translate3d(0, -3px, 0);
-  outline: none;
-}
-
-.ms-quick-btn--emerald:hover,
-.ms-quick-btn--emerald:focus-visible {
-  border-color: #34f5a8;
-  background: rgba(32, 74, 108, 0.98);
-  box-shadow: 0 8px 22px rgba(52, 245, 168, 0.3);
-}
-
-.ms-quick-btn--cyan:hover,
-.ms-quick-btn--cyan:focus-visible {
-  border-color: #38e8ff;
-  background: rgba(30, 68, 112, 0.98);
-  box-shadow: 0 8px 22px rgba(56, 210, 255, 0.3);
-}
-
-.ms-quick-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.ms-quick-icon {
-  font-size: 16px;
-  color: #00ff88;
-}
-
-.ms-quick-btn--cyan .ms-quick-icon {
-  color: #38e8ff;
-}
-
-.ms-quick-alert {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  color: #140800;
-  background: #fbbf24;
-  padding: 2px 7px;
-  border-radius: 999px;
-}
-
-.ms-quick-tag {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: #7ee8ff;
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  padding: 1px 6px;
-  border-radius: 3px;
-}
-
-.ms-quick-title {
-  font-size: 14.5px;
-  font-weight: 800;
-  color: #ffffff;
-}
-
-.ms-quick-desc {
-  font-size: 11px;
-  line-height: 1.45;
-  color: #d2e6f8;
-}
-
-/* ライブ脅威モニター */
-.ms-threat-bar {
-  background: rgba(21, 44, 74, 0.92);
-  border: 1px solid rgba(72, 210, 255, 0.42);
-  border-left: 3px solid #38e8ff;
-  border-radius: 5px;
-  padding: 10px 13px;
-  font-family: var(--mono);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  animation: ms-card-enter 0.6s ease-out 0.16s both;
-}
-
-.ms-threat-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
-  color: #5ef2d6;
-}
-
-.ms-threat-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #fbbf24;
-  box-shadow: 0 0 7px #fbbf24;
-  animation: ms-dot-pulse 1.4s ease-in-out infinite;
-}
-
-.ms-threat-log {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 10.5px;
-  color: #90baa5;
-  line-height: 1.45;
-}
-
-/* ---- フッター ---- */
-
-.ms-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 10px;
-  border-top: 1px solid rgba(0, 255, 136, 0.18);
-}
-
-.ms-back-btn {
+.ms-sub__item {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 16px;
-  background: rgba(6, 22, 14, 0.86);
-  border: 1px solid rgba(0, 255, 136, 0.36);
-  border-radius: 4px;
-  color: #b7e4c7;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 1.5px;
+  gap: 8px;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: rgba(159, 198, 216, 0.7);
+  font: 400 16px/1.5 var(--font-dot);
+  letter-spacing: 0.08em;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  transition: color 0.12s, border-color 0.12s;
+}
+.ms-sub__item:hover,
+.ms-sub__item:focus-visible {
+  outline: none;
+  color: #e6fbff;
+  border-bottom-color: rgba(140, 246, 255, 0.7);
+}
+.ms-sub__item--dev { color: rgba(253, 164, 175, 0.7); }
+
+/* ---- 右上の小さなボタン(オープニングの AUTO・スキップと同じ位置) ---- */
+.ms-tools {
+  position: absolute;
+  top: calc(18px + var(--safe-t, 0px));
+  right: calc(22px + var(--safe-r, 0px));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: ms-fade 0.6s 0.35s ease-out both;
 }
 
-.ms-back-btn:hover {
-  background: rgba(0, 255, 136, 0.16);
-  border-color: #00ff88;
+.ms-tools .ms-hub-btn,
+.ms-tools .ms-player {
+  padding: 4px 12px;
+  border: 1px solid rgba(140, 246, 255, 0.28);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  color: rgba(191, 233, 245, 0.78);
+  font: 400 16px/1.4 var(--font-dot);
+  letter-spacing: 0.04em;
+  box-shadow: none;
+}
+.ms-tools .ms-hub-btn:hover,
+.ms-tools .ms-hub-btn:focus-visible,
+.ms-tools .ms-player--register:hover {
+  outline: none;
+  border-color: rgba(140, 246, 255, 0.75);
   color: #ffffff;
+  box-shadow: 0 0 12px rgba(140, 246, 255, 0.25);
 }
+.ms-tools .ms-player__name { font-weight: 400; }
+.ms-tools .ms-player__status { font-size: 16px; color: rgba(127, 216, 242, 0.8); }
+.ms-tools .ms-player--offline .ms-player__status { color: #fbbf24; }
 
-.ms-back-arrow {
-  transition: transform 0.2s ease;
+@keyframes ms-fade { from { opacity: 0; } }
+@keyframes ms-menu-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  60% { opacity: 1; }
+  70% { opacity: 0.55; }
+  100% { opacity: 1; transform: none; }
 }
+@keyframes ms-blink { 50% { opacity: 0; } }
 
-.ms-back-btn:hover .ms-back-arrow {
-  transform: translate3d(-4px, 0, 0);
-}
-
-.ms-footer-info {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: rgba(126, 232, 200, 0.45);
-}
-
-/* ---- 登場アニメーション ---- */
-
-@keyframes ms-card-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .ms-backdrop, .ms-gate, .ms-menu__list > li, .ms-menu__desc, .ms-sub, .ms-tools { animation: none; }
+  .ms-menu__cursor { animation: none; }
 }
 
 /* ---- ヘッダー右ボタン＆プレイヤーパネル（PlayerPanel.tsx 互換） ---- */
@@ -1197,71 +421,6 @@
   cursor: not-allowed;
 }
 
-/* ---- OS省モーション設定対応 ---- */
-
-@media (prefers-reduced-motion: reduce) {
-  .ms-scan-beam,
-  .ms-title,
-  .ms-radar-sweep,
-  .ms-op-foot::after,
-  .ms-status-dot,
-  .ms-threat-dot,
-  .ms-op-card,
-  .ms-telemetry-panel,
-  .ms-quick-grid,
-  .ms-threat-bar,
-  .ms-op-card:hover .ms-card-scanner {
-    animation: none;
-  }
-}
-
-/* ---- レスポンシブ（横画面スマホはPCと同じ2カラムを維持） ---- */
-
-@media (max-width: 980px) and (orientation: portrait) {
-  .ms-hub-grid {
-    grid-template-columns: 1fr;
-  }
-  .ms-root {
-    overflow-y: auto;
-  }
-}
-
-/* スマホ横画面ではセーブデータ帯が表示されても2カラム全体＋戻るボタン＋フッターを1画面に収める */
-html[data-compact-landscape="true"] .ms-container {
-  padding-top: max(10px, calc(var(--safe-t, 0px) + 6px));
-  padding-bottom: max(10px, calc(var(--safe-b, 0px) + 6px));
-  gap: 8px;
-}
-
-html[data-compact-landscape="true"] .ms-title {
-  font-size: 24px;
-}
-
-html[data-compact-landscape="true"] .ms-op-card {
-  padding: 14px 18px;
-  gap: 8px;
-}
-
-html[data-compact-landscape="true"] .ms-resume-banner {
-  padding: 7px 10px;
-}
-
-html[data-compact-landscape="true"] .ms-telemetry-card {
-  padding: 12px 16px;
-}
-
-html[data-compact-landscape="true"] .ms-footer {
-  padding-top: 6px;
-}
-
-.ms-op-card--brief { cursor: default; max-width: 860px; background: #172d42; }
-.ms-op-card--brief .ms-op-body { padding: 26px; }
-.ms-op-card--brief .ms-op-desc { margin: 12px 0 20px; color: #e3efff; }
-.ms-menu-primary-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-.ms-menu-start-btn { font-size: 15px; padding: 12px 22px; }
-.ms-menu-continue-btn { font-size: 15px; padding: 12px 22px; border-color: #38bdf8; }
-.ms-menu-secondary-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(125, 211, 252, 0.22); }
-.ms-menu-dev-btn { border-color: rgba(251, 113, 133, 0.6); color: #fecdd3; }
 .ms-settings-list { display: grid; gap: 12px; margin-top: 0; }
 /* 設定ダイアログ(GameDialog の暗い端末ウィンドウの中) */
 .ms-settings-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid rgba(79, 195, 232, 0.28); border-radius: 4px; background: rgba(79, 195, 232, 0.06); }
@@ -1277,359 +436,3 @@ html[data-compact-landscape="true"] .ms-footer {
 .ms-credits a { color: #9fe6fb; text-decoration: underline; text-underline-offset: 2px; }
 .ms-credits a:hover, .ms-credits a:focus-visible { color: #ffffff; }
 .ms-credits p { margin: 6px 0 0; font-size: 16px; color: #9fbcd6; }
-
-/* =========================================================
-   パターン2（B）：中央シンメトリー「起動ゲート型」
-   （ORACLE画面と世界観統一・背景全面活用）
-   ========================================================= */
-.ms-gate-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  padding: 12px 16px 20px;
-  text-align: center;
-  isolation: isolate;
-}
-
-.ms-gate-halo {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.ms-gate-beam {
-  position: absolute;
-  top: -20px;
-  bottom: 0;
-  width: 360px;
-  background: linear-gradient(
-    180deg,
-    rgba(14, 165, 233, 0.14) 0%,
-    rgba(52, 245, 168, 0.08) 52%,
-    transparent 100%
-  );
-  clip-path: polygon(22% 0%, 78% 0%, 100% 100%, 0% 100%);
-  filter: blur(12px);
-}
-
-.ms-gate-ring {
-  position: absolute;
-  border-radius: 50%;
-}
-
-.ms-gate-ring--outer {
-  width: 470px;
-  height: 470px;
-  border: 1px dashed rgba(103, 232, 249, 0.26);
-  box-shadow: 0 0 34px rgba(14, 165, 233, 0.16);
-  animation: ms-gate-spin 42s linear infinite;
-}
-
-.ms-gate-ring--mid {
-  width: 360px;
-  height: 360px;
-  border: 1.5px dotted rgba(52, 245, 168, 0.34);
-  animation: ms-gate-spin-rev 28s linear infinite;
-}
-
-.ms-gate-ring--inner {
-  width: 248px;
-  height: 248px;
-  border: 1px solid rgba(125, 211, 252, 0.22);
-  background: radial-gradient(circle, rgba(14, 165, 233, 0.14) 0%, rgba(52, 245, 168, 0.05) 45%, transparent 72%);
-}
-
-.ms-gate-hero {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 760px;
-  padding: 14px 36px 8px;
-  background: linear-gradient(90deg, transparent 0%, rgba(5, 16, 34, 0.62) 20%, rgba(5, 16, 34, 0.62) 80%, transparent 100%);
-}
-
-.ms-gate-meta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  margin-bottom: 8px;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.18em;
-}
-
-.ms-gate-tag {
-  color: #7dd3fc;
-}
-
-.ms-gate-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #6ee7b7;
-  font-weight: 700;
-}
-
-.ms-gate-logo {
-  margin: 0;
-  font-family: var(--heading);
-  font-size: 62px;
-  font-weight: 900;
-  line-height: 1.04;
-  letter-spacing: 0.16em;
-  color: #f4fffc;
-  text-shadow:
-    -2px 0 rgba(14, 165, 233, 0.72),
-    2px 0 rgba(52, 245, 168, 0.72),
-    0 0 36px rgba(52, 245, 168, 0.42);
-}
-
-.ms-gate-sub {
-  margin: 12px 0 0;
-  color: #d8ecff;
-  font-size: 14.5px;
-  letter-spacing: 0.05em;
-  text-shadow: 0 2px 10px rgba(2, 6, 23, 0.95);
-}
-
-.ms-gate-rule {
-  width: min(560px, 90%);
-  height: 2px;
-  margin-top: 16px;
-  background: linear-gradient(90deg, transparent 0%, rgba(14, 165, 233, 0.7) 22%, #34f5a8 50%, rgba(14, 165, 233, 0.7) 78%, transparent 100%);
-  box-shadow: 0 0 12px rgba(52, 245, 168, 0.65);
-}
-
-/* 中央の左右回路レール付き六角起動スイッチ */
-.ms-gate-switches {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  width: min(820px, 100%);
-}
-
-.ms-gate-switches::before,
-.ms-gate-switches::after {
-  content: '';
-  flex: 1;
-  height: 2px;
-  background: linear-gradient(90deg, transparent 0%, rgba(52, 245, 168, 0.55) 100%);
-  box-shadow: 0 0 8px rgba(52, 245, 168, 0.35);
-  transition: background 180ms ease, box-shadow 180ms ease;
-}
-
-.ms-gate-switches::after {
-  background: linear-gradient(270deg, transparent 0%, rgba(52, 245, 168, 0.55) 100%);
-}
-
-.ms-gate-switches:has(.ms-gate-hex:hover)::before,
-.ms-gate-switches:has(.ms-gate-hex:focus-visible)::before {
-  background: linear-gradient(90deg, transparent 0%, #34f5a8 100%);
-  box-shadow: 0 0 14px rgba(52, 245, 168, 0.9);
-}
-
-.ms-gate-switches:has(.ms-gate-hex:hover)::after,
-.ms-gate-switches:has(.ms-gate-hex:focus-visible)::after {
-  background: linear-gradient(270deg, transparent 0%, #34f5a8 100%);
-  box-shadow: 0 0 14px rgba(52, 245, 168, 0.9);
-}
-
-.ms-gate-hex {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 268px;
-  min-height: 60px;
-  padding: 10px 38px;
-  border: none;
-  background: linear-gradient(180deg, rgba(24, 62, 102, 0.96) 0%, rgba(12, 34, 62, 0.98) 100%);
-  color: #e0f2fe;
-  font-family: inherit;
-  clip-path: polygon(18px 0%, calc(100% - 18px) 0%, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0% 50%);
-  box-shadow: inset 0 1px 0 rgba(103, 232, 249, 0.55), inset 0 -1px 0 rgba(52, 245, 168, 0.45);
-  filter: drop-shadow(0 0 12px rgba(52, 245, 168, 0.32));
-  cursor: pointer;
-  transition: transform 150ms ease, filter 160ms ease, background 180ms ease, color 160ms ease;
-}
-
-.ms-gate-hex--continue {
-  min-width: 244px;
-  background: linear-gradient(180deg, rgba(20, 50, 86, 0.95) 0%, rgba(10, 28, 54, 0.98) 100%);
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.28));
-}
-
-.ms-gate-hex::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(112deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
-  transform: translateX(-115%);
-  pointer-events: none;
-}
-
-.ms-gate-hex__label {
-  position: relative;
-  z-index: 1;
-  font-size: 16.5px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-}
-
-.ms-gate-hex__sub {
-  position: relative;
-  z-index: 1;
-  font-size: 11px;
-  color: #a5f3fc;
-  opacity: 0.85;
-  transition: color 160ms ease;
-}
-
-.ms-gate-hex:hover,
-.ms-gate-hex:focus-visible {
-  background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 52%, #10b981 100%);
-  color: #031c1a;
-  transform: scale(1.05);
-  filter: drop-shadow(0 0 22px rgba(52, 245, 168, 0.92));
-  outline: none;
-}
-
-.ms-gate-hex:hover::after,
-.ms-gate-hex:focus-visible::after {
-  animation: ms-gate-sweep 1.2s ease-in-out infinite;
-}
-
-.ms-gate-hex:hover .ms-gate-hex__sub,
-.ms-gate-hex:focus-visible .ms-gate-hex__sub {
-  color: #042f2e;
-}
-
-.ms-gate-hex:active {
-  transform: scale(0.98);
-}
-
-/* 下端の枠なし横並びホログラムコマンド帯 */
-.ms-gate-dock {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 6px;
-  padding: 8px 20px;
-  background: linear-gradient(90deg, transparent 0%, rgba(6, 18, 38, 0.68) 14%, rgba(6, 18, 38, 0.68) 86%, transparent 100%);
-}
-
-.ms-gate-dock-item {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px 12px;
-  border: none;
-  background: transparent;
-  color: #dbeafe;
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  transition: color 160ms ease, transform 160ms ease;
-}
-
-.ms-gate-dock-item + .ms-gate-dock-item::before {
-  content: '';
-  position: absolute;
-  left: -3px;
-  top: 28%;
-  bottom: 32%;
-  width: 1px;
-  background: rgba(103, 215, 255, 0.25);
-}
-
-.ms-gate-dock-item::after {
-  content: '';
-  position: absolute;
-  left: 16%;
-  right: 16%;
-  bottom: 2px;
-  height: 2px;
-  background: linear-gradient(90deg, #0ea5e9 0%, #34f5a8 100%);
-  box-shadow: 0 0 10px rgba(52, 245, 168, 0.85);
-  transform: scaleX(0);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ms-gate-dock-item__icon {
-  display: inline-flex;
-  align-items: center;
-  color: #6ee7b7;
-  font-size: 15px;
-}
-
-.ms-gate-dock-item:hover,
-.ms-gate-dock-item:focus-visible {
-  color: #a7f3d0;
-  transform: translateY(-2px);
-  outline: none;
-}
-
-.ms-gate-dock-item:hover::after,
-.ms-gate-dock-item:focus-visible::after {
-  transform: scaleX(1);
-}
-
-.ms-gate-dock-item--dev .ms-gate-dock-item__icon {
-  color: #fda4af;
-}
-
-.ms-gate-dock-item--dev:hover,
-.ms-gate-dock-item--dev:focus-visible {
-  color: #fecdd3;
-}
-
-.ms-gate-dock-item--dev::after {
-  background: linear-gradient(90deg, #f43f5e 0%, #fb7185 100%);
-  box-shadow: 0 0 10px rgba(244, 63, 94, 0.8);
-}
-
-@keyframes ms-gate-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes ms-gate-spin-rev {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
-}
-
-@keyframes ms-gate-sweep {
-  0% { transform: translateX(-115%); }
-  55%, 100% { transform: translateX(115%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ms-gate-ring--outer,
-  .ms-gate-ring--mid,
-  .ms-gate-hex::after {
-    animation: none;
-  }
-}

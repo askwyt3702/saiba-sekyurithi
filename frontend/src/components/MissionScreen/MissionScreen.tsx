@@ -1,4 +1,8 @@
-import { useState } from 'react';
+// タイトル画面。オープニングの最後と同じ黒い画面にロゴを出し、ロゴの下だけを切り替える。
+//   作戦開始の前(atGate):オープニングの最後の画面と同じ見た目(スキップしたときに出す)
+//   作戦開始の後:ロゴの下に作戦メニュー(続きから・新規作戦・チュートリアル)を出す
+// ロゴと作戦開始ボタンの見た目は、オープニングと完全にそろえるため StoryIntro.css のクラスをそのまま使う。
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
@@ -10,8 +14,21 @@ import { RunHistory } from '../DeckBattle/OperationReport';
 import { usePlayerSync } from '../DeckBattle/usePlayerSync';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
+import { INTRO_STORY } from '../../game/story/introStoryData';
 import { PlayerPanel } from './PlayerPanel';
+import '../StoryIntro/StoryIntro.css';
 import './MissionScreen.css';
+
+const LOGO_SRC = `${import.meta.env.BASE_URL}${INTRO_STORY.finale.titleImage ?? 'assets/story/intro/deck_breach_logo.png'}`;
+
+/** ドット絵の ▶(オープニングの作戦開始ボタンと同じ形) */
+function PixelArrow({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 6 7" aria-hidden="true" shapeRendering="crispEdges">
+      <path fill="currentColor" d="M0 0h2v7H0zM2 1h2v5H2zM4 2h1v3H4zM5 3h1v1H5z" />
+    </svg>
+  );
+}
 
 interface MissionScreenProps {
   onSelectMission: (id: number) => void;
@@ -20,6 +37,10 @@ interface MissionScreenProps {
   onStory: () => void;
   onArchive: () => void;
   onOpenAct4Dev?: () => void;
+  /** true なら作戦開始ボタンの画面(オープニングをスキップした直後) */
+  atGate?: boolean;
+  /** 作戦開始ボタンを押した */
+  onGateStart?: () => void;
 }
 
 export function MissionScreen({
@@ -29,7 +50,11 @@ export function MissionScreen({
   onStory,
   onArchive,
   onOpenAct4Dev,
+  atGate = false,
+  onGateStart,
 }: MissionScreenProps) {
+  const [selected, setSelected] = useState(0);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [hubOpen, setHubOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -61,141 +86,134 @@ export function MissionScreen({
     setLiteModeEnabled(next);
   };
 
+  const menuItems = [
+    ...(onContinue ? [{
+      id: 'continue',
+      label: '続きから',
+      desc: '中断した作戦をロードして、途中から再開します',
+      run: () => { playSound('breach'); onContinue(); },
+    }] : []),
+    {
+      id: 'new',
+      label: '新規作戦',
+      desc: 'オペレーターとセキュリティレベルを選んで出撃します',
+      run: () => { playSound('breach'); onSelectMission(6); },
+    },
+    {
+      id: 'tutorial',
+      label: 'チュートリアル',
+      desc: '基本の流れを、実際の戦闘で確かめます',
+      run: () => { playSound('click'); onTutorial(); },
+    },
+  ];
+  const current = menuItems[Math.min(selected, menuItems.length - 1)];
+
+  const select = (index: number, focus = false) => {
+    const next = (index + menuItems.length) % menuItems.length;
+    if (next !== selected) playSound('uiTab');
+    setSelected(next);
+    if (focus) itemRefs.current[next]?.focus();
+  };
+
+  // ↑↓ で選択を動かす(Enter・Space はボタンそのものが受け取る)
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      select(selected + (event.key === 'ArrowDown' ? 1 : -1), true);
+    }
+  };
+
   return (
-    <main className="ms-root" id="missionScreen">
-      <div className="ms-bg-overlay" aria-hidden="true" />
-      <div className="ms-container">
-        <header className="ms-header">
-          <div className="ms-brand">
-            <span className="ms-brand-cyber">SECTOR 06</span>
-            <span className="ms-brand-divider">//</span>
-            <span className="ms-brand-labyrinth">DECK BREACH</span>
-          </div>
-          <div className="ms-status">
-            <PlayerPanel />
-            <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={() => { playSound('modalOpen'); setHowToPlayOpen(true); }}>
-              <GameIcon name="help" /> 遊び方
-            </button>
-            <button type="button" className="ms-hub-btn" onClick={() => { playSound('modalOpen'); setHubOpen(true); }}>
-              <GameIcon name="layers" /> 図鑑・カード基地
-            </button>
-            <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={() => { playSound('click'); setSettingsOpen(true); }}>
-              <GameIcon name="settings" /> 設定
-            </button>
-            <FullscreenToggleButton />
-          </div>
-        </header>
+    <main className={`ms-root ${atGate ? 'is-gate' : 'is-menu'}`} id="missionScreen" aria-label="タイトル">
+      <div className="ms-backdrop" aria-hidden="true" />
 
-        <section className="ms-gate-stage">
-          <div className="ms-gate-halo" aria-hidden="true">
-            <span className="ms-gate-beam" />
-            <span className="ms-gate-ring ms-gate-ring--outer" />
-            <span className="ms-gate-ring ms-gate-ring--mid" />
-            <span className="ms-gate-ring ms-gate-ring--inner" />
-          </div>
+      {!atGate && (
+        <div className="ms-tools">
+          <PlayerPanel />
+          <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={() => { playSound('modalOpen'); setHowToPlayOpen(true); }}>
+            <GameIcon name="help" /> 遊び方
+          </button>
+          <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={() => { playSound('modalOpen'); setHubOpen(true); }}>
+            <GameIcon name="layers" /> 図鑑・カード基地
+          </button>
+          <button type="button" className="ms-hub-btn ms-hub-btn--ghost" onClick={() => { playSound('click'); setSettingsOpen(true); }}>
+            <GameIcon name="settings" /> 設定
+          </button>
+          <FullscreenToggleButton />
+        </div>
+      )}
 
-          <div className="ms-gate-hero">
-            <div className="ms-gate-meta">
-              <span className="ms-gate-tag">{'// SECTOR 06 BREACH GATE'}</span>
-              <span className="ms-gate-status">
-                <span className="ms-status-dot" aria-hidden="true" />
-                LINK READY
-              </span>
-            </div>
-            <h1 className="ms-gate-logo">DECK BREACH</h1>
-            <p className="ms-gate-sub">作戦メニュー — カードを使って監視網を突破し、ネットワークの最深部を目指します。</p>
-            <div className="ms-gate-rule" aria-hidden="true" />
+      <div className="ms-stage">
+        {atGate && (
+          <div className="ms-system" aria-hidden="true">
+            {INTRO_STORY.finale.system.map((line, i) => (
+              <div key={line} className={i === INTRO_STORY.finale.system.length - 1 ? 'is-final' : undefined}>{'> '}{line}</div>
+            ))}
           </div>
+        )}
 
-          <div className={`ms-gate-switches${onContinue ? ' ms-gate-switches--multi' : ''}`}>
-            <button
-              type="button"
-              className="ms-gate-hex ms-gate-hex--primary"
-              onClick={() => {
-                playSound('breach');
-                onSelectMission(6);
-              }}
-            >
-              <span className="ms-gate-hex__label">▶ 新規作戦を開始</span>
-              <span className="ms-gate-hex__sub">オペレーター・難易度選択</span>
-            </button>
-            {onContinue && (
-              <button
-                type="button"
-                className="ms-gate-hex ms-gate-hex--continue"
-                onClick={() => {
-                  playSound('breach');
-                  onContinue();
-                }}
-              >
-                <span className="ms-gate-hex__label">▶ 続きから再開</span>
-                <span className="ms-gate-hex__sub">中断データをロード</span>
+        <div className="ms-hero">
+          <h1 className="ms-logo">
+            <img
+              className="si-finale__logo"
+              src={LOGO_SRC}
+              alt="DECK BREACH"
+              draggable={false}
+            />
+          </h1>
+
+          {atGate ? (
+            <div className="ms-gate">
+              <button type="button" className="si-finale__start-btn" autoFocus onClick={() => { playSound('breach'); onGateStart?.(); }}>
+                <PixelArrow className="si-finale__start-arrow" />
+                <span className="si-finale__start-label">作戦開始</span>
               </button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <nav className="ms-menu" aria-label="作戦メニュー" onKeyDown={onMenuKeyDown}>
+              <ul className="ms-menu__list">
+                {menuItems.map((item, i) => (
+                  <li key={item.id} style={{ '--i': i } as CSSProperties}>
+                    <button
+                      ref={(el) => { itemRefs.current[i] = el; }}
+                      type="button"
+                      className={`ms-menu__item${item === current ? ' is-selected' : ''}`}
+                      autoFocus={i === 0}
+                      onPointerEnter={() => select(i)}
+                      onFocus={() => select(i)}
+                      onClick={item.run}
+                    >
+                      <PixelArrow className="ms-menu__arrow" />
+                      <span className="ms-menu__label">{item.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="ms-menu__desc" aria-live="polite">
+                {'> '}{current.desc}<span className="ms-menu__cursor" aria-hidden="true" />
+              </p>
+            </nav>
+          )}
+        </div>
 
-          <nav className="ms-gate-dock" aria-label="サブメニュー">
-            <button
-              type="button"
-              className="ms-gate-dock-item"
-              onClick={() => {
-                playSound('click');
-                onTutorial();
-              }}
-            >
-              <span className="ms-gate-dock-item__icon"><GameIcon name="target" /></span>
-              <span>チュートリアル</span>
+        {!atGate && (
+          <nav className="ms-sub" aria-label="その他のメニュー">
+            <button type="button" className="ms-sub__item" onClick={() => { playSound('click'); onStory(); }}>
+              <GameIcon name="book" /> ストーリー
             </button>
-            <button
-              type="button"
-              className="ms-gate-dock-item"
-              onClick={() => {
-                playSound('click');
-                onStory();
-              }}
-            >
-              <span className="ms-gate-dock-item__icon"><GameIcon name="book" /></span>
-              <span>ストーリーを見る</span>
+            <button type="button" className="ms-sub__item" onClick={() => { playSound('modalOpen'); setHistoryOpen(true); }}>
+              <GameIcon name="stats" /> 作戦記録
             </button>
-            <button
-              type="button"
-              className="ms-gate-dock-item"
-              onClick={() => {
-                playSound('modalOpen');
-                setHistoryOpen(true);
-              }}
-            >
-              <span className="ms-gate-dock-item__icon"><GameIcon name="stats" /></span>
-              <span>作戦記録</span>
-            </button>
-            <button
-              type="button"
-              className="ms-gate-dock-item"
-              onClick={() => {
-                playSound('click');
-                onArchive();
-              }}
-            >
-              <span className="ms-gate-dock-item__icon"><GameIcon name="book" /></span>
-              <span>機密アーカイブ</span>
+            <button type="button" className="ms-sub__item" onClick={() => { playSound('click'); onArchive(); }}>
+              <GameIcon name="book" /> 機密アーカイブ
             </button>
             {onOpenAct4Dev && (
-              <button
-                type="button"
-                className="ms-gate-dock-item ms-gate-dock-item--dev"
-                onClick={() => {
-                  playSound('click');
-                  onOpenAct4Dev();
-                }}
-              >
-                <span className="ms-gate-dock-item__icon"><GameIcon name="boss" /></span>
-                <span>開発用 ACT 04</span>
+              <button type="button" className="ms-sub__item ms-sub__item--dev" onClick={() => { playSound('click'); onOpenAct4Dev(); }}>
+                <GameIcon name="boss" /> 開発用 ACT 04
               </button>
             )}
           </nav>
-        </section>
-
-        <footer className="ms-footer" />
+        )}
       </div>
 
       {hubOpen && <DeckHubModal onClose={() => setHubOpen(false)} />}

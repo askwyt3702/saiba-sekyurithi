@@ -26,6 +26,8 @@ interface StoryState {
   next: IntroNext;
   canSkip: boolean;
   promptName: boolean;
+  /** タイトル画面の「ストーリーを見る」からの再生(スキップしたらメニューへ戻る) */
+  replay?: boolean;
 }
 
 function resolveDefaultPostStoryNext(): IntroNext {
@@ -57,6 +59,8 @@ function App() {
   });
   const [screen, setScreen] = useState<Screen>('story');
   const [archiveOpen, setArchiveOpen] = useState(false);
+  // オープニングをスキップした直後は、タイトル画面を作戦開始ボタンの状態(オープニングの最後と同じ画面)で出す
+  const [titleGate, setTitleGate] = useState(false);
   const storyNext = story?.next;
 
   const openStoryReplay = () => {
@@ -66,6 +70,7 @@ function App() {
       next: 'mission',
       canSkip: true,
       promptName: false,
+      replay: true,
     });
     setScreen('story');
   };
@@ -92,6 +97,21 @@ function App() {
     setStory(null);
   }, [storyNext]);
 
+  // 起動時のオープニングをスキップしたら、オープニングの最後と同じ「作戦開始」の画面へ
+  const handleStorySkip = useCallback(() => {
+    markIntroSeen();
+    clearIntroResume();
+    setTitleGate(true);
+    setScreen('mission');
+    setStory(null);
+  }, []);
+
+  // 作戦開始:初回のチュートリアルがまだならチュートリアルへ、それ以外はロゴの下に作戦メニューを出す
+  const handleGateStart = () => {
+    setTitleGate(false);
+    if (resolveDefaultPostStoryNext() === 'tutorial') setScreen('tutorial');
+  };
+
   const preview = new URLSearchParams(window.location.search).get('dev');
   if (import.meta.env.DEV && (preview === 'act4' || preview === 'act1-elites' || preview === 'act2-elites' || preview === 'act3-elites')) {
     const exitPreview = () => {
@@ -117,6 +137,7 @@ function App() {
           canSkip={story.canSkip}
           promptNameOnStart={story.promptName}
           onFinish={handleStoryFinish}
+          onSkip={story.replay ? undefined : handleStorySkip}
           onSceneChange={handleStoryScene}
         />
         <MobileLandscapeGuard />
@@ -134,6 +155,8 @@ function App() {
           onStory={openStoryReplay}
           onArchive={() => setArchiveOpen(true)}
           onOpenAct4Dev={openAct4Dev}
+          atGate={titleGate}
+          onGateStart={handleGateStart}
         />
         <MobileLandscapeGuard />
       </>
