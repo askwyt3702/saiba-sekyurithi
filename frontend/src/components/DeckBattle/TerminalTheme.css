@@ -533,17 +533,16 @@
 }
 
 .db-shell .db-pile {
-  background: repeating-linear-gradient(45deg, #1b385e 0 6px, #142c4c 6px 12px);
-  border-color: rgba(96, 205, 255, 0.45);
-  color: #d0e6f9;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
   font-family: var(--term-mono);
 }
 
 .db-shell .db-pile:hover,
 .db-shell .db-pile:focus-visible {
-  border-color: #7dd3fc;
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .db-shell .db-energy {
