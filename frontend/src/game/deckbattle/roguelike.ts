@@ -1,7 +1,7 @@
 // ローグライク拡張データ: 初期ビルド(ロードアウト)・セキュリティレベル(高難度)・ハプニングイベント。
 import type { GameIconName } from './icons';
 import { STARTER_DECK_IDS } from './cards';
-import { THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { AUTO_SCRAPER_ATTACK_BONUS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import type { Act, LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
 import { ZERO_EVENTS } from './zeroEvents';
 
@@ -34,7 +34,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'レッドチーム（速攻連撃）',
     tag: 'RED TEAM',
     icon: 'redTeam',
-    description: '速攻チェイン連撃・背水HP吸収・脆弱一点狙撃の3戦術で押し切る攻撃特化構成。毎ターン「次の攻撃+3」。',
+    description: `速攻チェイン連撃・背水HP吸収・脆弱一点狙撃の3戦術で押し切る攻撃特化構成。毎ターン「次の攻撃+${AUTO_SCRAPER_ATTACK_BONUS}」。`,
     maxHp: 60,
     deckIds: [
       'ssh_brute', 'ssh_brute', 'target_queue',

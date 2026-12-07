@@ -111,7 +111,7 @@ test('敵が2体いるときは対象を選ぶ必要があり、2体目は1タ�
   assert.notEqual(s.enemies[0].name, s.enemies[1].name);
 });
 
-test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3 + 4×3 = 48(+Nは1回目の発動にだけ乗る)', () => {
+test('7章の例:脆弱性特定+並列実行+総当たり連打(+Nは1回目の発動の1ヒット目にだけ乗る)', () => {
   let s = setup(
     [
       { defId: 'port_scan', level: 3, branchId: 'scan_vuln' },
@@ -123,19 +123,25 @@ test('7章の例:脆弱性特定+並列実行+総当たり連打で (4+8)×3 + 4
   );
   s = play(s, 'c1');
   s = play(s, 'c2');
+  const stats = (defId, level, branchId) => battle.getCardStats({ uid: 'x', defId, level, branchId, xp: 0 });
+  const bonus = stats('port_scan', 3, 'scan_vuln').effects.find((e) => e.type === 'nextAttackBonus').amount;
+  const rapid = stats('ssh_brute', 3, 'ssh_rapid').effects.find((e) => e.type === 'damage');
+  const expected = [];
+  let total = 0;
+  for (let time = 0; time < 2; time++) {
+    for (let i = 0; i < rapid.hits; i++) expected.push(total += rapid.amount + (time === 0 && i === 0 ? bonus : 0));
+  }
   const combo = battle.playCard(s, 'c3');
   assert.equal(combo.accepted, true);
-  assert.deepEqual(Array.from(combo.attackFrames, (frame) => frame.enemies[0].hp), [
-    12, 24, 36, 40, 44, 48,
-  ].map((damage) => hp('argus') - damage));
+  assert.deepEqual(Array.from(combo.attackFrames, (frame) => frame.enemies[0].hp), expected.map((damage) => hp('argus') - damage));
   s = combo.state;
-  assert.equal(s.enemies[0].hp, hp('argus') - 48);
+  assert.equal(s.enemies[0].hp, hp('argus') - total);
   assert.equal(s.usesThisBattle.c3, 1, '2回発動しても使用回数は1回');
   // 修正は使い切っている
   assert.equal(s.modifiers.nextAttackBonus, 0);
   assert.equal(s.modifiers.repeatNextAttack, false);
   s = play(s, 'c4');
-  assert.equal(s.enemies[0].hp, hp('argus') - 48 - 6);
+  assert.equal(s.enemies[0].hp, hp('argus') - total - stats('ssh_brute', 1).effects.find((e) => e.type === 'damage').amount);
 });
 
 test('次の攻撃+N は重ねて足され、防御カードでは消えない', () => {
@@ -149,17 +155,36 @@ test('次の攻撃+N は重ねて足され、防御カードでは消えない',
   assert.equal(s.enemies[0].hp, hp('argus') - 12);
 });
 
-test('全体攻撃には「次の攻撃+N」が敵ごとに乗る', () => {
+test('全体攻撃では「次の攻撃+N」は1体目にだけ乗る', () => {
   let s = setup(
     [{ defId: 'script_auto' }, { defId: 'ddos', level: 3, branchId: 'ddos_botnet' }],
     ['ids_sensor', 'ids_sensor'],
     ['c1', 'c2'],
   );
+  const bonus = battle.getCardStats({ uid: 'x', defId: 'script_auto', level: 1, xp: 0 }).effects[0].amount;
+  const damage = battle.getCardStats({ uid: 'x', defId: 'ddos', level: 3, branchId: 'ddos_botnet', xp: 0 }).effects.find((e) => e.type === 'damage').amount;
   s = play(s, 'c1');
   s = play(s, 'c2');
-  // (12+3) を2体それぞれに
-  assert.equal(s.enemies[0].hp, hp('ids_sensor') - 15);
-  assert.equal(s.enemies[1].hp, hp('ids_sensor') - 15);
+  assert.equal(s.enemies[0].hp, hp('ids_sensor') - damage - bonus);
+  assert.equal(s.enemies[1].hp, hp('ids_sensor') - damage);
+});
+
+test('連撃の全体攻撃・HP吸収の全体攻撃でも「次の攻撃+N」は1回だけ乗る', () => {
+  const bonus = battle.getCardStats({ uid: 'x', defId: 'script_auto', level: 1, xp: 0 }).effects[0].amount;
+  for (const card of [{ defId: 'botnet_swarm' }, { defId: 'crimson_siphon', level: 3, branchId: 'cs_reap' }]) {
+    let s = setup([{ defId: 'script_auto' }, card], ['ids_sensor', 'ids_sensor'], ['c1', 'c2']);
+    for (const enemy of s.enemies) enemy.block = 0;
+    const stats = battle.getCardStats({ uid: 'c2', level: 1, xp: 0, ...card });
+    const effect = stats.effects.find((e) => e.type === 'damage' || e.type === 'drainDamage');
+    s = play(s, 'c1');
+    s = play(s, 'c2', s.enemies[0].uid);
+    s.enemies.forEach((enemy, index) => {
+      const weak = battle.doesCardHitWeakness(stats, enemy) ? 1.5 : 1;
+      let damage = 0;
+      for (let i = 0; i < (effect.hits ?? 1); i++) damage += Math.floor((effect.amount + (i === 0 && index === 0 ? bonus : 0)) * weak);
+      assert.equal(hp('ids_sensor') - enemy.hp, damage, card.defId + ' / ' + index);
+    });
+  }
 });
 
 test('次のカード−1EN はどのカードにも効き、0未満にならない', () => {
@@ -575,7 +600,7 @@ test('パッシブ装備(暗号化VPN・ゼロトラスト鍵・パケットキ�
   assert.equal(s.player.block, 3);
   assert.equal(s.player.energy, battle.ENERGY_PER_TURN + 1);
   assert.equal(s.hand.length, 5);
-  assert.equal(s.modifiers.nextAttackBonus, 3);
+  assert.equal(s.modifiers.nextAttackBonus, relics.AUTO_SCRAPER_ATTACK_BONUS);
 });
 
 test('エリートルートは渡せる経験値が多く、レアカード確定報酬になる', () => {
