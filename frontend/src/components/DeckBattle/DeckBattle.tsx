@@ -2662,7 +2662,7 @@ export function DeckBattle({
   }
 
   return (
-    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}`}>
+    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}${phase === 'setup' && !forbiddenPreview && !isolatedElitePreview ? ' db-shell--setup' : ''}`}>
       <GameTooltip />
       <header className="db-topbar">
         <div className="db-brand">
@@ -5123,7 +5123,7 @@ function RunSetupScreen({
               : '初期ビルド(オペレーター)と難易度を選んで出撃する。'}</p>
           </div>
           <button type="button" className="db-setup__back" onClick={() => { playSound('uiCancel'); onBack(); }}>
-            <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'RETURN (ミッション選択へ)'}
+            <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'タイトルへ戻る'}
           </button>
         </header>
 
@@ -5176,15 +5176,6 @@ function RunSetupScreen({
                     <span className="db-setup-op__key">RELIC</span>
                     <span className="db-setup-op__val">{relicNames || 'なし(汎用デッキ)'}</span>
                   </span>
-                </span>
-                <span className="db-setup-op__foot">
-                  {selected ? (
-                    <>
-                      <GameIcon name="check" /> READY
-                    </>
-                  ) : (
-                    <>▶ SELECT</>
-                  )}
                 </span>
               </button>
             );
