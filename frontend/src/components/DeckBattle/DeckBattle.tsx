@@ -250,7 +250,7 @@ type BattleSpriteMode =
   | 'mask-blue-attack'
   | 'mask-balanced-attack'
   | 'mask-virus-attack';
-type SpriteStepMotion = 'blend' | 'charge' | 'lunge' | 'recover' | 'crouch' | 'barrier' | 'spark';
+type SpriteStepMotion = 'blend' | 'charge' | 'lunge' | 'recover' | 'crouch' | 'barrier' | 'spark' | 'block' | 'reblock' | 'deflect';
 type SpriteOutroMotion = 'settle' | 'standup';
 
 interface SpriteFrameSequence {
@@ -261,12 +261,21 @@ interface SpriteFrameSequence {
   outroMotion?: SpriteOutroMotion;
   className?: string;
 }
+interface SpriteSeqTriggerOptions {
+  startIndex?: number;
+  frameDurationsMs?: readonly number[];
+  stepMotions?: readonly SpriteStepMotion[];
+  emitShock?: boolean;
+}
 interface ActiveSpriteSeq {
   kind: 'attack' | 'guard';
   frameIndex: number;
   prevFrameIndex: number | null;
+  stepMotion: SpriteStepMotion;
   phase: 'playing' | 'outro';
-  runId: number;
+  stageId: number;
+  stepId: number;
+  burstId: number | null;
 }
 interface LoadoutBattleSprites {
   idle: { src: string; mode: BattleSpriteMode };
@@ -580,16 +589,16 @@ function fxForEvent(ev: EnemyActionEvent): FxSpec[] {
       return [{ at: 'player', text: `−${ev.damage} HP`, tone: 'hit', impact: 'strike', damaging: true }];
     case 'attack': {
       const effects: FxSpec[] = [];
-      if (ev.damage > 0) {
-        effects.push({
-          at: 'player', text: formatDamageText(ev.damage), tone: 'hit', impact: 'strike',
-          damaging: true, power: damagePower(ev.damage),
-        });
-      }
       if (ev.blocked > 0 || ev.damage === 0) {
         effects.push({
           at: 'player', icon: 'shield', text: ev.blocked ? `FWで ${ev.blocked} 防御` : '防いだ！',
           tone: 'shield', impact: 'guard',
+        });
+      }
+      if (ev.damage > 0) {
+        effects.push({
+          at: 'player', text: formatDamageText(ev.damage), tone: 'hit', impact: 'strike',
+          damaging: true, power: damagePower(ev.damage),
         });
       }
       return effects;
@@ -1161,7 +1170,11 @@ export function DeckBattle({
 
   const spriteSeqTimerRef = useRef<number | null>(null);
   const spriteSeqRunRef = useRef(0);
+  const spriteSeqStageRef = useRef(0);
+  const spriteSeqStepRef = useRef(0);
+  const spriteSeqBurstRef = useRef(0);
   const spriteSeqActiveRef = useRef<'attack' | 'guard' | null>(null);
+  const spriteSeqStateRef = useRef<ActiveSpriteSeq | null>(null);
   const [spriteSeq, setSpriteSeq] = useState<ActiveSpriteSeq | null>(null);
 
   const stopSpriteSeq = useCallback(() => {
@@ -1171,44 +1184,91 @@ export function DeckBattle({
     }
     spriteSeqRunRef.current += 1;
     spriteSeqActiveRef.current = null;
+    spriteSeqStateRef.current = null;
     setSpriteSeq(null);
   }, []);
 
-  const triggerSpriteSeq = useCallback((kind: 'attack' | 'guard', seq: SpriteFrameSequence, startIndex = 0) => {
+  const triggerSpriteSeq = useCallback((
+    kind: 'attack' | 'guard',
+    seq: SpriteFrameSequence,
+    options: SpriteSeqTriggerOptions = {},
+  ) => {
     if (reduceBattleMotion() || seq.frames.length === 0) return false;
     if (spriteSeqTimerRef.current !== null) {
       window.clearTimeout(spriteSeqTimerRef.current);
       spriteSeqTimerRef.current = null;
     }
+    const prev = spriteSeqStateRef.current;
+    const continuingSameKind = Boolean(prev && prev.kind === kind);
     const runId = spriteSeqRunRef.current + 1;
     spriteSeqRunRef.current = runId;
+    const stageId = continuingSameKind && prev ? prev.stageId : ++spriteSeqStageRef.current;
+    const burstId = options.emitShock ? ++spriteSeqBurstRef.current : null;
     spriteSeqActiveRef.current = kind;
-    const initialIndex = Math.min(Math.max(0, startIndex), seq.frames.length - 1);
-    setSpriteSeq({ kind, frameIndex: initialIndex, prevFrameIndex: null, phase: 'playing', runId });
+
+    const durations = options.frameDurationsMs ?? seq.frameDurationsMs;
+    const motions = options.stepMotions ?? seq.stepMotions;
+    const initialIndex = Math.min(Math.max(0, options.startIndex ?? 0), seq.frames.length - 1);
+    const initialState: ActiveSpriteSeq = {
+      kind,
+      frameIndex: initialIndex,
+      prevFrameIndex: continuingSameKind && prev ? prev.frameIndex : null,
+      stepMotion: motions?.[initialIndex] ?? 'blend',
+      phase: 'playing',
+      stageId,
+      stepId: ++spriteSeqStepRef.current,
+      burstId,
+    };
+    spriteSeqStateRef.current = initialState;
+    setSpriteSeq(initialState);
 
     const stepFrom = (idx: number) => {
-      const duration = seq.frameDurationsMs[idx] ?? 140;
+      const duration = durations[idx] ?? 140;
       spriteSeqTimerRef.current = window.setTimeout(() => {
         if (spriteSeqRunRef.current !== runId) return;
         const nextIdx = idx + 1;
         if (nextIdx >= seq.frames.length) {
           const outroMs = seq.outroMs ?? 0;
           if (outroMs > 0) {
-            setSpriteSeq({ kind, frameIndex: idx, prevFrameIndex: null, phase: 'outro', runId });
+            const outroState: ActiveSpriteSeq = {
+              kind,
+              frameIndex: idx,
+              prevFrameIndex: null,
+              stepMotion: motions?.[idx] ?? 'blend',
+              phase: 'outro',
+              stageId,
+              stepId: ++spriteSeqStepRef.current,
+              burstId: null,
+            };
+            spriteSeqStateRef.current = outroState;
+            setSpriteSeq(outroState);
             spriteSeqTimerRef.current = window.setTimeout(() => {
               if (spriteSeqRunRef.current !== runId) return;
               spriteSeqTimerRef.current = null;
               spriteSeqActiveRef.current = null;
+              spriteSeqStateRef.current = null;
               setSpriteSeq(null);
             }, outroMs);
             return;
           }
           spriteSeqTimerRef.current = null;
           spriteSeqActiveRef.current = null;
+          spriteSeqStateRef.current = null;
           setSpriteSeq(null);
           return;
         }
-        setSpriteSeq({ kind, frameIndex: nextIdx, prevFrameIndex: idx, phase: 'playing', runId });
+        const nextState: ActiveSpriteSeq = {
+          kind,
+          frameIndex: nextIdx,
+          prevFrameIndex: idx,
+          stepMotion: motions?.[nextIdx] ?? 'blend',
+          phase: 'playing',
+          stageId,
+          stepId: ++spriteSeqStepRef.current,
+          burstId,
+        };
+        spriteSeqStateRef.current = nextState;
+        setSpriteSeq(nextState);
         stepFrom(nextIdx);
       }, duration);
     };
@@ -1554,8 +1614,17 @@ export function DeckBattle({
           playSound('recover', 0.08);
           const guardFrames = LOADOUT_BATTLE_SPRITE[run.loadoutId].guardFrames;
           if (guardFrames) {
-            // 敵の攻撃をFWで完全防御した瞬間は、展開済みバリア→被弾スパークを即座に表示する
-            triggerSpriteSeq('guard', guardFrames, Math.min(2, guardFrames.frames.length - 1));
+            const barrierStart = Math.min(2, guardFrames.frames.length - 1);
+            const alreadyGuarding = spriteSeqActiveRef.current === 'guard';
+            // 敵の多段攻撃で2発目以降も途切れず防御反応が出るよう、連撃間隔(262-270ms)内に収まる尺と即時リブロック演出を使う
+            triggerSpriteSeq('guard', guardFrames, {
+              startIndex: barrierStart,
+              frameDurationsMs: alreadyGuarding ? [80, 130, 85, 210] : [80, 130, 105, 185],
+              stepMotions: alreadyGuarding
+                ? ['blend', 'crouch', 'reblock', 'deflect']
+                : ['blend', 'crouch', 'block', 'deflect'],
+              emitShock: true,
+            });
           }
         } else if (spriteSeqActiveRef.current !== null) {
           stopSpriteSeq();
@@ -2418,7 +2487,12 @@ export function DeckBattle({
   const heal = playerFx.filter((f) => f.impact === 'heal').at(-1);
   const playerHit = playerFx.filter((f) => f.tone === 'hit').at(-1);
   const launch = fxAt('player-launch').at(-1);
-  const playerHurt = Boolean(playerHit);
+  // 直前のヒット演出が残っていても、後から完全防御や攻撃が発生した場合は新しい行動を優先する
+  const playerHurt = Boolean(
+    playerHit &&
+    playerHit.id >= (shield?.id ?? -1) &&
+    playerHit.id >= (launch?.id ?? -1),
+  );
   const playerAttacking = !playerHurt && Boolean(launch && launch.id > (shield?.id ?? -1));
   const playerGuarding = !playerHurt && !playerAttacking && Boolean(shield);
   const playerMotion = playerAttacking ? launch : playerHit ?? shield;
@@ -3048,8 +3122,7 @@ export function DeckBattle({
                     const showSpriteSeq = showAttackSeq || showGuardSeq;
                     const seqInOutro = showSpriteSeq && spriteSeq?.phase === 'outro';
                     const seqOutroMotion: SpriteOutroMotion = activeSeqDef?.outroMotion ?? 'settle';
-                    const seqStepMotion: SpriteStepMotion =
-                      (showSpriteSeq && activeSeqDef?.stepMotions?.[spriteSeq!.frameIndex]) || 'blend';
+                    const seqStepMotion: SpriteStepMotion = showSpriteSeq ? spriteSeq!.stepMotion : 'blend';
                     const seqCurrSrc = showSpriteSeq
                       ? (activeSeqDef!.frames[spriteSeq!.frameIndex] ?? set.idle.src)
                       : null;
@@ -3113,7 +3186,7 @@ export function DeckBattle({
                             />
                             {showSpriteSeq && seqCurrSrc && spriteSeq && (
                               <span
-                                key={`seq-stage-${spriteSeq.runId}`}
+                                key={`seq-stage-${spriteSeq.stageId}`}
                                 className={[
                                   'db-fighter__seq-stage',
                                   showAttackSeq ? 'db-fighter__seq-stage--attack' : '',
@@ -3124,7 +3197,7 @@ export function DeckBattle({
                               >
                                 {seqPrevSrc && (
                                   <span
-                                    key={`prev-${spriteSeq.runId}-${spriteSeq.frameIndex}`}
+                                    key={`prev-${spriteSeq.stepId}`}
                                     className={`db-fighter__seq-slot db-fighter__seq-slot--out db-fighter__seq-slot--out-${seqStepMotion}`}
                                   >
                                     <img
@@ -3138,7 +3211,7 @@ export function DeckBattle({
                                 )}
                                 {!seqInOutro && seqStepMotion === 'lunge' && (
                                   <span
-                                    key={`ghost-${spriteSeq.runId}-${spriteSeq.frameIndex}`}
+                                    key={`ghost-${spriteSeq.stepId}`}
                                     className="db-fighter__seq-slot db-fighter__seq-slot--afterimage"
                                   >
                                     <img
@@ -3152,7 +3225,7 @@ export function DeckBattle({
                                 )}
                                 {seqInOutro ? (
                                   <span
-                                    key={`outro-${spriteSeq.runId}`}
+                                    key={`outro-${spriteSeq.stageId}-${spriteSeq.stepId}`}
                                     className={`db-fighter__seq-slot db-fighter__seq-slot--outro db-fighter__seq-slot--outro-${seqOutroMotion}`}
                                   >
                                     <img
@@ -3165,7 +3238,7 @@ export function DeckBattle({
                                   </span>
                                 ) : (
                                   <span
-                                    key={`curr-${spriteSeq.runId}-${spriteSeq.frameIndex}`}
+                                    key={`curr-${spriteSeq.stepId}`}
                                     className={`db-fighter__seq-slot db-fighter__seq-slot--in db-fighter__seq-slot--in-${seqStepMotion}`}
                                   >
                                     <img
@@ -3176,6 +3249,9 @@ export function DeckBattle({
                                       draggable={false}
                                     />
                                   </span>
+                                )}
+                                {spriteSeq.burstId !== null && (
+                                  <span key={`shock-${spriteSeq.burstId}`} className="db-fighter__seq-shock" />
                                 )}
                               </span>
                             )}
