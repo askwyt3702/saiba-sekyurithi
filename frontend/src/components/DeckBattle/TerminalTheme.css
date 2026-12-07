@@ -521,15 +521,15 @@
 
 /* ---- 使い捨てツール・山札と捨て札・帯域 ---- */
 .db-shell .db-tool-btn {
-  background: rgba(28, 58, 96, 0.94);
-  border-color: rgba(52, 245, 168, 0.62);
-  color: #e4fff3;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .db-shell .db-tool-btn:hover:not(:disabled) {
-  background: rgba(36, 76, 122, 0.98);
-  border-color: var(--term-green);
-  box-shadow: 0 0 12px rgba(var(--term-green-rgb), 0.38);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .db-shell .db-pile {

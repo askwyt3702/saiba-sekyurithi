@@ -3509,7 +3509,14 @@ export function DeckBattle({
                               {isCoachTool && turn1Coach?.toolBadge && (
                                 <span className="db-tool-btn__coach-tag">▼ {turn1Coach.toolBadge}</span>
                               )}
-                              <GameIcon name={t.icon} /> {t.name}
+                              <span className="db-tool-btn__frame">
+                                <span className="db-tool-btn__plate">
+                                  <span className="db-tool-btn__led" aria-hidden="true" />
+                                  <span className="db-tool-btn__icon" aria-hidden="true"><GameIcon name={t.icon} /></span>
+                                  <span className="db-tool-btn__name">{t.name}</span>
+                                  <span className="db-tool-btn__cost" aria-hidden="true">0EN</span>
+                                </span>
+                              </span>
                             </button>
                           );
                         })}
