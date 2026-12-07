@@ -209,7 +209,8 @@ import operatorRedImg from '../../assets/operator-red.png';
 import operatorRedAttack from '../../assets/operator-red-attack.jpg';
 import operatorRedAttackVideo from '../../assets/operator-red-attack.mp4';
 import operatorBlueImg from '../../assets/operator-blue.png';
-import operatorBlueAttack from '../../assets/operator-blue-attack.jpg';
+import operatorBlueAttack from '../../assets/operator-blue-attack.png';
+import operatorBlueGuard from '../../assets/operator-blue-guard.png';
 import operatorVirusImg from '../../assets/operator-virus.png';
 import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
@@ -258,7 +259,8 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'alpha' },
-    attack: { src: operatorBlueAttack, mode: 'mask-blue-attack' },
+    attack: { src: operatorBlueAttack, mode: 'alpha' },
+    guard: { src: operatorBlueGuard, mode: 'alpha' },
   },
   thermal_ops: {
     idle: { src: operatorVirusImg, mode: 'alpha' },
@@ -1366,7 +1368,8 @@ export function DeckBattle({
         const power = damage.find((spec) => spec.power === 'crit')?.power ??
           damage.find((spec) => spec.power === 'heavy')?.power ?? 'normal';
         const finalFrame = next === events.length - 1;
-        pushFx(finalFrame ? [...damage, ...fxForPlay(base, final)] : damage);
+        const playSpecs = finalFrame ? fxForPlay(base, final) : [];
+        pushFx(finalFrame ? [...damage, ...playSpecs] : damage);
         const { banner: action } = playback;
         if (action.kind === 'attack' && frame.damageKind !== 'burn') {
           const videoSpec = LOADOUT_BATTLE_SPRITE[run.loadoutId].attackVideo;
@@ -1374,6 +1377,8 @@ export function DeckBattle({
             triggerAttackVideo(videoSpec.durationMs);
           }
           pushFx([{ at: 'player-launch', text: '', tone: 'buff', power }], PLAYER_POSE_MS);
+        } else if (action.kind === 'defense' && finalFrame && !playSpecs.some((spec) => spec.at === 'player' && spec.impact === 'guard')) {
+          pushFx([{ at: 'player', text: '', tone: 'shield', impact: 'guard' }], PLAYER_POSE_MS);
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
@@ -2242,12 +2247,20 @@ export function DeckBattle({
     bgm.setIntensity(intensity);
   }, [phase, isBoss, run.currentBattleElite, hpRatio]);
 
-  // 初回の攻撃タイミングで画像読み込み待ちの一瞬のチラつきが起きないよう先読みする
+  // 初回の攻撃・防御タイミングで画像デコード待ちの一瞬のチラつきが起きないよう先読み＋デコード保持する
+  const preloadedSpritesRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
-    const attackSrc = LOADOUT_BATTLE_SPRITE[run.loadoutId].attack?.src;
-    if (!attackSrc) return;
-    const img = new Image();
-    img.src = attackSrc;
+    const set = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+    const imgs: HTMLImageElement[] = [];
+    for (const sprite of [set.idle, set.attack, set.guard, set.hurt]) {
+      if (!sprite?.src) continue;
+      const img = new Image();
+      img.decoding = 'sync';
+      img.src = sprite.src;
+      img.decode?.().catch(() => {});
+      imgs.push(img);
+    }
+    preloadedSpritesRef.current = imgs;
   }, [run.loadoutId]);
   const bossPhase = shown.enemies.reduce((max, enemy) => Math.max(max, enemy.phase), 1);
   const freeCoachKey = `${runNumber}:${run.currentNodeId}:p${bossPhase}`;
@@ -2826,6 +2839,7 @@ export function DeckBattle({
                               src={activeSprite.src}
                               alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
                               className={`db-fighter__human-img db-fighter__human-img--${activeSprite.mode}`}
+                              decoding="sync"
                               draggable={false}
                             />
                           </span>

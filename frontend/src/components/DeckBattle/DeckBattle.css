@@ -544,6 +544,11 @@
 
 .db-fighter__avatar--guard {
   transform-origin: center bottom;
+  filter:
+    brightness(1.16)
+    saturate(1.18)
+    drop-shadow(0 0 18px var(--fighter-rim))
+    drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
   animation: db-player-guard 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
