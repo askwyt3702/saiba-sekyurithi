@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { CLASSIFIED_FILES, readEndingPreferences, type EndingMode } from '../../game/deckbattle/ending';
 import { storyAudio } from '../../game/sound/storyAudio';
+import { bgm } from '../../game/sound/bgm';
 import { ACT4_EPILOGUE, ACT4_STORY } from '../../game/story/endingStoryData';
 import { StoryIntro } from '../StoryIntro/StoryIntro';
 import { EndingCore } from './EndingCore';
@@ -18,9 +19,10 @@ const transmissions = [
 ];
 type Stage = 'core' | CoreStage | 'story' | 'epilogue' | 'title' | 'file';
 
-export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay = false, previewStart }: {
+export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay = false, previewStart, previewMusic = false }: {
   mode: EndingMode; level: number; onFinish: () => void; startAtCore?: boolean; replay?: boolean;
   previewStart?: 'critical' | 'story' | 'epilogue' | 'title';
+  previewMusic?: boolean;
 }) {
   const [preferences] = useState(readEndingPreferences);
   const [stage, setStage] = useState<Stage>(() => previewStart ??
@@ -34,6 +36,13 @@ export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay 
   const file = CLASSIFIED_FILES[level] ?? CLASSIFIED_FILES[0];
   const storyPlaying = stage === 'story' || stage === 'epilogue';
   const stageIndex = CORE_STAGES.findIndex((item) => item === stage);
+
+  useEffect(() => {
+    if (!previewMusic) return;
+    bgm.preloadBeast(import.meta.env.BASE_URL);
+    bgm.setScene('ending');
+    return () => bgm.stop();
+  }, [previewMusic]);
 
   useEffect(() => {
     if (storyPlaying) return;
@@ -93,9 +102,9 @@ export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay 
     }
   }, [stage, mode, onFinish]);
 
-  if (stage === 'story') return <StoryIntro script={ACT4_STORY} defaultAuto label="第4層エンディング"
+  if (stage === 'story') return <StoryIntro script={ACT4_STORY} music={replay} defaultAuto label="第4層エンディング"
     onSkip={onFinish} onFinish={() => replay ? onFinish() : setStage('file')} />;
-  if (stage === 'epilogue') return <StoryIntro key="max" script={ACT4_EPILOGUE} defaultAuto label="Lv.5限定エンディング"
+  if (stage === 'epilogue') return <StoryIntro key="max" script={ACT4_EPILOGUE} music={replay} defaultAuto label="Lv.5限定エンディング"
     onSkip={onFinish} onFinish={() => setStage('file')} />;
 
   const cancelHold = () => { setHeldAt(undefined); setProgress(0); };

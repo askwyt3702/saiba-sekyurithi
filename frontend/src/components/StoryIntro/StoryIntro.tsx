@@ -28,6 +28,7 @@ interface StoryIntroProps {
   script?: StoryScript;
   label?: string;
   defaultAuto?: boolean;
+  music?: boolean;
   onSkip?: () => void;
 }
 
@@ -45,6 +46,7 @@ export function StoryIntro({
   script = INTRO_STORY,
   label = 'オープニング',
   defaultAuto,
+  music = true,
   onSkip,
 }: StoryIntroProps) {
   const lastScene = script.scenes.length; // この番号はタイトル表示
@@ -61,9 +63,9 @@ export function StoryIntro({
 
   // 音:画面を開いたら準備し、閉じたら必ず止める(ゲーム開始後に残さない)
   useEffect(() => {
-    storyAudio.start(true, script.id === 'act4-epilogue');
+    storyAudio.start(music, script.id === 'act4-epilogue');
     return () => storyAudio.stop();
-  }, [script.id]);
+  }, [music, script.id]);
 
   // 画像を先に読み込んでおき、場面の切り替えで待たないようにする
   useEffect(() => {

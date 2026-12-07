@@ -3,7 +3,7 @@ import { nextBeastPhase } from './forbiddenRoot';
 import { createBattleForCurrentNode, createRun, enterForbiddenRoot, FINAL_ACT, XP_TO_LV3 } from './run';
 import type { LoadoutId } from './types';
 
-export type ForbiddenPreviewStart = 'normal' | 'crimson' | 'final' | 'one_percent';
+export type ForbiddenPreviewStart = 'normal' | 'transition' | 'crimson' | 'final' | 'one_percent';
 const PREVIEW_SEED = 42;
 
 export function createForbiddenPreview(loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) {
@@ -19,12 +19,14 @@ export function createForbiddenPreview(loadoutId: LoadoutId, securityLevel: numb
   if (start !== 'normal') {
     const boss = battle.enemies[0];
     const startingHp = {
+      transition: Math.ceil(boss.maxHp / 2),
       crimson: Math.ceil(boss.maxHp / 2) - 1,
       final: Math.floor(boss.maxHp / 4),
       one_percent: Math.max(1, Math.floor(boss.maxHp / 100)),
     };
     boss.hp = startingHp[start];
     boss.phase = nextBeastPhase(boss);
+    if (start === 'transition' || start === 'one_percent') boss.block = 0;
     if (boss.beast) boss.beast.judgment = 3;
   }
   return { run, battle };

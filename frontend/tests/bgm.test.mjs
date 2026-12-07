@@ -41,3 +41,62 @@ test('BGM does nothing and never throws outside a browser', () => {
   assert.doesNotThrow(() => { bgm.start(); bgm.setIntensity(2); bgm.stop(); });
   assert.equal(bgm.isPlaying, false);
 });
+
+test('BEAST tracks loop, keep their position, switch exclusively, and end once', async () => {
+  const tracks = [];
+  const listeners = new Map();
+  const storage = new Map();
+  class Audio {
+    paused = true;
+    currentTime = 0;
+    playCount = 0;
+    constructor() { tracks.push(this); }
+    async play() {
+      this.playCount++;
+      if (this.blocked) throw Error('autoplay');
+      this.paused = false;
+    }
+    pause() { this.paused = true; }
+  }
+  const window = { Audio, addEventListener: (name, listener) => listeners.set(name, listener),
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) } };
+  const { bgm, getBgmVolume, setBgmEnabled, setBgmVolume } = load({ window });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  bgm.preloadBeast('/');
+  const [phase1, phase2, ending] = tracks;
+  assert.ok(phase1.loop && phase2.loop && !ending.loop);
+  phase1.blocked = true;
+  bgm.setScene('phase1');
+  await settle();
+  phase1.blocked = false;
+  listeners.get('pointerdown')();
+  await settle();
+  assert.equal(phase1.paused, false);
+  phase1.currentTime = 12;
+  bgm.setScene('phase1');
+  assert.equal(phase1.playCount, 2);
+  assert.equal(phase1.currentTime, 12);
+  setBgmVolume(0.4);
+  assert.equal(getBgmVolume(), 0.4);
+  assert.equal(phase1.volume, 0.4 * 0.55);
+  setBgmEnabled(false);
+  assert.ok(phase1.paused);
+  setBgmEnabled(true);
+  assert.equal(phase1.currentTime, 12);
+  bgm.setScene('phase2');
+  assert.ok(phase1.paused);
+  assert.equal(phase1.currentTime, 0);
+  assert.equal(phase2.paused, false);
+  bgm.stop();
+  assert.ok(phase2.paused && ending.paused);
+  bgm.setScene('ending');
+  await settle();
+  ending.ended = true;
+  ending.pause();
+  listeners.get('keydown')();
+  assert.equal(ending.playCount, 1);
+  bgm.stop();
+  phase2.error = {};
+  assert.doesNotThrow(() => bgm.setScene('phase2'));
+  assert.ok(phase2.paused);
+});

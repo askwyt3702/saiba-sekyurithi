@@ -327,7 +327,7 @@ function playLabSample(ctx: AudioContext, opts: LabPlayOptions): boolean {
     }
 
     lastNode.connect(g);
-    g.connect(ctx.destination);
+    g.connect(soundOutput(ctx));
     src.start(start);
     // stop() は start() の後でないと InvalidStateError になる
     if (fadeOut) src.stop(end + 0.01);
@@ -357,7 +357,7 @@ function playLabSample(ctx: AudioContext, opts: LabPlayOptions): boolean {
         const eGain = ctx.createGain();
         eGain.gain.setValueAtTime(opts.gain * opts.darkEchoSend * ec.mul, eStart);
         eNode.connect(eGain);
-        eGain.connect(ctx.destination);
+        eGain.connect(soundOutput(ctx));
         eSrc.start(eStart);
         if (opts.maxDuration) {
           eSrc.stop(eStart + opts.maxDuration + 0.05);
@@ -384,6 +384,35 @@ function playLabSample(ctx: AudioContext, opts: LabPlayOptions): boolean {
     }
   });
   return true;
+}
+
+const soundVolumes = new Map<AudioContext, GainNode>();
+const SOUND_VOLUME_KEY = 'cyber_labyrinth_se_volume';
+let soundVolume = 1;
+
+export function getSoundVolume(): number {
+  try {
+    const saved = window.localStorage.getItem(SOUND_VOLUME_KEY);
+    if (saved !== null && Number.isFinite(Number(saved))) return Math.max(0, Math.min(1, Number(saved)));
+  } catch { /* メモリの設定を使う */ }
+  return soundVolume;
+}
+
+export function setSoundVolume(volume: number): void {
+  if (!Number.isFinite(volume)) return;
+  soundVolume = Math.max(0, Math.min(1, volume));
+  try { window.localStorage.setItem(SOUND_VOLUME_KEY, String(soundVolume)); } catch { /* メモリに保持 */ }
+  for (const [context, gain] of soundVolumes) gain.gain.setTargetAtTime(soundVolume, context.currentTime, 0.04);
+}
+
+export function soundOutput(context: AudioContext): GainNode {
+  const existing = soundVolumes.get(context);
+  if (existing) return existing;
+  const gain = context.createGain();
+  gain.gain.value = getSoundVolume();
+  gain.connect(context.destination);
+  soundVolumes.set(context, gain);
+  return gain;
 }
 
 export function isSoundEnabled(): boolean {
@@ -682,7 +711,7 @@ function playCleanPartial(
     g.gain.exponentialRampToValueAtTime(0.0001, end);
 
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(soundOutput(ctx));
     osc.start(start);
     osc.stop(end + 0.01);
   };
@@ -728,7 +757,7 @@ function playHighAirSnap(
 
   src.connect(filter);
   filter.connect(g);
-  g.connect(ctx.destination);
+  g.connect(soundOutput(ctx));
 
   src.start(start);
   src.stop(end + 0.008);
@@ -740,7 +769,7 @@ function playHighAirSnap(
 function playStrikeFallback(ctx: AudioContext): void {
   const src = ctx.createBufferSource();
   src.buffer = getStrikeBuffer(ctx);
-  src.connect(ctx.destination);
+  src.connect(soundOutput(ctx));
   src.start(ctx.currentTime);
 }
 
@@ -865,7 +894,7 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       // フォールバック（テスト環境用）
       const src = ctx.createBufferSource();
       src.buffer = getStrikeBuffer(ctx);
-      src.connect(ctx.destination);
+      src.connect(soundOutput(ctx));
       src.start(ctx.currentTime);
       break;
     }
@@ -882,7 +911,7 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
 
       const src = ctx.createBufferSource();
       src.buffer = getStrikeBuffer(ctx);
-      src.connect(ctx.destination);
+      src.connect(soundOutput(ctx));
       src.start(ctx.currentTime);
       break;
     }
@@ -930,7 +959,7 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       // フォールバック（テスト環境用）
       const src = ctx.createBufferSource();
       src.buffer = getStrikeBuffer(ctx);
-      src.connect(ctx.destination);
+      src.connect(soundOutput(ctx));
       src.start(ctx.currentTime);
       break;
     }
@@ -1190,7 +1219,7 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
 
       const src = ctx.createBufferSource();
       src.buffer = getStrikeBuffer(ctx);
-      src.connect(ctx.destination);
+      src.connect(soundOutput(ctx));
       src.start(ctx.currentTime);
       break;
     }
@@ -1284,7 +1313,7 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
 
       const src = ctx.createBufferSource();
       src.buffer = getStrikeBuffer(ctx);
-      src.connect(ctx.destination);
+      src.connect(soundOutput(ctx));
       src.start(ctx.currentTime);
       break;
     }

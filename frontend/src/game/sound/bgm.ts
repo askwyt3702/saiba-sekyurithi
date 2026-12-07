@@ -1,11 +1,18 @@
 // 警戒度・戦況に応じて緊張感が変わる Web Audio API シンセ BGM。
-// 外部の音声ファイルは使わず、Web Audio API でその場で音を作る(著作権の心配がない)。
+// 通常シーンのシンセとBEAST専用音源を切り替える。
 // ゲームのルールや時間の進み方には一切関係しない。音を鳴らすタイミングを決めるタイマーは演出専用。
 
 export type BgmIntensity = 0 | 1 | 2;
 
 const STORAGE_KEY = 'cyber_labyrinth_bgm_enabled';
+const VOLUME_KEY = 'cyber_labyrinth_bgm_volume';
 const MASTER_VOLUME = 0.12;
+export const BEAST_BGM = {
+  phase1: 'audio/bgm/beast/beast_phase1.mp3',
+  phase2: 'audio/bgm/beast/beast_phase2.mp3',
+  ending: 'audio/bgm/beast/beast_ending.mp3',
+} as const;
+export type BgmScene = 'ambient' | 'silent' | keyof typeof BEAST_BGM;
 
 // 警戒度 → 緊張度。0〜49%:静か、50〜74%:緊張、75%以上:警報(画面の警告色と同じ境目)
 export function bgmIntensity(alertLevel: number): BgmIntensity {
@@ -21,6 +28,22 @@ const PAD_BRIGHTNESS: Record<BgmIntensity, number> = { 0: 900, 1: 1250, 2: 1950 
 export const BGM_TEMPO: Record<BgmIntensity, number> = { 0: 92, 1: 110, 2: 128 };
 
 let memoryEnabled = true;
+let memoryVolume = 1;
+
+export function getBgmVolume(): number {
+  try {
+    const saved = window.localStorage.getItem(VOLUME_KEY);
+    if (saved !== null && Number.isFinite(Number(saved))) return Math.max(0, Math.min(1, Number(saved)));
+  } catch { /* メモリの設定を使う */ }
+  return memoryVolume;
+}
+
+export function setBgmVolume(volume: number): void {
+  if (!Number.isFinite(volume)) return;
+  memoryVolume = Math.max(0, Math.min(1, volume));
+  try { window.localStorage.setItem(VOLUME_KEY, String(memoryVolume)); } catch { /* メモリに保持 */ }
+  bgm.refreshVolume();
+}
 
 export function isBgmEnabled(): boolean {
   try {
@@ -44,9 +67,7 @@ export function setBgmEnabled(enabled: boolean): void {
   } catch {
     // 保存できなくても、この画面を開いている間は設定が効く
   }
-  if (!enabled) {
-    bgm.stop();
-  }
+  bgm.refresh();
 }
 
 // A マイナーの音(Hz)
@@ -70,6 +91,11 @@ class BgmEngine {
   private intensity: BgmIntensity = 0;
   private playing = false;
   private unlockBound = false;
+  private scene: BgmScene = 'ambient';
+  private tracks = new Map<keyof typeof BEAST_BGM, HTMLAudioElement>();
+  private active: HTMLAudioElement | undefined;
+  private pending: Promise<void> | undefined;
+  private fading: GainNode | undefined;
 
   private readonly onVisibility = () => {
     if (!this.ctx) return;
@@ -78,6 +104,7 @@ class BgmEngine {
   };
 
   private readonly onUserGesture = () => {
+    this.playTrack();
     if (!this.ctx) return;
     if (this.ctx.state === 'suspended' && this.playing) {
       void this.ctx.resume().then(() => {
@@ -89,7 +116,7 @@ class BgmEngine {
   };
 
   get isPlaying(): boolean {
-    return this.playing;
+    return this.playing || Boolean(this.active && !this.active.paused);
   }
 
   get currentIntensity(): BgmIntensity {
@@ -98,10 +125,85 @@ class BgmEngine {
 
   /** テストやデバッグ用:今の音の部品の状態 */
   get debugState() {
-    return { playing: this.playing, intensity: this.intensity, contextState: this.ctx?.state ?? null, step: this.step };
+    const track = this.active;
+    return { playing: this.isPlaying, intensity: this.intensity, contextState: this.ctx?.state ?? null, step: this.step,
+      scene: this.scene, track: track && { time: track.currentTime, duration: track.duration, paused: track.paused, loop: track.loop, volume: track.volume } };
   }
 
-  start(): void {
+  preloadBeast(base = './'): void {
+    if (typeof window === 'undefined' || !window.Audio) return;
+    for (const key of Object.keys(BEAST_BGM) as (keyof typeof BEAST_BGM)[]) {
+      if (this.tracks.has(key)) continue;
+      const track = new window.Audio();
+      track.preload = 'auto';
+      track.loop = key !== 'ending';
+      track.src = base + BEAST_BGM[key];
+      this.tracks.set(key, track);
+    }
+  }
+
+  setScene(scene: BgmScene): void {
+    if (this.scene === scene) {
+      this.refresh();
+      return;
+    }
+    if (this.active) {
+      this.active.pause();
+      this.active.currentTime = 0;
+    }
+    this.active = undefined;
+    this.pending = undefined;
+    this.scene = scene;
+    if (scene !== 'ambient') this.stopSynth(scene !== 'silent');
+    this.refresh();
+  }
+
+  refresh(): void {
+    if (!isBgmEnabled()) {
+      this.active?.pause();
+      this.pending = undefined;
+      this.stopSynth(true);
+      return;
+    }
+    if (this.scene === 'ambient') this.startSynth();
+    else if (this.scene !== 'silent') {
+      this.preloadBeast();
+      this.active = this.tracks.get(this.scene);
+      this.bindGestures();
+      this.refreshVolume();
+      this.playTrack();
+    }
+  }
+
+  refreshVolume(): void {
+    const volume = getBgmVolume();
+    if (this.active) this.active.volume = volume * 0.55;
+    if (this.master && this.ctx) {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.setTargetAtTime(MASTER_VOLUME * volume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  private playTrack(): void {
+    const track = this.active;
+    if (!track || !isBgmEnabled() || this.pending || !track.paused || track.ended || track.error) return;
+    const pending = track.play();
+    this.pending = pending;
+    void pending.catch(() => {}).finally(() => {
+      if (this.pending === pending) this.pending = undefined;
+    });
+  }
+
+  private bindGestures(): void {
+    if (this.unlockBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    this.unlockBound = true;
+    window.addEventListener('pointerdown', this.onUserGesture, { passive: true });
+    window.addEventListener('keydown', this.onUserGesture, { passive: true });
+  }
+
+  start(): void { this.setScene('ambient'); }
+
+  private startSynth(): void {
     if (this.playing || typeof window === 'undefined' || !isBgmEnabled()) return;
     const Ctx = window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -114,15 +216,11 @@ class BgmEngine {
     const ctx = this.ctx;
     void ctx.resume().catch(() => {});
 
-    if (!this.unlockBound && typeof window.addEventListener === 'function') {
-      this.unlockBound = true;
-      window.addEventListener('pointerdown', this.onUserGesture, { passive: true });
-      window.addEventListener('keydown', this.onUserGesture, { passive: true });
-    }
+    this.bindGestures();
 
     this.master = ctx.createGain();
     this.master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    this.master.gain.exponentialRampToValueAtTime(MASTER_VOLUME, ctx.currentTime + 1.2);
+    this.master.gain.linearRampToValueAtTime(MASTER_VOLUME * getBgmVolume(), ctx.currentTime + 1.2);
     this.master.connect(ctx.destination);
 
     this.startPad(ctx, this.master);
@@ -137,7 +235,11 @@ class BgmEngine {
     }
   }
 
-  stop(): void {
+  stop(): void { this.setScene('silent'); }
+
+  private stopSynth(immediate: boolean): void {
+    this.fading?.disconnect();
+    this.fading = undefined;
     if (!this.playing || !this.ctx || !this.master) return;
     const ctx = this.ctx;
     const master = this.master;
@@ -150,21 +252,23 @@ class BgmEngine {
     }
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+    if (immediate) master.disconnect();
+    else {
+      this.fading = master;
+      master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      setTimeout(() => {
+        if (this.fading !== master) return;
+        master.disconnect();
+        this.fading = undefined;
+      }, 800);
+    }
     pad?.oscs.forEach((osc) => {
       try {
-        osc.stop(ctx.currentTime + 0.7);
+        osc.stop(ctx.currentTime + (immediate ? 0 : 0.7));
       } catch {
         // ignore
       }
     });
-    setTimeout(() => {
-      try {
-        master.disconnect();
-      } catch {
-        // ignore
-      }
-    }, 800);
     this.master = null;
     this.pad = null;
   }

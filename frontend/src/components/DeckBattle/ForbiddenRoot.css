@@ -9,6 +9,22 @@
   color: #ffe4ed;
   border-top: 1px solid #bd425a;
 }
+
+.db-shell--forbidden .db-main[data-beast-background] {
+  --beast-silhouette-shade: #08090d0f;
+  --beast-background-position: 50% 53%;
+  background:
+    radial-gradient(ellipse at 79% 41%, var(--beast-silhouette-shade), transparent 36%),
+    linear-gradient(180deg, #08090d22, transparent 28%, transparent 48%, #08090d91 100%),
+    var(--beast-background) var(--beast-background-position) / cover no-repeat,
+    radial-gradient(ellipse at 68% 42%, #520e24 0%, transparent 54%),
+    linear-gradient(130deg, #040206, #150710 55%, #060307);
+}
+
+.db-shell--forbidden .db-main[data-beast-background="phase2"] {
+  --beast-silhouette-shade: #090c18a1;
+  --beast-background-position: 50% 61%;
+}
 .db-shell--forbidden .db-enemy--boss .db-bar {
   background: #220810;
   border: 1px solid #fe7795;

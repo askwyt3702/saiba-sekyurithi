@@ -8,17 +8,24 @@ const isMain = Boolean(process.argv[1]) && fileURLToPath(import.meta.url) === re
 const variant = isMain ? process.argv[5] ?? 'E' : process.env.DECK_BALANCE_IMPORT_VARIANT ?? 'E';
 const phase2 = process.env.DECK_BALANCE_PHASE === '2';
 const phase4 = process.env.DECK_BALANCE_PHASE === '4';
-const phase3 = phase4 || process.env.DECK_BALANCE_PHASE === '3';
+const phase41 = process.env.DECK_BALANCE_PHASE === '4.1';
+const phase3 = phase4 || phase41 || process.env.DECK_BALANCE_PHASE === '3';
 if (!(phase4 ? /^[ABCDEQ]$/ : phase3 ? /^(A|B|C[123]|D|E|R|S|P)$/ : /^[A-G]$/).test(variant)) throw Error('Invalid balance variant');
 const baselineCommit = '072aa2765933d7200b3ba7238afbd19330381b0a';
+const phase4Commit = '145b522c5e45f2d33ecc7dddab5c982339431bc3';
+const phase41Sources = new Set(['act1Elites.ts','act2Elites.ts','act3Elites.ts','battle.ts','enemies.ts','zeroEnemies.ts','map.ts','types.ts']);
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 function variantSource(url) {
   const name = url.pathname.split('/').at(-1);
-  if (name === 'act1Elites.ts' && !phase4) return readFileSync(url,'utf8')
+  const currentSource = () => phase41Sources.has(name) && (!phase41 || variant === 'A')
+    ? execFileSync('git', ['show', phase4Commit + ':frontend/src/game/deckbattle/' + name], { cwd: repo, encoding: 'utf8' })
+    : readFileSync(url,'utf8');
+  if (phase41) return currentSource();
+  if (name === 'act1Elites.ts' && !phase4) return currentSource()
     .replace(/OVERDRIVE_START_GAUGE = \d+/, 'OVERDRIVE_START_GAUGE = 0')
     .replace(/TRAPPER_ATTACK_FW = \d+/, 'TRAPPER_ATTACK_FW = 5');
   if (phase3) {
-    let code = readFileSync(url, 'utf8').replaceAll('\r\n','\n');
+    let code = currentSource().replaceAll('\r\n','\n');
     const replace = (before, after) => {
       if (!(typeof before === 'string' ? code.includes(before) : before.test(code))) throw Error('Missing benchmark source in ' + name + ': ' + before);
       code = code.replace(before, after);
@@ -70,7 +77,7 @@ function variantSource(url) {
     if (!code.includes(marker)) throw Error('Missing baseline branch');
     return variant === 'A' ? code : code.replace(marker, "id: 'zd_chain', oncePerTurn: true, name:");
   }
-  const current = readFileSync(url, 'utf8');
+  const current = currentSource();
   if (name === 'relics.ts' && variant === 'G') {
     const marker = 'export const TACTICAL_PROCESSOR_FW = 5;';
     if (!current.includes(marker)) throw Error('Missing FW5 baseline');
