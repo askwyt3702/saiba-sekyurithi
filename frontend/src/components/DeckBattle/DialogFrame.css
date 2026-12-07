@@ -84,8 +84,7 @@
 }
 
 .db-frame-backdrop {
-  background: radial-gradient(ellipse at 50% 45%, rgba(4, 16, 30, 0.62), rgba(1, 4, 10, 0.9));
-  backdrop-filter: blur(2px);
+  background: radial-gradient(ellipse at 50% 45%, rgba(4, 16, 30, 0.78), rgba(1, 4, 10, 0.94));
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -3,9 +3,11 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { startUiScaling } from './uiScale'
+import { applyLiteMode } from './game/performanceMode'
 import { startPlayerSync } from './game/deckbattle/defaultPlayerSync'
 
 startUiScaling()
+applyLiteMode()
 startPlayerSync()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

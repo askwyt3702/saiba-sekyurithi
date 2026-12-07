@@ -1,6 +1,6 @@
 // 敵・ボス専用のフルカラーサイバーベクターイラストコンポーネント。
 // 待機浮遊・リング回転・監視AI ARGUS の第2形態(本気)ビジュアル変化まで備える。
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { ACT3_ELITE_DEFINITIONS } from '../../game/deckbattle/act3Elites';
 import { ACT2_ELITE_DEFINITIONS, type Act2EliteState } from '../../game/deckbattle/act2Elites';
 import { ACT1_ELITE_DEFINITIONS, type Act1EliteState } from '../../game/deckbattle/act1Elites';
@@ -406,7 +406,7 @@ function renderHydraNet(gradId: string, phase: 1 | 2): ReactNode {
   );
 }
 
-export function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, eliteState, act2Elite }: EnemyArtworkProps) {
+export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, eliteState, act2Elite }: EnemyArtworkProps) {
   if (ACT1_ELITE_DEFINITIONS[defId] || ACT2_ELITE_DEFINITIONS[defId] || ACT3_ELITE_DEFINITIONS[defId]) {
     return <span className={`db-enemy-art db-enemy-art--elite${compact ? ' db-enemy-art--compact' : ''}${dead ? ' db-enemy-art--dead' : ''}`} aria-hidden="true">
       <span className="db-elite-placeholder" data-elite={defId}
@@ -469,4 +469,4 @@ export function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, 
       </svg>
     </span>
   );
-}
+});

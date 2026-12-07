@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { readEndingPreferences, saveEndingPreferences } from '../../game/deckbattle/ending';
 import { isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
 import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
+import { isLiteModeEnabled, setLiteModeEnabled } from '../../game/performanceMode';
 import { DeckHubModal } from '../DeckBattle/DeckHubModal';
 import { GameDialog } from '../DeckBattle/GameDialog';
 import { HowToPlayModal } from '../DeckBattle/HowToPlayModal';
@@ -36,6 +37,7 @@ export function MissionScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seOn, setSeOn] = useState(() => isSoundEnabled());
   const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
+  const [liteOn, setLiteOn] = useState(() => isLiteModeEnabled());
   usePlayerSync();
 
   const toggleSe = () => {
@@ -50,6 +52,13 @@ export function MissionScreen({
     playSound('click');
     setBgmOn(next);
     setBgmEnabled(next);
+  };
+
+  const toggleLite = () => {
+    const next = !liteOn;
+    playSound('click');
+    setLiteOn(next);
+    setLiteModeEnabled(next);
   };
 
   return (
@@ -215,6 +224,15 @@ export function MissionScreen({
               </div>
               <button type="button" className={`ms-hub-btn ${bgmOn ? '' : 'ms-hub-btn--ghost'}`} onClick={toggleBgm}>
                 {bgmOn ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            <div className="ms-settings-row">
+              <div>
+                <strong>軽量モード（演出控えめ）</strong>
+                <p>待機アニメーションや発光演出を抑えて動作を軽くします</p>
+              </div>
+              <button type="button" className={`ms-hub-btn ${liteOn ? '' : 'ms-hub-btn--ghost'}`} onClick={toggleLite}>
+                {liteOn ? 'ON' : 'OFF'}
               </button>
             </div>
             <fieldset className="ms-ending-settings">

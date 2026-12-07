@@ -1,5 +1,6 @@
 // カードの専用ベクターアートワーク描画コンポーネント。
 // OS標準の絵文字ではなく、デッキ構築カードゲーム風のフレーム付きSVGサイバーイラストを描画する。
+import { memo } from 'react';
 import type { CardKind, CardLevel, CardRarity } from '../../game/deckbattle/types';
 
 const CARD_ART_MODULES = import.meta.glob<string>('../../assets/cards/*.{webp,jpg,png}', {
@@ -226,7 +227,7 @@ function resolveMotif(defId: string, kind: CardKind): Motif {
   }
 }
 
-export function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardArtworkProps) {
+export const CardArtwork = memo(function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardArtworkProps) {
   const customArtUrl = (branchId && CARD_ART_BY_ID[branchId]) || CARD_ART_BY_ID[defId];
   if (customArtUrl) {
     return (
@@ -234,7 +235,7 @@ export function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardAr
         className={`db-art-box db-art-box--image db-art-box--${kind} db-art-box--${rarity} db-art-box--lv${level}${branchId ? ' db-art-box--evolved' : ''}`}
         aria-hidden="true"
       >
-        <img src={customArtUrl} alt="" className="db-art-img" draggable={false} />
+        <img src={customArtUrl} alt="" className="db-art-img" decoding="async" draggable={false} />
       </span>
     );
   }
@@ -445,4 +446,4 @@ export function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardAr
       </svg>
     </span>
   );
-}
+});
