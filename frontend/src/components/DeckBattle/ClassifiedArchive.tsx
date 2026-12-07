@@ -52,7 +52,7 @@ export function EndingPreview({ onClose }: { onClose: () => void }) {
     const playbackMode = mode === 'max-title' ? 'repeat' : mode === 'core' || mode === 'collapse' || mode === 'normal' ? 'first' : mode;
     return <Act4Ending mode={playbackMode} level={mode === 'first-max' || mode === 'max-title' ? 5 : mode === 'normal' ? Math.min(4, level) : level}
       startAtCore={mode === 'core' || mode === 'new-level' || mode === 'first-max'} previewStart={direct}
-      onFinish={() => setPlaying(false)} />;
+      previewMusic onFinish={() => setPlaying(false)} />;
   }
   return <main className="act4-ending" aria-label="エンディングプレビュー">
     <h1>第4層エンディングの確認</h1>

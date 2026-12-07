@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import oracleCoreImg from '../../assets/oracle-core.png';
+import oracleCoreImg from '../../assets/oracle-core.webp';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { START_BONUS_DEFINITIONS } from '../../game/deckbattle/run';
 import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';

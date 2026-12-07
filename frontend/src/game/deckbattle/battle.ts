@@ -1,6 +1,6 @@
-import { ACT3_PATTERNS, act3Intent, adaptSource, archiveGuards, type DamageSource } from './act3Elites';
-import { ACT2_PATTERNS, CHRONOS_STABILITY, PARASITE_CAP, REFLECTION_CAP, REFLECTION_RATE, act2Intent, reduceStability, replicas, usedCardKinds, withdrawReplica } from './act2Elites';
-import { ELITE_PATTERNS, OVERDRIVE_START_GAUGE, TRAPPER_ATTACK_FW, TRAP_LABEL, eliteChoice, eliteIntent, eliteRoll, eliteTrap } from './act1Elites';
+import { ACT3_PATTERNS, ADAPT_CAP, ADAPT_REDUCTION, PHOENIX_REVIVE_RATIO, act3Intent, adaptSource, archiveGuards, type DamageSource } from './act3Elites';
+import { ACT2_PATTERNS, CHRONOS_STABILITY, PARASITE_ABSORB, PARASITE_CAP, REPLICA_MERGE_ATTACK, REPLICA_MERGE_ATTACK_CAP, REPLICA_MERGE_HEAL, REFLECTION_CAP, REFLECTION_RATE, act2Intent, reduceStability, replicas, usedCardKinds, withdrawReplica } from './act2Elites';
+import { BREAKER_ARMOR, BREAKER_REDUCTION, BREAKER_REPAIR, ELITE_PATTERNS, HIVE_FW, HIVE_HEAL, OVERDRIVE_START_GAUGE, TRAPPER_ATTACK_FW, TRAPPER_FW_LOSS, TRAPPER_NOISE, TRAP_LABEL, eliteChoice, eliteIntent, eliteRoll, eliteTrap } from './act1Elites';
 // 戦闘のルール(docs/deckbattle-plan-v0.3.md の4章・7章・8章)。
 // すべて「今の状態を受け取って、新しい状態を返す」純粋な関数。画面からもテストからも同じように呼ぶ。
 import { CARD_DEFINITIONS } from './cards';
@@ -186,11 +186,14 @@ export function getEnemyIntent(enemy: EnemyState, enemies: readonly EnemyState[]
     const amount = base(move.amount);
     return { ...move, amount: Math.floor((amount + enemy.attackBonus + security + (gauge >= 5 ? 2 : Number(gauge >= 3))) * factor * domainFactor) };
   }
-  if (move.type === 'status' && move.damage) {
+  if ((move.type === 'status' || move.type === 'detect') && move.damage) {
     return { ...move, damage: Math.floor((base(move.damage) + enemy.attackBonus + enemy.securityBonus) * factor) };
   }
   if (move.type === 'swarm' || move.type === 'pollutionStrike') {
-    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) };
+    const added = move.type === 'swarm'
+      ? 2 * enemies.filter(ally => ally.uid !== enemy.uid && ally.hp > 0).length
+      : state?.generatedPollution ?? 0;
+    return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) + added };
   }
   if (move.type === 'blockAttack') {
     return { ...move, amount: Math.floor((base(move.amount) + enemy.attackBonus + enemy.securityBonus) * factor) };
@@ -288,7 +291,7 @@ export function createBattle({
       act2Elite: act === 2 && ACT2_PATTERNS[id]
         ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0) } : undefined,
       act1Elite: ELITE_PATTERNS[id] && (id !== 'zero_trust_gate' || act === 1)
-        ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0), gauge: id === 'overdrive' ? OVERDRIVE_START_GAUGE : 0, armor: id === 'breaker' ? 20 : 0 }
+        ? { step: offset, rng: eliteRoll((seed ^ Math.imul(index + 1, 2654435761)) >>> 0), gauge: id === 'overdrive' ? OVERDRIVE_START_GAUGE : 0, armor: id === 'breaker' ? BREAKER_ARMOR : 0 }
         : undefined,
       weakness: def.weakness,
       attackBonus: 0,
@@ -605,7 +608,7 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
       enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 2);
       addLog(state, `${enemy.name} // 装甲破壊 · 脆弱2`, 'good', 'player', 'status');
     } else if (!piercing && !virus && !retaliating) {
-      rest = Math.floor(rest * 0.75);
+      rest = Math.floor(rest * (1 - BREAKER_REDUCTION));
     }
   }
   const boss = enemy.beast;
@@ -614,7 +617,7 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
   const stage = enemy.act3Elite;
   const source = damageSource ?? (virus ? 'virus' : retaliating ? 'retaliate' : ignoreBlock ? 'pierce' : 'direct');
   if (stage?.resistance?.source === source) {
-    const resisted = Math.min(stage.resistance.remaining, Math.floor(rest / 4));
+    const resisted = Math.min(stage.resistance.remaining, Math.floor(rest * ADAPT_REDUCTION));
     stage.resistance.remaining -= resisted;
     rest -= resisted;
     if (resisted) addLog(state, `ADAPT // 軽減 ${resisted}`, 'bad', 'enemy');
@@ -1219,8 +1222,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     if (elite?.trap !== def.kind) continue;
     delete elite.trap;
     if (def.kind === 'attack') enemy.block += TRAPPER_ATTACK_FW;
-    if (def.kind === 'defense') state.player.block = Math.max(0, state.player.block - 4);
-    if (def.kind === 'utility') pollute(state, 1, 'discard');
+    if (def.kind === 'defense') state.player.block = Math.max(0, state.player.block - TRAPPER_FW_LOSS);
+    if (def.kind === 'utility') pollute(state, TRAPPER_NOISE, 'discard');
     addLog(state, `${enemy.name} // ${TRAP_LABEL[def.kind]} 発動`, 'bad', 'enemy', 'status');
   }
   for (const [enemy, dealt] of reflectedHits ?? []) {
@@ -1379,7 +1382,7 @@ export function endTurn(prev: BattleState): BattleState {
         if (state.turn >= elite.resistance.until) {
           delete elite.resistance;
           delete elite.history;
-        } else elite.resistance.remaining = 15;
+        } else elite.resistance.remaining = ADAPT_CAP;
       }
     }
     startPlayerTurn(state);
@@ -1489,7 +1492,7 @@ function runAct1EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove
     }
     case 'breaker':
       if (step === 3 && elite.repairPlanned) {
-        elite.armor = Math.min(20, elite.armor + 10);
+        elite.armor = Math.min(BREAKER_ARMOR, elite.armor + BREAKER_REPAIR);
         elite.repaired = true;
       } else if (step === 3 || step === 5) enemy.vulnerable = Math.max(enemy.vulnerable ?? 0, 2);
       break;
@@ -1517,9 +1520,9 @@ function runAct1EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove
         } else {
           const live = drones.filter((ally) => ally.hp > 0);
           if (live.some((ally) => ally.hp < ally.maxHp)) {
-            for (const drone of live) drone.hp = Math.min(drone.maxHp, drone.hp + 5);
+            for (const drone of live) drone.hp = Math.min(drone.maxHp, drone.hp + HIVE_HEAL);
           } else {
-            for (const drone of live) drone.block += 6;
+            for (const drone of live) drone.block += HIVE_FW;
           }
 
         }
@@ -1532,7 +1535,7 @@ function runAct1EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove
   elite.step++;
   if (move.type === 'block' && !move.amount) recordAction(state, { kind: 'elite', enemyUid: enemy.uid, label: move.label ?? '' });
   else runEnemyMove(state, enemy, move);
-  if (enemy.defId === 'breaker' && step === 2) elite.repairPlanned = !elite.repaired && elite.armor <= 10;
+  if (enemy.defId === 'breaker' && step === 2) elite.repairPlanned = !elite.repaired && elite.armor <= BREAKER_ARMOR - BREAKER_REPAIR;
 }
 
 function reactToAct3Damage(state: BattleState, enemy: EnemyState, source: DamageSource, damage: number): void {
@@ -1551,7 +1554,7 @@ function reactToAct3Damage(state: BattleState, enemy: EnemyState, source: Damage
   if (enemy.defId === 'phoenix' && enemy.hp === 0 && !elite.revived) {
     elite.revived = true;
     elite.step = 0;
-    enemy.hp = Math.max(1, Math.round(enemy.maxHp * .4));
+    enemy.hp = Math.max(1, Math.round(enemy.maxHp * PHOENIX_REVIVE_RATIO));
     enemy.block = 0;
     enemy.attackBonus += 2;
     addLog(state, `PHOENIX // 再構築 · HP+${enemy.hp}`, 'bad', 'enemy', 'heal');
@@ -1576,7 +1579,7 @@ function runAct3EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove
   switch (action) {
     case 'adaptation': {
       const source = adaptSource(elite, state.turn);
-      if (source) elite.resistance = { source, until: state.turn + 2, remaining: 15 };
+      if (source) elite.resistance = { source, until: state.turn + 2, remaining: ADAPT_CAP };
       break;
     }
     case 'refactor':
@@ -1657,7 +1660,7 @@ function runAct2EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove
       elite.reflection = REFLECTION_CAP;
       break;
     case 'absorb': {
-      const absorbed = Math.min(6, state.player.block);
+      const absorbed = Math.min(PARASITE_ABSORB, state.player.block);
       state.player.block -= absorbed;
       elite.energy = Math.min(PARASITE_CAP, energy + absorbed);
       detail = `防壁吸収 · FW−${absorbed}`;
@@ -1715,15 +1718,15 @@ function runAct2EliteMove(state: BattleState, enemy: EnemyState, move: EnemyMove
       break;
     }
     case 'cloneGuard':
-      for (const clone of replicas(state.enemies)) clone.block += 4;
+      for (const clone of replicas(state.enemies)) clone.block += 6;
       break;
     case 'merge': {
       const clone = replicas(state.enemies).find((ally) => ally.uid === elite.mergeUid);
       if (clone) {
-        const recovered = Math.min(enemy.maxHp - enemy.hp, 12, Math.floor(clone.hp / 2));
+        const recovered = Math.min(enemy.maxHp - enemy.hp, REPLICA_MERGE_HEAL, Math.floor(clone.hp / 2));
         enemy.hp += recovered;
         withdrawReplica(clone);
-        const bonus = Math.min(2, 4 - (elite.mergeBonus ?? 0));
+        const bonus = Math.max(0, Math.min(REPLICA_MERGE_ATTACK, REPLICA_MERGE_ATTACK_CAP - (elite.mergeBonus ?? 0)));
         enemy.attackBonus += bonus;
         elite.mergeBonus = (elite.mergeBonus ?? 0) + bonus;
         detail = `再統合 · ${clone.name} / HP+${recovered} / 攻撃+${bonus}`;
@@ -1769,10 +1772,8 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
       if (move.damage) enemyAttack(state, enemy, move.damage, 1);
       break;
     case 'swarm':
-      enemyAttack(state, enemy, move.amount + 2 * (livingEnemies(state).length - 1), 1);
-      break;
     case 'pollutionStrike':
-      enemyAttack(state, enemy, move.amount + (state.generatedPollution ?? 0), 1);
+      enemyAttack(state, enemy, move.amount, 1);
       break;
     case 'pollute':
       pollute(state, move.count, move.destination);
@@ -1835,6 +1836,7 @@ function runEnemyMove(state: BattleState, enemy: EnemyState, move: EnemyMove): v
       addLog(state, `${enemy.name} の攻撃力が+${move.amount}された。`, 'bad', 'enemy');
       break;
     case 'detect':
+      if (move.damage) enemyAttack(state, enemy, move.damage, 1, move.label);
       state.player.energyPenalty += move.amount;
       push({ kind: 'detect', enemyUid: enemy.uid, amount: move.amount });
       addLog(state, `${enemy.name} → あなた：検知、次のターンの帯域−${move.amount}`, 'bad', 'enemy', 'status');

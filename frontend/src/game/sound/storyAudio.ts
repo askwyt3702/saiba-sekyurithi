@@ -5,7 +5,7 @@
 // これは仮の BGM。完成した曲ができたら、この中身を音声ファイルの再生に差し替える(画面側は start/stop/setMood だけを使う)。
 import type { StoryMood, StorySfx } from '../story/storyScript';
 import { isBgmEnabled } from './bgm';
-import { isSoundEnabled } from './soundEffects';
+import { isSoundEnabled, soundOutput } from './soundEffects';
 
 const MUSIC_VOLUME = 0.16;
 const SFX_VOLUME = 0.42;
@@ -76,7 +76,7 @@ class StoryAudioEngine {
 
     this.sfx = ctx.createGain();
     this.sfx.gain.value = SFX_VOLUME;
-    this.sfx.connect(ctx.destination);
+    this.sfx.connect(soundOutput(ctx));
     this.noise = this.makeNoise(ctx);
     if (!musicOn) return;
 

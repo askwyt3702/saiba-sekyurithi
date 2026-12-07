@@ -2,11 +2,24 @@ import { useState } from 'react';
 import { getCurrentFloor } from '../../game/deckbattle/run';
 import { LOADOUT_DEFINITIONS } from '../../game/deckbattle/roguelike';
 import type { RunState } from '../../game/deckbattle/types';
-import { bgm, isBgmEnabled, setBgmEnabled } from '../../game/sound/bgm';
-import { isSoundEnabled, playSound, setSoundEnabled } from '../../game/sound/soundEffects';
+import { getBgmVolume, isBgmEnabled, setBgmEnabled, setBgmVolume } from '../../game/sound/bgm';
+import { getSoundVolume, isSoundEnabled, playSound, setSoundEnabled, setSoundVolume } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import './DialogFrame.css';
 import './GameMenuModal.css';
+
+export function VolumeControl({ channel }: { channel: 'BGM' | 'SE' }) {
+  const [volume, setVolume] = useState(() => channel === 'BGM' ? getBgmVolume() : getSoundVolume());
+  return <label className="gm-settings-row">
+    {channel}音量
+    <input type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={event => {
+      const next = Number(event.target.value) / 100;
+      setVolume(next);
+      (channel === 'BGM' ? setBgmVolume : setSoundVolume)(next);
+    }} />
+    <output>{Math.round(volume * 100)}%</output>
+  </label>;
+}
 
 interface GameMenuModalProps {
   run: RunState;
@@ -66,8 +79,6 @@ export function GameMenuModal({
     setBgmOn(next);
     setBgmEnabled(next);
     playSound('click');
-    if (next) bgm.start();
-    else bgm.stop();
     onAudioChanged(seOn || next);
   };
 
@@ -260,6 +271,8 @@ export function GameMenuModal({
               {seOn ? 'ON' : 'OFF'}
             </button>
           </div>
+          <VolumeControl channel="BGM" />
+          <VolumeControl channel="SE" />
           <button
             type="button"
             className="gm-guide-link"

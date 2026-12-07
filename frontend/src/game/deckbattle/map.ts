@@ -67,6 +67,12 @@ export const BOSS_ENEMY_IDS = ['argus', 'cerberus', 'phantom'];
 export const DEEP_BOSS_ENEMY_IDS = ['nexus', 'leviathan', 'mirage'];
 export const ZERO_BOSS_ENEMY_IDS = ['omega', 'abyss', 'paradox_alpha'];
 
+function bossFormation(id: string): string[] {
+  if (id === 'cerberus') return [id, 'cerberus_guard', 'cerberus_relay'];
+  if (id === 'paradox_alpha') return [id, 'paradox_beta'];
+  return [id];
+}
+
 const nodeId = (floor: number, col: number) => `${floor}-${col}`;
 
 /** 種から分岐マップを作る(同じ種なら同じマップ) */
@@ -86,6 +92,23 @@ const ZERO_PLAN = DEEP_PLAN.map((floor, index): FloorPlan => floor.fixed ? floor
     : [['zero_watcher', 'corruptor'], ['black_wall', 'restore_daemon'], ['executioner', 'null_swarm'], ['null_swarm', 'null_swarm', 'null_swarm']],
   elites: [['timekeeper'], ['archive_guardian', 'cerberus_guard', 'restore_daemon'], ['pandemic']],
 });
+
+export function getBattleFormations(act: 1 | 2 | 3): { kind: 'battle' | 'elite' | 'boss'; enemyIds: string[] }[] {
+  const plans = { 1: FLOOR_PLAN, 2: DEEP_PLAN, 3: ZERO_PLAN };
+  const elites = act === 1
+    ? ACT1_ELITES.flatMap(id => id === 'zero_trust_gate'
+      ? ['', 'scanner_bot', 'ids_sensor'].map(guard => act1EliteFormation(id, guard))
+      : [act1EliteFormation(id, '')])
+    : act === 2 ? ACT2_ELITES.map(id => [id])
+      : ACT3_ELITES.map(id => id === 'archive_guardian' ? [...ARCHIVE_FORMATION] : [id]);
+  const unique = new Map(plans[act].flatMap(floor => floor.battles ?? []).map(ids => [ids.join('+'), ids]));
+  const bosses = { 1: BOSS_ENEMY_IDS, 2: DEEP_BOSS_ENEMY_IDS, 3: ZERO_BOSS_ENEMY_IDS };
+  return [
+    ...elites.map(enemyIds => ({ kind: 'elite' as const, enemyIds })),
+    ...Array.from(unique.values(), enemyIds => ({ kind: 'battle' as const, enemyIds })),
+    ...bosses[act].map(id => ({ kind: 'boss' as const, enemyIds: bossFormation(id) })),
+  ];
+}
 
 export function generateRunMap(seed: number, act: Exclude<Act, 4> = 1): RunMap {
   const floorPlan = { 1: FLOOR_PLAN, 2: DEEP_PLAN, 3: ZERO_PLAN }[act];
@@ -148,8 +171,7 @@ export function generateRunMap(seed: number, act: Exclude<Act, 4> = 1): RunMap {
 
   // 最後の段から、ランダム選出された1体のボスへ全部つなぐ
   const pickedBossId = pick({ 1: BOSS_ENEMY_IDS, 2: DEEP_BOSS_ENEMY_IDS, 3: ZERO_BOSS_ENEMY_IDS }[act]);
-  const enemyIds = pickedBossId === 'cerberus' ? [pickedBossId, 'cerberus_guard', 'cerberus_relay']
-    : pickedBossId === 'paradox_alpha' ? [pickedBossId, 'paradox_beta'] : [pickedBossId];
+  const enemyIds = bossFormation(pickedBossId);
   const boss: RunNode & { prev: string[] } = { id: 'boss', floor: MAP_FLOORS, col: CENTER, kind: 'boss', next: [], prev: [], enemyIds };
   nodes[boss.id] = boss;
   for (const n of Object.values(nodes)) {

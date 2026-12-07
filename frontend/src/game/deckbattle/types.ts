@@ -150,7 +150,7 @@ export type EnemyMove = (
   /** 攻撃力アップ(戦闘中ずっと) */
   | { type: 'buff'; amount: number }
   /** 検知:プレイヤーの次のターンの帯域を減らす */
-  | { type: 'detect'; amount: number }
+  | { type: 'detect'; amount: number; damage?: number }
   /** ノイズのカードをプレイヤーの捨て札に入れる */
   | { type: 'noise'; count: number }
   | { type: 'watch'; amount: number; extra: number; threshold: number; boost?: number }
