@@ -123,6 +123,12 @@ export type CardEffect =
   | { type: 'daemonOverseer' }
   /** 標準:常駐。モードを切り替えるたびに amount 枚引く(ホットスワップ) */
   | { type: 'hotSwap'; amount: number }
+  /** 標準:今のモードが mode なら、中の効果が働く(「攻撃モードなら:〜」) */
+  | { type: 'ifProtocol'; mode: ProtocolMode; effects: CardEffect[] }
+  /** 標準:このターンにモードを切り替えていれば、中の効果が働く */
+  | { type: 'ifSwitched'; effects: CardEffect[] }
+  /** 標準:このターンに切り替えた回数1回につき FW+per(最大 cap) */
+  | { type: 'perSwitchFw'; per: number; cap: number }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
   | { type: 'targetJam' | 'targetVulnerable'; amount: number }
   /** 敵全体にウイルスを付与する */
@@ -394,6 +400,8 @@ export interface PlayerState {
   daemonOverseer?: boolean;
   /** ホットスワップ:切り替えるたびに引く枚数 */
   hotSwap?: number;
+  /** このターンにモードを切り替えた回数(切り替えカードの分も数える) */
+  protocolSwitched?: number;
 }
 
 /** 次の攻撃・次のカードへの修正(7章) */

@@ -155,6 +155,13 @@ export const daemonOverseer = (): Part =>
   part('常駐:解析モードのままターンを迎えると、「毎ターン〜」のFW・攻撃・ウイルス・ドローがもう1回働く', { type: 'daemonOverseer' });
 export const hotSwap = (amount: number): Part =>
   part(`常駐:モードを切り替えるたびに${amount}枚引く`, { type: 'hotSwap', amount });
+/** 「攻撃モードなら:〜」。中の部品は対象を選ばない効果にする(FW・ドロー・次の攻撃など) */
+export const inMode = (mode: ProtocolMode, ...parts: Part[]): Part =>
+  part(`${PROTOCOL_LABEL[mode]}モードなら:${joinText(parts)}`, { type: 'ifProtocol', mode, effects: parts.flatMap((p) => p.effects) });
+export const ifSwitched = (...parts: Part[]): Part =>
+  part(`このターンに切り替えていれば:${joinText(parts)}`, { type: 'ifSwitched', effects: parts.flatMap((p) => p.effects) });
+export const switchFw = (per: number, cap: number): Part =>
+  part(`このターンに切り替えた回数1回につきFW${per}(最大${cap})`, { type: 'perSwitchFw', per, cap });
 
 // ---------- 状態異常 ----------
 

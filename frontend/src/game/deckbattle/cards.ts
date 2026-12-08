@@ -1,6 +1,7 @@
 // 全カードの一覧(CARD_DEFINITIONS)。共通カードは commonCards.ts、オペレーター専用カードはこのファイルと
 // operatorCards.ts・archetypeCards.ts・expansionCards.ts、呪いは curses.ts にある。数値の考え方は docs/deckbattle-plan-v0.3.md の6章。
 import { applyPhase2CardBalance } from './phase2Cards';
+import { applyProtocolLinks } from './protocolLinks';
 import { ARCHETYPE_CARDS } from './archetypeCards';
 import { OPERATOR_CARDS } from './operatorCards';
 import { CURSE_DEFINITIONS } from './curses';
@@ -442,6 +443,8 @@ export const STARTER_DECK_IDS: string[] = [
 ];
 
 applyPhase2CardBalance(CARD_DEFINITIONS);
+// 今ある標準のカードを、プロトコル切替の3つの戦略に振り分ける(各カードに「攻撃モードなら:〜」などを足す)
+applyProtocolLinks(CARD_DEFINITIONS);
 
 /** 図鑑・入手候補の全カード(ノイズを除く) */
 export const REWARD_CARD_IDS: string[] = Object.keys(CARD_DEFINITIONS).filter((id) => !CARD_DEFINITIONS[id].unplayable);

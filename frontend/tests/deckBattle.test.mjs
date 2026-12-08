@@ -3907,6 +3907,43 @@ test('プロトコル切替:切り替えカードは先にモードを変え、�
   assert.equal(charged.player.protocolSwitches, s.player.protocolSwitches + statOf('protocol_renegotiate', 'protocolCharge'));
 });
 
+test('今ある標準のカードは3つの戦略に振り分けられ、全レベル・進化先にモードの一文が付く', () => {
+  const links = load(new URL('../src/game/deckbattle/protocolLinks.ts', import.meta.url));
+  const { CARD_DEFINITIONS } = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const counts = {};
+  for (const [id, link] of Object.entries(links.PROTOCOL_LINKS)) {
+    const def = CARD_DEFINITIONS[id];
+    assert.equal(def.affiliation, 'balanced', `${id} は標準のカード`);
+    counts[link.strategy] = (counts[link.strategy] ?? 0) + 1;
+    for (const stats of [def.levels[1], def.levels[2], ...def.branches]) {
+      assert.ok(stats.text.endsWith(`${link.part.text}。`), `${id} の説明文`);
+      assert.equal(stats.text.split(link.part.text).length, 2, `${id} に一文が1回だけ付く`);
+      assert.deepEqual(JSON.stringify(stats.effects.slice(-link.part.effects.length)), JSON.stringify(link.part.effects));
+    }
+  }
+  assert.deepEqual(Object.keys(counts).sort(), Object.keys(links.PROTOCOL_STRATEGY_LABEL).sort(), '3つの戦略すべてにカードがある');
+});
+
+test('モードを参照する効果:「〜モードなら」「切り替えていれば」「切り替えた回数につき」', () => {
+  const cards = [{ defId: 'cron_daemon' }, { defId: 'route_switch' }, { defId: 'load_balancer' }, ...fillers(12)];
+  const s = setupProtocol(cards, ['c1', 'c2', 'c3']);
+  const linkFw = (state) => play(state, 'c1').player.block;
+  // 常駐Cronデーモン(解析居座り):解析モードならFWが増える
+  s.player.protocol = 'recon';
+  const recon = linkFw(s);
+  s.player.protocol = 'attack';
+  const attack = linkFw(s);
+  const cronLink = load(new URL('../src/game/deckbattle/protocolLinks.ts', import.meta.url)).PROTOCOL_LINKS.cron_daemon.part.effects[0];
+  assert.equal(recon - attack, cronLink.effects.find((e) => e.type === 'block').amount);
+  // 経路切替(切り替え連打):このターンに切り替えていれば1枚引く
+  const handAfter = (state) => play(state, 'c2', state.enemies[0].uid).hand.length;
+  const switched = battle.switchProtocol(s, 'recon').state; // 解析モードは攻撃・防御カードに影響しない
+  assert.equal(handAfter(switched) - handAfter(s), 1);
+  // ロードバランサー:切り替えた回数1回につきFW+2(最大6)
+  const lbFw = (state) => { const r = play(state, 'c3'); return r.player.block - state.player.block; };
+  assert.equal(lbFw(switched) - lbFw(s), 2);
+});
+
 test('プロトコル切替の核:オーバーライド・ホットスワップ・デーモン統括', () => {
   // オーバーライド:攻撃モードの上乗せが強くなる
   const s = setupProtocol([{ defId: 'protocol_override' }, { defId: 'ssh_brute' }, { defId: 'hot_swap' }, ...fillers(12)], ['c1', 'c2', 'c3']);

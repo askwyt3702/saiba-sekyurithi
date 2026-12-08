@@ -549,6 +549,7 @@ function startPlayerTurn(state: BattleState): void {
   if (state.player.protocol) {
     state.player.protocolSwitches = PROTOCOL_FREE_SWITCHES;
     state.player.protocolDraws = 0;
+    state.player.protocolSwitched = 0;
   }
   // デーモン統括(標準):解析モードのままターンを迎えると、毎ターンの効果がもう1回働く
   const overseer = Boolean(state.player.daemonOverseer && state.player.protocol === 'recon');
@@ -996,6 +997,22 @@ function applyEffect(
       break;
     case 'hotSwap':
       state.player.hotSwap = (state.player.hotSwap ?? 0) + effect.amount;
+      break;
+    case 'ifProtocol':
+    case 'ifSwitched': {
+      const active = effect.type === 'ifProtocol'
+        ? state.player.protocol === effect.mode
+        : (state.player.protocolSwitched ?? 0) > 0;
+      if (active) {
+        for (const inner of effect.effects) {
+          if (state.status !== 'playing') break;
+          applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard);
+        }
+      }
+      break;
+    }
+    case 'perSwitchFw':
+      gainBlock(state, Math.min(effect.cap, effect.per * (state.player.protocolSwitched ?? 0)));
       break;
     case 'consumeHeat': {
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
@@ -2195,6 +2212,7 @@ function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits
 function changeProtocol(state: BattleState, mode: ProtocolMode): boolean {
   if (!state.player.protocol || state.player.protocol === mode) return false;
   state.player.protocol = mode;
+  state.player.protocolSwitched = (state.player.protocolSwitched ?? 0) + 1;
   addLog(state, `プロトコル切替:${PROTOCOL_LABEL[mode]}モード`, 'info', 'player');
   const hotSwap = state.player.hotSwap ?? 0;
   if (hotSwap > 0) {
