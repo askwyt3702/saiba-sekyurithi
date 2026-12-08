@@ -2648,9 +2648,14 @@ export function DeckBattle({
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
   let music: BgmScene = phase === 'map' ? 'map' : 'ambient';
-  if (phase === 'ending' && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') music = 'ending';
-  else if (phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
-    run.act === FORBIDDEN_ROOT_ACT && (phase === 'ending' || phase === 'run_result')) music = 'silent';
+  if (phase === 'run_result' && run.status === 'lost') {
+    music = 'gameover';
+  } else if (phase === 'ending' && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') {
+    music = 'ending';
+  } else if (phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
+    run.act === FORBIDDEN_ROOT_ACT && (phase === 'ending' || phase === 'run_result')) {
+    music = 'silent';
+  }
   else if (phase === 'battle' && battleBeast) {
     music = shownBeast?.hp === 0 || shown.player.hp === 0 || battle.status !== 'playing'
       ? 'silent' : nextBeastPhase(battleBeast) >= 3 ? 'phase2' : 'phase1';
