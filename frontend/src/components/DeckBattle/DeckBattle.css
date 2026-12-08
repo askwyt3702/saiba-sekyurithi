@@ -141,14 +141,28 @@
 .db-main {
   --battle-background: url('../../assets/battle-background.webp');
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  background: #132847;
+}
+
+/* 背景画像の上部（壁・サーバー空間）だけを画面下端のカード裏まで均一に広げる */
+.db-shell:not(.db-shell--forbidden) .db-main:not([data-beast-background])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(ellipse at 50% 34%, rgba(72, 188, 255, 0.14) 0%, transparent 56%),
-    linear-gradient(180deg, rgba(16, 36, 66, 0.2) 0%, rgba(24, 52, 92, 0.04) 44%, rgba(15, 32, 58, 0.24) 68%, rgba(12, 26, 48, 0.68) 100%),
-    var(--battle-background) center bottom / cover no-repeat #132847;
+    linear-gradient(180deg, rgba(16, 36, 66, 0.16) 0%, rgba(24, 52, 92, 0.02) 48%, rgba(10, 22, 42, 0.22) 100%),
+    var(--battle-background) center top / cover no-repeat #132847;
+  transform: scale(1.48);
+  transform-origin: 50% 0%;
 }
 
 .db-main--bg-early-1 {
@@ -2004,7 +2018,7 @@
   gap: 12px;
   height: 242px;
   padding: 0 24px 8px;
-  background: linear-gradient(180deg, rgba(9, 22, 36, 0.95) 0%, rgba(5, 13, 23, 0.98) 100%);
+  background: transparent;
   flex-shrink: 0;
 }
 
@@ -2294,11 +2308,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  flex: 0 0 38px;
+  flex: 0 0 32px;
   min-width: 0;
   padding: 0 24px;
-  border-block: 1px solid #28455c;
-  background: #071423e8;
+  border-block: none;
+  background: transparent;
 }
 
 .db-battle-status {
@@ -2306,6 +2320,7 @@
   color: #9be7ff;
   font-size: 13px;
   font-weight: 800;
+  text-shadow: 0 1px 6px rgba(2, 6, 18, 0.95), 0 0 12px rgba(2, 6, 18, 0.85);
 }
 
 .db-battle-status--enemy { color: #fda4af; }
@@ -2345,6 +2360,7 @@
   justify-content: flex-end;
   gap: 9px;
   overflow: hidden;
+  text-shadow: 0 1px 6px rgba(2, 6, 18, 0.95), 0 0 10px rgba(2, 6, 18, 0.85);
 }
 
 .db-log__list--full {
