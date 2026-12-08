@@ -101,6 +101,7 @@ class BgmEngine {
   private scene: BgmScene = 'ambient';
   private tracks = new Map<keyof typeof BGM_TRACKS, HTMLAudioElement>();
   private active: HTMLAudioElement | undefined;
+  private trackGain = 1;
   private pending: Promise<void> | undefined;
   private fading: GainNode | undefined;
 
@@ -162,6 +163,7 @@ class BgmEngine {
     }
     this.active = undefined;
     this.pending = undefined;
+    this.trackGain = 1;
     this.scene = scene;
     if (scene !== 'ambient') this.stopSynth(scene !== 'silent');
     this.refresh();
@@ -186,11 +188,17 @@ class BgmEngine {
 
   refreshVolume(): void {
     const volume = getBgmVolume();
-    if (this.active) this.active.volume = volume * 0.55;
+    if (this.active) this.active.volume = volume * 0.55 * this.trackGain;
     if (this.master && this.ctx) {
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
       this.master.gain.setTargetAtTime(MASTER_VOLUME * volume, this.ctx.currentTime, 0.04);
     }
+  }
+
+  setBeastChargeGain(gain: number): void {
+    if (this.scene !== 'phase1') return;
+    this.trackGain = Math.max(0, Math.min(1, gain));
+    this.refreshVolume();
   }
 
   private playTrack(): void {

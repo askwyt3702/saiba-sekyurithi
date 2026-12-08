@@ -79,6 +79,8 @@ test('BEAST tracks loop, keep their position, switch exclusively, and end once',
   setBgmVolume(0.4);
   assert.equal(getBgmVolume(), 0.4);
   assert.equal(phase1.volume, 0.4 * 0.55);
+  bgm.setBeastChargeGain(0.25);
+  assert.equal(phase1.volume, 0.4 * 0.55 * 0.25);
   setBgmEnabled(false);
   assert.ok(phase1.paused);
   setBgmEnabled(true);
@@ -87,6 +89,10 @@ test('BEAST tracks loop, keep their position, switch exclusively, and end once',
   assert.ok(phase1.paused);
   assert.equal(phase1.currentTime, 0);
   assert.equal(phase2.paused, false);
+  assert.equal(phase2.currentTime, 0);
+  assert.equal(phase2.volume, 0.4 * 0.55);
+  bgm.setBeastChargeGain(0);
+  assert.equal(phase2.volume, 0.4 * 0.55);
   bgm.stop();
   assert.ok(phase2.paused && ending.paused);
   bgm.setScene('ending');

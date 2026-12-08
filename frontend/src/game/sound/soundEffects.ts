@@ -1768,3 +1768,50 @@ export function playSound(effect: SoundEffectType, delaySec = 0): void {
     // ブラウザの自動再生制限等で失敗した場合は無視
   }
 }
+
+/** Scope the awakening voices to a single cinematic so a skip can silence their tails. */
+export function createBeastAwakeningAudio() {
+  const context = isSoundEnabled() ? getAudioContext() : null;
+  const bus = context?.createGain();
+  const oscillators = new Set<OscillatorNode>();
+  if (context && bus) {
+    bus.connect(soundOutput(context));
+    if (context.state === 'suspended') void context.resume().catch(() => {});
+  }
+
+  return {
+    play(voices: ReadonlyArray<readonly [from: number, to: number, duration: number, volume: number, type?: OscillatorType, delay?: number]>) {
+      if (!context || !bus || !isSoundEnabled()) return;
+      bus.gain.value = 1;
+      for (const [from, to, duration, volume, type = 'sine', delay = 0] of voices) {
+        const start = context.currentTime + delay;
+        const end = start + duration;
+        const oscillator = context.createOscillator();
+        const envelope = context.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(from, start);
+        oscillator.frequency.exponentialRampToValueAtTime(to, end);
+        envelope.gain.setValueAtTime(0.0001, start);
+        envelope.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.12, duration / 4));
+        envelope.gain.exponentialRampToValueAtTime(0.0001, end);
+        oscillator.connect(envelope).connect(bus);
+        oscillator.start(start);
+        oscillator.stop(end);
+        oscillators.add(oscillator);
+        oscillator.onended = () => {
+          oscillators.delete(oscillator);
+          oscillator.disconnect();
+          envelope.disconnect();
+        };
+      }
+    },
+    silence() {
+      if (bus) bus.gain.value = 0;
+    },
+    dispose() {
+      bus?.disconnect();
+      for (const oscillator of oscillators) oscillator.stop();
+      oscillators.clear();
+    },
+  };
+}
