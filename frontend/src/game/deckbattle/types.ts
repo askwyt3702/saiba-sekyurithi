@@ -60,6 +60,58 @@ export type CardEffect =
   | { type: 'doubleBlock'; cap?: number }
   | { type: 'recoverDiscard'; amount: number }
   | { type: 'bonusAfterAttacks'; attacks: number; amount: number; target: 'single' | 'all' }
+  /** レッドの権限昇格:権限が tier 以上なら追加ダメージ(privilege.ts) */
+  | { type: 'bonusAtPrivilege'; tier: 'admin' | 'root'; amount: number; target: 'single' | 'all' }
+  /** ブルーのデコイシールドを出す。everyTurn のときは、この戦闘中、毎ターン開始時に出すようにする(decoy.ts) */
+  | { type: 'deployDecoy'; hp: number; everyTurn?: boolean }
+  /** デコイシールド全部の HP を回復する(最大HPまで) */
+  | { type: 'repairDecoy'; amount: number }
+  /** 常駐:ジャミングか脆弱がかかっている敵1体につき、防御カードの FW を amount 増やす(infection.ts) */
+  | { type: 'disruptionFw'; amount: number }
+  /** ウイルス工作員・自己増殖ワーム:使うたびに自分のコピーを捨て札に1枚足す(コピーは戦闘中だけ。malware.ts) */
+  | { type: 'wormReplicate' }
+  /** 戦闘中のワームのカードの枚数×perWorm のダメージまたは FW(上限 cap) */
+  | { type: 'wormScale'; perWorm: number; result: 'damage' | 'block'; target: 'single' | 'all'; cap: number }
+  /** ワームのコピーを max 枚まで消し、1枚につき perWorm ダメージ */
+  | { type: 'consumeWorms'; max: number; perWorm: number; target: 'single' }
+  /** 常駐:ワームのコピーが増えるたびに draw 枚引く(1ターンの回数に上限あり) */
+  | { type: 'wormEngine'; draw: number }
+  /** ウイルス工作員・ロジックボム:敵に時限爆弾を仕掛ける(malware.ts) */
+  | { type: 'plantBomb'; damage: number; timer: number; target: 'single' | 'all' }
+  /** 爆弾の数字を amount 減らす(0 になった爆弾はすぐ爆発する) */
+  | { type: 'tickBombs'; amount: number; target: 'single' | 'all' }
+  /** 敵1体の爆弾を今すぐすべて爆発させる(威力は ratio 倍) */
+  | { type: 'detonateBombs'; ratio: number; target: 'single' }
+  /** 爆弾を持つ敵全員にジャミング */
+  | { type: 'jamBombed'; amount: number }
+  /** 場にある爆弾1個につき FW(上限 cap) */
+  | { type: 'bombScale'; perBomb: number; cap: number }
+  /** 常駐:爆弾が爆発するたび、ほかの爆弾の数字も1減る */
+  | { type: 'chainBombs' }
+  /** このカードで倒れた敵は、ウイルスを半分ではなく全部移す(臨界起爆) */
+  | { type: 'fullOutbreak' }
+  /** ブルー・脅威ハンティング:ハンティング中なら痕跡を足す(hunting.ts) */
+  | { type: 'trace'; amount: number; target: 'single' | 'all' }
+  /** ハンティング中、特定済みの敵に痕跡×perTrace の追加ダメージを与え、痕跡を消す */
+  | { type: 'banTrace'; perTrace: number; target: 'single' }
+  /** ハンティング中、特定済みの敵がいれば amount 枚引く */
+  | { type: 'drawIfIdentified'; amount: number }
+  /** ハンティング中、次にデコイを殴った敵に痕跡を amount 足す */
+  | { type: 'beaconTrace'; amount: number }
+  /** 常駐:脅威ハンティングを始める */
+  | { type: 'startHunting' }
+  /** 常駐:ターンが変わっても FW の ratio 倍が残る(完全防御態勢) */
+  | { type: 'retainFw'; ratio: number }
+  /** レッド:侵入を足す */
+  | { type: 'intrusion'; amount: number }
+  /** レッド:このターン、攻撃カードを使うたびに侵入をさらに+1(ブルートフォース) */
+  | { type: 'bruteForce' }
+  /** レッド:権限が tier 以上なら、次の攻撃カードの基本ダメージ2倍(カーネル権限奪取) */
+  | { type: 'doubleNextAttack'; tier: 'admin' | 'root' }
+  /** レッド:常駐。HP を払うたび、払った HP×ratio を次の攻撃に上乗せ(回線焼却) */
+  | { type: 'burnout'; ratio: number }
+  /** レッド:このターンは検知されても権限が下がらない(痕跡消去) */
+  | { type: 'privilegeShield' }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
   | { type: 'targetJam' | 'targetVulnerable'; amount: number }
   /** 敵全体にウイルスを付与する */
@@ -207,6 +259,17 @@ export interface EnemyState {
   vulnerable?: number;
   /** ジャミング(与えるダメージ-30%)の残りターン */
   jammed?: number;
+  /** ロジックボム(malware.ts)。自分のターンの終わりに数字が1減り、0 で爆発する */
+  bombs?: LogicBomb[];
+  /** 脅威ハンティングの痕跡(hunting.ts)。一定以上で「特定」になる */
+  trace?: number;
+}
+
+/** 敵に仕掛けた時限爆弾 */
+export interface LogicBomb {
+  /** 爆発するまでの残りターン */
+  timer: number;
+  damage: number;
 }
 
 export type RelicId =
@@ -215,6 +278,10 @@ export type RelicId =
   | import('./cacheRelics').CacheRelicId
   | 'encrypted_vpn'
   | 'auto_scraper'
+  /** レッドの開始レリック。権限昇格の仕組みを動かす(privilege.ts) */
+  | 'privilege_escalation'
+  | 'honeypot_kit'
+  | 'outbreak_core'
   | 'packet_cache'
   | 'zero_trust_key'
   | 'tactical_processor'
@@ -257,6 +324,12 @@ export interface ToolDefinition {
   description: string;
 }
 
+/** おとりの盾。HP が 0 になると割れて、殴った敵に罠のダメージを返す */
+export interface Decoy {
+  hp: number;
+  maxHp: number;
+}
+
 export interface PlayerState {
   conditions?: import('./statuses').PlayerStatuses;
   statusGuard?: number;
@@ -276,6 +349,28 @@ export interface PlayerState {
   turnAttackBonus: number;
   turnRetaliateBonus?: number;
   turnBurnAllBonus?: number;
+  /** レッドの権限昇格の「侵入」。権限昇格を持たないときは undefined(privilege.ts) */
+  intrusion?: number;
+  /** ブルーのデコイシールド。先頭から順に敵の攻撃を受ける(decoy.ts) */
+  decoys?: Decoy[];
+  /** 毎ターン開始時に出すデコイの HP(能動型ハニーネット) */
+  turnDecoyHp?: number;
+  /** 攪乱プロトコル:妨害中の敵1体あたりの、防御カードへの FW の上乗せ */
+  disruptFw?: number;
+  /** ワームエンジン:コピー1枚ごとに引く枚数 */
+  wormEngine?: number;
+  /** ワームエンジンでこのターンに引いた回数 */
+  wormEngineDraws?: number;
+  /** 連鎖起爆を持っているか */
+  chainBombs?: boolean;
+  /** 脅威インテリジェンスで、ハンティング中か */
+  hunting?: boolean;
+  /** 追跡ビーコン:次にデコイを殴った敵に足す痕跡 */
+  beaconTrace?: number;
+  /** 完全防御態勢:ターンが変わっても残る FW の割合 */
+  fwRetain?: number;
+  /** 回線焼却:払った HP にかける倍率(次の攻撃に上乗せ) */
+  burnout?: number;
 }
 
 /** 次の攻撃・次のカードへの修正(7章) */
@@ -285,6 +380,8 @@ export interface Modifiers {
   nextCardDiscount: number;
   /** このターン補助カード使用済みなら攻撃で帯域+1(解析コンボ) */
   reconCombo: 'none' | 'ready' | 'done';
+  /** 次の攻撃カードの基本ダメージ2倍(カーネル権限奪取) */
+  doubleNextAttack?: boolean;
 }
 
 export type BattleLogActor = 'player' | 'enemy' | 'system';
@@ -304,7 +401,7 @@ export type EnemyActionKind =
   | { kind: 'elite'; enemyUid: string; label: string; action?: import('./act2Elites').EliteAction | import('./act3Elites').Act3Action }
   | { kind: 'hazard'; enemyUid: string; damage: number }
   | { kind: 'erosion'; enemyUid: ''; damage: number }
-  | { kind: 'attack'; enemyUid: string; label?: string; damage: number; blocked: number; hits: number; hit: number }
+  | { kind: 'attack'; enemyUid: string; label?: string; damage: number; blocked: number; hits: number; hit: number; decoy?: number }
   | { kind: 'block'; enemyUid: string; amount: number }
   | { kind: 'buff'; enemyUid: string; amount: number }
   | { kind: 'detect'; enemyUid: string; amount: number }
@@ -318,6 +415,7 @@ export interface BattleSnapshot {
   domain?: import('./act3Elites').DomainState;
   playerHp: number;
   playerBlock: number;
+  playerDecoys?: Decoy[];
   turnDamage?: number;
   playerConditions?: PlayerState['conditions'];
   enemies: Array<{ uid: string; hp: number; block: number; burn?: BurnStatus; act1Elite?: EnemyState['act1Elite']; act2Elite?: EnemyState['act2Elite']; act3Elite?: EnemyState['act3Elite']; summoned?: EnemyState }>;
@@ -334,6 +432,14 @@ export interface BattleState {
   status: 'playing' | 'won' | 'lost';
   turn: number;
   playedThisTurn?: string[];
+  /** 権限昇格で検知されて段階が下がったターン(画面の DETECTED 表示に使う) */
+  privilegeDetectedTurn?: number;
+  /** ブルートフォースを使ったターン(このターンは攻撃カードで侵入がさらに+1) */
+  bruteForceTurn?: number;
+  /** 痕跡消去を使ったターン(このターンは検知されても権限が下がらない) */
+  privilegeShieldTurn?: number;
+  /** 臨界起爆を使っている最中(倒れた敵のウイルスを全部移す) */
+  fullOutbreak?: boolean;
   attacksThisTurn?: number;
   injectedEnergyNextTurn?: number;
   /** 次のターンの始めに得る FW・引く枚数(カードの「次のターン開始時に〜」) */

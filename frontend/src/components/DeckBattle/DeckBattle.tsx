@@ -18,6 +18,7 @@ import {
   getCardDefinition,
   getCardStats,
   getDaemonScore,
+  wormCount,
   getEnemyIntent,
   predictConditionalMove,
   type ConditionalPrediction,
@@ -183,6 +184,10 @@ import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckb
 import { EffectText, GlossaryList } from './EffectText';
 import { GameTooltip } from './GameTooltip';
 import { tip } from './tip';
+import { PrivilegePrompt } from './PrivilegePrompt';
+import { DecoyChip, DecoyShields } from './DecoyShields';
+import { outbreakSpread } from '../../game/deckbattle/infection';
+import { isIdentified, TRACE_IDENTIFIED_AT } from '../../game/deckbattle/hunting';
 import { BEAST_BACKGROUNDS, cacheAct, showsBattleBackground } from './stageBackground';
 import { GameMenuModal, VolumeControl } from './GameMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
@@ -731,6 +736,9 @@ function fxForEnemyDamage(before: BattleSnapshot['enemies'], after: BattleSnapsh
 
 function fxForPlay(before: BattleState, after: BattleState): FxSpec[] {
   const specs: FxSpec[] = [];
+  // 感染拡大:このカードで敵が倒れて、ほかの敵のウイルスが増えたら「感染拡大」と出す
+  const outbreak = after.relics.includes('outbreak_core') && after.enemies.some((enemy) =>
+    enemy.hp <= 0 && (before.enemies.find((e) => e.uid === enemy.uid)?.hp ?? 0) > 0);
   for (const enemy of after.enemies) {
     const prev = before.enemies.find((e) => e.uid === enemy.uid);
     if (!prev) continue;
@@ -751,9 +759,10 @@ function fxForPlay(before: BattleState, after: BattleState): FxSpec[] {
       specs.push({
         at: enemy.uid,
         icon: 'burn',
-        text: `ウイルス+${enemy.burn.amount - prev.burn.amount}`,
+        text: `${outbreak ? '感染拡大' : 'ウイルス'}+${enemy.burn.amount - prev.burn.amount}`,
         tone: 'burn',
         impact: 'burn',
+        ...(outbreak ? { power: 'heavy' as const } : {}),
       });
     }
     const consumedHeat = (prev.burn?.amount ?? 0) - (enemy.burn?.amount ?? 0);
@@ -846,7 +855,7 @@ function snapshotState(base: BattleState, event: { after: BattleSnapshot }): Bat
     ...base,
     turnDamage: after.turnDamage ?? base.turnDamage,
     domain: after.domain,
-    player: { ...base.player, hp: after.playerHp, block: after.playerBlock, conditions: after.playerConditions ?? base.player.conditions },
+    player: { ...base.player, hp: after.playerHp, block: after.playerBlock, decoys: after.playerDecoys ?? base.player.decoys, conditions: after.playerConditions ?? base.player.conditions },
     enemies: [
       ...base.enemies.map((e) => {
         const snap = after.enemies.find((s) => s.uid === e.uid);
@@ -863,6 +872,7 @@ function playerFrames(final: BattleState, frames: BattleSnapshot[] = []) {
   const after: BattleSnapshot = {
     playerHp: final.player.hp,
     playerBlock: final.player.block,
+    playerDecoys: final.player.decoys,
     turnDamage: final.turnDamage,
     domain: final.domain,
     playerConditions: final.player.conditions ?? {},
@@ -873,7 +883,7 @@ function playerFrames(final: BattleState, frames: BattleSnapshot[] = []) {
       last.enemies[i]?.burn?.amount !== enemy.burn?.amount || last.enemies[i]?.burn?.turns !== enemy.burn?.turns);
   if (enemyChanged) return [...frames, after].map((snapshot) => ({ after: snapshot }));
   return frames.map((snapshot) => ({
-    after: snapshot === last ? { ...snapshot, playerHp: after.playerHp, playerBlock: after.playerBlock, playerConditions: after.playerConditions } : snapshot,
+    after: snapshot === last ? { ...snapshot, playerHp: after.playerHp, playerBlock: after.playerBlock, playerDecoys: after.playerDecoys, playerConditions: after.playerConditions } : snapshot,
   }));
 }
 
@@ -3380,6 +3390,7 @@ export function DeckBattle({
                   {playerImpact && <span key={`impact-${playerImpact.id}`} className={`db-impact db-impact--${playerImpact.impact}${powerClass(playerImpact, "db-impact--power")}`} />}
                   {shield && !(spriteSeq?.kind === 'guard' && !playerHurt) && <span key={`shield-${shield.id}`} className="db-player-shield" />}
                   {heal && <span key={`heal-${heal.id}`} className="db-player-repair" />}
+                  {player.decoys && <DecoyShields decoys={player.decoys} />}
                 </div>
                 <div className="db-player">
                   <div className={`db-player__stats ${fxAt('player').some((f) => f.tone === 'hit') ? 'db-player--hit' : ''}`}>
@@ -3387,6 +3398,11 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
+                    {player.intrusion !== undefined && <PrivilegePrompt intrusion={player.intrusion} detected={shown.privilegeDetectedTurn === shown.turn} />}
+                    {(player.decoys !== undefined || (player.turnDecoyHp ?? 0) > 0) && <DecoyChip decoys={player.decoys ?? []} turnDecoyHp={player.turnDecoyHp} />}
+                    {player.hunting && <span className="db-chip db-chip--buff" {...tip(`脅威ハンティング中。デコイを殴った敵に痕跡がたまり、${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。「ハンティング中:」の効果が働く。`, '脅威ハンティング', 'buff', 'target')}><GameIcon name="target" /> ハンティング中</span>}
+                    {(player.fwRetain ?? 0) > 0 && <span className="db-chip db-chip--shield" {...tip(`ターンが変わっても、FWの${Math.round(Math.min(1, player.fwRetain ?? 0) * 100)}%が残る(完全防御態勢)。`, 'FW維持', 'buff', 'shield')}><GameIcon name="shield" /> FW維持 {Math.round(Math.min(1, player.fwRetain ?? 0) * 100)}%</span>}
+                    {wormCount(shown) > 0 && <span className="db-chip db-chip--virus" {...tip(`山札・手札・捨て札にあるワームのカード(コピーを含む)の枚数。「ワーム1枚につき」の効果はこの数で決まる。${(player.wormEngine ?? 0) > 0 ? 'ワームエンジン稼働中:コピーが増えるたびに引く。' : ''}`, 'ワーム', 'buff', 'sprout')}><GameIcon name="sprout" /> ワーム {wormCount(shown)}</span>}
                     {player.retaliate > 0 && <span className="db-chip db-chip--buff" {...tip(`次に受ける攻撃1回で、攻撃してきた敵に${player.retaliate}ダメージを返す。FWで全部防いでも発動する。`, `反撃 ${player.retaliate}`, 'buff', 'retaliate')}><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
                     {getDaemonScore(player) > 0 && (
                       <span
@@ -3683,6 +3699,21 @@ export function DeckBattle({
                               <span className="db-chip__coach-tag">▼ ウイルス付与中！</span>
                             )}
                             <GameIcon name="burn" /> {enemy.burn.amount}・{enemy.burn.turns}T
+                          </span>
+                        )}
+                        {enemy.burn && !dead && shown.relics.includes('outbreak_core') && livingEnemies(shown).length > 1 && (
+                          <span className="db-chip db-chip--virus" {...tip(`この敵を倒すと、残りの敵全員にウイルス+${outbreakSpread(enemy.burn.amount)}(感染拡大)。`, '感染拡大', 'buff', 'burn')}>
+                            <GameIcon name="burn" /> 拡大+{outbreakSpread(enemy.burn.amount)}
+                          </span>
+                        )}
+                        {enemy.bombs && enemy.bombs.length > 0 && !dead && (
+                          <span className="db-chip db-chip--bad" {...tip(`仕掛けた爆弾:${enemy.bombs.map((b) => `${b.damage}ダメージ(残り${b.timer}T)`).join('、')}。自分のターンの終わりに残りターンが1減り、0で爆発する(FWを無視)。`, `爆弾 ${enemy.bombs.length}個`, 'buff', 'overclock')}>
+                            <GameIcon name="overclock" /> 爆弾 {Math.min(...enemy.bombs.map((b) => b.timer))}T・{enemy.bombs.reduce((sum, b) => sum + b.damage, 0)}
+                          </span>
+                        )}
+                        {(enemy.trace ?? 0) > 0 && !dead && (
+                          <span className="db-chip db-chip--burn" {...tip(isIdentified(enemy) ? `特定済み。受けるダメージ1.5倍。BAN執行で痕跡${enemy.trace}をダメージに変えられる。` : `痕跡 ${enemy.trace}。${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。`, isIdentified(enemy) ? '特定' : '痕跡', 'buff', 'target')}>
+                            <GameIcon name="target" /> {isIdentified(enemy) ? '特定' : '痕跡'} {enemy.trace}
                           </span>
                         )}
                       </span>

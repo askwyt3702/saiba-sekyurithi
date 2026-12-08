@@ -1,0 +1,62 @@
+/* ブルーチームのデコイシールド(DecoyShields.tsx)。大きさは 1280×720 の画面で見たときの px。
+   キャラの前(敵の側)に、青い六角形の盾のホログラムを縦に並べる。先頭(上)がいちばん明るい。 */
+.db-decoys {
+  position: absolute;
+  z-index: 4;
+  top: 22%;
+  right: -26px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.db-decoy {
+  --decoy-fill: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 52px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: rgba(103, 232, 249, 0.55);
+  opacity: 0.72;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
+  animation: db-decoy-in 320ms ease-out both, db-decoy-float 2.4s ease-in-out 320ms infinite;
+}
+/* 内側:残り HP の分だけ下から光る */
+.db-decoy::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: inherit;
+  background:
+    repeating-linear-gradient(0deg, rgba(191, 243, 255, 0.16) 0 1px, transparent 1px 4px),
+    linear-gradient(to top, rgba(56, 189, 248, 0.78) var(--decoy-fill), rgba(6, 20, 38, 0.88) var(--decoy-fill));
+}
+.db-decoy--front {
+  opacity: 1;
+  background: rgba(191, 243, 255, 0.85);
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.95));
+}
+
+.db-decoy__hp {
+  position: relative;
+  color: #fff;
+  font-family: var(--mono, inherit);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 0 4px #0b3b66, 0 0 8px rgba(56, 189, 248, 0.9);
+}
+
+.db-decoy-chip { cursor: help; }
+
+@keyframes db-decoy-in {
+  from { transform: scale(0.4); opacity: 0; }
+}
+@keyframes db-decoy-float {
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-decoy { animation: none; }
+}

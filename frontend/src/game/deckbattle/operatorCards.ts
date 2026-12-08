@@ -8,6 +8,8 @@ const hit = (amount: number, hits = 1, target: Target = 'single', pierce = false
   ({ type: 'damage', amount, hits, target, pierce });
 const combo = (attacks: number, amount: number, target: Target = 'single'): CardEffect =>
   ({ type: 'bonusAfterAttacks', attacks, amount, target });
+const priv = (tier: 'admin' | 'root', amount: number, target: Target = 'single'): CardEffect =>
+  ({ type: 'bonusAtPrivilege', tier, amount, target });
 const heat = (amount: number, result: 'damage' | 'block', multiplier = 1, target: Target = 'single'): CardEffect =>
   ({ type: 'consumeHeat', amount, result, multiplier, target });
 const fw = (amount: number): CardEffect => ({ type: 'block', amount });
@@ -30,6 +32,7 @@ const discardScale = (perCard: number, result: 'damage' | 'block', target: Targe
   ({ type: 'discardScale', perCard, result, target, cap });
 const reflect = (ratio: number, cap: number): CardEffect => ({ type: 'blockToRetaliate', ratio, cap });
 const later = (next: { block?: number; draw?: number }): CardEffect => ({ type: 'nextTurn', ...next });
+const repairDecoy = (amount: number): CardEffect => ({ type: 'repairDecoy', amount });
 const jamAll = (amount: number): CardEffect => ({ type: 'jam', amount });
 
 export const OPERATOR_CARDS: Record<string, CardDefinition> = {
@@ -132,14 +135,14 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   chain_finisher: {
     id: 'chain_finisher', affiliation: 'red', kind: 'attack', rarity: 'uncommon',
-    name: "連撃フィニッシュ", lore: "ターン中に先行する攻撃カードを2枚使うと追撃する。",
+    name: "連撃フィニッシュ", lore: "管理者権限を取ったあとに、奪った権限で追撃する。",
     levels: {
-      1: stats(1, "4ダメージ。今ターン先に攻撃カードを2枚以上使っていれば追加7。", hit(4), combo(2, 7)),
-      2: stats(1, "6ダメージ。攻撃カード2枚以上で追加9。", hit(6), combo(2, 9)),
+      1: stats(1, "4ダメージ。admin#以上なら追加7。", hit(4), priv('admin', 7)),
+      2: stats(1, "6ダメージ。admin#以上なら追加9。", hit(6), priv('admin', 9)),
     },
     branches: [
       branch('chain_finisher_quick', "即時追撃", stats(1, "6ダメージ。攻撃カード1枚以上で追加9。", hit(6), combo(1, 9))),
-      branch('chain_finisher_heavy', "追撃圧縮", stats(1, "8ダメージ。攻撃カード2枚以上で追加14。", hit(8), combo(2, 14))),
+      branch('chain_finisher_heavy', "追撃圧縮", stats(1, "8ダメージ。root#なら追加14。", hit(8), priv('root', 14))),
     ],
   },
   target_queue: {
@@ -168,22 +171,22 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   breach_window: {
     id: 'breach_window', affiliation: 'red', kind: 'attack', rarity: 'rare',
-    name: "突破の窓", lore: "他の攻撃を挟むほど高い帯域コストに見合う一撃になる。",
+    name: "突破の窓", lore: "root権限を取った瞬間だけ開く窓から、重い一撃を通す。",
     levels: {
-      1: stats(2, "14ダメージ。攻撃カード2枚以上で追加8。", hit(14), combo(2, 8)),
-      2: stats(2, "18ダメージ。攻撃カード2枚以上で追加10。", hit(18), combo(2, 10)),
+      1: stats(2, "14ダメージ。root#なら追加8。", hit(14), priv('root', 8)),
+      2: stats(2, "18ダメージ。root#なら追加10。", hit(18), priv('root', 10)),
     },
     branches: [
       branch('breach_window_solo', "単独突破", stats(2, "FW貫通26ダメージ。", hit(26, 1, 'single', true))),
-      branch('breach_window_sync', "連携突破", stats(2, "16ダメージ。攻撃カード2枚以上で敵全体に追加10。", hit(16), combo(2, 10, 'all'))),
+      branch('breach_window_sync', "連携突破", stats(2, "16ダメージ。root#なら敵全体に追加10。", hit(16), priv('root', 10, 'all'))),
     ],
   },
   mirror_wall: {
     id: 'mirror_wall', affiliation: 'blue', kind: 'defense', rarity: 'common',
-    name: "反射障壁", lore: "積み上げた防壁の一部を反射板に変え、殴ってきた相手に返す。",
+    name: "反射障壁", lore: "防壁を張り直し、傷ついたおとりの盾も修理する。",
     levels: {
-      1: stats(1, "FW4＋今のFWの半分を反撃に加える(最大5)。", fw(4), reflect(0.5, 5)),
-      2: stats(1, "FW6＋今のFWの半分を反撃に加える(最大7)。", fw(6), reflect(0.5, 7)),
+      1: stats(1, "FW5＋デコイのHPを3回復。", fw(5), repairDecoy(3)),
+      2: stats(1, "FW7＋デコイのHPを4回復。", fw(7), repairDecoy(4)),
     },
     branches: [
       branch('mirror_wall_plate', "強化反射板", stats(1, "FW10＋反撃3。", fw(10), counter(3))),

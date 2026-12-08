@@ -1,4 +1,7 @@
 // パッシブ装備(常駐ツール / レリック)。イベント3問正解や報酬で獲得し、戦闘中ずっと自動で発動する。
+import { PRIVILEGE_ADMIN_AT, PRIVILEGE_ATTACK_BONUS, PRIVILEGE_GAIN_ATTACK, PRIVILEGE_GAIN_SELF_DAMAGE, PRIVILEGE_ROOT_AT } from './privilege';
+import { DECOY_MAX, HONEYPOT_KIT_DECOY_HP } from './decoy';
+import { OUTBREAK_SPREAD_RATIO } from './infection';
 import type { RelicDefinition, RelicId } from './types';
 import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { GENESIS_IDS, GENESIS_RIGHTS, type GenesisId } from './genesis';
@@ -43,6 +46,18 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
     icon: 'scraper',
     description: `毎ターン開始時に「次の攻撃+${AUTO_SCRAPER_ATTACK_BONUS}」を得る。`,
   },
+  privilege_escalation: {
+    id: 'privilege_escalation',
+    name: '権限昇格キット',
+    icon: 'redTeam',
+    description: `PRIVILEGE ESCALATION · 攻撃カードで侵入+${PRIVILEGE_GAIN_ATTACK}、HPを払うカードで侵入+${PRIVILEGE_GAIN_SELF_DAMAGE}。侵入${PRIVILEGE_ADMIN_AT}で admin#(攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.admin})、${PRIVILEGE_ROOT_AT}で root#(+${PRIVILEGE_ATTACK_BONUS.root})。敵のターンにHPへダメージを受けるか検知されると1段下がる。`,
+  },
+  honeypot_kit: {
+    id: 'honeypot_kit',
+    name: 'ハニーポット展開キット',
+    icon: 'blueTeam',
+    description: `HONEYPOT KIT · 戦闘開始時に、デコイシールド(HP${HONEYPOT_KIT_DECOY_HP})を1枚出す。敵の攻撃は先頭のデコイが先に受け、割れると殴った敵にデコイの最大HPと同じダメージを返す。デコイはターンをまたいで残り、最大${DECOY_MAX}枚。`,
+  },
   packet_cache: {
     id: 'packet_cache',
     name: 'パケットキャッシュ',
@@ -76,6 +91,12 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
     name: 'ウイルスコア',
     icon: 'thermal',
     description: `毎ターン開始時、敵全体にウイルス+${THERMAL_CORE_BURN}を付与する(残りターンは延びない)。`,
+  },
+  outbreak_core: {
+    id: 'outbreak_core',
+    name: '感染拡大コア',
+    icon: 'thermal',
+    description: `OUTBREAK CORE · 毎ターン開始時、敵全体にウイルス+${THERMAL_CORE_BURN}(残りターンは延びない)。ウイルスを持った敵が倒れると、残りの敵全員にそのウイルスの${OUTBREAK_SPREAD_RATIO === 0.5 ? '半分(切り上げ)' : `${OUTBREAK_SPREAD_RATIO * 100}%`}を移す。`,
   },
   thorn_daemon: {
     id: 'thorn_daemon',
@@ -111,4 +132,4 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
 
 export const ECHO_RELIC_IDS = Object.values(RELIC_DEFINITIONS).map(({ id }) => id).filter((id) => id.startsWith('echo_'));
 export const ALL_RELIC_IDS = Object.values(RELIC_DEFINITIONS).map(({ id }) => id)
-  .filter((id) => id !== 'tactical_processor' && !ECHO_RELIC_IDS.includes(id) && !id.startsWith('genesis_'));
+  .filter((id) => id !== 'tactical_processor' && id !== 'privilege_escalation' && id !== 'honeypot_kit' && id !== 'outbreak_core' && !ECHO_RELIC_IDS.includes(id) && !id.startsWith('genesis_'));

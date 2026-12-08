@@ -6,6 +6,7 @@ import { OPERATOR_CARDS } from './operatorCards';
 import { CURSE_DEFINITIONS } from './curses';
 import { COMMON_CARDS } from './commonCards';
 import { EXPANSION_CARDS } from './expansionCards';
+import { STRATEGY_CARDS } from './strategyCards';
 import type { CardAffiliation, CardDefinition, LoadoutId } from './types';
 
 export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
@@ -33,14 +34,14 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     name: 'ハニーポット展開',
     kind: 'defense',
     rarity: 'uncommon',
-    lore: 'おとりのサーバーを用意して敵の攻撃を引きつけ、逆に仕留める罠を張る。',
+    lore: 'おとりのサーバーを盾として前に出し、敵の攻撃を引きつける。割れたら罠が起動する。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'block', amount: 5 }, { type: 'retaliate', amount: 4 }], text: 'FW5＋反撃4。' },
-      2: { cost: 1, effects: [{ type: 'block', amount: 7 }, { type: 'retaliate', amount: 6 }], text: 'FW7＋反撃6。' },
+      1: { cost: 1, effects: [{ type: 'block', amount: 2 }, { type: 'deployDecoy', hp: 7 }], text: 'FW2＋デコイ(HP7)を出す。' },
+      2: { cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'deployDecoy', hp: 9 }], text: 'FW3＋デコイ(HP9)を出す。' },
     },
     branches: [
-      { id: 'honey_mirror', name: 'ミラー罠', cost: 1, effects: [{ type: 'block', amount: 9 }, { type: 'retaliate', amount: 9 }], text: 'FW9＋反撃9。' },
-      { id: 'honey_tar', name: 'タールピット', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'retaliate', amount: 4 }, { type: 'targetJam', amount: 1 }], text: 'FW6＋反撃4＋敵1体にジャミング1T。' },
+      { id: 'honey_mirror', name: 'ミラー罠', cost: 1, effects: [{ type: 'deployDecoy', hp: 14 }], text: 'デコイ(HP14)を出す。' },
+      { id: 'honey_tar', name: 'タールピット', cost: 1, effects: [{ type: 'block', amount: 3 }, { type: 'deployDecoy', hp: 8 }, { type: 'targetJam', amount: 1 }], text: 'FW3＋デコイ(HP8)を出す＋敵1体にジャミング1T。' },
     ],
   },
   zero_day: {
@@ -428,6 +429,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
   ...OPERATOR_CARDS,
   ...ARCHETYPE_CARDS,
   ...EXPANSION_CARDS,
+  ...STRATEGY_CARDS,
 };
 
 /** 標準侵入者の初期デッキ */

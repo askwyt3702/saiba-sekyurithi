@@ -2,8 +2,8 @@
 // 既存カードの数値違いにならないよう、各カードに「そのカードだけの組み合わせ」を1つ持たせている。
 // 説明文は cardKit の部品から作る(数値と説明文がずれないようにするため)。
 import {
-  bash, branch, card, cardTable, clearBuff, counter, counterBurst, custom, daemonFw, detonate, discard,
-  discount, dmg, draw, execute, fw, guard, heal, install, jam, jamAll, jamOne, later, multiplyVirus, nextAtk, persist,
+  bash, branch, card, cardTable, clearBuff, counter, counterBurst, custom, daemonFw, decoy, detonate, discard,
+  discount, disruptFw, dmg, draw, execute, fw, guard, heal, install, jam, jamAll, jamOne, later, multiplyVirus, nextAtk, persist,
   played, recover, repeatNext, self, spread, stats, virus, virusAll, virusOne, vuln, vulnAll, vulnOne,
 } from './cardKit';
 import type { CardDefinition } from './types';
@@ -226,9 +226,9 @@ const BLUE: CardDefinition[] = [
   }),
   card({
     id: 'deadman_switch', name: 'デッドマンスイッチ', kind: 'defense', rarity: 'uncommon', affiliation: 'blue',
-    lore: '守りが破られても動く仕掛け。反撃を構え、次のターンの守りまで残す。',
-    l1: stats(1, fw(6), counter(4), later({ block: 4 })),
-    l2: stats(1, fw(8), counter(5), later({ block: 5 })),
+    lore: '守りが破られても動く仕掛け。おとりを置き、次のターンの守りまで残す。',
+    l1: stats(1, fw(5), decoy(5), later({ block: 4 })),
+    l2: stats(1, fw(7), decoy(6), later({ block: 5 })),
     branches: [
       branch('deadman_trigger', '起爆式', stats(1, fw(6), counter(4), counterBurst(1))),
       branch('deadman_hold', '保持式', stats(1, fw(9), later({ block: 9 }))),
@@ -270,6 +270,27 @@ const BLUE: CardDefinition[] = [
 
 // ---------- ウイルス工作員(ウイルスを広げる・増やす・起爆する。ウイルスに頼らない守りとドローも) ----------
 const THERMAL: CardDefinition[] = [
+  // 守りは妨害で補う(ウイルスを使わない戦略でも使える)。企画は docs/deckbattle-character-identity-proposal.md
+  card({
+    id: 'packet_tamper', name: 'パケット改ざん', kind: 'defense', rarity: 'common', affiliation: 'thermal',
+    lore: '敵の通信を書き換えて狙いを狂わせ、そのすきに守りを固める。',
+    l1: stats(1, fw(4), jamOne(1)),
+    l2: stats(1, fw(6), jamOne(1)),
+    branches: [
+      branch('packet_tamper_flood', '改ざん拡散', stats(1, fw(5), jamAll(1))),
+      branch('packet_tamper_expose', '改ざん露出', stats(1, fw(5), jamOne(1), vulnOne(1))),
+    ],
+  }),
+  card({
+    id: 'disruption_protocol', name: '攪乱プロトコル', kind: 'utility', rarity: 'common', affiliation: 'thermal',
+    lore: '妨害を受けて混乱している敵ほど、こちらの守りを崩せなくなる。',
+    l1: install(1, disruptFw(2)),
+    l2: install(1, disruptFw(3)),
+    branches: [
+      branch('disruption_protocol_jam', '妨害常駐', install(1, disruptFw(2), jamAll(1))),
+      branch('disruption_protocol_lite', '軽量常駐', install(0, disruptFw(2))),
+    ],
+  }),
   card({
     id: 'fan_failure', name: '冷却ファン停止', kind: 'utility', rarity: 'common', affiliation: 'thermal',
     lore: '冷却ファンを止めて、敵全体の機器をじわじわ熱くする。',
