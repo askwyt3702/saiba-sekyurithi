@@ -395,10 +395,27 @@ test('戦闘に勝つと、選んだ1枚にだけ経験値が入る(通常モー
   assert.equal(c3.level, run.BATTLE_XP_REWARD >= run.XP_TO_LV2 ? 2 : 1);
   assert.equal(picked.run.pendingBattleXp, undefined, '渡したら消える');
   assert.equal(run.applyBattleXpReward(picked.run, 'c1').run, picked.run, '2枚目には渡せない');
-  assert.equal(res.healed, 6);
-  assert.equal(res.run.hp, 56);
+  const expectedHeal = Math.floor(r.maxHp * run.battleWinHealRatio(r.loadoutId));
+  assert.equal(res.healed, expectedHeal, 'レッド以外は戦闘勝利で回復しない');
+  assert.equal(res.run.hp, b.player.hp + expectedHeal);
   assert.equal(res.rewardChoices.length, 3);
   assert.equal(new Set(res.rewardChoices).size, 3);
+});
+
+test('戦闘勝利時のHP回復はレッドチームだけ', () => {
+  const winOnce = (loadoutId) => {
+    const r0 = run.createRun({ fastGrowth: false, loadoutId });
+    const r = { ...r0, hp: Math.floor(r0.maxHp / 2) };
+    const b = battle.createBattle({ deck: r.deck, playerHp: r.hp, playerMaxHp: r.maxHp, enemyIds: ['scanner_bot'], seed: 1 });
+    b.status = 'won';
+    return { r, res: run.applyBattleResult(r, b, 10) };
+  };
+  const red = winOnce('red_team');
+  assert.equal(red.res.healed, Math.floor(red.r.maxHp * run.BATTLE_WIN_HEAL_RATIO));
+  assert.ok(red.res.healed > 0);
+  for (const id of ['balanced', 'blue_team', 'thermal_ops']) {
+    assert.equal(winOnce(id).res.healed, 0, `${id} は回復しない`);
+  }
 });
 
 test('試用高速成長モードでは1回使うだけで即Lv.3になり進化先を選べる', () => {
@@ -555,7 +572,9 @@ test('適応型フィルターは購入後の戦闘で、解析コンボに1タ�
   let s = run.createBattleForCurrentNode(atNode(purchased, isScannerBattle), 1);
   assert.equal(beforePurchase.relics.includes('adaptive_filter'), false);
   assert.equal(purchased.reconCoins, 0);
-  const utility = purchased.deck.find((card) => card.defId === 'port_scan').uid;
+  // 補助カード(ポートスキャン)は初期デッキに無いので、この戦闘のカードとして足す
+  const utility = 'scan-test';
+  s.cards[utility] = { uid: utility, defId: 'port_scan', level: 1, xp: 0 };
   const attacks = purchased.deck.filter((card) => card.defId === 'ssh_brute').map((card) => card.uid);
   s.hand = [utility, ...attacks.slice(0, 2)];
   s.drawPile = s.drawPile.filter((id) => !s.hand.includes(id));
@@ -1692,7 +1711,7 @@ test('ECHOの権限6種類はメリットと負荷を戦闘に反映し、通常
   assert.equal(repair.maxHp, baseline.maxHp - relic.ECHO_HP_COST);
   const win = { ...normal, status: 'won', player: { ...normal.player, hp: 1 } };
   assert.equal(run.applyBattleResult({ ...repair, act: 2 }, win, 8).healed,
-    Math.floor(repair.maxHp * run.BATTLE_WIN_HEAL_RATIO) + Math.floor(repair.maxHp * relic.ECHO_REPAIR_RATIO));
+    Math.floor(repair.maxHp * run.battleWinHealRatio(repair.loadoutId)) + Math.floor(repair.maxHp * relic.ECHO_REPAIR_RATIO));
 });
 
 test('呪いは成長・変換・改造の対象外で、ノイズと違いデッキに残る', () => {
@@ -3812,32 +3831,6 @@ test('標準の新規ランに指定デッキと戦術演算コアを付与し�
   for(const id of rogue.ALL_LOADOUT_IDS.filter(id=>id!=='balanced'))assert.ok(!run.createRun({loadoutId:id}).relics.includes('tactical_processor'));
 });
 
-test('戦術演算コア: 種別、順序、FW補正、次ターン、旧セーブの除外', () => {
-  for(const order of [['c1','c2','c3'],['c3','c1','c2']]) {
-    const fresh=setup([{defId:'route_switch'},{defId:'firewall'},{defId:'port_scan'}],['argus']);
-    fresh.relics=['tactical_processor'];
-    fresh.player.energy=9;
-    fresh.player.conditions={collapse:{amount:1,turns:2}};
-    let state=fresh;
-    for(const uid of order.slice(0,2))state=play(state,uid);
-    assert.equal(state.tacticalProcessorUsed,undefined);
-    const before=state;
-    state=play(state,order[2]);
-    assert.equal(state.tacticalProcessorUsed,true);
-    assert.equal(state.relicActivations.tactical_processor,1);
-    const without={...before,relics:[]};
-    assert.equal(state.player.block-play(without,order[2]).player.block,Math.floor(relics.TACTICAL_PROCESSOR_FW*.65));
-    if(order[0]==='c3')assert.equal(state.modifiers.reconCombo,'done');
-    const repeated={...state,hand:['c2'],discard:state.discard.filter(uid=>uid!=='c2')};
-    assert.equal(play(repeated,'c2').relicActivations.tactical_processor,1);
-    state=battle.endTurn(state);
-    assert.equal(state.tacticalProcessorUsed,undefined);
-    state.player.energy=9;
-    for(const uid of order)state=play(state,uid);
-    assert.equal(state.relicActivations.tactical_processor,2);
-  }
-});
-
 test('経路切替: 全レベルと既存分岐の実効果とコスト', () => {
   for(const [level,branchId,damage,fw,draw] of [
     [1,undefined,5,4,0],[2,undefined,7,6,0],[3,'route_switch_shortcut',10,0,1],[3,'route_switch_fallback',7,10,0],
@@ -3848,31 +3841,90 @@ test('経路切替: 全レベルと既存分岐の実効果とコスト', () => 
   }
 });
 
-test('戦術演算コア: 自動ダメージは種別に数えず、発動済み保存と手札上限を保持', () => {
-  const input = [{defId:'route_switch'}, {defId:'firewall'}, {defId:'port_scan'},
-    ...Array.from({length:12},()=>({defId:'ssh_brute'}))];
-  let state=setup(input,['argus'],Array.from({length:10},(_,i)=>'c'+(i+1)));
-  state.relics=['tactical_processor'];
-  state.enemies[0].burn={amount:1,turns:2};
-  state.player.turnBlockBonus=8;
-  state=battle.endTurn(state);
-  assert.equal(state.tacticalProcessorUsed,undefined);
-  state.hand=Array.from({length:10},(_,i)=>'c'+(i+1));
-  state.drawPile=['c11','c12','c13','c14','c15'];
-  state.discard=[];
-  state.player.energy=9;
-  for(const uid of ['c1','c2'])state=play(state,uid);
-  state.hand=['c3',...Array.from({length:9},(_,i)=>'c'+(i+4))];
-  state.drawPile=['c13','c14','c15'];
-  state.discard=['c1','c2'];
-  state=play(state,'c3');
-  assert.equal(state.hand.length,battle.MAX_HAND_SIZE);
-  assert.equal(state.relicActivations.tactical_processor,1);
-  const restored=JSON.parse(JSON.stringify(state));
-  assert.equal(restored.tacticalProcessorUsed,true);
-  assert.equal(play(restored,restored.hand[0]).relicActivations.tactical_processor,1);
-  const legacy={...restored,relics:[],tacticalProcessorUsed:undefined};
-  assert.equal(play(legacy,legacy.hand[0]).tacticalProcessorUsed,undefined);
+const protocol = load(new URL('../src/game/deckbattle/protocol.ts', import.meta.url));
+function setupProtocol(cards, hand) {
+  const deck = cards.map((c, i) => ({ uid: `c${i + 1}`, level: 1, xp: 0, ...c }));
+  const state = battle.createBattle({ deck, playerHp: 65, playerMaxHp: 65, enemyIds: ['scanner_bot'], seed: 1, relics: ['tactical_processor'] });
+  const s = JSON.parse(JSON.stringify(state));
+  s.hand = hand ?? deck.slice(0, 4).map((c) => c.uid);
+  s.drawPile = deck.map((c) => c.uid).filter((u) => !s.hand.includes(u));
+  s.player.energy = 9;
+  s.enemies[0].block = 0;
+  s.enemies[0].hp = s.enemies[0].maxHp = 200;
+  return s;
+}
+const fillers = (n) => Array.from({ length: n }, () => ({ defId: 'ssh_brute' }));
+const statOf = (defId, type, level = 1) => battle.getCardStats({ uid: 'x', defId, level, xp: 0 }).effects.find((e) => e.type === type).amount;
+
+test('プロトコル切替:標準だけが持ち、今のモードに合うカードが強くなる', () => {
+  const cards = [{ defId: 'ssh_brute' }, { defId: 'firewall' }, { defId: 'port_scan' }, { defId: 'port_scan' }, { defId: 'port_scan' }, ...fillers(8)];
+  const hand = ['c1', 'c2', 'c3', 'c4', 'c5'];
+  const s = setupProtocol(cards, hand);
+  assert.equal(s.player.protocol, protocol.PROTOCOL_START_MODE);
+  assert.equal(s.player.protocolSwitches, protocol.PROTOCOL_FREE_SWITCHES);
+  assert.equal(setup(cards, ['scanner_bot']).player.protocol, undefined, '標準以外にはモードが無い');
+  const withMode = (mode) => ({ ...JSON.parse(JSON.stringify(s)), player: { ...s.player, protocol: mode } });
+  // 攻撃モード:攻撃カードのダメージ+3
+  const hpLoss = (state) => state.enemies[0].hp - play(state, 'c1', state.enemies[0].uid).enemies[0].hp;
+  assert.equal(hpLoss(withMode('attack')) - hpLoss(withMode('defense')), protocol.PROTOCOL_ATTACK_BONUS);
+  // 防御モード:防御カードで FW+3
+  assert.equal(play(withMode('defense'), 'c2').player.block, statOf('firewall', 'block') + protocol.PROTOCOL_DEFENSE_FW);
+  assert.equal(play(withMode('attack'), 'c2').player.block, statOf('firewall', 'block'));
+  // 解析モード:補助カードで1枚引く(1ターン2枚まで)
+  let recon = withMode('recon');
+  const pile = recon.drawPile.length;
+  for (const uid of ['c3', 'c4', 'c5']) recon = play(recon, uid);
+  assert.equal(pile - recon.drawPile.length, 3 * statOf('port_scan', 'draw') + protocol.PROTOCOL_RECON_DRAW_CAP);
+  assert.equal(recon.player.protocolDraws, protocol.PROTOCOL_RECON_DRAW_CAP);
+});
+
+test('プロトコル切替:1ターン1回は帯域なしで切り替えられ、モードはターンをまたいで残る', () => {
+  const s = setupProtocol([{ defId: 'ssh_brute' }, ...fillers(12)]);
+  const other = protocol.PROTOCOL_MODES.find((m) => m !== s.player.protocol);
+  const third = protocol.PROTOCOL_MODES.find((m) => m !== s.player.protocol && m !== other);
+  assert.equal(battle.switchProtocol(s, s.player.protocol).accepted, false, '同じモードには切り替えない');
+  const switched = battle.switchProtocol(s, other);
+  assert.equal(switched.accepted, true);
+  assert.equal(switched.state.player.protocol, other);
+  assert.equal(switched.state.player.energy, s.player.energy, '帯域は使わない');
+  assert.equal(switched.state.player.protocolSwitches, protocol.PROTOCOL_FREE_SWITCHES - 1);
+  assert.equal(battle.switchProtocol(switched.state, third).accepted, false, '2回目は切り替えられない');
+  const next = battle.endTurn(switched.state);
+  assert.equal(next.player.protocol, other, 'モードは残る');
+  assert.equal(next.player.protocolSwitches, protocol.PROTOCOL_FREE_SWITCHES);
+  const plain = setup([{ defId: 'ssh_brute' }], ['scanner_bot']);
+  assert.equal(battle.switchProtocol(plain, 'defense').accepted, false, '標準以外は切り替えられない');
+});
+
+test('プロトコル切替:切り替えカードは先にモードを変え、自由な切り替えの回数は減らない', () => {
+  const s = setupProtocol([{ defId: 'strike_protocol' }, { defId: 'protocol_renegotiate' }, ...fillers(12)], ['c1', 'c2']);
+  s.player.protocol = 'defense';
+  const struck = play(s, 'c1', s.enemies[0].uid);
+  assert.equal(struck.player.protocol, 'attack');
+  assert.equal(s.enemies[0].hp - struck.enemies[0].hp, statOf('strike_protocol', 'damage') + protocol.PROTOCOL_ATTACK_BONUS, '切り替えたモードの上乗せが乗る');
+  assert.equal(struck.player.protocolSwitches, s.player.protocolSwitches);
+  const charged = play(struck, 'c2');
+  assert.equal(charged.player.protocolSwitches, s.player.protocolSwitches + statOf('protocol_renegotiate', 'protocolCharge'));
+});
+
+test('プロトコル切替の核:オーバーライド・ホットスワップ・デーモン統括', () => {
+  // オーバーライド:攻撃モードの上乗せが強くなる
+  const s = setupProtocol([{ defId: 'protocol_override' }, { defId: 'ssh_brute' }, { defId: 'hot_swap' }, ...fillers(12)], ['c1', 'c2', 'c3']);
+  s.player.protocol = 'attack';
+  const overridden = play(s, 'c1');
+  const loss = (state) => state.enemies[0].hp - play(state, 'c2', state.enemies[0].uid).enemies[0].hp;
+  assert.equal(loss(overridden) - loss({ ...s, hand: ['c2'] }), protocol.PROTOCOL_OVERRIDE_ATTACK_BONUS - protocol.PROTOCOL_ATTACK_BONUS);
+  // ホットスワップ:切り替えるたびに引く
+  const swapped = play(s, 'c3');
+  const handBefore = swapped.hand.length;
+  const after = battle.switchProtocol(swapped, 'defense').state;
+  assert.equal(after.hand.length - handBefore, statOf('hot_swap', 'hotSwap'));
+  // デーモン統括:解析モードのままターンを迎えると、毎ターンの FW がもう1回
+  const d = setupProtocol([{ defId: 'daemon_overseer' }, ...fillers(12)], ['c1']);
+  d.player.turnBlockBonus = 4;
+  const overseen = play(d, 'c1');
+  const blockAtNextTurn = (state, mode) => battle.endTurn({ ...state, player: { ...state.player, protocol: mode } }).player.block;
+  assert.equal(blockAtNextTurn(overseen, 'recon') - blockAtNextTurn(overseen, 'attack'), d.player.turnBlockBonus);
 });
 
 test('Phase 2: 実際に循環した全構成が2枚の使用で止まり、1ターン後に解除される', () => {

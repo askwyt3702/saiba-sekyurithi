@@ -18,6 +18,7 @@ import { BOSS_ENEMY_IDS, generateRunMap } from './map';
 import { nextRandom, shuffled } from './rng';
 import {
   ALL_MYSTERY_EVENT_IDS,
+  battleWinHealRatio,
   LATE_MYSTERY,
   LOADOUT_DEFINITIONS,
   getSecurityScale,
@@ -137,7 +138,8 @@ export const XP_TO_LV3 = 5;
 export const BATTLE_XP_REWARD = 2;
 export const BATTLE_XP_REWARD_BIG = 4;
 export const QUIZ_XP_REWARD = 2;
-export const BATTLE_WIN_HEAL_RATIO = 0.1;
+// 戦闘勝利時の HP 回復はレッドチームだけの能力(定義は roguelike.ts)
+export { BATTLE_WIN_HEAL_LOADOUTS, BATTLE_WIN_HEAL_RATIO, battleWinHealRatio } from './roguelike';
 export const VULN_EVENT_FAIL_DAMAGE = 5;
 export const PATCH_EVENT_HEAL = 15;
 export const MAX_EVENT_STREAK = 3;
@@ -520,7 +522,7 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
   const siphonBonus = run.relics.includes('siphon_module') ? SIPHON_MODULE_HEAL : 0;
   const repairBonus = run.relics.includes('echo_repair') ? Math.floor(run.maxHp * ECHO_REPAIR_RATIO) : 0;
   const nanites = run.relics.includes('repair_nanites') && baseHp <= run.maxHp / 2 ? 2 : 0;
-  const healAmount = (isBoss ? 0 : Math.floor(run.maxHp * BATTLE_WIN_HEAL_RATIO) + siphonBonus) + repairBonus + nanites;
+  const healAmount = (isBoss ? 0 : Math.floor(run.maxHp * battleWinHealRatio(run.loadoutId)) + siphonBonus) + repairBonus + nanites;
   const nextHp = Math.min(run.maxHp, baseHp + healAmount);
   const healed = nextHp - baseHp;
   const report = recordReportBattle(run, battle);

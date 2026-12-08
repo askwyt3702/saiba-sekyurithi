@@ -13,7 +13,8 @@ import { decoyTrapDamage, deployDecoy, hitDecoy, HONEYPOT_KIT_DECOY_HP, repairDe
 import { addVirus, disruptionFw, isDisrupted, outbreakSpread } from './infection';
 import { detonateAllBombs, isWormCopy, plantBomb, tickBombs, WORM_COPY_CAP, WORM_COPY_PREFIX, WORM_ENGINE_DRAW_CAP, wormScaleValue } from './malware';
 import { addTrace, banDamage, isIdentified, TRACE_PER_DECOY_HIT } from './hunting';
-import { ADAPTIVE_FILTER_FW, AUTO_SCRAPER_ATTACK_BONUS, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, TACTICAL_PROCESSOR_FW, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { PROTOCOL_DEFENSE_FW, PROTOCOL_FREE_SWITCHES, PROTOCOL_LABEL, PROTOCOL_RECON_DRAW_CAP, PROTOCOL_START_MODE, protocolAttackBonus, type ProtocolMode } from './protocol';
+import { ADAPTIVE_FILTER_FW, AUTO_SCRAPER_ATTACK_BONUS, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import {
   BEAST_ID, BEAST_STATS, beastAction, beastAdaptScale, beastEnrage, beastFwKeep, beastMaxHp, beastRegen, beastState, learnBeast,
   nextBeastPhase, trackBeastCard,
@@ -351,6 +352,7 @@ export function createBattle({
       turnAttackBonus: relics.includes('auto_scraper') ? AUTO_SCRAPER_ATTACK_BONUS : 0,
       ...(relics.includes('privilege_escalation') ? { intrusion: 0 } : {}),
       ...(relics.includes('honeypot_kit') ? { decoys: deployDecoy([], HONEYPOT_KIT_DECOY_HP) } : {}),
+      ...(relics.includes('tactical_processor') ? { protocol: PROTOCOL_START_MODE, protocolSwitches: 0, protocolDraws: 0 } : {}),
     },
     enemies,
     cards,
@@ -540,12 +542,17 @@ function startPlayerTurn(state: BattleState): void {
   state.turn += 1;
   state.turnDamage = 0;
   state.playedThisTurn = [];
-  delete state.tacticalProcessorUsed;
   state.attacksThisTurn = 0;
   // 完全防御態勢(ブルー):ターンが変わっても FW の一部が残る
   state.player.block = Math.floor(state.player.block * Math.min(1, state.player.fwRetain ?? 0));
   if (state.player.wormEngineDraws) state.player.wormEngineDraws = 0;
-  gainBlock(state, state.player.turnBlockBonus + (state.nextTurnBlock ?? 0));
+  if (state.player.protocol) {
+    state.player.protocolSwitches = PROTOCOL_FREE_SWITCHES;
+    state.player.protocolDraws = 0;
+  }
+  // デーモン統括(標準):解析モードのままターンを迎えると、毎ターンの効果がもう1回働く
+  const overseer = Boolean(state.player.daemonOverseer && state.player.protocol === 'recon');
+  gainBlock(state, state.player.turnBlockBonus * (overseer ? 2 : 1) + (state.nextTurnBlock ?? 0));
   state.nextTurnBlock = 0;
   if (state.turn === 1 && activateRelic(state, 'boot_shield')) gainBlock(state, 6);
   if (state.turn === 1 && activateRelic(state, 'genesis_guard')) gainBlock(state, 18);
@@ -574,11 +581,11 @@ function startPlayerTurn(state: BattleState): void {
   state.player.energyPenalty = 0;
   state.modifiers.reconCombo = 'none';
   if (state.player.turnAttackBonus > 0) {
-    state.modifiers.nextAttackBonus += state.player.turnAttackBonus;
+    state.modifiers.nextAttackBonus += state.player.turnAttackBonus * (overseer ? 2 : 1);
   }
   if ((state.player.turnBurnAllBonus ?? 0) > 0) {
     // 過熱コアと同じく、量は足すが残りターンは延ばさない(延ばすとウイルスが消えずに増え続けるため)
-    const bonusBurn = state.player.turnBurnAllBonus ?? 0;
+    const bonusBurn = (state.player.turnBurnAllBonus ?? 0) * (overseer ? 2 : 1);
     for (const enemy of livingEnemies(state)) {
       enemy.burn = enemy.burn
         ? { amount: enemy.burn.amount + bonusBurn, turns: enemy.burn.turns }
@@ -603,7 +610,8 @@ function startPlayerTurn(state: BattleState): void {
   const forcedCount = state.turn === 1 ? state.drawPile.filter((uid) => (state.cards[uid].injection === 'force' || state.cards[uid].defId === 'encryption_fault')).length : 0;
   const delayedDraw = state.nextTurnDraw ?? 0;
   state.nextTurnDraw = 0;
-  drawCards(state, Math.max(forcedCount, Math.max(3, DRAW_PER_TURN - disruption - Number(state.domain?.kind === 'compression')) + Number(state.domain?.kind === 'liberation') + state.player.turnDrawBonus + firstTurnBonusDraw + periodicDraw + delayedDraw));
+  drawCards(state, Math.max(forcedCount, Math.max(3, DRAW_PER_TURN - disruption - Number(state.domain?.kind === 'compression')) + Number(state.domain?.kind === 'liberation') + state.player.turnDrawBonus * (overseer ? 2 : 1) + firstTurnBonusDraw + periodicDraw + delayedDraw));
+  if (overseer) addLog(state, '[デーモン統括] 解析モード:毎ターンの効果がもう1回働いた', 'good', 'player');
   if (state.turn === 1) {
     for (const uid of state.hand) if (state.cards[uid].injection === 'force') recordInjection(state, 'force');
   }
@@ -973,6 +981,21 @@ function applyEffect(
       break;
     case 'privilegeShield':
       state.privilegeShieldTurn = state.turn;
+      break;
+    case 'setProtocol':
+      // playCard で効果の前に切り替え済み
+      break;
+    case 'protocolCharge':
+      if (state.player.protocol) state.player.protocolSwitches = (state.player.protocolSwitches ?? 0) + effect.amount;
+      break;
+    case 'protocolOverride':
+      state.player.protocolOverride = true;
+      break;
+    case 'daemonOverseer':
+      state.player.daemonOverseer = true;
+      break;
+    case 'hotSwap':
+      state.player.hotSwap = (state.player.hotSwap ?? 0) + effect.amount;
       break;
     case 'consumeHeat': {
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
@@ -1347,10 +1370,14 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   state.playedThisTurn = [...(state.playedThisTurn ?? []), uid];
 
   const isAttack = def.kind === 'attack';
+  // 切り替えカード(標準):効果の前にモードを切り替える。自由な切り替えの回数は減らない
+  const setProtocol = stats.effects.find((effect) => effect.type === 'setProtocol');
+  if (setProtocol && state.player.protocol) changeProtocol(state, setProtocol.mode);
   const strikeChip = isAttack && !state.relicActivations?.strike_chip && activateRelic(state, 'strike_chip');
   const genesisBoost = isAttack && !state.attacksThisTurn && activateRelic(state, 'genesis_forbidden') ? 5 : 0;
   // 権限昇格(レッド)の上乗せは、このカードで侵入が増える前の段階で決まる
-  const bonus = isAttack ? state.modifiers.nextAttackBonus + (strikeChip ? 3 : 0) + genesisBoost + privilegeAttackBonus(state.player.intrusion) : 0;
+  const bonus = isAttack ? state.modifiers.nextAttackBonus + (strikeChip ? 3 : 0) + genesisBoost + privilegeAttackBonus(state.player.intrusion) +
+    protocolAttackBonus(state.player.protocol, state.player.protocolOverride) : 0;
   const doubleDefense = def.kind === 'defense' && !state.relicActivations?.dual_exec && activateRelic(state, 'dual_exec');
   const times = 1 + Number(isAttack && state.modifiers.repeatNextAttack) +
     Number(doubleDefense || (card.injection === 'recurse' && firstUse));
@@ -1391,6 +1418,16 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     const before = state.player.block;
     gainBlock(state, disruptionFw(state.player.disruptFw ?? 0, disrupted));
     metrics.fw += Math.max(0, state.player.block - before);
+  }
+  if (def.kind === 'defense' && state.player.protocol === 'defense' && state.status === 'playing') {
+    const before = state.player.block;
+    gainBlock(state, PROTOCOL_DEFENSE_FW);
+    metrics.fw += Math.max(0, state.player.block - before);
+  }
+  if (def.kind === 'utility' && state.player.protocol === 'recon' && state.status === 'playing' &&
+    (state.player.protocolDraws ?? 0) < PROTOCOL_RECON_DRAW_CAP) {
+    state.player.protocolDraws = (state.player.protocolDraws ?? 0) + 1;
+    drawCards(state, 1);
   }
   const { hp: hpAfterEffects, block: blockAfterEffects } = state.player;
   if (isAttack) state.attacksThisTurn = (state.attacksThisTurn ?? 0) + 1;
@@ -1499,20 +1536,6 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   }
   updatePhases(state);
   checkVictory(state);
-  if (state.status === 'playing' && state.relics.includes('tactical_processor') && !state.tacticalProcessorUsed) {
-    const kinds = usedCardKinds(state, CARD_DEFINITIONS);
-    if (kinds.includes('attack') && kinds.includes('defense') && kinds.includes('utility')) {
-      state.tacticalProcessorUsed = true;
-      activateRelic(state, 'tactical_processor');
-      const previous = state.player.block;
-      gainBlock(state, TACTICAL_PROCESSOR_FW);
-      const gained = state.player.block - previous;
-      metrics.fw += gained;
-      const handSize = state.hand.length;
-      drawCards(state, 1);
-      addLog(state, `[戦術演算コア] FW+${gained} · ${state.hand.length - handSize}ドロー`, 'good', 'player');
-    }
-  }
   if (state.status !== 'playing' || !livingEnemies(state).some((enemy) => enemy.defId === 'null_overseer')) delete state.domain;
   return { state, accepted: true, attackFrames };
 }
@@ -2168,6 +2191,31 @@ function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits
 }
 
 /** 戦闘中に帯域0で緊急ツールを使う */
+/** モードを変える(切り替えの回数は数えない)。ホットスワップがあれば引く */
+function changeProtocol(state: BattleState, mode: ProtocolMode): boolean {
+  if (!state.player.protocol || state.player.protocol === mode) return false;
+  state.player.protocol = mode;
+  addLog(state, `プロトコル切替:${PROTOCOL_LABEL[mode]}モード`, 'info', 'player');
+  const hotSwap = state.player.hotSwap ?? 0;
+  if (hotSwap > 0) {
+    drawCards(state, hotSwap);
+    addLog(state, `[ホットスワップ] ${hotSwap}枚引いた`, 'good', 'player');
+  }
+  return true;
+}
+
+/** 標準のプロトコル切替:エネルギーなしでモードを変える(1ターン1回+切り替えカードで増えた分) */
+export function switchProtocol(prev: BattleState, mode: ProtocolMode): PlayResult {
+  if (prev.status !== 'playing') return { state: prev, accepted: false, reason: '戦闘は終わっています。' };
+  if (!prev.player.protocol) return { state: prev, accepted: false, reason: 'プロトコル切替は標準侵入者だけが使えます。' };
+  if (prev.player.protocol === mode) return { state: prev, accepted: false, reason: `すでに${PROTOCOL_LABEL[mode]}モードです。` };
+  if ((prev.player.protocolSwitches ?? 0) <= 0) return { state: prev, accepted: false, reason: 'このターンはもう切り替えられません。' };
+  const state = clone(prev);
+  state.player.protocolSwitches = (state.player.protocolSwitches ?? 0) - 1;
+  changeProtocol(state, mode);
+  return { state, accepted: true };
+}
+
 export function activateBattleTool(prev: BattleState, toolIndex: number): PlayResult {
   if (prev.status !== 'playing') return { state: prev, accepted: false, reason: '戦闘は終わっています。' };
   const toolId = prev.tools[toolIndex];

@@ -3,9 +3,10 @@
 // 新しい仕組みを使う戦略(ワーム・ロジックボム・脅威ハンティング)は、支えるカードも6枚用意して、核がなくても組めるようにする。
 // 説明文は cardKit の部品から作る(数値と説明文がずれないようにするため)。
 import {
-  ban, beacon, bomb, bombFw, branch, bruteForce, burnout, card, cardTable, chainBombs, consumeWorms, decoy, detonate,
-  detonateBombs, dmg, doubleNextAttack, draw, drawIfIdentified, fullOutbreak, fuse, fw, heal, install, intrusion,
-  jamAll, jamBombed, jamOne, nextAtk, persist, privilegeShield, repairDecoy, replicate, retainFw, startHunting, stats,
+  ban, beacon, bomb, bombFw, branch, bruteForce, burnout, card, cardTable, chainBombs, consumeWorms, counter, daemonOverseer, decoy, detonate,
+  detonateBombs, dmg, doubleNextAttack, draw, drawIfIdentified, fullOutbreak, fuse, fw, heal, hotSwap, install, intrusion,
+  jamAll, jamBombed, jamOne, nextAtk, persist, privilegeShield, protocolCharge, protocolOverride, repairDecoy, replicate, retainFw,
+  setProtocol, startHunting, stats,
   trace, virusAll, vulnAll, vulnOne, wormEngine, wormScale,
 } from './cardKit';
 import { TRACE_IDENTIFIED_AT, TRACE_PER_DECOY_HIT } from './hunting';
@@ -316,6 +317,82 @@ const PRIVILEGE: CardDefinition[] = [
   }),
 ];
 
+// ---------- 標準侵入者:プロトコル切替(protocol.ts)----------
+// 核:オーバーライド(攻撃モードに居座る)・デーモン統括(解析モードに居座る)・ホットスワップ(切り替え連打)。
+// 支えるカードは「先にモードを切り替えてから効く」カード。自由な切り替え(1ターン1回)とは別に切り替えられる。
+const PROTOCOL: CardDefinition[] = [
+  card({
+    id: 'protocol_override', name: 'オーバーライド', kind: 'utility', rarity: 'rare', affiliation: 'balanced',
+    lore: '安全装置を書き換えて、攻撃用の通信に帯域を全部回す。切り替えずに殴り続けるほど強い。',
+    l1: install(1, protocolOverride()),
+    l2: install(0, protocolOverride()),
+    branches: [
+      branch('override_force', '強制オーバーライド', install(0, setProtocol('attack'), protocolOverride(), nextAtk(3))),
+      branch('override_guard', '装甲オーバーライド', install(1, protocolOverride(), fw(8))),
+    ],
+  }),
+  card({
+    id: 'daemon_overseer', name: 'デーモン統括', kind: 'utility', rarity: 'rare', affiliation: 'balanced',
+    lore: '裏で動く常駐プログラムをまとめて監視し、空いた処理時間でもう一周回す。',
+    l1: install(1, daemonOverseer()),
+    l2: install(1, daemonOverseer(), persist('turnBlock', 2)),
+    branches: [
+      branch('overseer_boot', '統括起動', install(0, setProtocol('recon'), daemonOverseer())),
+      branch('overseer_cache', '統括キャッシュ', install(1, daemonOverseer(), persist('turnDraw', 1))),
+    ],
+  }),
+  card({
+    id: 'hot_swap', name: 'ホットスワップ', kind: 'utility', rarity: 'rare', affiliation: 'balanced',
+    lore: '動かしたまま部品を差し替える。差し替えるたびに新しい情報が流れ込んでくる。',
+    l1: install(1, hotSwap(1)),
+    l2: install(1, hotSwap(1), protocolCharge(1)),
+    branches: [
+      branch('hot_swap_light', '軽量スワップ', install(0, hotSwap(1))),
+      branch('hot_swap_dual', '二重スワップ', install(2, hotSwap(2))),
+    ],
+  }),
+  card({
+    id: 'strike_protocol', name: '強襲プロトコル', kind: 'attack', rarity: 'common', affiliation: 'balanced',
+    lore: '攻撃用の設定に切り替えながら、そのまま最初の一撃を打ち込む。',
+    l1: stats(1, setProtocol('attack'), dmg(5)),
+    l2: stats(1, setProtocol('attack'), dmg(7)),
+    branches: [
+      branch('strike_protocol_wide', '広域強襲', stats(1, setProtocol('attack'), dmg(4, { all: true }))),
+      branch('strike_protocol_relink', '強襲と再接続', stats(1, setProtocol('attack'), dmg(5), protocolCharge(1))),
+    ],
+  }),
+  card({
+    id: 'shield_protocol', name: '防壁プロトコル', kind: 'defense', rarity: 'common', affiliation: 'balanced',
+    lore: '守りの設定に切り替えて、すぐに壁を立てる。',
+    l1: stats(1, setProtocol('defense'), fw(5)),
+    l2: stats(1, setProtocol('defense'), fw(7)),
+    branches: [
+      branch('shield_protocol_trap', '反撃防壁', stats(1, setProtocol('defense'), fw(5), counter(4))),
+      branch('shield_protocol_relink', '防壁と再接続', stats(1, setProtocol('defense'), fw(5), protocolCharge(1))),
+    ],
+  }),
+  card({
+    id: 'scan_protocol', name: '解析プロトコル', kind: 'utility', rarity: 'common', affiliation: 'balanced',
+    lore: '解析用の設定に切り替えて、相手の動きを見ながら身を守る。',
+    l1: stats(0, setProtocol('recon'), fw(3)),
+    l2: stats(0, setProtocol('recon'), fw(5)),
+    branches: [
+      branch('scan_protocol_deep', '深層解析', stats(0, setProtocol('recon'), draw(1))),
+      branch('scan_protocol_relink', '解析と再接続', stats(0, setProtocol('recon'), protocolCharge(1))),
+    ],
+  }),
+  card({
+    id: 'protocol_renegotiate', name: '再ネゴシエーション', kind: 'utility', rarity: 'uncommon', affiliation: 'balanced', oncePerTurn: true,
+    lore: '通信の取り決めをその場でやり直す。何度でも設定を変えられるようになる。',
+    l1: stats(0, protocolCharge(1), draw(1)),
+    l2: stats(0, protocolCharge(2), draw(1)),
+    branches: [
+      branch('renegotiate_guard', '守りの再交渉', stats(0, protocolCharge(1), fw(5))),
+      branch('renegotiate_scan', '探りの再交渉', stats(0, protocolCharge(1), draw(2))),
+    ],
+  }),
+];
+
 export const STRATEGY_CARDS: Record<string, CardDefinition> = cardTable([
-  ...OUTBREAK, ...WORM, ...LOGIC_BOMB, ...HUNTING, ...FORTRESS, ...PRIVILEGE,
+  ...OUTBREAK, ...WORM, ...LOGIC_BOMB, ...HUNTING, ...FORTRESS, ...PRIVILEGE, ...PROTOCOL,
 ]);

@@ -78,11 +78,6 @@ function variantSource(url) {
     return variant === 'A' ? code : code.replace(marker, "id: 'zd_chain', oncePerTurn: true, name:");
   }
   const current = currentSource();
-  if (name === 'relics.ts' && variant === 'G') {
-    const marker = 'export const TACTICAL_PROCESSOR_FW = 5;';
-    if (!current.includes(marker)) throw Error('Missing FW5 baseline');
-    return current.replace(marker, 'export const TACTICAL_PROCESSOR_FW = 3;');
-  }
   return current;
 }
 import { runInNewContext } from 'node:vm';
@@ -137,6 +132,7 @@ const effects = (card, co = {}) => {
     trace:(e.amount??0)*.3, banTrace:(e.perTrace??0)*.5*damage, drawIfIdentified:(e.amount??0)*.5*draw, beaconTrace:(e.amount??0)*.2,
     startHunting:8, retainFw:(e.ratio??0)*12*block,
     intrusion:(e.amount??0)*3, bruteForce:6, doubleNextAttack:6*damage, burnout:(e.ratio??0)*4, privilegeShield:4,
+    setProtocol:2, protocolCharge:(e.amount??0)*2, protocolOverride:10*damage, daemonOverseer:8, hotSwap:(e.amount??0)*6*draw,
   }[e.type] ?? 2),0);
 };
 const params = (team, tactic) => tactic==='attack'?{damage:1.65,block:.55} : tactic==='survive'?{damage:1,block:1.65}
@@ -165,13 +161,21 @@ export function fight(state,team,tactic,observe) {
   while(state.status==='playing'&&state.turn<=turnLimit) {
     const procBefore=state.relicActivations?.tactical_processor??0;
     tacticalTurns++;
+    // 標準のプロトコル切替:ターンの最初に、敵の予告と手札を見てモードを選ぶ(大きな攻撃なら防御、補助が多ければ解析、それ以外は攻撃)
+    if(state.player.protocol&&(state.player.protocolSwitches??0)>0){
+      const living=B.livingEnemies(state);
+      const threat=living.map(e=>B.getEnemyIntent(e,living,state)).reduce((n,m)=>n+(m.type==='attack'?m.amount*(m.hits??1):0),0);
+      const count=(kind)=>state.hand.filter(uid=>B.getCardDefinition(state.cards[uid].defId).kind===kind).length;
+      const mode=threat>=state.player.maxHp*.15&&count('defense')>=2?'defense':count('utility')>=2?'recon':count('attack')>0?'attack':'defense';
+      if(mode!==state.player.protocol){const res=B.switchProtocol(state,mode);if(res.accepted)state=res.state;}
+    }
     for(let i=0;i<22&&state.status==='playing';i++){
       const living=B.livingEnemies(state);
       const intents=living.map(e=>B.getEnemyIntent(e,living,state));
       const threat=intents.reduce((n,m)=>n+(m.type==='attack'?m.amount*(m.hits??1):m.damage??(m.type==='blockAttack'||m.type==='watch'?m.amount:0)),0);
       const usedKinds=new Set((state.playedThisTurn??[]).map(uid=>B.getCardDefinition(state.cards[uid]?.defId??'noise').kind));
       const otherKinds=new Set(state.hand.map(uid=>B.getCardDefinition(state.cards[uid].defId).kind));
-      const hasTactical=state.relics.includes('tactical_processor')&&!state.tacticalProcessorUsed;
+      const hasTactical=false; // 戦術演算コアはプロトコル切替に置き換えた
       const candidates=state.hand.flatMap(uid=>{
         const c=state.cards[uid], def=B.getCardDefinition(c.defId), cost=B.getPlayCost(state,uid);
         if(def.unplayable||cost>state.player.energy||B.hasReachedCardTurnLimit(state,c))return [];

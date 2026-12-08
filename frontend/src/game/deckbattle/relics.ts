@@ -2,13 +2,13 @@
 import { PRIVILEGE_ADMIN_AT, PRIVILEGE_ATTACK_BONUS, PRIVILEGE_GAIN_ATTACK, PRIVILEGE_GAIN_SELF_DAMAGE, PRIVILEGE_ROOT_AT } from './privilege';
 import { DECOY_MAX, HONEYPOT_KIT_DECOY_HP } from './decoy';
 import { OUTBREAK_SPREAD_RATIO } from './infection';
+import { PROTOCOL_FREE_SWITCHES, PROTOCOL_LABEL, PROTOCOL_MODES, PROTOCOL_START_MODE, protocolEffectText } from './protocol';
 import type { RelicDefinition, RelicId } from './types';
 import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { GENESIS_IDS, GENESIS_RIGHTS, type GenesisId } from './genesis';
 
 export const ADAPTIVE_FILTER_FW = 3;
 export const AUTO_SCRAPER_ATTACK_BONUS = 6;
-export const TACTICAL_PROCESSOR_FW = 5;
 export const FORENSICS_LAB_XP = 1;
 export const THERMAL_CORE_BURN = 1;
 export const THORN_DAEMON_RETALIATE = 3;
@@ -71,8 +71,10 @@ export const RELIC_DEFINITIONS: Record<RelicId, RelicDefinition> = {
     description: '毎ターン開始時の帯域 +1。',
   },
   tactical_processor: {
-    id: 'tactical_processor', name: '戦術演算コア', icon: 'balanced',
-    description: 'TACTICAL PROCESSOR · 同じターンに攻撃・防御・補助を全て使うとFW5と1ドロー。各ターン1回。',
+    // 標準侵入者の固有の仕組み。id は前の「戦術演算コア」のまま(保存データとの互換のため)
+    id: 'tactical_processor', name: 'プロトコル切替', icon: 'balanced',
+    description: `PROTOCOL SWITCH · ${PROTOCOL_MODES.map((mode) => `${PROTOCOL_LABEL[mode]}モード:${protocolEffectText(mode)}`).join('。')}。` +
+      `モードはターンをまたいで残る(戦闘開始時は${PROTOCOL_LABEL[PROTOCOL_START_MODE]})。1ターン${PROTOCOL_FREE_SWITCHES}回、帯域なしで切り替えられる。`,
   },
   adaptive_filter: {
     id: 'adaptive_filter',

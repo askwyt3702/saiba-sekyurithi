@@ -1,6 +1,6 @@
 // ローグライク拡張データ: 初期ビルド(ロードアウト)・セキュリティレベル(高難度)・ハプニングイベント。
 import type { GameIconName } from './icons';
-import { STARTER_DECK_IDS } from './cards';
+import { PROTOCOL_ATTACK_BONUS, PROTOCOL_DEFENSE_FW } from './protocol';
 import { THERMAL_CORE_BURN } from './relics';
 import { HONEYPOT_KIT_DECOY_HP } from './decoy';
 import { OUTBREAK_SPREAD_RATIO } from './infection';
@@ -20,15 +20,28 @@ export interface LoadoutDefinition {
   tools: ToolId[];
 }
 
+/** 通常の戦闘に勝ったときの HP 回復(最大 HP に対する割合)。レッドチームだけの能力(HP を払うカードが多いため) */
+export const BATTLE_WIN_HEAL_RATIO = 0.1;
+/** 戦闘勝利時に HP が回復する初期ビルド。ほかのキャラは休憩・クイズ・緊急パッチなどで回復する */
+export const BATTLE_WIN_HEAL_LOADOUTS: readonly LoadoutId[] = ['red_team'];
+export function battleWinHealRatio(loadoutId: LoadoutId): number {
+  return BATTLE_WIN_HEAL_LOADOUTS.includes(loadoutId) ? BATTLE_WIN_HEAL_RATIO : 0;
+}
+
 export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
   balanced: {
     id: 'balanced',
     name: '標準侵入者',
     tag: 'BALANCED',
     icon: 'balanced',
-    description: '手札温存バースト・常駐デーモン蓄積・高速サイクル連打の3ルートへ柔軟に伸びる万能構成。',
+    description: `攻撃・防御・解析の3つのモードを切り替えて戦う構成。攻撃モードは攻撃カードのダメージ+${PROTOCOL_ATTACK_BONUS}、防御モードは防御カードでFW+${PROTOCOL_DEFENSE_FW}、解析モードは補助カードで1枚引く。モードはターンをまたいで残り、1ターン1回は帯域なしで切り替えられる。`,
     maxHp: 65,
-    deckIds: [...STARTER_DECK_IDS],
+    // 基本の攻撃・防御と、モードを切り替えながら効く切り替えカード3枚
+    deckIds: [
+      'ssh_brute', 'ssh_brute', 'ssh_brute', 'ssh_brute',
+      'firewall', 'firewall', 'firewall', 'firewall',
+      'strike_protocol', 'shield_protocol', 'scan_protocol',
+    ],
     relics: ['tactical_processor'],
     tools: ['hotfix'],
   },
@@ -37,7 +50,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'レッドチーム（速攻連撃）',
     tag: 'RED TEAM',
     icon: 'redTeam',
-    description: `攻撃とHPを払うカードで侵入をため、user$ → admin# → root# と権限を上げて押し切る攻撃特化構成。root# で攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.root}。被弾すると権限が下がる。`,
+    description: `攻撃とHPを払うカードで侵入をため、user$ → admin# → root# と権限を上げて押し切る攻撃特化構成。root# で攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.root}。被弾すると権限が下がる。通常の戦闘に勝つとHPが最大HPの${Math.round(BATTLE_WIN_HEAL_RATIO * 100)}%回復する(レッドだけ)。`,
     maxHp: 60,
     // 攻撃を使うほど侵入がたまるので、攻撃を多めにする
     deckIds: [
