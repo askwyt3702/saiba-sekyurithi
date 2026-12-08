@@ -65,6 +65,13 @@ export const heal = (amount: number): Part => part(`HP${amount}回復`, { type: 
 /** 自分の HP を払う(後ろの部品とは「／」でつなぐ) */
 export const self = (amount: number): Part => part(`HP−${amount}`, { type: 'selfDamage', amount });
 export const counter = (amount: number): Part => part(`反撃${amount}`, { type: 'retaliate', amount });
+/** ブルーのデコイシールドを1枚出す(decoy.ts) */
+export const decoy = (hp: number): Part => part(`デコイ(HP${hp})を出す`, { type: 'deployDecoy', hp });
+/** 毎ターン開始時にデコイを1枚出す(常駐) */
+export const decoyEveryTurn = (hp: number): Part => part(`毎ターン開始時にデコイ(HP${hp})を出す`, { type: 'deployDecoy', hp, everyTurn: true });
+export const repairDecoy = (amount: number): Part => part(`デコイのHPを${amount}回復`, { type: 'repairDecoy', amount });
+/** 攪乱(常駐):妨害中の敵の数だけ、防御カードの FW が増える(infection.ts) */
+export const disruptFw = (amount: number): Part => part(`常駐:ジャミングか脆弱がかかっている敵1体につき、防御カードのFW+${amount}`, { type: 'disruptionFw', amount });
 export const reflect = (ratio: number, cap: number): Part =>
   part(`今のFW${ratio === 0.5 ? 'の半分' : 'と同じ値'}を反撃に加える(最大${cap})`, { type: 'blockToRetaliate', ratio, cap });
 export const steal = (all = false): Part =>
@@ -85,6 +92,55 @@ export const later = (next: { block?: number; draw?: number; energy?: number }):
   const items = [next.block ? `FW${next.block}` : '', next.energy ? `帯域+${next.energy}` : '', next.draw ? `${next.draw}枚引く` : ''].filter(Boolean);
   return part(`次のターン開始時に${items.join('と')}`, { type: 'nextTurn', ...next });
 };
+
+// ---------- ウイルス工作員:自己増殖ワーム・ロジックボム(malware.ts) ----------
+
+/** 使うたびに自分のコピーを捨て札に足す(コピーは戦闘中だけ) */
+export const replicate = (): Part => part('自分のコピーを捨て札に1枚足す', { type: 'wormReplicate' });
+/** 戦闘中のワームのカード1枚ごとのダメージ・FW */
+export const wormScale = (perWorm: number, result: 'damage' | 'block', cap: number, all = false): Part =>
+  part(result === 'block' ? `ワーム1枚につきFW${perWorm}(最大${cap})` : `ワーム1枚につき${all ? '敵全体に' : ''}${perWorm}ダメージ(最大${cap})`,
+    { type: 'wormScale', perWorm, result, cap, target: all || result === 'block' ? 'all' : 'single' });
+export const consumeWorms = (max: number, perWorm: number): Part =>
+  part(`ワームのコピーを${max}枚まで消し、1枚につき${perWorm}ダメージ`, { type: 'consumeWorms', max, perWorm, target: 'single' });
+export const wormEngine = (drawPerCopy: number, cap: number): Part =>
+  part(`常駐:ワームのコピーが増えるたびに${drawPerCopy}枚引く(1ターン${cap}回まで)`, { type: 'wormEngine', draw: drawPerCopy });
+/** 時限爆弾を仕掛ける */
+export const bomb = (damage: number, timer: number, all = false): Part =>
+  part(`${all ? '敵全体' : '敵1体'}に爆弾(${damage}ダメージ・残り${timer}T)`, { type: 'plantBomb', damage, timer, target: all ? 'all' : 'single' });
+export const fuse = (amount: number, all = false): Part =>
+  part(`${all ? '敵全体' : '敵1体'}の爆弾の残りターン−${amount}`, { type: 'tickBombs', amount, target: all ? 'all' : 'single' });
+export const detonateBombs = (ratio: number): Part =>
+  part(`敵1体の爆弾を今すぐすべて爆発させる${ratio < 1 ? `(威力${Math.round(ratio * 100)}%)` : ''}`, { type: 'detonateBombs', ratio, target: 'single' });
+export const jamBombed = (amount: number): Part => part(`爆弾を持つ敵全員にジャミング${amount}T`, { type: 'jamBombed', amount });
+export const bombFw = (perBomb: number, cap: number): Part => part(`場の爆弾1個につきFW${perBomb}(最大${cap})`, { type: 'bombScale', perBomb, cap });
+export const chainBombs = (): Part => part('常駐:爆弾が爆発するたび、ほかの爆弾の残りターンも1減る', { type: 'chainBombs' });
+/** 臨界起爆:このカードで倒れた敵のウイルスは、半分ではなく全部を残りの敵へ移す */
+export const fullOutbreak = (): Part => part('(このカードで倒れた敵のウイルスは全量が残りの敵へ移る)', { type: 'fullOutbreak' });
+
+// ---------- ブルー:脅威ハンティング(hunting.ts)・完全防御態勢 ----------
+
+export const startHunting = (perHit: number, identifiedAt: number): Part =>
+  part(`常駐:脅威ハンティング開始(デコイを殴った敵に痕跡+${perHit}。痕跡${identifiedAt}以上の敵は特定され、受けるダメージ1.5倍)`, { type: 'startHunting' });
+export const trace = (amount: number, all = false): Part =>
+  part(`ハンティング中:${all ? '敵全体' : '敵1体'}に痕跡+${amount}`, { type: 'trace', amount, target: all ? 'all' : 'single' });
+export const ban = (perTrace: number): Part =>
+  part(`(ハンティング中:特定済みの敵には痕跡×${perTrace}の追加ダメージを与え、痕跡を消す)`, { type: 'banTrace', perTrace, target: 'single' });
+export const drawIfIdentified = (amount: number): Part =>
+  part(`ハンティング中:特定済みの敵がいればさらに${amount}枚引く`, { type: 'drawIfIdentified', amount });
+export const beacon = (amount: number): Part =>
+  part(`ハンティング中:次にデコイを殴った敵に痕跡+${amount}`, { type: 'beaconTrace', amount });
+export const retainFw = (ratio: number): Part =>
+  part(`常駐:ターンが変わっても${ratio >= 1 ? 'FWがすべて' : 'FWの半分が'}残る`, { type: 'retainFw', ratio });
+
+// ---------- レッド:権限昇格(privilege.ts) ----------
+
+export const intrusion = (amount: number): Part => part(`侵入+${amount}`, { type: 'intrusion', amount });
+export const bruteForce = (): Part => part('このターン、攻撃カードを使うたびに侵入がさらに+1', { type: 'bruteForce' });
+export const doubleNextAttack = (tier: 'admin' | 'root'): Part =>
+  part(`${tier === 'root' ? 'root時' : 'admin以上なら'}、次の攻撃カードの基本ダメージ2倍`, { type: 'doubleNextAttack', tier });
+export const burnout = (ratio: number): Part => part(`常駐:HPを払うたび、払ったHPの${ratio}倍を次の攻撃に上乗せ`, { type: 'burnout', ratio });
+export const privilegeShield = (): Part => part('このターンは検知されても権限が下がらない', { type: 'privilegeShield' });
 
 // ---------- 状態異常 ----------
 

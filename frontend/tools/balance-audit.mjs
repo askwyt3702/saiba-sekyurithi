@@ -128,6 +128,15 @@ const effects = (card, co = {}) => {
     block: (e.amount??0)*block, burn: (e.amount??0)*1.8*virus, burnAll: (e.amount??0)*2.5*virus,
     triggerBurn: 3*virus, retaliate: (e.amount??0)*block, heal:(e.amount??0)*1.7,
     energy:(e.amount??0)*6, draw:(e.amount??0)*3*draw, daemon:7, cleanse:3, purgeNoise:4,
+    deployDecoy:(e.hp??0)*block*(e.everyTurn?3:1), repairDecoy:(e.amount??0)*block*.6, disruptionFw:(e.amount??0)*block*2,
+    wormReplicate:3, wormScale:Math.min(e.cap??0,(e.perWorm??0)*3)*(e.result==='block'?block:damage)*(e.target==='all'&&e.result!=='block'?1.35:1),
+    consumeWorms:(e.max??0)*(e.perWorm??0)*.6*damage, wormEngine:6*draw,
+    plantBomb:(e.damage??0)*.8*damage*(e.target==='all'?1.35:1), tickBombs:3, detonateBombs:8*(e.ratio??1)*damage, jamBombed:3*block,
+    bombScale:(e.perBomb??0)*1.5*block, chainBombs:7, fullOutbreak:3*virus,
+    // 「ハンティング中:」の効果は核(脅威インテリジェンス)を使うまで働かないので、低く見積もる
+    trace:(e.amount??0)*.3, banTrace:(e.perTrace??0)*.5*damage, drawIfIdentified:(e.amount??0)*.5*draw, beaconTrace:(e.amount??0)*.2,
+    startHunting:8, retainFw:(e.ratio??0)*12*block,
+    intrusion:(e.amount??0)*3, bruteForce:6, doubleNextAttack:6*damage, burnout:(e.ratio??0)*4, privilegeShield:4,
   }[e.type] ?? 2),0);
 };
 const params = (team, tactic) => tactic==='attack'?{damage:1.65,block:.55} : tactic==='survive'?{damage:1,block:1.65}

@@ -28,6 +28,7 @@ const jamSingle = (amount: number): CardEffect => ({ type: 'targetJam', amount }
 const jamAll = (amount: number): CardEffect => ({ type: 'jam', amount });
 const vulnAll = (amount: number): CardEffect => ({ type: 'vulnerable', amount });
 const counter = (amount: number): CardEffect => ({ type: 'retaliate', amount });
+const decoy = (hp: number, everyTurn = false): CardEffect => ({ type: 'deployDecoy', hp, ...(everyTurn ? { everyTurn } : {}) });
 const atk = (amount: number): CardEffect => ({ type: 'nextAttackBonus', amount });
 const repeatAtk: CardEffect = { type: 'repeatNextAttack' };
 const recover = (amount = 1): CardEffect => ({ type: 'recoverDiscard', amount });
@@ -195,13 +196,13 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     kind: 'utility',
     rarity: 'common',
     name: '能動型ハニーネット',
-    lore: '攻撃を誘い込む罠をネットワーク全体に常駐させ、毎ターン自動で反撃カウンターを積み上げる。',
+    lore: 'おとりのサーバーをネットワーク全体に常駐させ、割れても毎ターン自動で補充する。',
     levels: {
-      1: install(1, '毎ターン反撃+3＋即FW4。戦闘中1回。', persist('turnRetaliate', 3), fw(4)),
-      2: install(1, '毎ターン反撃+4＋即FW6。戦闘中1回。', persist('turnRetaliate', 4), fw(6)),
+      1: install(1, '毎ターン開始時にデコイ(HP4)を出す＋今すぐデコイ(HP4)を出す。戦闘中1回。', decoy(4, true), decoy(4)),
+      2: install(1, '毎ターン開始時にデコイ(HP5)を出す＋今すぐデコイ(HP5)を出す。戦闘中1回。', decoy(5, true), decoy(5)),
     },
     branches: [
-      branch('ah_fortress', '要塞トラップ網', install(1, '毎ターン反撃+4＆FW+3＋即FW6。戦闘中1回。', persist('turnRetaliate', 4), persist('turnBlock', 3), fw(6))),
+      branch('ah_fortress', '要塞トラップ網', install(1, '毎ターン開始時にデコイ(HP5)を出す＆毎ターンFW+3＋即FW4。戦闘中1回。', decoy(5, true), persist('turnBlock', 3), fw(4))),
       branch('ah_needle', '超高圧スパイク網', install(1, '毎ターン反撃+6＋即反撃6。戦闘中1回。', persist('turnRetaliate', 6), counter(6))),
     ],
   },

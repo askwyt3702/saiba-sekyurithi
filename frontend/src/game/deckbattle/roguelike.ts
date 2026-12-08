@@ -1,7 +1,10 @@
 // ローグライク拡張データ: 初期ビルド(ロードアウト)・セキュリティレベル(高難度)・ハプニングイベント。
 import type { GameIconName } from './icons';
 import { STARTER_DECK_IDS } from './cards';
-import { AUTO_SCRAPER_ATTACK_BONUS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
+import { THERMAL_CORE_BURN } from './relics';
+import { HONEYPOT_KIT_DECOY_HP } from './decoy';
+import { OUTBREAK_SPREAD_RATIO } from './infection';
+import { PRIVILEGE_ATTACK_BONUS } from './privilege';
 import type { Act, LoadoutId, MysteryEventId, RelicId, ToolId } from './types';
 import { ZERO_EVENTS } from './zeroEvents';
 
@@ -34,32 +37,30 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'レッドチーム（速攻連撃）',
     tag: 'RED TEAM',
     icon: 'redTeam',
-    description: `速攻チェイン連撃・背水HP吸収・脆弱一点狙撃の3戦術で押し切る攻撃特化構成。毎ターン「次の攻撃+${AUTO_SCRAPER_ATTACK_BONUS}」。`,
+    description: `攻撃とHPを払うカードで侵入をため、user$ → admin# → root# と権限を上げて押し切る攻撃特化構成。root# で攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.root}。被弾すると権限が下がる。`,
     maxHp: 60,
+    // 攻撃を使うほど侵入がたまるので、攻撃を多めにする
     deckIds: [
-      'ssh_brute', 'ssh_brute', 'target_queue',
-      'fuzz_probe', 'fuzz_probe',
-      'sql_injection',
-      'firewall', 'firewall',
-      'port_scan', 'rapid_entry',
+      'ssh_brute', 'ssh_brute', 'ssh_brute', 'ssh_brute', 'ssh_brute',
+      'firewall', 'firewall', 'firewall',
+      'sudo', 'rapid_entry', 'log_wipe',
     ],
-    relics: ['auto_scraper'],
+    relics: ['privilege_escalation'],
     tools: ['overclock'],
   },
   blue_team: {
     id: 'blue_team',
-    name: 'ブルーチーム（重装甲反撃）',
+    name: 'ブルーチーム（おとり防衛）',
     tag: 'BLUE TEAM',
     icon: 'blueTeam',
-    description: `要塞FW砲・純反撃トラップ放電・状態異常制圧監査の3戦術を使い分ける防衛構成。毎ターン反撃${THORN_DAEMON_RETALIATE}。`,
+    description: `おとりの盾「デコイシールド」に敵の攻撃を引きつけ、割れたら罠で返す防衛構成。戦闘開始時にデコイ(HP${HONEYPOT_KIT_DECOY_HP})を1枚出す。デコイはターンをまたいで残る。`,
     maxHp: 65,
     deckIds: [
-      'firewall', 'firewall', 'mirror_wall',
-      'tls_shield', 'honeypot', 'shield_slam',
-      'waf_rule', 'port_scan',
-      'ssh_brute', 'ssh_brute',
+      'ssh_brute', 'ssh_brute', 'ssh_brute',
+      'firewall', 'firewall', 'firewall', 'firewall', 'firewall',
+      'honeypot', 'mirror_wall', 'shield_slam',
     ],
-    relics: ['thorn_daemon'],
+    relics: ['honeypot_kit'],
     tools: ['hotfix'],
   },
   thermal_ops: {
@@ -67,15 +68,14 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ウイルス工作員（ウイルス＆妨害）',
     tag: 'VIRUS OPS',
     icon: 'thermalOps',
-    description: `単体蓄積起爆・パンデミック指数増殖・寄生デバフ吸収の3戦術を操る技巧構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。`,
+    description: `ウイルスをばらまいて起爆し、倒した敵のウイルスを残りの敵へ広げる技巧構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。ウイルスを持った敵が倒れると、残りの敵全員にそのウイルスの${OUTBREAK_SPREAD_RATIO === 0.5 ? '半分' : `${OUTBREAK_SPREAD_RATIO * 100}%`}が移る。守りは妨害(ジャミング)で補う。`,
     maxHp: 58,
     deckIds: [
-      'thermal_spike', 'thermal_spike',
-      'burn_detonate', 'dns_spoof', 'cmd_inject',
+      'ssh_brute', 'ssh_brute', 'ssh_brute', 'ssh_brute',
       'firewall', 'firewall', 'firewall',
-      'heat_sink', 'ssh_brute',
+      'thermal_spike', 'packet_tamper', 'heat_sink',
     ],
-    relics: ['thermal_core'],
+    relics: ['outbreak_core'],
     tools: ['jammer_pulse'],
   },
 };

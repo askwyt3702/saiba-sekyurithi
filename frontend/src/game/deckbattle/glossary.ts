@@ -1,6 +1,11 @@
 // カードや敵の説明に出てくる言葉の意味。
 // 遊び方の「用語」ページと、カードの説明文の言葉にカーソルを合わせたときの説明で、同じ文を使う。
 import { BURN_TURNS } from './battle';
+import { PRIVILEGE_ADMIN_AT, PRIVILEGE_ATTACK_BONUS, PRIVILEGE_ROOT_AT } from './privilege';
+import { DECOY_MAX } from './decoy';
+import { OUTBREAK_SPREAD_RATIO } from './infection';
+import { WORM_COPY_CAP } from './malware';
+import { TRACE_IDENTIFIED_AT, TRACE_PER_DECOY_HIT } from './hunting';
 
 export type GlossaryKey =
   | 'fw'
@@ -20,7 +25,13 @@ export type GlossaryKey =
   | 'nextTurn'
   | 'execute'
   | 'discardCount'
-  | 'spendFw';
+  | 'spendFw'
+  | 'privilege'
+  | 'decoy'
+  | 'outbreak'
+  | 'worm'
+  | 'bomb'
+  | 'trace';
 
 export interface GlossaryEntry {
   term: string;
@@ -46,10 +57,22 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
   execute: { term: 'HP半分以下', text: '敵のHPが最大HPの半分以下なら、追加のダメージが入る。弱った敵の止めに使う。' },
   discardCount: { term: '捨て札1枚につき', text: '今の捨て札の枚数で効果が大きくなる。山札が尽きて捨て札を混ぜ直すと0枚に戻る。' },
   spendFw: { term: 'FWをすべて使う', text: '今のFWを0にして、その分をダメージに変える。敵の攻撃の前に使うと、守りがなくなる。' },
+  outbreak: { term: '感染拡大', text: `ウイルス工作員の仕組み。ウイルスを持った敵が倒れると、残りの敵全員にそのウイルスの${OUTBREAK_SPREAD_RATIO === 0.5 ? '半分(切り上げ)' : `${OUTBREAK_SPREAD_RATIO * 100}%`}が移る。どの敵から倒すかで広がり方が変わる。` },
+  worm: { term: 'ワーム', text: `自分のコピーを増やすカード。使うたびに同じカードのコピーが捨て札に1枚増える。「ワーム1枚につき」は、山札・手札・捨て札にあるワームのカード(コピーも含む)の枚数。コピーは戦闘が終わると消え、1戦闘に${WORM_COPY_CAP}枚まで。増やしすぎると、ほかのカードを引きにくくなる。` },
+  bomb: { term: '爆弾(ロジックボム)', text: '敵に仕掛ける時限爆弾。自分のターンの終わり(ウイルスのあと)に残りターンが1減り、0になると爆発して、書かれたダメージを与える(FWを無視)。爆発するまでは何も起きない。' },
+  trace: { term: '痕跡・特定(脅威ハンティング)', text: `ブルーチームの「脅威インテリジェンス」を使うとハンティングが始まる。デコイを殴った敵に痕跡+${TRACE_PER_DECOY_HIT}。痕跡が${TRACE_IDENTIFIED_AT}以上の敵は「特定」になり、受けるダメージが1.5倍(脆弱とは重ならない)。「ハンティング中:」の効果は、ハンティングを始めるまで働かない。` },
+  decoy: { term: 'デコイ', text: `ブルーチームのおとりの盾。敵の攻撃は先頭のデコイが先に受け、HPを超えたぶんだけ自分(FW → HP)に来る。割れると、殴った敵にデコイの最大HPと同じダメージを返す。ターンをまたいで残り、最大${DECOY_MAX}枚。` },
+  privilege: { term: '権限(user$ / admin# / root#)', text: `レッドチームの仕組み。攻撃カードやHPを払うカードで「侵入」がたまり、${PRIVILEGE_ADMIN_AT}で admin#(攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.admin})、${PRIVILEGE_ROOT_AT}で root#(+${PRIVILEGE_ATTACK_BONUS.root})になる。敵のターンにHPへダメージを受けるか検知されると1段下がる。` },
 };
 
 // 説明文の中から言葉を探すときの手がかり(先に書いたものから優先して当てる)
 const KEYWORD_PATTERNS: Array<[GlossaryKey, RegExp]> = [
+  ['privilege', /root#|admin#/],
+  ['decoy', /デコイ/],
+  ['outbreak', /感染拡大/],
+  ['worm', /ワーム/],
+  ['bomb', /爆弾/],
+  ['trace', /痕跡|特定済み|ハンティング/],
   ['pierce', /貫通/],
   ['burn', /ウイルス/],
   ['vulnerable', /脆弱/],
@@ -86,4 +109,4 @@ export function findGlossaryKeys(text: string): GlossaryKey[] {
 }
 
 /** 言葉としてそのまま文中に出るもの(数字を含まないので色分けの対象にならない) */
-export const PLAIN_KEYWORD_PATTERN = /毎ターン|次のターン開始時|HP半分以下|FWをすべて使い|ノイズ|弱点|解析コンボ|全体|貫通|ウイルス|脆弱|ジャミング|ジャム|反撃/g;
+export const PLAIN_KEYWORD_PATTERN = /root#|admin#|デコイ|ワーム|爆弾|痕跡|ハンティング中|毎ターン|次のターン開始時|HP半分以下|FWをすべて使い|ノイズ|弱点|解析コンボ|全体|貫通|ウイルス|脆弱|ジャミング|ジャム|反撃/g;
