@@ -67,7 +67,7 @@ const isKind = (kind) => (n) => n.kind === kind;
 
 test('戦闘開始:手札・帯域・山札は定数どおり、敵は定義どおりのHP', () => {
   const r = atNode(run.createRun(), isScannerBattle);
-  assert.equal(r.deck.length, 10);
+  assert.equal(r.deck.length, rogue.LOADOUT_DEFINITIONS.balanced.deckIds.length);
   const s = run.createBattleForCurrentNode(r, 42);
   assert.equal(s.hand.length, battle.DRAW_PER_TURN);
   assert.equal(s.drawPile.length, r.deck.length - battle.DRAW_PER_TURN);
@@ -477,7 +477,7 @@ test('イベントマスでTYPE A/Bから重複せずに出題し、正解EXP+2�
   assert.equal(healed.hp, 65);
 
   const trimmed = run.applyPatchBonus(xpRes.run, { type: 'remove', cardUid: 'c2' });
-  assert.equal(trimmed.deck.length, 9);
+  assert.equal(trimmed.deck.length, xpRes.run.deck.length - 1);
 });
 
 test('イベントの事前調査で除外される選択肢は必ず不正解であり、進化プレビューとLv.3 MAX保護が機能する', () => {
@@ -617,7 +617,7 @@ test('エリートルートは渡せる経験値が多く、レアカード確�
   assert.ok(res.rewardChoices.some((id) => battle.getCardDefinition(id).rarity === 'rare'));
 
   const compressed = run.removeCardFromDeck(res.run, 'c2');
-  assert.equal(compressed.deck.length, 9);
+  assert.equal(compressed.deck.length, res.run.deck.length - 1);
 });
 
 
@@ -724,8 +724,9 @@ test('常備ツール(0EN)・弱点1.5倍・脆弱1.5倍・ジャミング-30%�
   r = run.spendCoinShop(r, { type: 'tool', toolId: 'overclock' });
   assert.equal(r.tools.length, 1);
   assert.equal(r.reconCoins, 5);
+  const beforeRemove = r.deck.length;
   r = run.spendCoinShop(r, { type: 'remove', cardUid: 'c1' });
-  assert.equal(r.deck.length, 9);
+  assert.equal(r.deck.length, beforeRemove - 1);
   assert.equal(r.reconCoins, 3);
   r = run.spendCoinShop(r, { type: 'relic', relicId: 'encrypted_vpn' });
   assert.ok(r.relics.includes('encrypted_vpn'));
@@ -884,7 +885,7 @@ test('ローグライク拡張: 初期ビルド・高難度・休憩マス・ハ
   // 4. ハプニングマス(リスク＆リターン)
   const m1 = run.resolveMysteryChoice(run.createRun(), 'dark_zero_day', 'buy_rare', 7);
   assert.equal(m1.run.hp, 53);
-  assert.equal(m1.run.deck.length, 11);
+  assert.equal(m1.run.deck.length, rogue.LOADOUT_DEFINITIONS.balanced.deckIds.length + 1);
   assert.equal(m1.run.reconCoins, 3);
   const m2 = run.resolveMysteryChoice(run.createRun(), 'overclock_terminal', 'extract_relic', 7);
   assert.equal(m2.run.hp, 57);
@@ -1156,7 +1157,7 @@ test('全オペレーターの初期デッキ・戦闘・クイズ・ランダ�
   const starterSignatures = new Set();
   for (const loadoutId of ALL_LOADOUT_IDS) {
     const initial = run.createRun({ loadoutId });
-    assert.equal(initial.deck.length, 10);
+    assert.equal(initial.deck.length, rogue.LOADOUT_DEFINITIONS[loadoutId].deckIds.length);
     assert.ok(initial.deck.every((card) => canAcquireCard(card.defId, loadoutId)));
     starterSignatures.add(initial.deck.map((card) => card.defId).join(','));
     for (const id of ['ssh_brute', 'sandbox_guard']) {
@@ -3805,7 +3806,7 @@ test('標準の新規ランに指定デッキと戦術演算コアを付与し�
   const standard=run.createRun({loadoutId:'balanced'});
   assert.equal(standard.hp,65);
   assert.deepEqual({...Object.fromEntries([...new Set(standard.deck.map(c=>c.defId))].map(id=>[id,standard.deck.filter(c=>c.defId===id).length]))},
-    {ssh_brute:2,firewall:3,route_switch:2,port_scan:1,session_hijack:1,load_balancer:1});
+    Object.fromEntries([...new Set(rogue.LOADOUT_DEFINITIONS.balanced.deckIds)].map(id=>[id,rogue.LOADOUT_DEFINITIONS.balanced.deckIds.filter(x=>x===id).length])));
   assert.ok(standard.relics.includes('tactical_processor'));
   assert.ok(!relics.ALL_RELIC_IDS.includes('tactical_processor'));
   for(const id of rogue.ALL_LOADOUT_IDS.filter(id=>id!=='balanced'))assert.ok(!run.createRun({loadoutId:id}).relics.includes('tactical_processor'));

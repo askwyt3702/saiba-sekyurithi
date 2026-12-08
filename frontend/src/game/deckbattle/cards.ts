@@ -433,11 +433,12 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
 };
 
 /** 標準侵入者の初期デッキ */
+// 初期デッキは「基本の攻撃・防御+キャラの固有カード3枚」にそろえる(2026-12-08)。
+// 固有カードは仕組みを教える役。強いカードは報酬で集め、基本カードを削ってデッキを育てる。
 export const STARTER_DECK_IDS: string[] = [
-  'ssh_brute', 'ssh_brute', 'route_switch', 'route_switch',
-  'firewall', 'firewall', 'firewall', 'load_balancer',
-  'port_scan',
-  'session_hijack',
+  'ssh_brute', 'ssh_brute', 'ssh_brute', 'ssh_brute',
+  'firewall', 'firewall', 'firewall', 'firewall',
+  'load_balancer', 'session_hijack', 'port_scan',
 ];
 
 applyPhase2CardBalance(CARD_DEFINITIONS);
