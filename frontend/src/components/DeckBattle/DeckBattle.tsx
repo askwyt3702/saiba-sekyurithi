@@ -3617,9 +3617,11 @@ export function DeckBattle({
                             data-elite-intent={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
                             {...tip(intent.title, `次の行動:${intent.text}`, 'enemy', intent.icon[0])}
                           >
-                            <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
-                            <span>{intent.text}</span>
-                            {intent.alt && <span className="db-intent__alt">⇄ {intent.alt}</span>}
+                            <span className="db-intent__body">
+                              <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
+                              <span className="db-intent__text">{intent.text}</span>
+                              {intent.alt && <span className="db-intent__alt">⇄ {intent.alt}</span>}
+                            </span>
                           </span>
                         )}
                         {!dead && turn1Coach?.highlightIntentEnemyUid === enemy.uid && turn1Coach.intentBadge && (
