@@ -34,28 +34,113 @@
   font-size: 12px;
 }
 
+/* ターン切り替わりカットイン：アニメ調・斜めスラッシュ帯 */
 .db-turn-cue {
+  --cue-accent: #34f5a8;
+  --cue-accent-2: #38bdf8;
+  --cue-glow: rgba(52, 245, 168, 0.78);
+  --cue-bg: rgba(4, 18, 28, 0.9);
   position: absolute;
-  z-index: 7;
-  top: 8%;
-  left: 50%;
-  width: max-content;
-  padding: 7px 23px;
-  border-block: 1px solid currentColor;
-  background: #06151f;
-  color: #a7ffe2;
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: .18em;
-  box-shadow: 0 0 18px #51e6be45;
-  transform: translateX(-50%);
+  z-index: 16;
+  top: 26%;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px 0;
   pointer-events: none;
-  animation: db-turn-cue 330ms ease-out both;
+  overflow: hidden;
+  transform: rotate(-3deg);
+  animation: db-turn-cue-player 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .db-turn-cue--enemy {
-  color: #ffabaf;
-  box-shadow: 0 0 18px #ff546641;
+  --cue-accent: #ff4d6d;
+  --cue-accent-2: #fb7185;
+  --cue-glow: rgba(244, 63, 94, 0.85);
+  --cue-bg: rgba(34, 6, 16, 0.92);
+  transform: rotate(3deg);
+  animation: db-turn-cue-enemy 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.db-turn-cue__band {
+  position: absolute;
+  inset: 0;
+  border-top: 2px solid var(--cue-accent);
+  border-bottom: 2px solid var(--cue-accent-2);
+  background:
+    repeating-linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.05) 0 10px,
+      transparent 10px 24px
+    ),
+    linear-gradient(90deg, transparent 0%, var(--cue-bg) 16%, var(--cue-bg) 84%, transparent 100%);
+  box-shadow:
+    0 0 24px var(--cue-glow),
+    inset 0 0 18px rgba(0, 0, 0, 0.65);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+
+.db-turn-cue--enemy .db-turn-cue__band {
+  background:
+    repeating-linear-gradient(
+      125deg,
+      rgba(255, 77, 109, 0.14) 0 10px,
+      transparent 10px 22px
+    ),
+    linear-gradient(90deg, transparent 0%, var(--cue-bg) 16%, var(--cue-bg) 84%, transparent 100%);
+}
+
+/* 帯の中央を走り抜ける光のフラッシュスラッシュ */
+.db-turn-cue__band::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  animation: db-turn-cue-sheen 480ms ease-out both;
+}
+
+.db-turn-cue__inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transform: skewX(-14deg);
+}
+
+.db-turn-cue__sub {
+  padding: 1px 10px;
+  font-family: var(--term-mono, monospace);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  color: #030a14;
+  background: var(--cue-accent);
+  box-shadow: 2px 2px 0 rgba(2, 6, 18, 0.9), 0 0 10px var(--cue-glow);
+}
+
+.db-turn-cue__title {
+  font-family: var(--font-digits, inherit);
+  font-size: 38px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.14em;
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow:
+    -2px -2px 0 #020612,
+     2px -2px 0 #020612,
+    -2px  2px 0 #020612,
+     3px  3px 0 #020612,
+     0    0  18px var(--cue-glow),
+     0    0  34px var(--cue-glow);
+}
+
+.db-turn-cue--enemy .db-turn-cue__title {
+  color: #ffe4e8;
 }
 
 .db-energy--restored {
@@ -140,10 +225,62 @@
   animation: db-signal-loss 310ms ease-out both;
 }
 
-@keyframes db-turn-cue {
-  from { opacity: 0; translate: 0 -6px; }
-  24%, 85% { opacity: 1; translate: 0 0; }
-  to { opacity: 0; }
+@keyframes db-turn-cue-player {
+  0% {
+    opacity: 0;
+    transform: rotate(-3deg) translate3d(-14%, 0, 0) scaleY(0.25);
+  }
+  18% {
+    opacity: 1;
+    transform: rotate(-3deg) translate3d(0, 0, 0) scaleY(1.04);
+  }
+  78% {
+    opacity: 1;
+    transform: rotate(-3deg) translate3d(1.5%, 0, 0) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-3deg) translate3d(12%, 0, 0) scaleY(0.2);
+  }
+}
+
+@keyframes db-turn-cue-enemy {
+  0% {
+    opacity: 0;
+    transform: rotate(3deg) translate3d(14%, 0, 0) scaleY(0.25);
+  }
+  18% {
+    opacity: 1;
+    transform: rotate(3deg) translate3d(0, 0, 0) scaleY(1.04);
+  }
+  78% {
+    opacity: 1;
+    transform: rotate(3deg) translate3d(-1.5%, 0, 0) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(3deg) translate3d(-12%, 0, 0) scaleY(0.2);
+  }
+}
+
+@keyframes db-turn-cue-sheen {
+  0% { transform: translateX(-70%); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translateX(70%); opacity: 0; }
+}
+
+html[data-compact-landscape="true"] .db-turn-cue {
+  top: 22%;
+  padding: 7px 0;
+}
+
+html[data-compact-landscape="true"] .db-turn-cue__sub {
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+}
+
+html[data-compact-landscape="true"] .db-turn-cue__title {
+  font-size: 26px;
 }
 
 @keyframes db-energy-restored {
@@ -174,6 +311,7 @@
   }
 
   .db-turn-cue,
+  .db-turn-cue__band::after,
   .db-energy--restored,
   .db-player-shield,
   .db-player-repair,

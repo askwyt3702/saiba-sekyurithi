@@ -364,7 +364,7 @@ import './BattleMotion.css';
 import './ForbiddenRoot.css';
 import { CardName } from './CardName';
 
-const TURN_CUE_MS = 330;
+const TURN_CUE_MS = 520;
 const ENEMY_STEP_MS = 420;
 const HIT_STEP_MS = 270;
 const FX_MS = 500;
@@ -3166,8 +3166,16 @@ export function DeckBattle({
             >
               {beastFrame && <BeastAttackEffects key={`${beastFrame.id}-${beastFrame.stage}`} frame={beastFrame} />}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
-                <div key={yourTurnCue ? 'player' : 'enemy'} className={`db-turn-cue${yourTurnCue ? '' : ' db-turn-cue--enemy'}`} role="status">
-                  {yourTurnCue ? 'YOUR TURN' : 'ENEMY TURN'}
+                <div key={yourTurnCue ? `player-${shown.turn}` : `enemy-${shown.turn}`} className={`db-turn-cue${yourTurnCue ? '' : ' db-turn-cue--enemy'}`} role="status">
+                  <span className="db-turn-cue__band" aria-hidden="true" />
+                  <span className="db-turn-cue__inner">
+                    <span className="db-turn-cue__sub">
+                      {yourTurnCue ? `TURN ${shown.turn} // ACCESS GRANTED` : 'HOSTILE PHASE // COUNTER-INTRUSION'}
+                    </span>
+                    <strong className="db-turn-cue__title">
+                      {yourTurnCue ? 'YOUR TURN' : 'ENEMY TURN'}
+                    </strong>
+                  </span>
                 </div>
               )}
               {banner && (
