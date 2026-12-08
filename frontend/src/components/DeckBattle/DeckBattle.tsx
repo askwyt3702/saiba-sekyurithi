@@ -27,6 +27,7 @@ import {
   livingEnemies,
   playCard,
   activateBattleTool,
+  switchProtocol,
 } from '../../game/deckbattle/battle';
 import { getCardTelemetry } from '../../game/deckbattle/attackTelemetry';
 import { CARD_AFFILIATION_LABEL, getEvolutionBranches } from '../../game/deckbattle/cards';
@@ -185,6 +186,8 @@ import { EffectText, GlossaryList } from './EffectText';
 import { GameTooltip } from './GameTooltip';
 import { tip } from './tip';
 import { PrivilegePrompt } from './PrivilegePrompt';
+import { ProtocolSwitch } from './ProtocolSwitch';
+import { PROTOCOL_LABEL, type ProtocolMode } from '../../game/deckbattle/protocol';
 import { DecoyChip, DecoyShields } from './DecoyShields';
 import { outbreakSpread } from '../../game/deckbattle/infection';
 import { isIdentified, TRACE_IDENTIFIED_AT } from '../../game/deckbattle/hunting';
@@ -2352,6 +2355,19 @@ export function DeckBattle({
     setPlayback({ actor: 'enemy', base, events: final.lastEnemyActions, index: -1, final, heavyEnemy });
   };
 
+  const onSwitchProtocol = (mode: ProtocolMode) => {
+    if (busy || actionLocked.current || isDrawing()) return;
+    const res = switchProtocol(battle, mode);
+    if (!res.accepted) {
+      setNotice(res.reason ?? '切り替えられません。');
+      playSound('alert');
+      return;
+    }
+    playSound('click');
+    setNotice(`${PROTOCOL_LABEL[mode]}モードに切り替えた`);
+    setBattle(res.state);
+  };
+
   const onUseTool = (toolIndex: number) => {
     if (busy || actionLocked.current || isDrawing()) return;
     const res = activateBattleTool(battle, toolIndex);
@@ -3457,6 +3473,8 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
+                    {player.protocol && <ProtocolSwitch mode={player.protocol} switches={player.protocolSwitches ?? 0}
+                      override={player.protocolOverride} disabled={busy} onSwitch={onSwitchProtocol} />}
                     {player.intrusion !== undefined && <PrivilegePrompt intrusion={player.intrusion} detected={shown.privilegeDetectedTurn === shown.turn} />}
                     {(player.decoys !== undefined || (player.turnDecoyHp ?? 0) > 0) && <DecoyChip decoys={player.decoys ?? []} turnDecoyHp={player.turnDecoyHp} />}
                     {player.hunting && <span className="db-chip db-chip--buff" {...tip(`脅威ハンティング中。デコイを殴った敵に痕跡がたまり、${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。「ハンティング中:」の効果が働く。`, '脅威ハンティング', 'buff', 'target')}><GameIcon name="target" /> ハンティング中</span>}
@@ -4176,15 +4194,8 @@ export function DeckBattle({
           <button type="button" className="db-btn db-btn--ghost" onClick={() => setSelectedRelic(undefined)}>閉じる</button>
         </header>
         <p>{RELIC_DEFINITIONS[selectedRelic].description}</p>
-        {phase === 'battle' && selectedRelic === 'tactical_processor' && <>
-          <p>{battle.tacticalProcessorUsed ? 'このターンは発動済み' : 'このターンは未発動'}</p>
-          <p>{(['attack', 'defense', 'utility'] as const).map((kind, index) => {
-            const used = battle.playedThisTurn?.some((uid) => {
-              const card = battle.cards[uid];
-              return card && getCardDefinition(card.defId).kind === kind;
-            });
-            return `${['攻撃', '防御', '補助'][index]} ${used ? '済' : '未'}`;
-          }).join(' · ')}</p>
+        {phase === 'battle' && selectedRelic === 'tactical_processor' && battle.player.protocol && <>
+          <p>今は{PROTOCOL_LABEL[battle.player.protocol]}モード · このターンの残りの切り替え {battle.player.protocolSwitches ?? 0}回</p>
         </>}
         {phase === 'battle' && <p>この戦闘での発動 {battle.relicActivations?.[selectedRelic] ?? 0}回</p>}
       </GameDialog>}

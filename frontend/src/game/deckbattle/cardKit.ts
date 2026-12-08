@@ -1,6 +1,7 @@
 // カード定義を書くための部品。効果と説明文を同じ部品から作るので、数値と説明文がずれない。
 // 例:stats(1, dmg(6), draw(1)) → { cost: 1, effects: [...], text: '6ダメージ＋1枚引く。' }
 import type { CardAffiliation, CardBranch, CardDefinition, CardEffect, CardKind, CardRarity, CardStats } from './types';
+import { PROTOCOL_ATTACK_BONUS, PROTOCOL_LABEL, PROTOCOL_OVERRIDE_ATTACK_BONUS, type ProtocolMode } from './protocol';
 
 /** 説明文の一部と、それに対応する効果 */
 export interface Part {
@@ -141,6 +142,19 @@ export const doubleNextAttack = (tier: 'admin' | 'root'): Part =>
   part(`${tier === 'root' ? 'root時' : 'admin以上なら'}、次の攻撃カードの基本ダメージ2倍`, { type: 'doubleNextAttack', tier });
 export const burnout = (ratio: number): Part => part(`常駐:HPを払うたび、払ったHPの${ratio}倍を次の攻撃に上乗せ`, { type: 'burnout', ratio });
 export const privilegeShield = (): Part => part('このターンは検知されても権限が下がらない', { type: 'privilegeShield' });
+
+// ---------- 標準:プロトコル切替(protocol.ts) ----------
+
+export const setProtocol = (mode: ProtocolMode): Part =>
+  part(`先に${PROTOCOL_LABEL[mode]}モードへ切り替え`, { type: 'setProtocol', mode });
+export const protocolCharge = (amount: number): Part =>
+  part(`このターン、モードをあと${amount}回切り替えられる`, { type: 'protocolCharge', amount });
+export const protocolOverride = (): Part =>
+  part(`常駐:攻撃モードの上乗せが+${PROTOCOL_ATTACK_BONUS}から+${PROTOCOL_OVERRIDE_ATTACK_BONUS}になる`, { type: 'protocolOverride' });
+export const daemonOverseer = (): Part =>
+  part('常駐:解析モードのままターンを迎えると、「毎ターン〜」のFW・攻撃・ウイルス・ドローがもう1回働く', { type: 'daemonOverseer' });
+export const hotSwap = (amount: number): Part =>
+  part(`常駐:モードを切り替えるたびに${amount}枚引く`, { type: 'hotSwap', amount });
 
 // ---------- 状態異常 ----------
 

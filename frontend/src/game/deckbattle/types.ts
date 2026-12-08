@@ -1,6 +1,7 @@
 // ローグライク・カードバトル(試作)の型。ルールの中身は docs/deckbattle-plan-v0.3.md を参照。
 // ルールは画面に依存しない純粋な関数で扱い、この型だけを受け渡しする。
 import type { GameIconName } from './icons';
+import type { ProtocolMode } from './protocol';
 
 export type CardKind = 'attack' | 'defense' | 'utility' | 'curse';
 export type Act = 1 | 2 | 3 | 4;
@@ -112,6 +113,16 @@ export type CardEffect =
   | { type: 'burnout'; ratio: number }
   /** レッド:このターンは検知されても権限が下がらない(痕跡消去) */
   | { type: 'privilegeShield' }
+  /** 標準:このカードの効果の前に、指定のモードへ切り替える(自由な切り替えの回数は減らない) */
+  | { type: 'setProtocol'; mode: ProtocolMode }
+  /** 標準:このターン、モードを追加で amount 回切り替えられる */
+  | { type: 'protocolCharge'; amount: number }
+  /** 標準:常駐。攻撃モードの上乗せを強くする(オーバーライド) */
+  | { type: 'protocolOverride' }
+  /** 標準:常駐。解析モードの間、ターン開始時に「毎ターン〜」の効果がもう1回働く(デーモン統括) */
+  | { type: 'daemonOverseer' }
+  /** 標準:常駐。モードを切り替えるたびに amount 枚引く(ホットスワップ) */
+  | { type: 'hotSwap'; amount: number }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
   | { type: 'targetJam' | 'targetVulnerable'; amount: number }
   /** 敵全体にウイルスを付与する */
@@ -371,6 +382,18 @@ export interface PlayerState {
   fwRetain?: number;
   /** 回線焼却:払った HP にかける倍率(次の攻撃に上乗せ) */
   burnout?: number;
+  /** 標準のプロトコル切替:今のモード(標準以外は無し) */
+  protocol?: ProtocolMode;
+  /** このターンに残っている切り替えの回数 */
+  protocolSwitches?: number;
+  /** 解析モードでこのターンに引いた枚数 */
+  protocolDraws?: number;
+  /** オーバーライド:攻撃モードの上乗せが強くなる */
+  protocolOverride?: boolean;
+  /** デーモン統括:解析モードの間、毎ターンの効果がもう1回働く */
+  daemonOverseer?: boolean;
+  /** ホットスワップ:切り替えるたびに引く枚数 */
+  hotSwap?: number;
 }
 
 /** 次の攻撃・次のカードへの修正(7章) */
@@ -448,7 +471,6 @@ export interface BattleState {
   metrics?: import('./operationReport').CombatMetrics;
   turnDamage?: number;
   relicActivations?: Partial<Record<RelicId, number>>;
-  tacticalProcessorUsed?: boolean;
   damageTaken?: number;
   player: PlayerState;
   enemies: EnemyState[];

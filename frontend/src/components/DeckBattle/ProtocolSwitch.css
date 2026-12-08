@@ -1,0 +1,48 @@
+/* 標準侵入者のプロトコル切替(ProtocolSwitch.tsx)。大きさは 1280×720 の画面で見たときの px。
+   攻撃は赤、防御は青、解析は緑。今のモードだけ光らせる。 */
+.db-protocol {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid rgba(159, 179, 200, 0.45);
+  border-radius: 3px;
+  background: #050b14;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.db-protocol__mode {
+  --mode: #ff6b6b;
+  --mode-rgb: 255, 107, 107;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--mode-rgb), 0.35);
+  border-radius: 2px;
+  background: transparent;
+  color: rgba(var(--mode-rgb), 0.65);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s, color 0.15s;
+}
+.db-protocol__mode svg { width: 13px; height: 13px; }
+.db-protocol__mode--defense { --mode: #5fb8ff; --mode-rgb: 95, 184, 255; }
+.db-protocol__mode--recon { --mode: #5fe0a0; --mode-rgb: 95, 224, 160; }
+.db-protocol__mode:hover:not(:disabled) { color: var(--mode); border-color: var(--mode); }
+.db-protocol__mode.is-active {
+  border-color: var(--mode);
+  background: rgba(var(--mode-rgb), 0.22);
+  color: #fff;
+  box-shadow: 0 0 8px rgba(var(--mode-rgb), 0.55), inset 0 0 6px rgba(var(--mode-rgb), 0.3);
+  cursor: default;
+}
+.db-protocol__mode:disabled:not(.is-active) { opacity: 0.4; cursor: not-allowed; }
+.db-protocol__left {
+  padding: 0 4px;
+  color: #ffd166;
+  font-family: var(--mono, inherit);
+  font-size: 12px;
+}
+.db-protocol__left.is-empty { color: rgba(159, 179, 200, 0.5); }
