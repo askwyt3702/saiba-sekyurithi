@@ -516,19 +516,7 @@
   border-color: rgba(96, 205, 255, 0.48);
 }
 
-/* ---- 使い捨てツール・山札と捨て札・帯域 ---- */
-.db-shell .db-tool-btn {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.db-shell .db-tool-btn:hover:not(:disabled) {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
+/* ---- 山札と捨て札・帯域 ---- */
 .db-shell .db-pile {
   background: transparent;
   border-color: transparent;
