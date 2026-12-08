@@ -6,7 +6,7 @@ import { CardPileViewer } from './CardPileViewer';
 import { BattleHealthBar } from './BattleHealthBar';
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QUESTION_DIFFICULTY_LABEL, type DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsTarget,
@@ -2938,6 +2938,7 @@ export function DeckBattle({
 
       <div className="db-reload-note">
         <span>{forbiddenPreview || run.tutorial ? '練習中 · 作戦のセーブや戦績には反映されません' : '進行はこのブラウザに自動保存されます。'}</span>
+        <span className="db-top-items">
         {run.relics.length > 0 && (
           <span className={`db-relic-bar${isGuidedCoach && coachSpotlights.has('relic') ? ' db-relic-bar--coach-spotlight' : ''}`}>
             {run.relics.map((id) => {
@@ -2958,6 +2959,41 @@ export function DeckBattle({
             )}
           </span>
         )}
+        {/* 常備ツールは戦闘中だけ、レリックの右にアイコンで並べる(キャラの下を空けて、キャラが見切れないようにするため) */}
+        {phase === 'battle' && shown.tools.length > 0 && (
+          <span className="db-top-tools" role="group" aria-label="常備ツール(帯域0で使える)">
+            {shown.tools.map((toolId, idx) => {
+              const t = TOOL_DEFINITIONS[toolId];
+              const isCoachTool = isGuidedCoach && turn1Coach?.highlightToolIndex === idx;
+              const lockedToolByCoach = isGuidedCoach && !isCoachTool;
+              return (
+                <Fragment key={`${toolId}-${idx}`}>
+                  <button
+                    type="button"
+                    className={[
+                      'db-top-tool',
+                      isCoachTool ? 'db-top-tool--coach' : '',
+                      lockedToolByCoach ? 'db-top-tool--coach-locked' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    disabled={busy || lockedToolByCoach}
+                    onClick={() => onUseTool(idx)}
+                    aria-label={`${t.name}(帯域0で使う)`}
+                    {...tip(`${t.description}
+帯域0で使える使い捨てツール。クリックで使う。`, t.name, 'buff', t.icon, { delay: BADGE_TIP_DELAY_MS })}
+                  >
+                    <GameIcon name={t.icon} />
+                  </button>
+                  {isCoachTool && turn1Coach?.toolBadge && (
+                    <span className="db-relic-bar__coach-badge">◀ {turn1Coach.toolBadge}</span>
+                  )}
+                </Fragment>
+              );
+            })}
+          </span>
+        )}
+        </span>
         <button
           type="button"
           className={`db-btn db-fast-toggle ${run.fastGrowth ? 'db-fast-toggle--on' : ''}`}
@@ -3662,43 +3698,6 @@ export function DeckBattle({
                     {Boolean(player.statusGuard) && <StatusBadge icon="statusGuard" tone="shield" label="状態異常防止" value={player.statusGuard}
                       tipAttrs={tip(`次に受ける特殊状態異常(侵食・権限封鎖など)を${player.statusGuard}回防ぐ。`, '状態異常防止', 'buff', 'shield')} />}
                     </span>
-                    {shown.tools.length > 0 && (
-                      <span className="db-tool-bar">
-                        {shown.tools.map((toolId, idx) => {
-                          const t = TOOL_DEFINITIONS[toolId];
-                          const isCoachTool = isGuidedCoach && turn1Coach?.highlightToolIndex === idx;
-                          const lockedToolByCoach = isGuidedCoach && !isCoachTool;
-                          return (
-                            <button
-                              key={`${toolId}-${idx}`}
-                              type="button"
-                              className={[
-                                'db-tool-btn',
-                                isCoachTool ? 'db-tool-btn--coach' : '',
-                                lockedToolByCoach ? 'db-tool-btn--coach-locked' : '',
-                              ]
-                                .filter(Boolean)
-                                .join(' ')}
-                              disabled={busy || lockedToolByCoach}
-                              onClick={() => onUseTool(idx)}
-                              {...tip(`${t.description}\n帯域0で使える使い捨てツール。`, t.name, 'buff', t.icon)}
-                            >
-                              {isCoachTool && turn1Coach?.toolBadge && (
-                                <span className="db-tool-btn__coach-tag">▼ {turn1Coach.toolBadge}</span>
-                              )}
-                              <span className="db-tool-btn__frame">
-                                <span className="db-tool-btn__plate">
-                                  <span className="db-tool-btn__led" aria-hidden="true" />
-                                  <span className="db-tool-btn__icon" aria-hidden="true"><GameIcon name={t.icon} /></span>
-                                  <span className="db-tool-btn__name">{t.name}</span>
-                                  <span className="db-tool-btn__cost" aria-hidden="true">0EN</span>
-                                </span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </span>
-                    )}
                     <span className="db-fx db-fx--player">
                       {fxAt('player').map((f) => (
                         <span key={f.id} className={`db-fx__float db-fx__float--${f.tone}${powerClass(f, "db-fx__float--power")}`}>

@@ -79,14 +79,21 @@
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 5px rgba(143, 255, 225, 0.9));
 }
 
-/* バッジの列は折り返さない(2段目に回るとキャラが押し出されて見切れるため)。
-   数が多いときは間隔を詰め、それでも入らなければ左右にはみ出して1段のまま見せる */
+/* バッジの列:1段(自分は8個・敵は6個ほど)に入りきらなければ2段目に回す。
+   自分の列は2段ぶんの高さを最初から空けておき、バッジが増えてもキャラの位置・大きさが変わらないようにする。
+   敵は2段になることがまれで、2段ぶん空けると敵の絵が小さくなりすぎるので1段ぶんだけ空ける
+   (2段目が出たときは DeckBattle.css の仕組みで敵の絵が少し縮んで収まり、見切れない) */
 .db-player__stats .db-badge-row,
 .db-enemy .db-enemy__status {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  align-content: flex-start;
   justify-content: center;
   gap: 4px;
+  min-height: 68px; /* 32px のバッジ2段 + 間隔 */
+}
+.db-enemy .db-enemy__status {
+  min-height: 32px;
 }
 
 .db-badge-row {
@@ -94,6 +101,67 @@
   min-width: 0;
 }
 
-.db-badge-row:empty {
-  display: none;
+/* 上のバー:レリックと常備ツールをまとめて並べる */
+.db-top-items {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 常備ツール(戦闘中だけ)。押して使えると分かるよう、ステータスのアイコンと違って差し込み口の枠の中にアイコンを置く */
+.db-top-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.db-top-tool {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(110, 231, 183, 0.55);
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.28), rgba(4, 20, 18, 0.9) 70%);
+  color: #a7f3d0;
+  cursor: pointer;
+}
+.db-top-tool .game-icon {
+  width: 20px;
+  height: 20px;
+}
+.db-top-tool:hover:not(:disabled),
+.db-top-tool:focus-visible:not(:disabled) {
+  outline: none;
+  border-color: #6ee7b7;
+  color: #ecfdf5;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+}
+.db-top-tool:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.db-top-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* チュートリアル:使ってほしいツールを光らせ、ほかは押せないようにする */
+.db-top-tool--coach {
+  position: relative;
+  z-index: 40;
+  border-color: #fde047;
+  color: #fffbeb;
+  box-shadow: 0 0 0 2px #fde047, 0 0 18px rgba(250, 204, 21, 0.9);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .db-top-tool--coach { animation: db-coach-btn-pulse 1.1s ease-in-out infinite; }
+}
+.db-top-tool--coach-locked {
+  opacity: 0.34;
+  pointer-events: none;
 }

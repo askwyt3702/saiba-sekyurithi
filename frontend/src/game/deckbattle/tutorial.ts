@@ -149,7 +149,7 @@ export const TUTORIAL_MASTERED_TOPICS: TutorialSummaryTopic[] = [
   {
     icon: 'overclock',
     title: '常備ツール（0EN使い切り）',
-    summary: `キャラ下から帯域0で即発動できる緊急道具（最大${MAX_TOOLS}個）。闇市などで補充可能。`,
+    summary: `画面上部のバー(レリックの右)から帯域0で即発動できる緊急道具（最大${MAX_TOOLS}個）。闇市などで補充可能。`,
   },
   {
     icon: 'sprout',
@@ -186,7 +186,7 @@ export function getTutorialFacilitySlides(
           },
           {
             title: 'HPが減ったら「緊急パッチ」',
-            body: 'キャラ下の常備ツール「緊急パッチ」は帯域0でHP+12回復できます。',
+            body: '画面上部のバー(レリックの右)の常備ツール「緊急パッチ」は帯域0でHP+12回復できます。',
             highlight: '学んだ技を使って敵を倒してみよう！',
           },
         ],
@@ -736,7 +736,7 @@ export function computeTutorialCoach(
       highlightToolIndex: overclockIdx,
       toolBadge: '0ENで発動！',
       spotlights: ['tool', 'energy'],
-      title: `キャラ下の「${tool.name}」をマナ0で使おう！`,
+      title: `画面上部の「${tool.name}」をマナ0で使おう！`,
       detail: `常備ツールはマナ0でいつでも即発動（最大${MAX_TOOLS}個）。押して帯域 +2 を体験しよう！`,
       tip: '隣の「緊急パッチ（HP+12）」はHPが減った時用に温存してOK',
     };
