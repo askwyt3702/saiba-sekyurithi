@@ -20,6 +20,7 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
   const totalEnd = percent(current);
   const previous = useRef({ block, solidEnd, totalEnd });
   const shield = useRef<HTMLSpanElement>(null);
+  const ribbonRef = useRef<HTMLSpanElement>(null);
   const numRef = useRef<HTMLElement>(null);
   const trail = useRef<HTMLSpanElement>(null);
   const drain = useRef<HTMLSpanElement>(null);
@@ -31,7 +32,21 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     if (block > old.block) {
-      shield.current?.animate([{ filter: 'brightness(1.8) drop-shadow(0 0 7px #9de8ff)' }, { filter: 'none' }], 260);
+      shield.current?.animate(
+        [
+          { transform: 'skewX(-18deg) scale(1.34) translateY(-2px)', filter: 'brightness(1.85) drop-shadow(0 0 12px #7dd3fc)' },
+          { transform: 'skewX(-18deg) scale(0.96)', filter: 'brightness(1.2)', offset: 0.55 },
+          { transform: 'skewX(-18deg) scale(1)', filter: 'none' },
+        ],
+        { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+      ribbonRef.current?.animate(
+        [
+          { filter: 'brightness(1.5) drop-shadow(0 0 14px #38bdf8)' },
+          { filter: 'none' },
+        ],
+        { duration: 320, easing: 'ease-out' },
+      );
     } else if (blockHit && block < old.block) {
       shield.current?.animate(block === 0 ? [
         { opacity: 1, transform: 'skewX(-18deg) scale(1)' },
@@ -80,15 +95,24 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
 
   const hpRatio = maxHp > 0 ? current / maxHp : 0;
   const hpState = !player ? undefined : hpRatio <= 0.25 ? 'danger' : hpRatio <= 0.45 ? 'warn' : 'ok';
+  const fwEnd = block > 0 ? Math.min(100, Math.max(8, percent(block))) : 0;
 
   return <span className="db-health db-health--slash" data-protected={block > 0 || undefined} data-player={player || undefined} data-hp-state={hpState}>
-    <span className="db-slash__wrap"
+    <span className={`db-bar db-slash__wrap${player ? ' db-bar--player' : ''}`}
       {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '自分のターンの始めに0に戻る。' : ''}` : undefined, `FW ${block}`, 'info', 'shield')}>
       <span className="db-bar__text db-slash__head" aria-label={`HP ${current} / ${maxHp}、FW ${block}`}>
         <span className="db-slash__tags">
           <span className="db-slash__hp-tag"><em>HP</em></span>
           <span className="db-health__shield db-slash__fw-tag" ref={shield} aria-hidden="true">
-            {block > 0 ? <span><em>FW</em><strong>{block}</strong></span> : null}
+            {block > 0 ? (
+              <span>
+                <svg className="db-slash__fw-icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M8 1.2 14 3.5v4.3c0 3.5-2.5 6.1-6 7.1-3.5-1-6-3.6-6-7.1V3.5L8 1.2Z" />
+                </svg>
+                <em>FW</em>
+                <strong>{block}</strong>
+              </span>
+            ) : null}
           </span>
         </span>
         <span className="db-bar__nums db-slash__nums">
@@ -98,12 +122,13 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
         </span>
       </span>
 
-      <span className="db-slash__ribbon" aria-hidden="true">
+      <span className="db-slash__ribbon" ref={ribbonRef} aria-hidden="true">
         <span className="db-slash__track">
           <span className="db-health__drain" ref={drain} />
-          <span className={`db-bar__fill db-slash__fill ${player ? 'db-bar__fill--player' : 'db-bar__fill--enemy'}`} style={{ width: `${solidEnd}%` }} />
+          <span className={`db-bar__fill db-slash__fill ${player ? 'db-bar__fill--player' : 'db-bar__fill--enemy'}`} data-empty={solidEnd <= 0 || undefined} style={{ width: `${solidEnd}%` }} />
           <span className="db-health__pending" style={{ left: `${solidEnd}%`, width: `${totalEnd - solidEnd}%` }} />
           <span className="db-health__pending db-health__trail" ref={trail} />
+          <span className="db-slash__fw-bar" data-empty={fwEnd <= 0 || undefined} style={{ width: `${fwEnd}%` }} />
         </span>
       </span>
     </span>

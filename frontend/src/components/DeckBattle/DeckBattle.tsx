@@ -216,6 +216,8 @@ import {
   type StoryChapterId,
 } from '../../game/deckbattle/story';
 import { StoryInlineLog, StoryOverlay } from './StoryOverlay';
+import { BeastAwakeningOverlay, type AwakeningStage } from './BeastAwakeningOverlay';
+import { didBeastAwaken } from './beastAwakeningEffects';
 import { getDiscardPileCards, getDrawPileCards, type PileViewKind } from '../../game/deckbattle/pileView';
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
@@ -1220,7 +1222,12 @@ export function DeckBattle({
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
   const [activeStoryId, setActiveStoryId] = useState<StoryChapterId | null>(null);
+  const [awakening, setAwakening] = useState<AwakeningStage | null>(null);
   const beastCrimsonSpokenRef = useRef(false);
+  const finishAwakening = useCallback(() => {
+    if (!forbiddenPreview) markStorySeen('beast_crimson');
+    setAwakening(null);
+  }, [forbiddenPreview, setAwakening]);
   const fxId = useRef(1);
   const bannerTimer = useRef<number | null>(null);
   const phaseCutinTimer = useRef<number | null>(null);
@@ -1240,19 +1247,18 @@ export function DeckBattle({
     }
   }, [forbiddenPreview, phase, run.act, run.forbiddenRoot?.outcome, run.status, run.tutorial]);
 
-  const maybeTriggerBossPhase2 = useCallback((before: BattleState, after: BattleState) => {
+  const maybeTriggerBossPhase2 = useCallback((before: BattleState, after: BattleState, skipped: boolean) => {
+    if (!beastCrimsonSpokenRef.current && didBeastAwaken(before, after)) {
+      beastCrimsonSpokenRef.current = true;
+      setAwakening('charge');
+      return;
+    }
+    if (skipped) return;
     const awakened = after.enemies.find((enemy) => {
       const prev = before.enemies.find((p) => p.uid === enemy.uid);
       return prev && prev.phase < enemy.phase && enemy.hp > 0;
     });
     if (!awakened) return;
-    const prevEnemy = before.enemies.find((p) => p.uid === awakened.uid);
-    // BEAST が紅蓮形態(PHASE 3 / HP50%未満)へ移行した瞬間に第二形態専用セリフを表示する
-    if (awakened.beast && prevEnemy && prevEnemy.phase < 3 && awakened.phase >= 3 && !beastCrimsonSpokenRef.current) {
-      beastCrimsonSpokenRef.current = true;
-      setActiveStoryId('beast_crimson');
-      return;
-    }
     playSound('bossPhase');
     if (phaseCutinTimer.current !== null) window.clearTimeout(phaseCutinTimer.current);
     const id = fxId.current++;
@@ -1273,7 +1279,7 @@ export function DeckBattle({
       setBossPhaseCutin((prev) => (prev?.id === id ? null : prev));
       phaseCutinTimer.current = null;
     }, 1750);
-  }, [setActiveStoryId]);
+  }, [setAwakening]);
 
   const showBanner = useCallback((spec: Omit<ActionBanner, 'id'>, duration = FX_MS) => {
     if (bannerTimer.current !== null) window.clearTimeout(bannerTimer.current);
@@ -1463,14 +1469,17 @@ export function DeckBattle({
       void image.decode().catch(() => {});
     }
   }, [loadoutId]);
+  const preloadedBeastSprites = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
-    if (act !== FORBIDDEN_ROOT_ACT) return;
-    for (const src of [beastAttack, beastCrimsonAttack, beastGuard, beastCrimsonGuard]) {
+    if (act !== FORBIDDEN_ROOT_ACT && !previewRequested) return;
+    preloadedBeastSprites.current = [beastIdle, beastCrimsonIdle, beastAttack, beastCrimsonAttack, beastGuard, beastCrimsonGuard].map((src) => {
       const image = new Image();
       image.src = src;
       void image.decode().catch(() => {});
-    }
-  }, [act]);
+      return image;
+    });
+    return () => { preloadedBeastSprites.current = []; };
+  }, [act, previewRequested]);
   useEffect(() => {
     if (act !== FORBIDDEN_ROOT_ACT && !(import.meta.env.DEV && previewRequested)) return;
     for (const path of Object.values(BEAST_BACKGROUNDS)) {
@@ -1492,7 +1501,10 @@ export function DeckBattle({
     ? playback.base.enemies.find((enemy) => enemy.beast)
     : undefined;
   const beastKind = beastAttacker ? beastMotionKind(beastAttacker) : undefined;
-  const beastCrimson = shown.enemies.some((enemy) => enemy.beast && nextBeastPhase(enemy) >= 3);
+  // Keep the first form through every hit in the action that crosses the threshold.
+  const visibleBeast = (playback?.base ?? shown).enemies.find((enemy) => enemy.beast);
+  const beastCrimson = awakening !== null ? awakening === 'rupture'
+    : visibleBeast !== undefined && nextBeastPhase(visibleBeast) >= 3;
   const stillPlayingBeastMove = activeEnemyAction && beastAttacker?.uid === actingUid &&
     ['attack', 'beast-roar', 'detect', 'noise'].includes(activeEnemyAction.kind);
   const beastImpact: BeastMotionFrame | undefined = beastKind && stillPlayingBeastMove && playback
@@ -1507,7 +1519,7 @@ export function DeckBattle({
   const beastFrame = beastPending ?? beastImpact;
   const beastPose = beastFrame?.stage === 'release' || (beastFrame?.kind !== 'roar' &&
     (beastFrame?.stage === 'impact' && !beastFrame.last || beastFrame?.stage === 'windup' && beastFrame.hit > 1));
-  const busy = playback !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
+  const busy = playback !== null || awakening !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
   const enemyTurnCue = playback?.actor === 'enemy' && playback.index < 0;
 
@@ -1648,16 +1660,16 @@ export function DeckBattle({
     if (!actionLocked.current) return;
     actionLocked.current = false;
     setBeastPending(undefined);
-    if (skipped || isBeastDefeated(run, current.final)) {
+    const defeated = isBeastDefeated(run, current.final);
+    if (skipped || defeated) {
       clearMotion(current.index < current.events.length);
       stopAttackVideo();
       stopSpriteSeq();
       setFx([]);
       setBanner(null);
       setBossPhaseCutin(null);
-    } else {
-      maybeTriggerBossPhase2(current.base, current.final);
     }
+    if (!defeated) maybeTriggerBossPhase2(current.base, current.final, skipped);
     setBattle(current.final);
     setPlayback(null);
     if (current.final.status !== 'playing') {
@@ -1811,7 +1823,7 @@ export function DeckBattle({
     const onKey = (e: KeyboardEvent) => {
       const standaloneEnding = phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
         (phase === 'ending' && run.forbiddenRoot?.outcome === 'won');
-      if (e.key === 'Escape' && !standaloneEnding && !document.querySelector('dialog[open]')) {
+      if (e.key === 'Escape' && !awakening && !standaloneEnding && !document.querySelector('dialog[open]')) {
         if (selectedUid) {
           playSound('uiCancel');
           setSelectedUid(null);
@@ -1836,7 +1848,7 @@ export function DeckBattle({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedUid, showHowToPlay, showDeckModal, showMap, showMenu, closeHowToPlay, phase, run.forbiddenRoot?.outcome]);
+  }, [awakening, selectedUid, showHowToPlay, showDeckModal, showMap, showMenu, closeHowToPlay, phase, run.forbiddenRoot?.outcome]);
 
   const startRun = (
     loadoutId: LoadoutId = run.loadoutId,
@@ -1975,7 +1987,7 @@ export function DeckBattle({
     setGameOverStage(instant ? 'ready' : 'failure');
   };
 
-  const startForbiddenPreview = (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => {
+  const startForbiddenPreview = (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart, previewAwakening = false) => {
     if (!forbiddenPreview) return;
     const next = createForbiddenPreview(loadoutId, securityLevel, start);
     resultRecorded.current = false;
@@ -1988,11 +2000,12 @@ export function DeckBattle({
     setRun(next.run);
     setBattle(next.battle);
     setTurn1CoachActive(false);
-    beastCrimsonSpokenRef.current = false;
+    beastCrimsonSpokenRef.current = previewAwakening;
+    setAwakening(previewAwakening ? 'charge' : null);
     setActiveStoryId(null);
     setEndedAt(undefined);
     setPhase('battle');
-    playSound('breach');
+    if (!previewAwakening) playSound('breach');
   };
 
   const startElitePreview = () => {
@@ -2272,7 +2285,7 @@ export function DeckBattle({
   };
 
   const tryPlay = (uid: string, targetUid?: string) => {
-    if (actionLocked.current || isDrawing()) return;
+    if (busy || actionLocked.current || isDrawing()) return;
     const result = playCard(battle, uid, targetUid);
     if (!result.accepted) {
       setNotice(result.reason ?? 'そのカードは使えません。');
@@ -2737,10 +2750,11 @@ export function DeckBattle({
     music = 'silent';
   }
   else if (phase === 'battle' && battleBeast) {
-    music = shownBeast?.hp === 0 || shown.player.hp === 0 || battle.status !== 'playing'
-      ? 'silent' : nextBeastPhase(battleBeast) >= 3 ? 'phase2' : 'phase1';
+    music = awakening === 'quiet' || shownBeast?.hp === 0 || shown.player.hp === 0 || battle.status !== 'playing'
+      ? 'silent' : beastCrimson ? 'phase2' : 'phase1';
   }
-  const beastBackground = music === 'phase1' || music === 'phase2' ? music : undefined;
+  const beastBackground = awakening === 'quiet' ? 'phase1'
+    : music === 'phase1' || music === 'phase2' ? music : undefined;
   useEffect(() => {
     if (phase === 'map' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
       bgm.preloadBeast(import.meta.env.BASE_URL);
@@ -2880,6 +2894,10 @@ export function DeckBattle({
           </span>
           {forbiddenPreview && phase === 'battle' && <button type="button" className="db-btn db-btn--ghost"
             onClick={openSetupScreen} disabled={playback !== null}>{previewAct ? `ACT ${previewAct}設定へ` : 'ACT 04設定へ'}</button>}
+          {forbiddenPreview && phase === 'battle' && beastCrimson && (
+            <button type="button" className="db-btn db-btn--ghost" disabled={busy}
+              onClick={() => startForbiddenPreview(run.loadoutId, run.securityLevel, 'crimson', true)}>覚醒を再生</button>
+          )}
           <span className="db-chip db-chip--buff" {...tip('闇市でのカード購入・削除や、クイズのヒントに使う。', '解析コイン', 'buff', 'coin')}><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
           <button
             type="button"
@@ -3729,7 +3747,7 @@ export function DeckBattle({
                   const guarding = (activeEnemyAction?.kind === 'block' && actingUid === enemy.uid) ||
                     latestBeastReaction?.impact === 'guard';
                   const beastHurtNow = !guarding && Boolean(latestBeastReaction?.damaging);
-                  const crimson = enemy.beast && nextBeastPhase(enemy) >= 3;
+                  const crimson = enemy.beast && beastCrimson;
                   const def = ENEMY_DEFINITIONS[enemy.defId];
                   return (
                     <button
@@ -4411,6 +4429,9 @@ export function DeckBattle({
           onOpenAct4Dev={onOpenAct4Dev}
           onAudioChanged={(anyEnabled) => setAudioOn(anyEnabled)}
         />
+      )}
+      {phase === 'battle' && awakening !== null && (
+        <BeastAwakeningOverlay onStage={setAwakening} onFinish={finishAwakening} />
       )}
     </div>
   );
@@ -5459,7 +5480,7 @@ function RunSetupScreen({
   initialQuizDifficulty: QuizDifficultyMode;
   onDeploy: (loadoutId: LoadoutId, securityLevel: number, quizDifficulty: QuizDifficultyMode) => void;
   onStartTutorialTrial: () => void;
-  onForbiddenPreview?: (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => void;
+  onForbiddenPreview?: (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart, previewAwakening?: boolean) => void;
   onDefeatPreview?: () => void;
   onEndingPreview?: () => void;
   onMotionPreview?: () => void;
@@ -5485,6 +5506,10 @@ function RunSetupScreen({
               ? 'オペレーター、難易度、開始形態を選んでBEAST戦を確認する。手札の初期シードは固定。'
               : '初期ビルド(オペレーター)と難易度を選んで出撃する。'}</p>
           </div>
+          {onForbiddenPreview && (
+            <button type="button" className="db-setup__back"
+              onClick={() => onForbiddenPreview(loadoutId, secLevel, 'crimson', true)}>覚醒演出を試す</button>
+          )}
           <button type="button" className="db-setup__back" onClick={() => { playSound('uiCancel'); onBack(); }}>
             <span aria-hidden="true">←</span> {onForbiddenPreview ? '通常モードへ戻る' : 'タイトルへ戻る'}
           </button>

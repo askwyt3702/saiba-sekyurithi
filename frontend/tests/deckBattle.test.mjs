@@ -2701,6 +2701,28 @@ test('BEAST becomes stronger below half HP and keeps the crimson phase after hea
     forbidden.beastAction({ ...enemy, moveIndex: 1 }).block);
 });
 
+test('BEAST awakening follows the completed virus or counterattack turn and yields to a result', () => {
+  const { didBeastAwaken } = load(new URL('../src/components/DeckBattle/beastAwakeningEffects.ts', import.meta.url));
+  for (const source of ['virus', 'retaliate']) {
+    const { state } = forbiddenChallenge();
+    const boss = state.enemies[0];
+    boss.hp = Math.ceil(boss.maxHp / 2);
+    boss.phase = forbidden.nextBeastPhase(boss);
+    boss.moveIndex = 1;
+    boss.block = 0;
+    state.player.block = boss.maxHp;
+    const damage = Math.ceil(boss.maxHp / 20);
+    if (source === 'virus') boss.burn = { amount: damage, turns: 1 };
+    else state.player.retaliate = damage;
+    const after = battle.endTurn(state);
+    assert.equal(didBeastAwaken(state, after), true, source);
+    assert.equal(didBeastAwaken(after, after), false, 'already awakened or resumed');
+    for (const status of ['won', 'lost']) {
+      assert.equal(didBeastAwaken(state, { ...after, status }), false);
+    }
+  }
+});
+
 test('ACT 04 preview starts at the selected phase with deterministic hands and no archived result', () => {
   const { createForbiddenPreview } = load(new URL('../src/game/deckbattle/forbiddenPreview.ts', import.meta.url));
   const { archiveRun } = load(new URL('../src/game/deckbattle/operationReport.ts', import.meta.url));

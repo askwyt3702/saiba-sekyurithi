@@ -34,12 +34,25 @@
   --sl-glow: rgba(255, 59, 92, 0.95);
 }
 
-.db-slash__wrap {
+.db-health .db-bar.db-slash__wrap {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
+  height: auto;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+/* プレイヤー被弾時：.db-player--hit .db-bar--player の揺れに合わせて斜め帯も赤フラッシュ */
+.db-player--hit .db-slash__ribbon {
+  border-color: #ff4d6d;
+  box-shadow:
+    4px 4px 0 #ff4d6d,
+    0 0 18px rgba(244, 63, 94, 0.92);
 }
 
 /* 上段：反転斜めHP/FWタブ＋枠を飛び出す特大斜体ナンバー */
@@ -80,7 +93,7 @@
   transform: skewX(18deg);
 }
 
-/* FW展開時に左横にカチッと現れるシアン斜めFWバッジ */
+/* FW展開時に左横にカチッと大きく現れる盾アイコン付きシアンFWプレート */
 .db-health__shield.db-slash__fw-tag {
   display: inline-flex;
   align-items: center;
@@ -88,38 +101,62 @@
   max-width: 0;
   opacity: 0;
   overflow: hidden;
-  background: #38bdf8;
-  color: #031326;
+  border: 0 solid #e0f2fe;
+  background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 52%, #38bdf8 100%);
+  color: #ffffff;
   transform: skewX(-18deg);
-  box-shadow: 2px 2px 0 #020612, 0 0 10px rgba(56, 189, 248, 0.9);
+  box-shadow: 2.5px 2.5px 0 #020612, 0 0 14px rgba(56, 189, 248, 0.95);
   pointer-events: none;
-  transition: max-width 180ms ease, padding 180ms ease, opacity 160ms ease;
+  transition: max-width 180ms ease, padding 180ms ease, border-width 140ms ease, opacity 160ms ease;
 }
 
 .db-health[data-protected] .db-health__shield.db-slash__fw-tag {
-  max-width: 72px;
-  padding: 2px 8px;
+  max-width: 116px;
+  padding: 2px 9px 2px 7px;
+  border-width: 1.5px;
   opacity: 1;
 }
 
 .db-slash__fw-tag > span {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 3px;
   transform: skewX(18deg);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.db-slash__fw-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: #e0f2fe;
+  stroke: #031326;
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 4px rgba(224, 242, 254, 0.85));
 }
 
 .db-slash__fw-tag em {
   font-style: normal;
-  font-size: 8px;
+  font-size: 8.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
+  color: #e0f2fe;
+  text-shadow: 1px 1px 0 #020612;
 }
 
 .db-slash__fw-tag strong {
-  font-size: 12px;
+  font-size: 16.5px;
   font-weight: 900;
+  font-style: italic;
+  line-height: 0.95;
+  color: #ffffff;
+  text-shadow:
+    -1px -1px 0 #020612,
+     1px -1px 0 #020612,
+    -1px  1px 0 #020612,
+     1.5px 1.5px 0 #020612,
+     0    0    8px rgba(186, 230, 253, 0.95);
 }
 
 /* 帯の右上に突き抜ける特大斜体HPナンバー */
@@ -186,12 +223,12 @@
   animation: db-slash-danger 0.85s ease-in-out infinite;
 }
 
-/* FW展開時：オフセット影が鮮烈なアイスシアンへ変化 */
+/* FW展開時：枠＆オフセット影が鮮烈なアイスシアン装甲へ変化 */
 .db-health[data-protected] .db-slash__ribbon {
-  border-color: #bae6fd;
+  border-color: #e0f2fe;
   box-shadow:
     4px 4px 0 #38bdf8,
-    0 0 14px rgba(56, 189, 248, 0.82);
+    0 0 16px rgba(56, 189, 248, 0.92);
 }
 
 .db-slash__track {
@@ -233,6 +270,10 @@
   transition: none;
 }
 
+.db-health .db-bar__fill.db-slash__fill[data-empty] {
+  box-shadow: none;
+}
+
 .db-health__pending {
   position: absolute;
   inset-block: 0;
@@ -244,6 +285,32 @@
 .db-health__trail {
   opacity: 0;
   animation: none;
+}
+
+/* FW展開時：HP帯の上を覆う半透明シアン装甲バリア層 */
+.db-slash__fw-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  background:
+    repeating-linear-gradient(
+      125deg,
+      rgba(224, 242, 254, 0.54) 0 4px,
+      rgba(56, 189, 248, 0.24) 4px 9px
+    ),
+    linear-gradient(180deg, rgba(186, 230, 253, 0.56) 0 42%, rgba(14, 165, 233, 0.42) 42% 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(224, 242, 254, 0.95),
+    inset 0 -2px 0 rgba(56, 189, 248, 0.95),
+    inset -3px 0 0 #ffffff,
+    0 0 10px rgba(56, 189, 248, 0.9);
+  pointer-events: none;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+.db-slash__fw-bar[data-empty] {
+  opacity: 0;
+  box-shadow: none;
 }
 
 .db-chip--virus {
@@ -275,9 +342,26 @@ html[data-compact-landscape="true"] .db-bar__now.db-slash__now {
   font-size: 20px;
 }
 
+html[data-compact-landscape="true"] .db-health[data-protected] .db-health__shield.db-slash__fw-tag {
+  padding: 1px 6px 1px 5px;
+}
+
+html[data-compact-landscape="true"] .db-slash__fw-icon {
+  width: 10px;
+  height: 10px;
+}
+
+html[data-compact-landscape="true"] .db-slash__fw-tag strong {
+  font-size: 13px;
+}
+
 html[data-compact-landscape="true"] .db-slash__ribbon {
   height: 11px;
   box-shadow: 3px 3px 0 var(--sl-accent);
+}
+
+html[data-compact-landscape="true"] .db-health[data-protected] .db-slash__ribbon {
+  box-shadow: 3px 3px 0 #38bdf8, 0 0 12px rgba(56, 189, 248, 0.85);
 }
 
 :root[data-lite-mode='true'] .db-health[data-protected] .db-slash__track::after {
@@ -289,5 +373,9 @@ html[data-compact-landscape="true"] .db-slash__ribbon {
   .db-health[data-protected] .db-slash__track::after,
   .db-health__pending {
     animation: none;
+  }
+
+  .db-slash__fw-bar {
+    transition: none;
   }
 }
