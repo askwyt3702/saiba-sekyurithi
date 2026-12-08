@@ -1,5 +1,5 @@
 /* ==========================================================================
-   戦闘画面 HP / FW パターン2：二段サイバーHUD型（上段デジタル数値＋下段極細レーザーバー）
+   戦闘画面 HP / FW：面取り二段サイバーHUD（上段デジタル数値＋下段レーザー＋残像＋六角FW紋章）
    ========================================================================== */
 .db-health {
   display: flex;
@@ -8,40 +8,92 @@
   position: relative;
 }
 
-.db-health__frame {
+/* 外周ドロップシャドウ・発光を面取りシルエットに沿って描画するラッパー */
+.db-health__hull {
   flex: 1;
   min-width: 0;
   display: block;
-  padding: 4px 8px 6px;
-  border: 1px solid rgba(100, 148, 196, 0.38);
-  border-bottom: 2px solid rgba(251, 113, 133, 0.72);
-  background: linear-gradient(180deg, rgba(10, 22, 38, 0.88) 0%, rgba(5, 12, 24, 0.94) 100%);
-  box-shadow: 0 4px 10px rgba(2, 8, 20, 0.65);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  filter: drop-shadow(0 4px 8px rgba(2, 8, 20, 0.72));
+  transition: filter 180ms ease;
 }
 
-.db-health[data-player] .db-health__frame {
-  border-bottom-color: rgba(52, 245, 168, 0.78);
-}
-
-.db-health[data-hp-state='warn'] .db-health__frame {
-  border-bottom-color: #fde047;
-}
-
-.db-health[data-hp-state='danger'] .db-health__frame {
-  border-color: rgba(244, 63, 94, 0.72);
-  border-bottom-color: #f43f5e;
+.db-health[data-hp-state='danger'] .db-health__hull {
   animation: db-health-danger-pulse 1.1s ease-in-out infinite;
 }
 
-/* FW展開時：HUDパネル全体がアイスシアン発光枠に包まれる */
+/* FW展開時：面取りパネル全体がアイスシアン発光輪郭に包まれる */
+.db-health[data-protected] .db-health__hull {
+  filter:
+    drop-shadow(0 0 1px rgba(186, 230, 253, 0.95))
+    drop-shadow(0 0 11px rgba(56, 189, 248, 0.72));
+}
+
+.db-health__frame {
+  --hud-accent: rgba(251, 113, 133, 0.85);
+  --hud-edge: rgba(100, 148, 196, 0.44);
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 5px 10px 7px;
+  border: 1px solid var(--hud-edge);
+  border-bottom: 2px solid var(--hud-accent);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.025) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, rgba(11, 24, 42, 0.92) 0%, rgba(5, 11, 22, 0.96) 100%);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 180ms ease, padding-left 180ms ease, box-shadow 180ms ease;
+}
+
+/* 左上・右下の斜め面取りエッジに沿うアクセントライン */
+.db-health__frame::before,
+.db-health__frame::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.db-health__frame::before {
+  top: -1px;
+  left: -1px;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, transparent 42%, var(--hud-accent) 44% 58%, transparent 60%);
+}
+
+.db-health__frame::after {
+  right: -1px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, transparent 42%, var(--hud-accent) 44% 58%, transparent 60%);
+}
+
+.db-health[data-player] .db-health__frame {
+  --hud-accent: rgba(52, 245, 168, 0.86);
+}
+
+.db-health[data-hp-state='warn'] .db-health__frame {
+  --hud-accent: #fde047;
+}
+
+.db-health[data-hp-state='danger'] .db-health__frame {
+  --hud-accent: #f43f5e;
+  --hud-edge: rgba(244, 63, 94, 0.72);
+}
+
 .db-health[data-protected] .db-health__frame {
-  border-color: #7dd3fc;
-  border-bottom-color: #bae6fd;
+  --hud-accent: #bae6fd;
+  --hud-edge: #7dd3fc;
+  padding-left: 32px;
   box-shadow:
-    0 0 0 1px rgba(56, 189, 248, 0.55),
-    0 0 14px rgba(56, 189, 248, 0.68),
-    inset 0 0 12px rgba(56, 189, 248, 0.22);
+    inset 0 0 14px rgba(56, 189, 248, 0.24),
+    inset 0 1px 0 rgba(186, 230, 253, 0.35);
 }
 
 .db-health .db-bar {
@@ -133,7 +185,7 @@
   color: #94a3b8;
 }
 
-/* 下段：8px高の極細レーザーHPスロット */
+/* 下段：8px高のレーザーHPスロット */
 .db-health__track {
   position: relative;
   display: block;
@@ -144,21 +196,33 @@
   overflow: hidden;
 }
 
-/* FW展開時：極細レーザーの上を青いシールド光膜がスキャン */
+/* FW展開時：レーザーの上を青いシールド光膜がスキャン */
 .db-health[data-protected] .db-health__track::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   background: linear-gradient(105deg, transparent 15%, rgba(186, 230, 253, 0.65) 50%, transparent 85%);
   pointer-events: none;
   animation: db-health-shield-sheen 2.4s ease-in-out infinite;
 }
 
+/* ダメージ時に遅れて追従する白金残像バー（実HPの背面に配置） */
+.db-health__drain {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  opacity: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(254, 240, 138, 0.88) 0%, #ffffff 100%);
+  box-shadow: 0 0 10px rgba(254, 240, 138, 0.85);
+  pointer-events: none;
+}
+
 .db-health .db-bar__fill {
   position: absolute;
   inset: 0 auto 0 0;
-  z-index: 1;
+  z-index: 2;
   transition: none;
 }
 
@@ -209,7 +273,7 @@
 .db-health__ticks {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   background: repeating-linear-gradient(
     90deg,
     transparent 0 24.5%,
@@ -222,7 +286,7 @@
 .db-health__pending {
   position: absolute;
   inset-block: 0;
-  z-index: 1;
+  z-index: 2;
   background: repeating-linear-gradient(125deg, #34f5a8 0 4px, #15803d 4px 8px);
   animation: db-health-pending-blink 1s ease-in-out infinite;
 }
@@ -232,12 +296,15 @@
   animation: none;
 }
 
-/* 左側のホログラムFWシールド紋章 */
+/* 左側のサイバー六角FWシールド紋章（FW=0時は領域を占有せず中央揃えを保つ） */
 .db-health__shield {
-  position: relative;
-  flex: 0 0 32px;
-  height: 36px;
-  margin-right: 4px;
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  margin-top: -20px;
+  width: 36px;
+  height: 40px;
+  z-index: 4;
   color: #f0f9ff;
   opacity: 0;
   pointer-events: none;
@@ -246,7 +313,7 @@
 
 .db-health[data-protected] .db-health__shield {
   opacity: 1;
-  filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.88));
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.92));
 }
 
 .db-health__shield svg {
@@ -256,27 +323,52 @@
   height: 100%;
 }
 
-.db-health__shield path:first-child {
-  fill: #082f49;
+.db-health__shield-outer {
+  fill: #07223a;
   stroke: #bae6fd;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
+  stroke-linejoin: miter;
 }
 
-.db-health__shield path:last-child {
-  fill: #0284c7;
-  stroke: #7dd3fc;
-  stroke-width: 1.1;
+.db-health__shield-inner {
+  fill: rgba(2, 132, 199, 0.55);
+  stroke: #38bdf8;
+  stroke-width: 1;
+  stroke-dasharray: 4 2;
 }
 
-.db-health__shield span {
+.db-health__shield-accent {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-linecap: square;
+}
+
+.db-health__shield-val {
   position: absolute;
-  inset: 0 0 3px;
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-  font-size: 12px;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 3px rgba(2, 16, 36, 0.9);
+  text-shadow: 0 1px 4px rgba(2, 16, 36, 0.95);
+}
+
+.db-health__shield-val em {
+  font-style: normal;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #bae6fd;
+}
+
+.db-health__shield-val strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
 }
 
 .db-chip--virus {
@@ -287,10 +379,10 @@
 
 @keyframes db-health-danger-pulse {
   0%, 100% {
-    box-shadow: 0 0 6px rgba(244, 63, 94, 0.5);
+    filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.55));
   }
   50% {
-    box-shadow: 0 0 16px rgba(244, 63, 94, 0.92);
+    filter: drop-shadow(0 0 14px rgba(244, 63, 94, 0.95));
   }
 }
 
@@ -305,7 +397,23 @@
 }
 
 html[data-compact-landscape="true"] .db-health__frame {
-  padding: 3px 6px 5px;
+  padding: 4px 8px 5px;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+
+html[data-compact-landscape="true"] .db-health[data-protected] .db-health__frame {
+  padding-left: 28px;
+}
+
+html[data-compact-landscape="true"] .db-health__shield {
+  left: -6px;
+  width: 30px;
+  height: 34px;
+  margin-top: -17px;
+}
+
+html[data-compact-landscape="true"] .db-health__shield-val strong {
+  font-size: 11px;
 }
 
 html[data-compact-landscape="true"] .db-bar__now {
@@ -317,7 +425,7 @@ html[data-compact-landscape="true"] .db-health__track {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .db-health[data-hp-state='danger'] .db-health__frame,
+  .db-health[data-hp-state='danger'] .db-health__hull,
   .db-health[data-protected] .db-health__track::before,
   .db-health__pending {
     animation: none;

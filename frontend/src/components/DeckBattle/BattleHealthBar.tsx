@@ -21,6 +21,8 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
   const previous = useRef({ block, solidEnd, totalEnd });
   const shield = useRef<HTMLSpanElement>(null);
   const trail = useRef<HTMLSpanElement>(null);
+  const drain = useRef<HTMLSpanElement>(null);
+  const drainAnim = useRef<Animation | null>(null);
 
   useLayoutEffect(() => {
     const old = previous.current;
@@ -45,6 +47,22 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
       trail.current.style.width = `${old.totalEnd - left}%`;
       trail.current.animate([{ opacity: .9 }, { opacity: 0 }], 260);
     }
+    if (totalEnd < old.totalEnd && drain.current) {
+      const parentWidth = drain.current.parentElement?.clientWidth ?? 0;
+      const livePct = parentWidth > 0 ? (drain.current.getBoundingClientRect().width / parentWidth) * 100 : 0;
+      const fromPct = Math.max(old.totalEnd, livePct);
+      drainAnim.current?.cancel();
+      drainAnim.current = drain.current.animate(
+        [
+          { width: `${fromPct}%`, opacity: 0.96 },
+          { width: `${fromPct}%`, opacity: 0.96, offset: 0.24 },
+          { width: `${totalEnd}%`, opacity: 0.35 },
+        ],
+        { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    } else if (totalEnd > old.totalEnd) {
+      drainAnim.current?.cancel();
+    }
   }, [block, blockHit, delayedHit, solidEnd, totalEnd]);
 
   const hpRatio = maxHp > 0 ? current / maxHp : 0;
@@ -52,25 +70,34 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
 
   return <span className="db-health" data-protected={block > 0 || undefined} data-player={player || undefined} data-hp-state={hpState}>
     <span className="db-health__shield" ref={shield} aria-hidden="true">
-      <svg viewBox="0 0 32 36"><path d="M16 1 30 7v10c0 8-6 13-14 18C8 30 2 25 2 17V7Z" /><path d="M16 5 26 9v8c0 6-4 10-10 14C10 27 6 23 6 17V9Z" /></svg>
-      <span>{block > 0 ? block : null}</span>
+      <svg viewBox="0 0 36 40">
+        <path className="db-health__shield-outer" d="M18 1.5 34 10.5v19L18 38.5 2 29.5v-19Z" />
+        <path className="db-health__shield-inner" d="M18 5.2 30.8 12.4v15.2L18 34.8 5.2 27.6V12.4Z" />
+        <path className="db-health__shield-accent" d="M12 4.8 18 1.5 24 4.8 M12 35.2 18 38.5 24 35.2" />
+      </svg>
+      <span className="db-health__shield-val">
+        {block > 0 ? <><em>FW</em><strong>{block}</strong></> : null}
+      </span>
     </span>
-    <span className="db-health__frame">
-      <span className={`db-bar${player ? ' db-bar--player' : ''}`}
-        {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '自分のターンの始めに0に戻る。' : ''}` : undefined, `FW ${block}`, 'info', 'shield')}>
-        <span className="db-bar__text" aria-label={`HP ${current} / ${maxHp}、FW ${block}`}>
-          <span className="db-bar__prefix">HP</span>
-          <span className="db-bar__nums">
-            <strong className="db-bar__now">{current}</strong>
-            <span className="db-bar__slash">/</span>
-            <span className="db-bar__max">{maxHp}</span>
+    <span className="db-health__hull">
+      <span className="db-health__frame">
+        <span className={`db-bar${player ? ' db-bar--player' : ''}`}
+          {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '自分のターンの始めに0に戻る。' : ''}` : undefined, `FW ${block}`, 'info', 'shield')}>
+          <span className="db-bar__text" aria-label={`HP ${current} / ${maxHp}、FW ${block}`}>
+            <span className="db-bar__prefix">HP</span>
+            <span className="db-bar__nums">
+              <strong className="db-bar__now">{current}</strong>
+              <span className="db-bar__slash">/</span>
+              <span className="db-bar__max">{maxHp}</span>
+            </span>
           </span>
-        </span>
-        <span className="db-health__track">
-          <span className={`db-bar__fill ${player ? 'db-bar__fill--player' : 'db-bar__fill--enemy'}`} data-empty={solidEnd <= 0 || undefined} style={{ width: `${solidEnd}%` }} />
-          <span className="db-health__pending" aria-hidden="true" style={{ left: `${solidEnd}%`, width: `${totalEnd - solidEnd}%` }} />
-          <span className="db-health__pending db-health__trail" aria-hidden="true" ref={trail} />
-          <span className="db-health__ticks" aria-hidden="true" />
+          <span className="db-health__track">
+            <span className="db-health__drain" aria-hidden="true" ref={drain} />
+            <span className={`db-bar__fill ${player ? 'db-bar__fill--player' : 'db-bar__fill--enemy'}`} data-empty={solidEnd <= 0 || undefined} style={{ width: `${solidEnd}%` }} />
+            <span className="db-health__pending" aria-hidden="true" style={{ left: `${solidEnd}%`, width: `${totalEnd - solidEnd}%` }} />
+            <span className="db-health__pending db-health__trail" aria-hidden="true" ref={trail} />
+            <span className="db-health__ticks" aria-hidden="true" />
+          </span>
         </span>
       </span>
     </span>
