@@ -211,8 +211,14 @@ import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeG
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
-import operatorRedAttack from '../../assets/operator-red-attack.jpg';
-import operatorRedAttackVideo from '../../assets/operator-red-attack.mp4';
+import operatorRedAttack01 from '../../assets/operator-red-attack-01.webp';
+import operatorRedAttack02 from '../../assets/operator-red-attack-02.webp';
+import operatorRedAttack03 from '../../assets/operator-red-attack-03.webp';
+import operatorRedAttack04 from '../../assets/operator-red-attack-04.webp';
+import operatorRedGuard01 from '../../assets/operator-red-guard-01.webp';
+import operatorRedGuard02 from '../../assets/operator-red-guard-02.webp';
+import operatorRedGuard03 from '../../assets/operator-red-guard-03.webp';
+import operatorRedGuard04 from '../../assets/operator-red-guard-04.webp';
 import operatorBlueImg from '../../assets/operator-blue.webp';
 import operatorBlueAttack01 from '../../assets/operator-blue-attack-01.webp';
 import operatorBlueAttack02 from '../../assets/operator-blue-attack-02.webp';
@@ -236,9 +242,12 @@ const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
 // 頭の上に少し余白があり、頭から胸までバランスよく入る位置を1枚ずつ決めている
 const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
   balanced: '4%',
-  red_team: '2%',
+  red_team: '10%',
   blue_team: '2%',
   thermal_ops: '2%',
+};
+const LOADOUT_PORTRAIT_SCALE: Partial<Record<LoadoutId, { scale: number; origin: string }>> = {
+  red_team: { scale: 1.26, origin: '44% 12%' },
 };
 
 type BattleSpriteMode =
@@ -278,7 +287,7 @@ interface ActiveSpriteSeq {
   burstId: number | null;
 }
 interface LoadoutBattleSprites {
-  idle: { src: string; mode: BattleSpriteMode };
+  idle: { src: string; mode: BattleSpriteMode; className?: string };
   attack?: { src: string; mode: BattleSpriteMode; className?: string };
   attackVideo?: { src: string; durationMs: number; className?: string };
   attackFrames?: SpriteFrameSequence;
@@ -293,9 +302,25 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
     attack: { src: operatorBalancedAttack, mode: 'mask-balanced-attack' },
   },
   red_team: {
-    idle: { src: operatorRedImg, mode: 'alpha' },
-    attack: { src: operatorRedAttack, mode: 'mask-red-attack' },
-    attackVideo: { src: operatorRedAttackVideo, durationMs: 870, className: 'db-fighter__attack-video--red' },
+    idle: { src: operatorRedImg, mode: 'alpha', className: 'db-fighter__human-img--red-idle' },
+    attack: { src: operatorRedAttack03, mode: 'alpha', className: 'db-fighter__human-img--red-attack-seq' },
+    attackFrames: {
+      frames: [operatorRedAttack01, operatorRedAttack02, operatorRedAttack03, operatorRedAttack04],
+      frameDurationsMs: [70, 130, 300, 180],
+      stepMotions: ['blend', 'charge', 'lunge', 'recover'],
+      outroMs: 90,
+      outroMotion: 'settle',
+      className: 'db-fighter__human-img--red-attack-seq',
+    },
+    guard: { src: operatorRedGuard03, mode: 'alpha', className: 'db-fighter__human-img--red-guard-seq' },
+    guardFrames: {
+      frames: [operatorRedGuard01, operatorRedGuard02, operatorRedGuard03, operatorRedGuard04],
+      frameDurationsMs: [75, 130, 260, 215],
+      stepMotions: ['blend', 'crouch', 'barrier', 'spark'],
+      outroMs: 95,
+      outroMotion: 'standup',
+      className: 'db-fighter__human-img--red-guard-seq',
+    },
   },
   blue_team: {
     idle: { src: operatorBlueImg, mode: 'alpha' },
@@ -1403,6 +1428,16 @@ export function DeckBattle({
   const { layer: motionLayer, launch: launchCard, discard: animateDiscard, clear: clearMotion, drawing, isDrawing } =
     useBattleMotion(shown.hand, shown.turn, `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`, phase === 'battle' && shown.status === 'playing');
   const act = run.act;
+  const loadoutId = run.loadoutId;
+  useEffect(() => {
+    const set = LOADOUT_BATTLE_SPRITE[loadoutId];
+    const frames = [...(set.attackFrames?.frames ?? []), ...(set.guardFrames?.frames ?? [])];
+    for (const src of frames) {
+      const image = new Image();
+      image.src = src;
+      void image.decode().catch(() => {});
+    }
+  }, [loadoutId]);
   useEffect(() => {
     if (act !== FORBIDDEN_ROOT_ACT) return;
     for (const src of [beastAttack, beastCrimsonAttack, beastGuard, beastCrimsonGuard]) {
@@ -5323,7 +5358,20 @@ function RunSetupScreen({
                   {selected && <span className="db-setup-op__badge">SELECTED</span>}
                 </span>
                 <span className="db-setup-op__portrait">
-                  <img src={LOADOUT_PORTRAIT[id]} alt={def.name} draggable={false} style={{ objectPosition: `center ${LOADOUT_PORTRAIT_Y[id]}` }} />
+                  <img
+                    src={LOADOUT_PORTRAIT[id]}
+                    alt={def.name}
+                    draggable={false}
+                    style={{
+                      objectPosition: `center ${LOADOUT_PORTRAIT_Y[id]}`,
+                      ...(LOADOUT_PORTRAIT_SCALE[id]
+                        ? {
+                            '--portrait-scale': LOADOUT_PORTRAIT_SCALE[id].scale,
+                            '--portrait-origin': LOADOUT_PORTRAIT_SCALE[id].origin,
+                          }
+                        : {}),
+                    } as CSSProperties}
+                  />
                 </span>
                 <span className="db-setup-op__body">
                   <span className="db-setup-op__name">
