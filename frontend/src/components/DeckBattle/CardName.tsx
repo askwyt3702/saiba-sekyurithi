@@ -1,7 +1,7 @@
 // カード名の共通表示。どの画面でもカード名を途中で改行せず1行で表示する。
 // 枠に入らないときは文字を小さくし(最小72%)、それでも入らない分は末尾を「…」にする。
 // 正式名称はマウスを重ねたとき(title)と読み上げで確認できる。カード全体の高さは名前の長さで変わらない。
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { cardNameScale } from '../../game/deckbattle/cardName';
 import './CardName.css';
 
@@ -15,21 +15,27 @@ interface CardNameProps {
   inline?: boolean;
 }
 
-export function CardName({ name, className = '', as: Tag = 'span', inline = false }: CardNameProps) {
+export const CardName = memo(function CardName({ name, className = '', as: Tag = 'span', inline = false }: CardNameProps) {
   const outer = useRef<HTMLElement>(null);
   const inner = useRef<HTMLSpanElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(1);
+  const lastMeasureRef = useRef<{ name: string; width: number }>({ name: '', width: -1 });
 
   useLayoutEffect(() => {
     const box = outer.current;
     const text = inner.current;
     if (!box || !text) return;
     let alive = true;
-    const fit = () => {
+    const fit = (force = false) => {
       if (!alive) return;
+      const boxWidth = box.clientWidth;
+      if (!force && lastMeasureRef.current.name === name && lastMeasureRef.current.width === boxWidth) {
+        return;
+      }
+      lastMeasureRef.current = { name, width: boxWidth };
       const style = getComputedStyle(box);
-      const available = box.clientWidth - parseFloat(style.paddingLeft || '0') - parseFloat(style.paddingRight || '0');
+      const available = boxWidth - parseFloat(style.paddingLeft || '0') - parseFloat(style.paddingRight || '0');
       const natural = text.offsetWidth / scaleRef.current;
       const next = cardNameScale(natural, available);
       if (Math.abs(next - scaleRef.current) > 0.004) {
@@ -37,12 +43,14 @@ export function CardName({ name, className = '', as: Tag = 'span', inline = fals
         setScale(next);
       }
     };
-    fit();
-    document.fonts?.ready?.then(fit).catch(() => {});
+    fit(true);
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(() => fit(true)).catch(() => {});
+    }
     if (typeof ResizeObserver === 'undefined') {
       return () => { alive = false; };
     }
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => fit(false));
     observer.observe(box);
     return () => {
       alive = false;
@@ -60,4 +68,4 @@ export function CardName({ name, className = '', as: Tag = 'span', inline = fals
       <span ref={inner} className="card-name__text">{name}</span>
     </Tag>
   );
-}
+});

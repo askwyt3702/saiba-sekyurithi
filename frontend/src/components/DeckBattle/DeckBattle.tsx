@@ -6,7 +6,7 @@ import { CardPileViewer } from './CardPileViewer';
 import { BattleHealthBar } from './BattleHealthBar';
 // SECTOR 06 のゲーム画面(戦闘・成長・進化・連続クイズ・闇市・エリート分岐)。
 // ルールはすべて game/deckbattle/ にあり、この画面は表示と操作の受け渡しだけをする。
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QUESTION_DIFFICULTY_LABEL, type DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsTarget,
@@ -937,7 +937,7 @@ function createInitialRun(): RunState {
   return coins > 0 ? { ...fresh, reconCoins: fresh.reconCoins + coins } : fresh;
 }
 
-function BattleLogPanel({ entries }: { entries: BattleLog[] }) {
+const BattleLogPanel = memo(function BattleLogPanel({ entries }: { entries: BattleLog[] }) {
   const recent = entries.slice(-30).reverse();
   return (
     <div className="db-log">
@@ -952,7 +952,7 @@ function BattleLogPanel({ entries }: { entries: BattleLog[] }) {
       </details>
     </div>
   );
-}
+});
 
 function BattleLogRow({ entry }: { entry: BattleLog }) {
   const actor = entry.actor ?? 'system';
@@ -1037,7 +1037,7 @@ export function DeckBattle({
     window.addEventListener(UI_SCALE_EVENT, syncTouch);
     return () => window.removeEventListener(UI_SCALE_EVENT, syncTouch);
   }, []);
-  const { hoverProps, previewCard, clearPreview, previewNode, hoveredUid } = useCardHoverPreview();
+  const { hoverProps, previewCard, clearPreview, hasHovered, hoverStore } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
   const [run, setRun] = useState<RunState>(
@@ -1095,7 +1095,7 @@ export function DeckBattle({
   const closeHowToPlay = useCallback(() => {
     markHowToPlaySeen();
     setShowHowToPlay(false);
-  }, []);
+  }, [setShowHowToPlay]);
   const dismissTurn1Coach = useCallback(() => {
     markHowToPlaySeen();
     setTurn1CoachActive(false);
@@ -1107,6 +1107,21 @@ export function DeckBattle({
   const [playback, setPlayback] = useState<Playback | null>(null);
   // 演出が終わる前に更新しても、確定したターンの結果から再開できるようにする。
   const battleToSave = playback?.final ?? battle;
+  const pendingCheckpointTimerRef = useRef<number | null>(null);
+  const pendingCheckpointRef = useRef<{ run: RunState; battle: BattleState; view: SavedRunView } | null | undefined>(undefined);
+
+  const flushPendingCheckpoint = useCallback(() => {
+    if (pendingCheckpointTimerRef.current !== null) {
+      window.clearTimeout(pendingCheckpointTimerRef.current);
+      pendingCheckpointTimerRef.current = null;
+    }
+    if (pendingCheckpointRef.current !== undefined) {
+      const payload = pendingCheckpointRef.current;
+      pendingCheckpointRef.current = undefined;
+      saveRunCheckpoint(payload);
+    }
+  }, []);
+
   useLayoutEffect(() => {
     if (forbiddenPreview || tutorialOnly || run.tutorial || (startFresh && phase === 'setup')) return;
     const act4Victory = isFormalEndingVictory(run);
@@ -1120,10 +1135,47 @@ export function DeckBattle({
       updateProfileForRun(run, (profile) => recordRunResult(profile, run));
       resultRecorded.current = true;
     }
-    saveRunCheckpoint(!shouldKeepRunCheckpoint(phase, run) ? null : { run, battle: battleToSave, view: {
-      phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation, resultRecorded: resultRecorded.current,
-    } });
+  }, [forbiddenPreview, tutorialOnly, startFresh, run, phase]);
+
+  // 大きな状態の JSON.stringify + localStorage 書込でカード演出の初回フレームを止めないよう描画後に非同期保存する
+  useEffect(() => {
+    if (forbiddenPreview || tutorialOnly || run.tutorial || (startFresh && phase === 'setup')) return;
+    const payload = !shouldKeepRunCheckpoint(phase, run) ? null : {
+      run,
+      battle: battleToSave,
+      view: {
+        phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation, resultRecorded: resultRecorded.current,
+      },
+    };
+    if (pendingCheckpointTimerRef.current !== null) {
+      window.clearTimeout(pendingCheckpointTimerRef.current);
+      pendingCheckpointTimerRef.current = null;
+    }
+    if (payload === null) {
+      pendingCheckpointRef.current = undefined;
+      saveRunCheckpoint(null);
+      return;
+    }
+    pendingCheckpointRef.current = payload;
+    pendingCheckpointTimerRef.current = window.setTimeout(() => {
+      pendingCheckpointTimerRef.current = null;
+      if (pendingCheckpointRef.current !== undefined) {
+        const latest = pendingCheckpointRef.current;
+        pendingCheckpointRef.current = undefined;
+        saveRunCheckpoint(latest);
+      }
+    }, 120);
   }, [forbiddenPreview, tutorialOnly, startFresh, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', flushPendingCheckpoint);
+    window.addEventListener('beforeunload', flushPendingCheckpoint);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingCheckpoint);
+      window.removeEventListener('beforeunload', flushPendingCheckpoint);
+      flushPendingCheckpoint();
+    };
+  }, [flushPendingCheckpoint]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
@@ -1181,7 +1233,7 @@ export function DeckBattle({
       setBossPhaseCutin((prev) => (prev?.id === id ? null : prev));
       phaseCutinTimer.current = null;
     }, 1750);
-  }, []);
+  }, [setActiveStoryId]);
 
   const showBanner = useCallback((spec: Omit<ActionBanner, 'id'>, duration = FX_MS) => {
     if (bannerTimer.current !== null) window.clearTimeout(bannerTimer.current);
@@ -1475,7 +1527,7 @@ export function DeckBattle({
       return [{ before, after: { ...card, level: 2 as const, branchId: undefined }, source: source ?? cardPositions.current.get(card.uid) }];
     });
     if (upgrades.length > 0) setLevelUps(upgrades);
-  }, [run.deck]);
+  }, [run.deck, setLevelUps]);
 
   const pushFx = useCallback((specs: FxSpec[], duration = FX_MS) => {
     if (specs.length === 0) return;
@@ -1526,7 +1578,7 @@ export function DeckBattle({
       });
       setPhase('post_battle');
     },
-    [isolatedElitePreview, run, showLevelUps],
+    [isolatedElitePreview, run, setRun, showLevelUps],
   );
 
   useLayoutEffect(() => {
@@ -1944,6 +1996,11 @@ export function DeckBattle({
   const canSaveActiveRun = !forbiddenPreview && !tutorialOnly && !run.tutorial && shouldKeepRunCheckpoint(phase, run);
 
   const handleSaveNow = () => {
+    if (pendingCheckpointTimerRef.current !== null) {
+      window.clearTimeout(pendingCheckpointTimerRef.current);
+      pendingCheckpointTimerRef.current = null;
+    }
+    pendingCheckpointRef.current = undefined;
     if (canSaveActiveRun) {
       saveRunCheckpoint({
         run,
@@ -2555,7 +2612,7 @@ export function DeckBattle({
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
-  let music: BgmScene = 'ambient';
+  let music: BgmScene = phase === 'map' ? 'map' : 'ambient';
   if (phase === 'ending' && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') music = 'ending';
   else if (phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
     run.act === FORBIDDEN_ROOT_ACT && (phase === 'ending' || phase === 'run_result')) music = 'silent';
@@ -2565,8 +2622,10 @@ export function DeckBattle({
   }
   const beastBackground = music === 'phase1' || music === 'phase2' ? music : undefined;
   useEffect(() => {
-    if (run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) bgm.preloadBeast(import.meta.env.BASE_URL);
-  }, [run.act, forbiddenPreview]);
+    if (phase === 'map' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
+      bgm.preloadBeast(import.meta.env.BASE_URL);
+    }
+  }, [phase, run.act, forbiddenPreview]);
   useEffect(() => {
     bgm.setScene(music);
   }, [music]);
@@ -3038,7 +3097,7 @@ export function DeckBattle({
               onClick={(e) => {
                 if (!touchMode) return;
                 if ((e.target as HTMLElement).closest('button')) return;
-                if (selectedUid || hoveredUid) {
+                if (selectedUid || hasHovered()) {
                   setSelectedUid(null);
                   clearPreview();
                   setNotice(null);
@@ -3468,7 +3527,14 @@ export function DeckBattle({
                               {isCoachTool && turn1Coach?.toolBadge && (
                                 <span className="db-tool-btn__coach-tag">▼ {turn1Coach.toolBadge}</span>
                               )}
-                              <GameIcon name={t.icon} /> {t.name}
+                              <span className="db-tool-btn__frame">
+                                <span className="db-tool-btn__plate">
+                                  <span className="db-tool-btn__led" aria-hidden="true" />
+                                  <span className="db-tool-btn__icon" aria-hidden="true"><GameIcon name={t.icon} /></span>
+                                  <span className="db-tool-btn__name">{t.name}</span>
+                                  <span className="db-tool-btn__cost" aria-hidden="true">0EN</span>
+                                </span>
+                              </span>
                             </button>
                           );
                         })}
@@ -3567,9 +3633,11 @@ export function DeckBattle({
                             data-elite-intent={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
                             {...tip(intent.title, `次の行動:${intent.text}`, 'enemy', intent.icon[0])}
                           >
-                            <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
-                            <span>{intent.text}</span>
-                            {intent.alt && <span className="db-intent__alt">⇄ {intent.alt}</span>}
+                            <span className="db-intent__body">
+                              <span className="db-intent__icon">{intent.icon.map((name) => <GameIcon key={name} name={name} />)}</span>
+                              <span className="db-intent__text">{intent.text}</span>
+                              {intent.alt && <span className="db-intent__alt">⇄ {intent.alt}</span>}
+                            </span>
                           </span>
                         )}
                         {!dead && turn1Coach?.highlightIntentEnemyUid === enemy.uid && turn1Coach.intentBadge && (
@@ -3752,19 +3820,46 @@ export function DeckBattle({
             </div>
 
             <div className="db-table">
-              <div
-                className={`db-energy${yourTurnCue ? ' db-energy--restored' : ''}${isGuidedCoach && coachSpotlights.has('energy') ? ' db-energy--coach-spotlight' : ''}`}
-                {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${player.maxEnergy + player.turnEnergyBonus}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
-              >
-                {isGuidedCoach && coachSpotlights.has('energy') && (
-                  <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
-                )}
-                <span className="db-energy__value">
-                  {player.energy}
-                  <small>/{player.maxEnergy + player.turnEnergyBonus}</small>
-                </span>
-                <span className="db-energy__label">帯域</span>
-              </div>
+              {(() => {
+                const maxEnergy = player.maxEnergy + player.turnEnergyBonus;
+                const energyState =
+                  player.energy <= 0
+                    ? 'db-energy--empty'
+                    : player.energy > maxEnergy
+                      ? 'db-energy--over'
+                      : player.energy === 1
+                        ? 'db-energy--low'
+                        : '';
+                const energySub = player.energy <= 0 ? 'EMPTY' : player.energy > maxEnergy ? 'OVER' : 'EN';
+                return (
+                  <div
+                    className={[
+                      'db-energy',
+                      energyState,
+                      yourTurnCue ? 'db-energy--restored' : '',
+                      isGuidedCoach && coachSpotlights.has('energy') ? 'db-energy--coach-spotlight' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${maxEnergy}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
+                  >
+                    {isGuidedCoach && coachSpotlights.has('energy') && (
+                      <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
+                    )}
+                    <span className="db-energy__halo" aria-hidden="true" />
+                    <span className="db-energy__arc" aria-hidden="true" />
+                    <span className="db-energy__ring" aria-hidden="true" />
+                    <span className="db-energy__core">
+                      <span className="db-energy__sub" aria-hidden="true">{energySub}</span>
+                      <span className="db-energy__value">
+                        {player.energy}
+                        <small>/{maxEnergy}</small>
+                      </span>
+                      <span className="db-energy__label">帯域</span>
+                    </span>
+                  </div>
+                );
+              })()}
               <button
                 type="button"
                 className={[
@@ -3953,7 +4048,7 @@ export function DeckBattle({
             </div>
           </section>
 
-          {phase === 'battle' && !busy && hoveredUid && shown.hand.includes(hoveredUid) && previewNode}
+          <CardHoverPreviewOutlet store={hoverStore} active={phase === 'battle' && !busy} validUids={shown.hand} />
         </div>
       )}
 
@@ -4441,39 +4536,90 @@ function previewSideForElement(target: HTMLElement | null): 'left' | 'right' {
   return rect.left + rect.width / 2 > mid ? 'left' : 'right';
 }
 
+interface HoveredCardEntry {
+  card: CardInstance;
+  side: 'left' | 'right';
+  cost?: number;
+  target: HTMLElement | null;
+  key: string | number | boolean | undefined;
+}
+
+class CardHoverStore {
+  private value: HoveredCardEntry | null = null;
+  private listeners = new Set<() => void>();
+
+  get = (): HoveredCardEntry | null => this.value;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  set(next: HoveredCardEntry | null): void {
+    if (
+      this.value === next ||
+      (this.value &&
+        next &&
+        this.value.card === next.card &&
+        this.value.side === next.side &&
+        this.value.cost === next.cost &&
+        this.value.target === next.target &&
+        this.value.key === next.key)
+    ) {
+      return;
+    }
+    this.value = next;
+    for (const listener of this.listeners) listener();
+  }
+
+  clearIfUid(uid: string): void {
+    if (this.value?.card.uid === uid) this.set(null);
+  }
+}
+
+const CardHoverPreviewOutlet = memo(function CardHoverPreviewOutlet({
+  store,
+  resetKey,
+  active = true,
+  validUids,
+}: {
+  store: CardHoverStore;
+  resetKey?: string | number | boolean;
+  active?: boolean;
+  validUids?: readonly string[];
+}) {
+  const hovered = useSyncExternalStore(store.subscribe, store.get, store.get);
+  if (!active || !hovered) return null;
+  if (hovered.key !== resetKey) return null;
+  if (hovered.target && !hovered.target.isConnected) return null;
+  if (validUids && !validUids.includes(hovered.card.uid)) return null;
+  return <FloatingCardPreview card={hovered.card} side={hovered.side} cost={hovered.cost} />;
+});
+
 function useCardHoverPreview(resetKey?: string | number | boolean) {
-  const [hovered, setHovered] = useState<{
-    card: CardInstance;
-    side: 'left' | 'right';
-    cost?: number;
-    target: HTMLElement | null;
-    key: string | number | boolean | undefined;
-  } | null>(null);
+  const [store] = useState(() => new CardHoverStore());
 
   const previewCard = useCallback((card: CardInstance, target: HTMLElement | null, cost?: number) => {
-    setHovered({ card, side: previewSideForElement(target), cost, target, key: resetKey });
-  }, [resetKey]);
+    store.set({ card, side: previewSideForElement(target), cost, target, key: resetKey });
+  }, [resetKey, store]);
 
   const hoverProps = (card: CardInstance, cost?: number) => ({
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
       previewCard(card, e.currentTarget, cost);
     },
-    onMouseLeave: () => setHovered((prev) => (prev?.card.uid === card.uid ? null : prev)),
+    onMouseLeave: () => store.clearIfUid(card.uid),
     onFocus: (e: React.FocusEvent<HTMLElement>) => {
       previewCard(card, e.currentTarget, cost);
     },
-    onBlur: () => setHovered((prev) => (prev?.card.uid === card.uid ? null : prev)),
+    onBlur: () => store.clearIfUid(card.uid),
   });
 
-  const clearPreview = useCallback(() => setHovered(null), []);
-  const activeHovered =
-    hovered && hovered.key === resetKey && (!hovered.target || hovered.target.isConnected)
-      ? hovered
-      : null;
-  const previewNode = activeHovered ? (
-    <FloatingCardPreview card={activeHovered.card} side={activeHovered.side} cost={activeHovered.cost} />
-  ) : null;
-  return { hoverProps, previewCard, clearPreview, previewNode, hoveredUid: activeHovered?.card.uid };
+  const clearPreview = useCallback(() => store.set(null), [store]);
+  const hasHovered = useCallback(() => Boolean(store.get()), [store]);
+  const previewNode = <CardHoverPreviewOutlet store={store} resetKey={resetKey} />;
+  return { hoverProps, previewCard, clearPreview, hasHovered, hoverStore: store, previewNode };
 }
 
 function RewardOverlay({

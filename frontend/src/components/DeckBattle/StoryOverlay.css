@@ -5,8 +5,7 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(5, 10, 24, 0.84);
-  backdrop-filter: blur(6px);
+  background: rgba(4, 9, 22, 0.9);
   animation: story-fade 200ms ease-out both;
 }
 

@@ -171,3 +171,38 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* 軽量モード（設定画面から ON/OFF 可能）：待機中の常時アニメーションや重い発光・ぼかしを抑える */
+:root[data-lite-mode='true'] .db-fighter::after,
+:root[data-lite-mode='true'] .db-fighter__poses,
+:root[data-lite-mode='true'] .db-fighter__poses--human,
+:root[data-lite-mode='true'] .db-enemy__stage::before,
+:root[data-lite-mode='true'] .db-enemy-art--float,
+:root[data-lite-mode='true'] .db-enemy-art--enraged,
+:root[data-lite-mode='true'] .db-enemy-art__spin,
+:root[data-lite-mode='true'] .db-enemy-art__spin-rev,
+:root[data-lite-mode='true'] .db-enemy-art__spin-fast,
+:root[data-lite-mode='true'] .db-enemy-art__spin-rev-fast,
+:root[data-lite-mode='true'] .db-enemy-art__pulse,
+:root[data-lite-mode='true'] .db-energy,
+:root[data-lite-mode='true'] .db-energy::after,
+:root[data-lite-mode='true'] .db-intent--attack,
+:root[data-lite-mode='true'] .ms-scan-beam,
+:root[data-lite-mode='true'] .ms-status-dot,
+:root[data-lite-mode='true'] .ms-gate-ring,
+:root[data-lite-mode='true'] .ms-gate-beam,
+:root[data-lite-mode='true'] .si-picture__canvas {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+:root[data-lite-mode='true'] .db-fighter__poses--human,
+:root[data-lite-mode='true'] .db-fighter__avatar--seq-glow-attack,
+:root[data-lite-mode='true'] .db-fighter__avatar--seq-glow-guard {
+  filter: none !important;
+}
+
+:root[data-lite-mode='true'] .db-fighter__seq-slot--afterimage,
+:root[data-lite-mode='true'] .ms-scan-beam {
+  display: none !important;
+}

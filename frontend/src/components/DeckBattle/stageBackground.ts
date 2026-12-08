@@ -8,6 +8,6 @@ export function cacheAct(act: number | undefined): 1 | 2 | 3 {
 }
 
 export const BEAST_BACKGROUNDS = {
-  phase1: 'images/backgrounds/beast/beast_phase1.png.png',
-  phase2: 'images/backgrounds/beast/beast_phase2.png',
+  phase1: 'images/backgrounds/beast/beast_phase1.webp',
+  phase2: 'images/backgrounds/beast/beast_phase2.webp',
 } as const;

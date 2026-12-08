@@ -4,6 +4,7 @@ import { LOADOUT_DEFINITIONS } from '../../game/deckbattle/roguelike';
 import type { RunState } from '../../game/deckbattle/types';
 import { getBgmVolume, isBgmEnabled, setBgmEnabled, setBgmVolume } from '../../game/sound/bgm';
 import { getSoundVolume, isSoundEnabled, playSound, setSoundEnabled, setSoundVolume } from '../../game/sound/soundEffects';
+import { isLiteModeEnabled, setLiteModeEnabled } from '../../game/performanceMode';
 import { GameIcon } from '../GameIcon/GameIcon';
 import './DialogFrame.css';
 import './GameMenuModal.css';
@@ -56,6 +57,7 @@ export function GameMenuModal({
   const [savedNotice, setSavedNotice] = useState<string | null>(lastSavedAt);
   const [seOn, setSeOn] = useState(() => isSoundEnabled());
   const [bgmOn, setBgmOn] = useState(() => isBgmEnabled());
+  const [liteOn, setLiteOn] = useState(() => isLiteModeEnabled());
 
   const operatorName = LOADOUT_DEFINITIONS[run.loadoutId]?.name ?? '標準侵入者';
   const floor = getCurrentFloor(run);
@@ -80,6 +82,13 @@ export function GameMenuModal({
     setBgmEnabled(next);
     playSound('click');
     onAudioChanged(seOn || next);
+  };
+
+  const handleToggleLite = () => {
+    const next = !liteOn;
+    setLiteOn(next);
+    setLiteModeEnabled(next);
+    playSound('click');
   };
 
   return (
@@ -273,6 +282,16 @@ export function GameMenuModal({
           </div>
           <VolumeControl channel="BGM" />
           <VolumeControl channel="SE" />
+          <div className="gm-settings-row">
+            <span>軽量モード（演出控えめ）</span>
+            <button
+              type="button"
+              className={`gm-toggle ${liteOn ? 'is-on' : 'is-off'}`}
+              onClick={handleToggleLite}
+            >
+              {liteOn ? 'ON' : 'OFF'}
+            </button>
+          </div>
           <button
             type="button"
             className="gm-guide-link"

@@ -11,6 +11,8 @@ function splitChunk(id: string): string | undefined {
     return 'vendor';
   }
   if (/\/src\/game\/data\/securityLearningData\.ts$/.test(path)) return 'game-data';
+  if (path.includes('/src/game/deckbattle/')) return 'deckbattle-engine';
+  if (path.includes('/src/game/sound/')) return 'game-sound';
   return undefined;
 }
 

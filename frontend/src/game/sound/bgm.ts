@@ -12,7 +12,13 @@ export const BEAST_BGM = {
   phase2: 'audio/bgm/beast/beast_phase2.mp3',
   ending: 'audio/bgm/beast/beast_ending.mp3',
 } as const;
-export type BgmScene = 'ambient' | 'silent' | keyof typeof BEAST_BGM;
+export const BGM_TRACKS = {
+  ...BEAST_BGM,
+  title: 'audio/bgm/title_theme.mp3',
+  map: 'audio/bgm/map_theme.mp3',
+} as const;
+
+export type BgmScene = 'ambient' | 'silent' | keyof typeof BGM_TRACKS;
 
 // 警戒度 → 緊張度。0〜49%:静か、50〜74%:緊張、75%以上:警報(画面の警告色と同じ境目)
 export function bgmIntensity(alertLevel: number): BgmIntensity {
@@ -92,7 +98,7 @@ class BgmEngine {
   private playing = false;
   private unlockBound = false;
   private scene: BgmScene = 'ambient';
-  private tracks = new Map<keyof typeof BEAST_BGM, HTMLAudioElement>();
+  private tracks = new Map<keyof typeof BGM_TRACKS, HTMLAudioElement>();
   private active: HTMLAudioElement | undefined;
   private pending: Promise<void> | undefined;
   private fading: GainNode | undefined;
@@ -132,12 +138,12 @@ class BgmEngine {
 
   preloadBeast(base = './'): void {
     if (typeof window === 'undefined' || !window.Audio) return;
-    for (const key of Object.keys(BEAST_BGM) as (keyof typeof BEAST_BGM)[]) {
+    for (const key of Object.keys(BGM_TRACKS) as (keyof typeof BGM_TRACKS)[]) {
       if (this.tracks.has(key)) continue;
       const track = new window.Audio();
       track.preload = 'auto';
       track.loop = key !== 'ending';
-      track.src = base + BEAST_BGM[key];
+      track.src = base + BGM_TRACKS[key];
       this.tracks.set(key, track);
     }
   }

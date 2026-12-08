@@ -42,8 +42,7 @@
   background:
     repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.03) 0 1px, transparent 1px 4px),
     radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.2), transparent 60%),
-    #050b14ee;
-  backdrop-filter: blur(3px);
+    #050b14f5;
   animation: upgrade-picker-in 280ms ease-out both;
 }
 .upgrade-picker--hidden { visibility: hidden; opacity: 0; pointer-events: none; animation: none; }

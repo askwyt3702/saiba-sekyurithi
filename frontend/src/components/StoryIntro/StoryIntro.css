@@ -335,8 +335,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(2, 6, 16, 0.84);
-  backdrop-filter: blur(6px);
+  background: rgba(2, 6, 16, 0.9);
   animation: si-fade-in 220ms ease-out both;
 }
 
