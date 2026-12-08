@@ -8648,6 +8648,10 @@ html[data-compact-landscape="true"] .db-energy__label {
 }
 
 /* チュートリアル案内ハイライト時はゴールド六角カプセル発光 */
+.db-tool-bar:has(.db-tool-btn--coach) {
+  margin-top: 32px;
+}
+
 .db-tool-btn.db-tool-btn--coach {
   border-color: transparent;
   background: transparent;
@@ -8677,6 +8681,14 @@ html[data-compact-landscape="true"] .db-energy__label {
   opacity: 0.34;
   filter: brightness(0.6);
   pointer-events: none;
+}
+
+html[data-compact-landscape="true"] .db-tool-bar:has(.db-tool-btn--coach) {
+  margin-top: 24px;
+}
+
+html[data-compact-landscape="true"] .db-tool-btn__coach-tag {
+  top: -26px;
 }
 
 html[data-compact-landscape="true"] .db-tool-btn__plate {
