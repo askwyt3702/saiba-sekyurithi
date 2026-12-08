@@ -183,6 +183,8 @@ import { EnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
+import { BADGE_TIP_DELAY_MS, StatusBadge } from './StatusBadge';
+import type { StatusIconId } from '../../game/deckbattle/statusSprites';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
 import { GameTooltip } from './GameTooltip';
@@ -243,6 +245,11 @@ import operatorBlueGuard04 from '../../assets/operator-blue-guard-04.webp';
 import operatorVirusImg from '../../assets/operator-virus.webp';
 import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
+
+/** 敵の弱点の種類ごとのアイコン(弱点はアイコンだけで見分ける) */
+const WEAKNESS_ICON: Record<keyof typeof WEAKNESS_LABEL, StatusIconId> = {
+  multi: 'weakMulti', pierce: 'weakPierce', burn: 'weakBurn', all: 'weakAll',
+};
 
 const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
   balanced: operatorBalancedImg,
@@ -2936,13 +2943,13 @@ export function DeckBattle({
             {run.relics.map((id) => {
               const r = RELIC_DEFINITIONS[id];
               return (
-                <button key={id} type="button" className="db-chip db-chip--buff db-relic-detail-link"
-                  onClick={() => setSelectedRelic(id)}
-                  {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff')}>
+                <button key={id} type="button" className="db-chip db-chip--buff db-relic-detail-link db-relic-detail-link--icon"
+                  onClick={() => setSelectedRelic(id)} aria-label={`${r.name}(クリックで詳細)`}
+                  {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff', undefined, { delay: BADGE_TIP_DELAY_MS })}>
                   <span key={battle.relicActivations?.[id] ?? 0}
                     className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
                     <RelicIcon id={id} />
-                  </span> {r.name}
+                  </span>
                 </button>
               );
             })}
@@ -3609,14 +3616,20 @@ export function DeckBattle({
                       override={player.protocolOverride} disabled={busy} onSwitch={onSwitchProtocol} />}
                     {player.intrusion !== undefined && <PrivilegePrompt intrusion={player.intrusion} detected={shown.privilegeDetectedTurn === shown.turn} />}
                     {(player.decoys !== undefined || (player.turnDecoyHp ?? 0) > 0) && <DecoyChip decoys={player.decoys ?? []} turnDecoyHp={player.turnDecoyHp} />}
-                    {player.hunting && <span className="db-chip db-chip--buff" {...tip(`脅威ハンティング中。デコイを殴った敵に痕跡がたまり、${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。「ハンティング中:」の効果が働く。`, '脅威ハンティング', 'buff', 'target')}><GameIcon name="target" /> ハンティング中</span>}
-                    {(player.fwRetain ?? 0) > 0 && <span className="db-chip db-chip--shield" {...tip(`ターンが変わっても、FWの${Math.round(Math.min(1, player.fwRetain ?? 0) * 100)}%が残る(完全防御態勢)。`, 'FW維持', 'buff', 'shield')}><GameIcon name="shield" /> FW維持 {Math.round(Math.min(1, player.fwRetain ?? 0) * 100)}%</span>}
-                    {wormCount(shown) > 0 && <span className="db-chip db-chip--virus" {...tip(`山札・手札・捨て札にあるワームのカード(コピーを含む)の枚数。「ワーム1枚につき」の効果はこの数で決まる。${(player.wormEngine ?? 0) > 0 ? 'ワームエンジン稼働中:コピーが増えるたびに引く。' : ''}`, 'ワーム', 'buff', 'sprout')}><GameIcon name="sprout" /> ワーム {wormCount(shown)}</span>}
-                    {player.retaliate > 0 && <span className="db-chip db-chip--buff" {...tip(`次に受ける攻撃1回で、攻撃してきた敵に${player.retaliate}ダメージを返す。FWで全部防いでも発動する。`, `反撃 ${player.retaliate}`, 'buff', 'retaliate')}><GameIcon name="retaliate" /> 反撃 {player.retaliate}</span>}
+                    {/* バフ・デバフはアイコンだけのバッジで1段に並べる(名前と説明はカーソルを長めに合わせると出る) */}
+                    <span className="db-badge-row">
+                    {player.hunting && <StatusBadge icon="hunting" tone="buff" label="脅威ハンティング"
+                      tipAttrs={tip(`脅威ハンティング中。デコイを殴った敵に痕跡がたまり、${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。「ハンティング中:」の効果が働く。`, '脅威ハンティング', 'buff', 'target')} />}
+                    {(player.fwRetain ?? 0) > 0 && <StatusBadge icon="fwRetain" tone="shield" label="FW維持" value={`${Math.round(Math.min(1, player.fwRetain ?? 0) * 100)}%`}
+                      tipAttrs={tip(`ターンが変わっても、FWの${Math.round(Math.min(1, player.fwRetain ?? 0) * 100)}%が残る(完全防御態勢)。`, 'FW維持', 'buff', 'shield')} />}
+                    {wormCount(shown) > 0 && <StatusBadge icon="worm" tone="virus" label="ワーム" value={wormCount(shown)}
+                      tipAttrs={tip(`山札・手札・捨て札にあるワームのカード(コピーを含む)の枚数。「ワーム1枚につき」の効果はこの数で決まる。${(player.wormEngine ?? 0) > 0 ? 'ワームエンジン稼働中:コピーが増えるたびに引く。' : ''}`, `ワーム ${wormCount(shown)}`, 'buff', 'sprout')} />}
+                    {player.retaliate > 0 && <StatusBadge icon="retaliate" tone="buff" label="反撃" value={player.retaliate}
+                      tipAttrs={tip(`次に受ける攻撃1回で、攻撃してきた敵に${player.retaliate}ダメージを返す。FWで全部防いでも発動する。`, `反撃 ${player.retaliate}`, 'buff', 'retaliate')} />}
                     {getDaemonScore(player) > 0 && (
-                      <span
-                        className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('playerFw') ? ' db-chip--coach-spotlight' : ''}`}
-                        {...tip([
+                      <StatusBadge icon="daemon" tone="buff" label="常駐効果" value={getDaemonScore(player)}
+                        className={isGuidedCoach && coachSpotlights.has('playerFw') ? 'db-chip--coach-spotlight' : undefined}
+                        tipAttrs={tip([
                           player.turnBlockBonus > 0 ? `毎ターンFW+${player.turnBlockBonus}` : '',
                           player.turnAttackBonus > 0 ? `毎ターン攻撃+${player.turnAttackBonus}` : '',
                           player.turnEnergyBonus > 0 ? `毎ターン帯域+${player.turnEnergyBonus}` : '',
@@ -3625,34 +3638,30 @@ export function DeckBattle({
                           (player.turnBurnAllBonus ?? 0) > 0 ? `毎ターン全体ウイルス+${player.turnBurnAllBonus}` : '',
                         ]
                           .filter(Boolean)
-                          .join('\n') + '\nこの戦闘のあいだ、毎ターンの始めに自動で効果が出る。', `常駐効果 ${getDaemonScore(player)}`, 'buff', 'persistent')}
-                      >
-                        <GameIcon name="persistent" /> 常駐 {getDaemonScore(player)}
-                      </span>
+                          .join('\n') + '\nこの戦闘のあいだ、毎ターンの始めに自動で効果が出る。', `常駐効果 ${getDaemonScore(player)}`, 'buff', 'persistent')} />
                     )}
                     {modifiers.reconCombo === 'ready' && (
-                      <span
-                        className={`db-chip db-chip--buff${isGuidedCoach && coachSpotlights.has('combo') ? ' db-chip--coach-spotlight' : ''}`}
-                        {...tip('補助カードを使ったので、このターン中に攻撃カードを使うと帯域+1。1ターンに1回。', '解析コンボ準備中', 'buff', 'combo')}
-                      >
-                        <GameIcon name="combo" /> 解析コンボ準備中(攻撃で+1EN)
-                      </span>
+                      <StatusBadge icon="combo" tone="buff" label="解析コンボ準備中"
+                        className={isGuidedCoach && coachSpotlights.has('combo') ? 'db-chip--coach-spotlight' : undefined}
+                        tipAttrs={tip('補助カードを使ったので、このターン中に攻撃カードを使うと帯域+1。1ターンに1回。', '解析コンボ準備中', 'buff', 'combo')} />
                     )}
-                    {modifiers.nextAttackBonus > 0 && <span className="db-chip db-chip--buff" {...tip(`次に使う攻撃カードのダメージ+${modifiers.nextAttackBonus}。連撃は1ヒット目、全体攻撃は1体目にだけ乗る。使うまで次のターンにも残る。`, `次の攻撃+${modifiers.nextAttackBonus}`, 'buff', 'nextAttack', { terms: false })}><GameIcon name="nextAttack" /> 次の攻撃+{modifiers.nextAttackBonus}</span>}
-                    {modifiers.repeatNextAttack && <span className="db-chip db-chip--buff" {...tip('次に使う攻撃カードの効果が丸ごと2回起きる。「次の攻撃+N」は1回目にだけ乗る。', '次の攻撃×2', 'buff', 'repeat', { terms: false })}><GameIcon name="repeat" /> 次の攻撃×2</span>}
-                    {modifiers.nextCardDiscount > 0 && <span className="db-chip db-chip--buff" {...tip(`次に使うカード1枚(種類は問わない)の帯域コスト−${modifiers.nextCardDiscount}。0未満にはならない。`, `次のカード−${modifiers.nextCardDiscount}EN`, 'buff', 'discount')}><GameIcon name="discount" /> 次のカード−{modifiers.nextCardDiscount}EN</span>}
-                    {player.energyPenalty > 0 && <span className="db-chip db-chip--bad" {...tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')}><GameIcon name="detect" /> 検知 −{player.energyPenalty}</span>}
-                    <span className="db-zero-status">{(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
+                    {modifiers.nextAttackBonus > 0 && <StatusBadge icon="nextAttack" tone="buff" label="次の攻撃" value={`+${modifiers.nextAttackBonus}`}
+                      tipAttrs={tip(`次に使う攻撃カードのダメージ+${modifiers.nextAttackBonus}。連撃は1ヒット目、全体攻撃は1体目にだけ乗る。使うまで次のターンにも残る。`, `次の攻撃+${modifiers.nextAttackBonus}`, 'buff', 'nextAttack', { terms: false })} />}
+                    {modifiers.repeatNextAttack && <StatusBadge icon="repeat" tone="buff" label="次の攻撃×2" value="×2"
+                      tipAttrs={tip('次に使う攻撃カードの効果が丸ごと2回起きる。「次の攻撃+N」は1回目にだけ乗る。', '次の攻撃×2', 'buff', 'repeat', { terms: false })} />}
+                    {modifiers.nextCardDiscount > 0 && <StatusBadge icon="discount" tone="buff" label="次のカードの帯域" value={`−${modifiers.nextCardDiscount}`}
+                      tipAttrs={tip(`次に使うカード1枚(種類は問わない)の帯域コスト−${modifiers.nextCardDiscount}。0未満にはならない。`, `次のカード−${modifiers.nextCardDiscount}EN`, 'buff', 'discount')} />}
+                    {player.energyPenalty > 0 && <StatusBadge icon="detect" tone="bad" label="検知" value={`−${player.energyPenalty}`}
+                      tipAttrs={tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')} />}
+                    {(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
                       const condition = player.conditions?.[id];
-                      return condition && <span className={`db-chip${id === 'erosion' ? ' db-chip--virus' : ''}`} key={`${id}-${condition.amount}-${condition.turns}`}
-                        tabIndex={0} {...tip(id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ(自分のターン終了時)。\n${STATUSES[id].description}` : `${STATUSES[id].description}\n残り${condition.turns}ターン。`, STATUSES[id].name, 'bad', STATUSES[id].icon)}>
-                        <GameIcon name={STATUSES[id].icon} /> {STATUSES[id].name} {id === 'overload'
-                          ? `${shown.playedThisTurn?.length ?? 0}/${condition.amount}` : condition.amount} · {condition.turns}T
-                      </span>;
-                    })}</span>
-                    {Boolean(player.statusGuard) && <span className="db-chip db-chip--buff" {...tip(`次に受ける特殊状態異常(侵食・権限封鎖など)を${player.statusGuard}回防ぐ。`, '状態異常防止', 'buff', 'shield')}>
-                      <GameIcon name="shield" /> 状態異常防止 {player.statusGuard}
-                    </span>}
+                      return condition && <StatusBadge key={`${id}-${condition.amount}-${condition.turns}`} icon={id} tone={id === 'erosion' ? 'virus' : 'bad'}
+                        label={STATUSES[id].name} value={id === 'overload' ? `${shown.playedThisTurn?.length ?? 0}/${condition.amount}` : condition.amount}
+                        tipAttrs={tip(id === 'erosion' ? `次回 ${delayedDamage.player} HPダメージ(自分のターン終了時)。\n${STATUSES[id].description}` : `${STATUSES[id].description}\n残り${condition.turns}ターン。`, `${STATUSES[id].name} ${condition.amount}・残り${condition.turns}T`, 'bad', STATUSES[id].icon)} />;
+                    })}
+                    {Boolean(player.statusGuard) && <StatusBadge icon="statusGuard" tone="shield" label="状態異常防止" value={player.statusGuard}
+                      tipAttrs={tip(`次に受ける特殊状態異常(侵食・権限封鎖など)を${player.statusGuard}回防ぐ。`, '状態異常防止', 'buff', 'shield')} />}
+                    </span>
                     {shown.tools.length > 0 && (
                       <span className="db-tool-bar">
                         {shown.tools.map((toolId, idx) => {
@@ -3887,52 +3896,44 @@ export function DeckBattle({
                         className={`db-enemy__status${isGuidedCoach && !dead && (coachSpotlights.has('weakness') || coachSpotlights.has('burn')) ? ' db-enemy__status--spotlight' : ''}`}
                       >
                         {!dead && (
-                          <span
-                            className={`db-chip db-chip--weak${isGuidedCoach && coachSpotlights.has('weakness') ? ' db-chip--coach-spotlight' : ''}`}
-                            {...tip(`この敵には「${WEAKNESS_LABEL[enemy.weakness]}」の攻撃が1.5倍のダメージになる。カードを選ぶと、合う敵に「WEAK ×1.5」と出る。`, `弱点:${WEAKNESS_LABEL[enemy.weakness]}`, 'enemy', 'weakness')}
-                          >
-                            <GameIcon name="weakness" /> 弱点:{WEAKNESS_LABEL[enemy.weakness]}
-                          </span>
+                          <StatusBadge icon={WEAKNESS_ICON[enemy.weakness]} tone="weak" label={`弱点:${WEAKNESS_LABEL[enemy.weakness]}`}
+                            className={isGuidedCoach && coachSpotlights.has('weakness') ? 'db-chip--coach-spotlight' : undefined}
+                            tipAttrs={tip(`この敵には「${WEAKNESS_LABEL[enemy.weakness]}」の攻撃が1.5倍のダメージになる。カードを選ぶと、合う敵に印が出る。`, `弱点:${WEAKNESS_LABEL[enemy.weakness]}`, 'enemy', 'weakness')} />
                         )}
                         {!dead && selectedUid && battle.cards[selectedUid] && doesCardHitWeakness(getCardStats(battle.cards[selectedUid]), enemy) && (
-                          <span className="db-chip db-chip--burn" {...tip('選んでいるカードは、この敵の弱点に合う。ダメージ1.5倍。', 'WEAK ×1.5', 'buff', 'target')}><GameIcon name="target" /> WEAK ×1.5</span>
+                          <StatusBadge icon="weakHit" tone="burn" label="WEAK ×1.5" value="×1.5" className="db-badge--pulse"
+                            tipAttrs={tip('選んでいるカードは、この敵の弱点に合う。ダメージ1.5倍。', 'WEAK ×1.5', 'buff', 'target')} />
                         )}
-                        {enemy.attackBonus > 0 && <span className="db-chip db-chip--bad" {...tip(`この敵の攻撃ダメージ+${enemy.attackBonus}(予告の数字に含まれている)。`, `攻撃強化 +${enemy.attackBonus}`, 'bad', 'buff')}><GameIcon name="buff" /> +{enemy.attackBonus}</span>}
+                        {enemy.attackBonus > 0 && <StatusBadge icon="attackUp" tone="bad" label="攻撃強化" value={`+${enemy.attackBonus}`}
+                          tipAttrs={tip(`この敵の攻撃ダメージ+${enemy.attackBonus}(予告の数字に含まれている)。`, `攻撃強化 +${enemy.attackBonus}`, 'bad', 'buff')} />}
                         {enemy.vulnerable && enemy.vulnerable > 0 && (
-                          <span className="db-chip db-chip--burn" {...tip(`この敵が受けるダメージが1.5倍。残り${enemy.vulnerable}ターン(敵のターンの終わりに1減る)。`, '脆弱', 'buff', 'vulnerable')}>
-                            <GameIcon name="vulnerable" /> 脆弱 {enemy.vulnerable}T
-                          </span>
+                          <StatusBadge icon="vulnerable" tone="burn" label="脆弱" value={enemy.vulnerable}
+                            tipAttrs={tip(`この敵が受けるダメージが1.5倍。残り${enemy.vulnerable}ターン(敵のターンの終わりに1減る)。`, `脆弱 残り${enemy.vulnerable}T`, 'buff', 'vulnerable')} />
                         )}
                         {enemy.jammed && enemy.jammed > 0 && (
-                          <span className="db-chip db-chip--shield" {...tip(`この敵の攻撃ダメージ−30%(予告の数字にも反映)。残り${enemy.jammed}ターン。`, 'ジャミング', 'buff', 'jam')}>
-                            <GameIcon name="jam" /> ジャム {enemy.jammed}T
-                          </span>
+                          <StatusBadge icon="jam" tone="shield" label="ジャミング" value={enemy.jammed}
+                            tipAttrs={tip(`この敵の攻撃ダメージ−30%(予告の数字にも反映)。残り${enemy.jammed}ターン。`, `ジャミング 残り${enemy.jammed}T`, 'buff', 'jam')} />
                         )}
                         {enemy.burn && (
-                          <span
-                            className={`db-chip db-chip--virus${isGuidedCoach && !dead && coachSpotlights.has('burn') ? ' db-chip--coach-spotlight' : ''}`}
-                            {...tip(`次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ(FWを無視)。残り${enemy.burn.turns}ターン。`, `ウイルス ${enemy.burn.amount}`, 'buff', 'burn')}
-                          >
+                          <StatusBadge icon="virus" tone="virus" label="ウイルス" value={enemy.burn.amount}
+                            className={isGuidedCoach && !dead && coachSpotlights.has('burn') ? 'db-chip--coach-spotlight' : undefined}
+                            tipAttrs={tip(`次回 ${delayedDamage.enemies.get(enemy.uid) ?? 0} HPダメージ(FWを無視)。残り${enemy.burn.turns}ターン。`, `ウイルス ${enemy.burn.amount}・残り${enemy.burn.turns}T`, 'buff', 'burn')}>
                             {isGuidedCoach && !dead && coachSpotlights.has('burn') && (
                               <span className="db-chip__coach-tag">▼ ウイルス付与中！</span>
                             )}
-                            <GameIcon name="burn" /> {enemy.burn.amount}・{enemy.burn.turns}T
-                          </span>
+                          </StatusBadge>
                         )}
                         {enemy.burn && !dead && shown.relics.includes('outbreak_core') && livingEnemies(shown).length > 1 && (
-                          <span className="db-chip db-chip--virus" {...tip(`この敵を倒すと、残りの敵全員にウイルス+${outbreakSpread(enemy.burn.amount)}(感染拡大)。`, '感染拡大', 'buff', 'burn')}>
-                            <GameIcon name="burn" /> 拡大+{outbreakSpread(enemy.burn.amount)}
-                          </span>
+                          <StatusBadge icon="outbreak" tone="virus" label="感染拡大" value={`+${outbreakSpread(enemy.burn.amount)}`}
+                            tipAttrs={tip(`この敵を倒すと、残りの敵全員にウイルス+${outbreakSpread(enemy.burn.amount)}(感染拡大)。`, '感染拡大', 'buff', 'burn')} />
                         )}
                         {enemy.bombs && enemy.bombs.length > 0 && !dead && (
-                          <span className="db-chip db-chip--bad" {...tip(`仕掛けた爆弾:${enemy.bombs.map((b) => `${b.damage}ダメージ(残り${b.timer}T)`).join('、')}。自分のターンの終わりに残りターンが1減り、0で爆発する(FWを無視)。`, `爆弾 ${enemy.bombs.length}個`, 'buff', 'overclock')}>
-                            <GameIcon name="overclock" /> 爆弾 {Math.min(...enemy.bombs.map((b) => b.timer))}T・{enemy.bombs.reduce((sum, b) => sum + b.damage, 0)}
-                          </span>
+                          <StatusBadge icon="bomb" tone="burn" label="爆弾" value={`${Math.min(...enemy.bombs.map((b) => b.timer))}T`}
+                            tipAttrs={tip(`仕掛けた爆弾:${enemy.bombs.map((b) => `${b.damage}ダメージ(残り${b.timer}T)`).join('、')}。自分のターンの終わりに残りターンが1減り、0で爆発する(FWを無視)。`, `爆弾 ${enemy.bombs.length}個・合計${enemy.bombs.reduce((sum, b) => sum + b.damage, 0)}`, 'buff', 'overclock')} />
                         )}
                         {(enemy.trace ?? 0) > 0 && !dead && (
-                          <span className="db-chip db-chip--burn" {...tip(isIdentified(enemy) ? `特定済み。受けるダメージ1.5倍。BAN執行で痕跡${enemy.trace}をダメージに変えられる。` : `痕跡 ${enemy.trace}。${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。`, isIdentified(enemy) ? '特定' : '痕跡', 'buff', 'target')}>
-                            <GameIcon name="target" /> {isIdentified(enemy) ? '特定' : '痕跡'} {enemy.trace}
-                          </span>
+                          <StatusBadge icon={isIdentified(enemy) ? 'identified' : 'trace'} tone={isIdentified(enemy) ? 'burn' : 'bad'} label={isIdentified(enemy) ? '特定' : '痕跡'} value={enemy.trace}
+                            tipAttrs={tip(isIdentified(enemy) ? `特定済み。受けるダメージ1.5倍。BAN執行で痕跡${enemy.trace}をダメージに変えられる。` : `痕跡 ${enemy.trace}。${TRACE_IDENTIFIED_AT}以上で特定(受けるダメージ1.5倍)。`, isIdentified(enemy) ? `特定(痕跡${enemy.trace})` : `痕跡 ${enemy.trace}`, 'buff', 'target')} />
                         )}
                       </span>
                       <span className="db-fx">

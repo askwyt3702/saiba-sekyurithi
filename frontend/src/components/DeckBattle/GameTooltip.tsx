@@ -6,6 +6,7 @@
 //   data-tip-tone="buff|bad|enemy|info" … 題名の左の帯の色(良い効果・悪い効果・敵の情報・中立)
 //   data-tip-icon="burn"       … 題名のアイコン(GameIcon の名前)
 //   data-tip-terms="off"       … 用語の説明を並べない
+//   data-tip-delay="450"       … 省略可。説明を出すまでのミリ秒
 // 画面に1つだけ置き、ホバー・フォーカス・タッチの長押しをまとめて見る。位置の計算は tooltipPlacement.ts。
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -103,7 +104,8 @@ export function GameTooltip() {
         hide();
         return;
       }
-      showTimer = window.setTimeout(() => show(el), current ? 0 : SHOW_DELAY_MS);
+      // data-tip-delay があればその時間だけ待つ(アイコンだけのバッジ・レリックは、通りすぎただけで出ないよう長め)
+      showTimer = window.setTimeout(() => show(el), current ? 0 : Number(el.dataset.tipDelay) || SHOW_DELAY_MS);
     };
     const onPointerOut = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;

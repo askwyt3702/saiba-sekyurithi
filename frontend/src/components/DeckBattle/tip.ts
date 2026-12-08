@@ -5,7 +5,8 @@ import type { GameIconName } from '../../game/deckbattle/icons';
 
 export type TipTone = 'buff' | 'bad' | 'enemy' | 'info';
 
-export function tip(body: string | undefined, title?: string, tone?: TipTone, icon?: GameIconName, options?: { terms?: boolean }) {
+/** options.delay:カーソルを合わせてから説明を出すまでのミリ秒(アイコンだけの表示は長め) */
+export function tip(body: string | undefined, title?: string, tone?: TipTone, icon?: GameIconName, options?: { terms?: boolean; delay?: number }) {
   if (!body) return {};
   return {
     'data-tip': body,
@@ -13,5 +14,6 @@ export function tip(body: string | undefined, title?: string, tone?: TipTone, ic
     ...(tone ? { 'data-tip-tone': tone } : {}),
     ...(icon ? { 'data-tip-icon': icon } : {}),
     ...(options?.terms === false ? { 'data-tip-terms': 'off' } : {}),
+    ...(options?.delay ? { 'data-tip-delay': String(options.delay) } : {}),
   };
 }
