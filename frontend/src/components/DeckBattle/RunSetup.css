@@ -255,14 +255,15 @@
   /* 縦位置は絵ごとに DeckBattle.tsx の LOADOUT_PORTRAIT_Y で決める */
   object-position: center 14%;
   /* 拡大しても頭が切れないよう、上端を基準に拡大する */
-  transform-origin: center top;
+  transform-origin: var(--portrait-origin, center top);
+  transform: scale(var(--portrait-scale, 1));
   filter: saturate(0.85) brightness(0.92);
   transition: transform 0.25s ease, filter 0.25s ease;
 }
 
 .db-setup-op:hover .db-setup-op__portrait img,
 .db-setup-op--selected .db-setup-op__portrait img {
-  transform: scale(1.04);
+  transform: scale(calc(var(--portrait-scale, 1) * 1.04));
   filter: none;
 }
 
