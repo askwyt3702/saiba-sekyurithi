@@ -16,6 +16,7 @@ export const BGM_TRACKS = {
   ...BEAST_BGM,
   title: 'audio/bgm/title_theme.mp3',
   map: 'audio/bgm/map_theme.mp3',
+  gameover: 'audio/bgm/gameover_theme.mp3',
 } as const;
 
 export type BgmScene = 'ambient' | 'silent' | keyof typeof BGM_TRACKS;
@@ -155,7 +156,9 @@ class BgmEngine {
     }
     if (this.active) {
       this.active.pause();
-      this.active.currentTime = 0;
+      if (this.scene !== 'map') {
+        this.active.currentTime = 0;
+      }
     }
     this.active = undefined;
     this.pending = undefined;
