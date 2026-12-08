@@ -7,6 +7,9 @@ import { STATUS_SPRITES, type StatusIconId } from '../../game/deckbattle/statusS
 import './StatusBadge.css';
 
 /** アイコンだけの表示で、説明を出すまでの時間(ミリ秒) */
+/** 戦闘中のバフ・デバフとレリックのアイコンの大きさ(16×16のドット絵をちょうど2倍で描く) */
+export const BADGE_ICON_SIZE = RELIC_SPRITE_SIZE * 2;
+
 export const BADGE_TIP_DELAY_MS = 450;
 
 const runCache = new Map<StatusIconId, RelicSpriteRun[]>();
@@ -50,7 +53,7 @@ export function StatusBadge({ icon, tone, value, label, tipAttrs, className, chi
       aria-label={value !== undefined && value !== '' ? `${label} ${typeof value === 'string' || typeof value === 'number' ? value : ''}` : label}
       data-tip-delay={String(BADGE_TIP_DELAY_MS)} {...tipAttrs}>
       {children}
-      <StatusIcon id={icon} size={20} />
+      <StatusIcon id={icon} size={BADGE_ICON_SIZE} />
       {value !== undefined && value !== '' && <span className="db-badge__value">{value}</span>}
     </span>
   );

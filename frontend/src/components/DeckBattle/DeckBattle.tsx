@@ -183,7 +183,7 @@ import { EnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
-import { BADGE_TIP_DELAY_MS, StatusBadge } from './StatusBadge';
+import { BADGE_ICON_SIZE, BADGE_TIP_DELAY_MS, StatusBadge } from './StatusBadge';
 import type { StatusIconId } from '../../game/deckbattle/statusSprites';
 import { CARD_KIND_ICON as KIND_ICON, type GameIconName } from '../../game/deckbattle/icons';
 import { EffectText, GlossaryList } from './EffectText';
@@ -2943,12 +2943,12 @@ export function DeckBattle({
             {run.relics.map((id) => {
               const r = RELIC_DEFINITIONS[id];
               return (
-                <button key={id} type="button" className="db-chip db-chip--buff db-relic-detail-link db-relic-detail-link--icon"
+                <button key={id} type="button" className="db-relic-detail-link db-relic-detail-link--icon"
                   onClick={() => setSelectedRelic(id)} aria-label={`${r.name}(クリックで詳細)`}
                   {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff', undefined, { delay: BADGE_TIP_DELAY_MS })}>
                   <span key={battle.relicActivations?.[id] ?? 0}
                     className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
-                    <RelicIcon id={id} />
+                    <RelicIcon id={id} size={BADGE_ICON_SIZE} />
                   </span>
                 </button>
               );

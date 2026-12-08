@@ -5,53 +5,41 @@
   image-rendering: pixelated;
 }
 
+/* 枠も背景も付けず、ドット絵そのものを置く。光らせるときは drop-shadow で絵の形に沿わせる */
 .db-badge {
-  --badge: #fbbf24;
   --badge-rgb: 251, 191, 36;
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid rgba(var(--badge-rgb), 0.75);
+  width: 32px;
+  height: 32px;
   border-radius: 4px;
-  background:
-    radial-gradient(circle at 50% 40%, rgba(var(--badge-rgb), 0.16), transparent 70%),
-    rgba(6, 12, 22, 0.88);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
   cursor: help;
   outline: none;
 }
 .db-badge:hover,
 .db-badge:focus-visible {
-  border-color: var(--badge);
-  box-shadow: 0 0 6px rgba(var(--badge-rgb), 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 5px rgba(var(--badge-rgb), 0.9));
 }
 
-.db-badge--bad { --badge: #a78bfa; --badge-rgb: 167, 139, 250; }
-.db-badge--shield { --badge: #38bdf8; --badge-rgb: 56, 189, 248; }
-.db-badge--virus { --badge: #34d399; --badge-rgb: 52, 211, 153; }
-.db-badge--burn { --badge: #f97316; --badge-rgb: 249, 115, 22; }
-.db-badge--weak {
-  --badge: #fbbf24;
-  --badge-rgb: 251, 191, 36;
-  background:
-    radial-gradient(circle at 50% 40%, rgba(251, 191, 36, 0.22), transparent 70%),
-    rgba(60, 28, 8, 0.85);
-}
+.db-badge--bad { --badge-rgb: 167, 139, 250; }
+.db-badge--shield { --badge-rgb: 56, 189, 248; }
+.db-badge--virus { --badge-rgb: 52, 211, 153; }
+.db-badge--burn { --badge-rgb: 249, 115, 22; }
 
 /* 右下の数値:縁取りで、どの背景でも読めるようにする */
 .db-badge__value {
   position: absolute;
-  right: -4px;
-  bottom: -5px;
+  right: -3px;
+  bottom: -4px;
   min-width: 10px;
   padding: 0 1px;
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
-  line-height: 12px;
+  line-height: 14px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   text-shadow:
@@ -59,27 +47,36 @@
   pointer-events: none;
 }
 
-/* チュートリアルで特定のバッジを光らせるとき(DeckBattle.css の .db-chip--coach-spotlight と同じ見た目) */
+/* チュートリアルで特定のバッジを光らせるとき */
 .db-left--tutorial .db-badge.db-chip--coach-spotlight {
   z-index: 34;
-  border-color: #fde047;
-  box-shadow: 0 0 0 2px #fde047, 0 0 18px rgba(250, 204, 21, 0.85);
+  filter: drop-shadow(0 0 2px #fde047) drop-shadow(0 0 8px rgba(250, 204, 21, 0.95));
 }
 
 /* 弱点に合うカードを選んでいる印は、ゆっくり脈打たせて気づかせる(点滅はしない) */
+.db-badge--pulse { filter: drop-shadow(0 0 4px rgba(var(--badge-rgb), 0.9)); }
 @media (prefers-reduced-motion: no-preference) {
   .db-badge--pulse { animation: db-badge-pulse 1.1s ease-in-out infinite; }
   @keyframes db-badge-pulse {
-    50% { box-shadow: 0 0 8px rgba(var(--badge-rgb), 0.85), inset 0 0 0 1px rgba(0, 0, 0, 0.5); }
+    50% { filter: drop-shadow(0 0 9px rgba(var(--badge-rgb), 1)); transform: scale(1.08); }
   }
 }
 
-/* 上のバーのレリック:名前を外してアイコンだけにした */
+/* 上のバーのレリック:名前も枠も外してアイコンだけにした */
 .db-relic-detail-link--icon {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  min-width: 28px;
-  padding: 2px 4px;
+  padding: 0;
+  border: 0;
   border-radius: 4px;
+  background: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
+}
+.db-relic-detail-link--icon:hover,
+.db-relic-detail-link--icon:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 5px rgba(143, 255, 225, 0.9));
 }
 
 /* バッジの列は折り返さない(2段目に回るとキャラが押し出されて見切れるため)。
@@ -89,7 +86,7 @@
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
 }
 
 .db-badge-row {
