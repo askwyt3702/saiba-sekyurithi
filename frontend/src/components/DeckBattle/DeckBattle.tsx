@@ -177,6 +177,8 @@ import beastCrimsonHurt from '../../assets/beast-crimson-hurt.webp';
 import { BeastAttackEffects, BeastMotionPreview } from './BeastAttackEffects';
 import { BEAST_MOTION_TIMING, beastMotionKind, type BeastMotionFrame } from './beastMotion';
 import { BeastDefeatSequence } from './BeastDefeatSequence';
+import { GameOverSequence } from './GameOverSequence';
+import { isGameOverIntro, showsGameOver, type GameOverStage } from './gameOver';
 import { EnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -496,6 +498,7 @@ type StagePhase =
   | 'beast_ending_preview'
   | 'beast_defeat_preview'
   | 'beast_motion_preview'
+  | 'gameover_preview'
   | 'ending'
   | 'cache'
   | 'run_result';
@@ -1088,6 +1091,15 @@ export function DeckBattle({
         : checkpoint?.view.phase ?? (initialTutorial ? 'battle' : 'setup'),
   );
   const [endingPresentation, setEndingPresentation] = useState<EndingMode>(checkpoint?.view.endingPresentation ?? 'first');
+  // ゲームオーバー演出。記録・セーブは既存の処理が行うので、ここでは見た目の段階だけを持つ
+  const [gameOverStage, setGameOverStage] = useState<GameOverStage>('ready');
+  /** 「作戦記録を確認する」を押したラン(runNumber)。押した後は既存の作戦結果報告を出す */
+  const [gameOverReportRun, setGameOverReportRun] = useState<number | null>(null);
+  /** 戦闘で敗北したラン(runNumber)。この場合だけ、背後に戦闘画面を残して暗転させる */
+  const [battleDefeatRun, setBattleDefeatRun] = useState<number | null>(null);
+  /** 保存から再開した ACT4 敗北画面は、演出を繰り返さず最終画面から出す */
+  const [restoredGameOverRun] = useState<number | null>(() => checkpoint && showsGameOver(phase, checkpoint.run) ? 0 : null);
+  const [gameOverPreview, setGameOverPreview] = useState({ beast: false, take: 0, instant: false, skip: 0 });
   const [postBattle, setPostBattle] = useState<PostBattleSummary | null>(checkpoint?.view.postBattle ?? null);
   const [evolveOrigin, setEvolveOrigin] = useState<SavedRunView['evolveOrigin']>(checkpoint?.view.evolveOrigin ?? 'post_battle');
   const [eventView, setEventView] = useState<EventViewState | null>(checkpoint?.view.eventView ?? null);
@@ -1600,10 +1612,16 @@ export function DeckBattle({
       if (resolved.run.act === FORBIDDEN_ROOT_ACT) {
         const won = isBeastDefeated(run, finishedBattle);
         if (won) setEndingPresentation(run.tutorial ? 'first' : endingMode(run.securityLevel, readEndingClears()));
+        else {
+          setBattleDefeatRun(runNumber);
+          setGameOverStage('failure');
+        }
         setPhase(won ? 'beast_defeat' : 'ending');
         return;
       }
       if (resolved.run.status === 'lost') {
+        setBattleDefeatRun(runNumber);
+        setGameOverStage('failure');
         setPhase('run_result');
         return;
       }
@@ -1616,7 +1634,7 @@ export function DeckBattle({
       });
       setPhase('post_battle');
     },
-    [isolatedElitePreview, run, setRun, showLevelUps],
+    [isolatedElitePreview, run, runNumber, setRun, setGameOverStage, showLevelUps],
   );
 
   useLayoutEffect(() => {
@@ -1925,6 +1943,36 @@ export function DeckBattle({
     setPlayback(null);
     setFx([]);
     setBanner(null);
+  };
+
+  // 開発用:敗北演出の確認。試用ランと仮の戦闘を使い、セーブ・戦績・作戦記録には触れない
+  const startGameOverPreview = (beast: boolean) => {
+    if (!forbiddenPreview) return;
+    const loadoutId = run.loadoutId;
+    const securityLevel = run.securityLevel;
+    const next = beast ? createForbiddenPreview(loadoutId, securityLevel, 'final') : (() => {
+      const fresh = { ...createRun({ loadoutId, securityLevel }), tutorial: true };
+      return { run: fresh, battle: createBattle({ deck: fresh.deck, playerHp: fresh.maxHp, playerMaxHp: fresh.maxHp, enemyIds: ['scanner_bot'], seed: 1 }) };
+    })();
+    actionLocked.current = false;
+    clearMotion();
+    stopAttackVideo();
+    stopSpriteSeq();
+    setPlayback(null);
+    setFx([]);
+    setBanner(null);
+    setSelectedUid(null);
+    setTurn1CoachActive(false);
+    setActiveStoryId(null);
+    setRun(next.run);
+    setBattle({ ...next.battle, status: 'lost', player: { ...next.battle.player, hp: 0, block: 0 } });
+    setGameOverPreview((previous) => ({ beast, take: previous.take + 1, instant: false, skip: 0 }));
+    setGameOverStage('failure');
+    setPhase('gameover_preview');
+  };
+  const replayGameOverPreview = (instant: boolean) => {
+    setGameOverPreview((previous) => ({ ...previous, take: previous.take + 1, instant, skip: 0 }));
+    setGameOverStage(instant ? 'ready' : 'failure');
   };
 
   const startForbiddenPreview = (loadoutId: LoadoutId, securityLevel: number, start: ForbiddenPreviewStart) => {
@@ -2558,7 +2606,10 @@ export function DeckBattle({
       finished: !choice.isCorrect,
     });
     if (resolved.run.status === 'lost') {
-      window.setTimeout(() => setPhase('run_result'), 900);
+      window.setTimeout(() => {
+        setGameOverStage('failure');
+        setPhase('run_result');
+      }, 900);
     }
   };
 
@@ -2661,11 +2712,24 @@ export function DeckBattle({
             ? 'late-1'
             : 'late-2';
 
+  // 試用ランは戦績に残さないため tutorial 扱いだが、開発用プレビューでは敗北画面を確認できるようにする
+  const gameOverPreviewing = forbiddenPreview && phase === 'gameover_preview';
+  const gameOverScreen = gameOverPreviewing || (!isolatedElitePreview && gameOverReportRun !== runNumber &&
+    showsGameOver(phase, forbiddenPreview ? { ...run, tutorial: false } : run));
+  const gameOverBeast = gameOverPreviewing ? gameOverPreview.beast : run.act === FORBIDDEN_ROOT_ACT;
+  const gameOverIntro = gameOverScreen && isGameOverIntro(gameOverStage);
+  const gameOverBackdrop = gameOverIntro && (gameOverPreviewing || battleDefeatRun === runNumber);
+
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
   let music: BgmScene = phase === 'map' ? 'map' : 'ambient';
-  if (phase === 'run_result' && run.status === 'lost') {
+  // 敗北演出(CRITICAL FAILURE〜SYSTEM SHUTDOWN)の間は戦闘BGMを止め、GAME OVER の表示から既存の敗北画面のBGMへ
+  if (gameOverIntro) {
+    music = 'silent';
+  } else if (phase === 'run_result' && run.status === 'lost') {
     music = 'gameover';
+  } else if (gameOverPreviewing) {
+    music = gameOverPreview.beast ? 'silent' : 'gameover';
   } else if (phase === 'ending' && run.act === FORBIDDEN_ROOT_ACT && run.forbiddenRoot?.outcome === 'won') {
     music = 'ending';
   } else if (phase === 'beast_defeat' || phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' ||
@@ -2787,7 +2851,8 @@ export function DeckBattle({
   }
 
   return (
-    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}${phase === 'setup' && !forbiddenPreview && !isolatedElitePreview ? ' db-shell--setup' : ''}`}>
+    <div className={`db-shell${run.act === 4 ? ' db-shell--forbidden' : run.act === 3 ? ' db-shell--zero' : run.act === 2 ? ' db-shell--deep' : ''}${phase === 'map' && run.visitedNodeIds.length === 1 ? ' db-shell--oracle-arrival' : ''}${phase === 'setup' && !forbiddenPreview && !isolatedElitePreview ? ' db-shell--setup' : ''}`}
+      data-gameover={gameOverBackdrop ? gameOverStage : undefined}>
       <GameTooltip />
       <header className="db-topbar">
         <div className="db-brand">
@@ -2964,6 +3029,7 @@ export function DeckBattle({
           onEndingPreview={forbiddenPreview ? () => setPhase('beast_ending_preview') : undefined}
           onDefeatPreview={forbiddenPreview ? () => setPhase('beast_defeat_preview') : undefined}
           onMotionPreview={forbiddenPreview ? () => setPhase('beast_motion_preview') : undefined}
+          onGameOverPreview={forbiddenPreview ? startGameOverPreview : undefined}
           onBack={onBackToMissions}
         />
       ) : phase === 'map' ? (
@@ -3011,7 +3077,7 @@ export function DeckBattle({
           <StoryInlineLog chapterId="act4_entry" variant="crimson" />
           <button type="button" className="db-btn" onClick={() => { playSound('forbiddenConnect'); setPhase('battle'); }}>BEASTに接続する</button>
         </main>
-      ) : phase === 'ending' ? (
+      ) : phase === 'ending' && !gameOverScreen ? (
         <main className="echo-scene echo-scene--genesis db-zero-ending db-act-clear">
           <h1>OPERATION COMPLETE</h1>
           {run.act === FORBIDDEN_ROOT_ACT ? (
@@ -3066,7 +3132,7 @@ export function DeckBattle({
           onNextQuestion={onChallengeNextQuestion}
           onContinue={onFinishEvent}
         />
-      ) : showsBattleBackground(phase, evolveOrigin) && (
+      ) : (showsBattleBackground(phase, evolveOrigin) || gameOverBackdrop) && (
         <div className={`db-main db-motion-field db-main--bg-${bgVariant} ${isBoss ? 'db-main--boss' : ''}`}
           data-beast-background={beastBackground}
           style={beastBackground ? {
@@ -4149,7 +4215,42 @@ export function DeckBattle({
         <RewardOverlay run={run} rewardDefIds={postBattle.rewardChoices} onPick={onPickReward} onRemove={onRemoveInReward} />
       )}
 
-      {phase === 'run_result' && (
+      {gameOverScreen && <GameOverSequence
+        key={gameOverPreviewing ? `preview-${gameOverPreview.take}` : `run-${runNumber}`}
+        beast={gameOverBeast}
+        instant={gameOverPreviewing ? gameOverPreview.instant : restoredGameOverRun === runNumber}
+        note={gameOverBeast ? 'ACT 04 CHALLENGE FAILED ― ACT 03 のクリア記録は保持されています' : undefined}
+        skipToken={gameOverPreviewing ? gameOverPreview.skip : undefined}
+        onStageChange={setGameOverStage}
+        onReport={() => {
+          playSound('click');
+          if (gameOverPreviewing) setPhase('setup');
+          // ACT4 は既存の「作戦報告へ」と同じく作戦結果へ進む(ここで記録される)
+          else if (phase === 'ending') setPhase('run_result');
+          else setGameOverReportRun(runNumber);
+        }}
+        onTitle={() => {
+          playSound('click');
+          if (gameOverPreviewing) {
+            setPhase('setup');
+            return;
+          }
+          // ACT4 の敗北画面はセーブが残る(既存のメニューの「保存して戻る」と同じ扱い)
+          if (canSaveActiveRun) handleSaveNow();
+          onBackToTitle();
+        }}
+      />}
+      {gameOverPreviewing && <div className="go-dev" data-gameover-dev>
+        <span>敗北演出プレビュー（{gameOverPreview.beast ? 'BEAST戦' : '通常戦闘'}）· セーブ・戦績・作戦記録には反映されません</span>
+        <button type="button" onClick={() => replayGameOverPreview(false)}>再生</button>
+        <button type="button" onClick={() => setGameOverPreview((previous) => ({ ...previous, skip: previous.skip + 1 }))}>スキップ</button>
+        <button type="button" onClick={() => replayGameOverPreview(true)}>最終画面</button>
+        <button type="button" onClick={() => startGameOverPreview(!gameOverPreview.beast)}>
+          {gameOverPreview.beast ? '通常戦闘に切替' : 'BEAST戦に切替'}
+        </button>
+        <button type="button" onClick={() => setPhase('setup')}>閉じる</button>
+      </div>}
+      {phase === 'run_result' && !gameOverScreen && (
         run.tutorial ? (
           <TutorialCompleteOverlay
             won={run.status === 'won'}
@@ -5350,6 +5451,7 @@ function RunSetupScreen({
   onDefeatPreview,
   onEndingPreview,
   onMotionPreview,
+  onGameOverPreview,
   onBack,
 }: {
   initialLoadout: LoadoutId;
@@ -5361,6 +5463,7 @@ function RunSetupScreen({
   onDefeatPreview?: () => void;
   onEndingPreview?: () => void;
   onMotionPreview?: () => void;
+  onGameOverPreview?: (beast: boolean) => void;
   onBack: () => void;
 }) {
   const [loadoutId, setLoadoutId] = useState<LoadoutId>(initialLoadout);
@@ -5519,6 +5622,10 @@ function RunSetupScreen({
               <button type="button" className="db-setup__trial" onClick={onEndingPreview}>エンディングを試す</button>
               <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onDefeatPreview?.(); }}>撃破演出を試す</button>
               <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onMotionPreview?.(); }}>戦闘モーションを試す</button>
+              {onGameOverPreview && <>
+                <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onGameOverPreview(false); }}>敗北演出を試す（通常戦闘）</button>
+                <button type="button" className="db-setup__trial" onClick={() => { playSound('click'); onGameOverPreview(true); }}>敗北演出を試す（BEAST戦）</button>
+              </>}
               <label className="db-setup__trial">開始形態{' '}
                 <select value={previewStart} onChange={(event) => { playSound('uiTab'); setPreviewStart(event.target.value as ForbiddenPreviewStart); }}>
                   <option value="normal">通常形態（HP満タン）</option>

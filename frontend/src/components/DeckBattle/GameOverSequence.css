@@ -1,0 +1,493 @@
+/* ゲームオーバー演出(約3.5秒)と最終画面。
+   0〜0.8秒:CRITICAL FAILURE / 0.8〜2.0秒:SYSTEM SHUTDOWN / 2.0〜3.5秒:GAME OVER。
+   大きさは 1280×720 の画面で見たときの px。激しい点滅・大きな画面振動は使わない。 */
+
+.go {
+  --go-red: #b04a50;
+  --go-red-deep: rgba(112, 14, 26, 1);
+  --go-text: #a3abb4;
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--go-text);
+  font-family: var(--font-cyber);
+  cursor: default;
+}
+.go[data-stage='failure'],
+.go[data-stage='shutdown'],
+.go[data-stage='over'] { cursor: pointer; }
+
+/* ---------- 背景(最終画面まで残る) ---------- */
+
+.go__backdrop {
+  position: absolute;
+  inset: 0;
+  background: #050406;
+  animation: go-backdrop-in 2s linear both;
+}
+.go[data-skipped] .go__backdrop { animation: none; }
+@keyframes go-backdrop-in {
+  0% { opacity: 0; }
+  40% { opacity: 0.08; }
+  75% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+.go__backdrop > span { position: absolute; inset: 0; pointer-events: none; }
+
+.go__glow {
+  background:
+    radial-gradient(ellipse 62% 48% at 50% 62%, rgba(118, 20, 30, 0.3), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 104%, rgba(90, 12, 22, 0.32), transparent 72%);
+  animation: go-breathe 8s ease-in-out infinite alternate;
+}
+@keyframes go-breathe {
+  from { opacity: 0.68; }
+  to { opacity: 1; }
+}
+/* BEAST 戦:背景にごく薄い深紅の残光 */
+.go__afterglow {
+  background:
+    radial-gradient(ellipse 34% 52% at 50% 44%, rgba(150, 8, 34, 0.16), transparent 70%),
+    linear-gradient(180deg, transparent 30%, rgba(96, 4, 22, 0.14) 50%, transparent 70%);
+  animation: go-breathe 11s ease-in-out infinite alternate-reverse;
+}
+
+.go__noise {
+  inset: -40px !important;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: go-noise 3.2s steps(4) infinite;
+}
+@keyframes go-noise {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-18px, 11px); }
+  50% { transform: translate(9px, -16px); }
+  75% { transform: translate(-7px, -5px); }
+  100% { transform: translate(0, 0); }
+}
+
+.go__scan {
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px);
+}
+.go__scan::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 120px;
+  top: -120px;
+  background: linear-gradient(180deg, transparent, rgba(190, 120, 125, 0.035), transparent);
+  animation: go-scan-band 10s linear infinite;
+}
+@keyframes go-scan-band {
+  to { transform: translateY(860px); }
+}
+
+/* 消えかけたネットワーク信号:下からゆっくり昇って消える小さな点 */
+.go__signals i {
+  position: absolute;
+  bottom: 8%;
+  width: var(--size);
+  height: var(--size);
+  background: rgba(176, 92, 98, 0.7);
+  opacity: 0;
+  animation: go-signal 15s linear var(--delay) infinite;
+}
+.go[data-beast] .go__signals i { background: rgba(196, 52, 70, 0.72); }
+@keyframes go-signal {
+  0% { opacity: 0; transform: translateY(0); }
+  12% { opacity: 0.55; }
+  55% { opacity: 0.25; }
+  70%, 100% { opacity: 0; transform: translateY(-300px); }
+}
+
+/* 画面端の控えめなシステムフレーム */
+.go__frame { inset: 22px !important; }
+.go__corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0 solid rgba(160, 84, 90, 0.38);
+}
+.go__corner--tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+.go__corner--tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+.go__corner--bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+.go__corner--br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+.go__frame-label {
+  position: absolute;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgba(150, 116, 119, 0.55);
+  white-space: nowrap;
+}
+.go__frame-label em { font-style: normal; color: var(--go-red); }
+.go__frame-label--tl { top: 8px; left: 38px; }
+.go__frame-label--tr { top: 8px; right: 38px; }
+.go__frame-label--bl { bottom: 8px; left: 38px; }
+.go__frame-label--br { bottom: 8px; right: 38px; }
+
+/* ---------- Phase 1〜2(演出) ---------- */
+
+.go__intro { position: absolute; inset: 0; pointer-events: none; }
+.go__intro > span { position: absolute; inset: 0; }
+
+/* 暗い赤色の警告ノイズ:一度だけ強まって引く */
+.go__alarm {
+  --alarm-peak: 0.72;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 32%, rgba(112, 10, 22, 0.62) 100%),
+    repeating-linear-gradient(0deg, rgba(150, 22, 34, 0.12) 0 2px, transparent 2px 6px);
+  opacity: 0;
+  animation: go-alarm 1.25s ease-out both;
+}
+.go[data-beast] .go__alarm {
+  --alarm-peak: 0.95;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(80, 0, 14, 0.12) 22%, rgba(140, 6, 26, 0.72) 100%),
+    repeating-linear-gradient(0deg, rgba(170, 18, 36, 0.16) 0 2px, transparent 2px 5px);
+}
+@keyframes go-alarm {
+  0% { opacity: 0; background-position: 0 0; }
+  24% { opacity: var(--alarm-peak); background-position: 0 3px; }
+  52% { opacity: calc(var(--alarm-peak) * 0.62); background-position: 0 -2px; }
+  100% { opacity: 0; background-position: 0 0; }
+}
+
+.go__code {
+  inset: auto auto auto auto !important;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  letter-spacing: 0.32em;
+  color: rgba(176, 64, 72, 0.9);
+  white-space: nowrap;
+  animation: go-code 1.1s ease-out 0.08s both;
+}
+@keyframes go-code {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  30% { opacity: 1; clip-path: inset(0 0 0 0); }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+/* 細い水平ノイズ */
+.go__lines i {
+  position: absolute;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(206, 112, 118, 0.55), transparent);
+  opacity: 0;
+  animation: go-line 0.55s linear 2 both;
+}
+.go__lines i:nth-child(even) { height: 2px; opacity: 0; }
+@keyframes go-line {
+  0% { opacity: 0; transform: translateX(-60%); }
+  20% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateX(220%); }
+}
+
+/* デジタル粒子:戦闘画面が崩れたかけらが散って消える */
+.go__particles i {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  background: rgba(196, 82, 90, 0.85);
+  opacity: 0;
+  animation: go-particle 1.05s ease-out both;
+}
+.go[data-beast] .go__particles i { background: rgba(222, 40, 62, 0.9); }
+.go__particles i:nth-child(3n) { --drift-x: -26px; }
+.go__particles i:nth-child(3n + 1) { --drift-x: 18px; }
+.go__particles i:nth-child(3n + 2) { --drift-x: 4px; }
+@keyframes go-particle {
+  0% { opacity: 0; transform: translate(0, 0); }
+  18% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--drift-x, 0), -46px); }
+}
+
+/* CRITICAL SYSTEM FAILURE → CONNECTION TERMINATED(暗転中に短く) */
+.go__system {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+}
+.go__system span {
+  grid-area: 1 / 1;
+  font-size: 22px;
+  letter-spacing: 0.36em;
+  white-space: nowrap;
+  opacity: 0;
+}
+.go__system span:first-child {
+  color: rgba(184, 72, 80, 0.95);
+  animation: go-system 0.56s steps(8, end) 0.12s both;
+}
+.go__system span:last-child {
+  color: rgba(150, 156, 164, 0.9);
+  animation: go-system 0.56s steps(8, end) 0.62s both;
+}
+@keyframes go-system {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  35% { opacity: 1; clip-path: inset(0 0 0 0); }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- Phase 3:GAME OVER ---------- */
+
+.go__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 64px 12px;
+  text-align: center;
+  cursor: inherit;
+}
+.go__content > * { animation: go-rise 0.6s ease-out both; }
+.go__title {
+  position: relative;
+  margin: 0;
+  font-size: 104px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+  color: var(--go-red);
+  text-shadow: 0 0 22px rgba(130, 22, 34, 0.34);
+  animation: go-title 0.95s ease-out both;
+}
+/* タイトル出現時に一度だけ起こる軽いグリッチ */
+.go__title::before,
+.go__title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  padding-left: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+.go__title::before { color: rgba(206, 96, 104, 0.8); animation: go-glitch-a 0.34s steps(1) 0.42s both; }
+.go__title::after { color: rgba(110, 150, 168, 0.55); animation: go-glitch-b 0.34s steps(1) 0.42s both; }
+@keyframes go-title {
+  0% { opacity: 0; letter-spacing: 0.22em; filter: blur(6px); }
+  100% { opacity: 1; letter-spacing: 0.14em; filter: blur(0); }
+}
+@keyframes go-glitch-a {
+  0% { opacity: 0.85; clip-path: inset(18% 0 58% 0); transform: translateX(-5px); }
+  35% { opacity: 0.85; clip-path: inset(62% 0 14% 0); transform: translateX(4px); }
+  70% { opacity: 0.6; clip-path: inset(40% 0 44% 0); transform: translateX(-2px); }
+  100% { opacity: 0; clip-path: inset(50% 0 50% 0); transform: none; }
+}
+@keyframes go-glitch-b {
+  0% { opacity: 0.6; clip-path: inset(64% 0 10% 0); transform: translateX(4px); }
+  35% { opacity: 0.6; clip-path: inset(12% 0 70% 0); transform: translateX(-3px); }
+  70% { opacity: 0.4; clip-path: inset(46% 0 38% 0); transform: translateX(2px); }
+  100% { opacity: 0; clip-path: inset(50% 0 50% 0); transform: none; }
+}
+
+.go__subtitle {
+  margin: 18px 0 0;
+  font-size: 24px;
+  letter-spacing: 0.62em;
+  padding-left: 0.62em;
+  color: #8f7476;
+  animation-delay: 0.5s;
+}
+.go__message {
+  margin: 44px 0 0;
+  display: grid;
+  gap: 10px;
+  font-size: 18px;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  animation: none;
+}
+.go__message span { animation: go-rise 0.7s ease-out both; }
+.go__message span:first-child { color: #8d959e; animation-delay: 0.78s; }
+/* 再挑戦へのわずかな希望:ほんの少しだけ明るい寒色 */
+.go__message-hope { color: #b6c9d2; animation-delay: 1s !important; }
+.go__note {
+  margin: 18px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: #7d858e;
+  animation-delay: 1.05s;
+}
+.go__actions {
+  margin-top: 40px;
+  display: flex;
+  gap: 18px;
+  animation-delay: 1.15s;
+  animation-duration: 0.35s;
+}
+.go__button {
+  min-width: 232px;
+  padding: 13px 26px;
+  border: 1px solid rgba(150, 80, 86, 0.45);
+  border-radius: 2px;
+  background: rgba(18, 9, 11, 0.72);
+  color: #c9babc;
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.go__button--primary {
+  border-color: rgba(186, 92, 99, 0.7);
+  color: #e3d4d5;
+}
+.go__button:hover:not(:disabled),
+.go__button:focus-visible {
+  border-color: #c9666d;
+  background: rgba(58, 16, 22, 0.78);
+  color: #f2e6e6;
+}
+.go__button:focus-visible { outline: 1px solid rgba(201, 102, 109, 0.8); outline-offset: 4px; }
+.go__button:disabled { cursor: default; }
+@keyframes go-rise {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* スキップしたら、最終画面の見た目へすぐ揃える */
+.go[data-skipped] .go__content *,
+.go[data-skipped] .go__content *::before,
+.go[data-skipped] .go__content *::after { animation: none !important; }
+.go__content--quick { animation: go-fade 0.35s ease-out both; }
+@keyframes go-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.go__skip-hint {
+  position: absolute;
+  right: 44px;
+  bottom: 40px;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: rgba(150, 140, 142, 0.5);
+  animation: go-fade 0.5s ease-out 0.6s both;
+}
+
+/* ---------- 背後の戦闘画面(DeckBattle の .db-shell[data-gameover]) ---------- */
+
+/* 彩度を落としながら暗くする */
+.db-shell[data-gameover] .db-main { animation: go-battle-fade 2s linear both; }
+@keyframes go-battle-fade {
+  0% { filter: saturate(1) brightness(1); }
+  40% { filter: saturate(0.32) brightness(0.86); }
+  100% { filter: saturate(0.05) brightness(0.28); }
+}
+.db-shell[data-gameover] .db-card-preview-panel { display: none; }
+
+/* Phase 1:HP表示と戦闘UIに軽いグリッチ */
+.db-shell[data-gameover] .db-health[data-player],
+.db-shell[data-gameover] .db-battle-strip {
+  animation: go-hud-glitch 0.4s steps(1) 0.14s 2 both;
+}
+@keyframes go-hud-glitch {
+  0% { transform: translateX(-3px); clip-path: inset(18% 0 44% 0); }
+  25% { transform: translateX(2px); clip-path: inset(56% 0 8% 0); }
+  50% { transform: translateX(-1px); clip-path: inset(0 0 70% 0); }
+  75%, 100% { transform: none; clip-path: inset(0 0 0 0); }
+}
+
+/* Phase 2:カード・ステータス・敵を断片化させながら消す */
+.db-shell[data-gameover='shutdown'] .db-enemies,
+.db-shell[data-gameover='shutdown'] .db-player-side,
+.db-shell[data-gameover='shutdown'] .db-hand,
+.db-shell[data-gameover='shutdown'] .db-battle-strip,
+.db-shell[data-gameover='shutdown'] .db-topbar {
+  animation: go-fragment 0.9s steps(7, end) both;
+}
+.db-shell[data-gameover='shutdown'] .db-hand { animation-delay: 0s; }
+.db-shell[data-gameover='shutdown'] .db-player-side,
+.db-shell[data-gameover='shutdown'] .db-battle-strip { animation-delay: 0.12s; }
+.db-shell[data-gameover='shutdown'] .db-enemies { animation-delay: 0.24s; }
+.db-shell[data-gameover='shutdown'] .db-topbar { animation-delay: 0.3s; }
+@keyframes go-fragment {
+  0% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+  18% { clip-path: inset(0 0 58% 0); transform: translateX(-6px); }
+  34% { clip-path: inset(28% 0 22% 0); transform: translateX(7px); }
+  52% { opacity: 0.72; clip-path: inset(52% 0 4% 0); transform: translateX(-4px); }
+  72% { opacity: 0.38; clip-path: inset(38% 0 46% 0); transform: translateX(3px); }
+  100% { opacity: 0; clip-path: inset(50% 0 50% 0); transform: none; }
+}
+
+/* ---------- 動きを減らす設定 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .go__noise,
+  .go__glow,
+  .go__afterglow,
+  .go__scan::after,
+  .go__signals,
+  .go__lines,
+  .go__particles,
+  .go__title::before,
+  .go__title::after { animation: none; display: none; }
+  .go__glow,
+  .go__afterglow { display: block; }
+  .go__alarm { animation-name: go-blip; }
+  .go__code,
+  .go__system span { clip-path: none; animation-timing-function: ease-out; }
+  .go__system span { animation-name: go-blip; }
+  .go__code { animation-name: go-blip; }
+  .go__title { animation-name: go-fade; }
+  .go__content > *,
+  .go__message span { animation-name: go-fade; }
+  .db-shell[data-gameover] .db-health[data-player],
+  .db-shell[data-gameover] .db-battle-strip { animation: none; }
+  .db-shell[data-gameover='shutdown'] .db-enemies,
+  .db-shell[data-gameover='shutdown'] .db-player-side,
+  .db-shell[data-gameover='shutdown'] .db-hand,
+  .db-shell[data-gameover='shutdown'] .db-battle-strip,
+  .db-shell[data-gameover='shutdown'] .db-topbar { animation: go-fade-out 0.8s ease-out both; }
+}
+@keyframes go-fade-out {
+  0% { opacity: 0.6; }
+  100% { opacity: 0; }
+}
+@keyframes go-blip {
+  0% { opacity: 0; }
+  30%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- 開発用プレビューの操作バー(?dev=act4 のときだけ) ---------- */
+
+.go-dev {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 170;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px dashed rgba(120, 200, 230, 0.5);
+  background: rgba(6, 16, 26, 0.88);
+  color: #bfe6f5;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.go-dev button {
+  padding: 4px 10px;
+  border: 1px solid rgba(120, 200, 230, 0.5);
+  background: rgba(20, 44, 64, 0.9);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.go-dev button:hover { background: rgba(34, 74, 104, 0.95); }
