@@ -82,7 +82,7 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
   const hpState = !player ? undefined : hpRatio <= 0.25 ? 'danger' : hpRatio <= 0.45 ? 'warn' : 'ok';
 
   return <span className="db-health db-health--slash" data-protected={block > 0 || undefined} data-player={player || undefined} data-hp-state={hpState}>
-    <span className="db-slash__wrap"
+    <span className={`db-bar db-slash__wrap${player ? ' db-bar--player' : ''}`}
       {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '自分のターンの始めに0に戻る。' : ''}` : undefined, `FW ${block}`, 'info', 'shield')}>
       <span className="db-bar__text db-slash__head" aria-label={`HP ${current} / ${maxHp}、FW ${block}`}>
         <span className="db-slash__tags">
@@ -101,7 +101,7 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
       <span className="db-slash__ribbon" aria-hidden="true">
         <span className="db-slash__track">
           <span className="db-health__drain" ref={drain} />
-          <span className={`db-bar__fill db-slash__fill ${player ? 'db-bar__fill--player' : 'db-bar__fill--enemy'}`} style={{ width: `${solidEnd}%` }} />
+          <span className={`db-bar__fill db-slash__fill ${player ? 'db-bar__fill--player' : 'db-bar__fill--enemy'}`} data-empty={solidEnd <= 0 || undefined} style={{ width: `${solidEnd}%` }} />
           <span className="db-health__pending" style={{ left: `${solidEnd}%`, width: `${totalEnd - solidEnd}%` }} />
           <span className="db-health__pending db-health__trail" ref={trail} />
         </span>

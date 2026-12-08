@@ -34,12 +34,25 @@
   --sl-glow: rgba(255, 59, 92, 0.95);
 }
 
-.db-slash__wrap {
+.db-health .db-bar.db-slash__wrap {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
+  height: auto;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+/* プレイヤー被弾時：.db-player--hit .db-bar--player の揺れに合わせて斜め帯も赤フラッシュ */
+.db-player--hit .db-slash__ribbon {
+  border-color: #ff4d6d;
+  box-shadow:
+    4px 4px 0 #ff4d6d,
+    0 0 18px rgba(244, 63, 94, 0.92);
 }
 
 /* 上段：反転斜めHP/FWタブ＋枠を飛び出す特大斜体ナンバー */
@@ -231,6 +244,10 @@
   background: linear-gradient(180deg, var(--sl-hi) 0 42%, var(--sl-accent) 42% 100%);
   box-shadow: inset -3px 0 0 #ffffff;
   transition: none;
+}
+
+.db-health .db-bar__fill.db-slash__fill[data-empty] {
+  box-shadow: none;
 }
 
 .db-health__pending {
