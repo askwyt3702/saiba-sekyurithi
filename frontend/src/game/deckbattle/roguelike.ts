@@ -34,7 +34,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: '標準侵入者',
     tag: 'BALANCED',
     icon: 'balanced',
-    description: `攻撃・防御・解析の3つのモードを切り替えて戦う構成。攻撃モードは攻撃カードのダメージ+${PROTOCOL_ATTACK_BONUS}、防御モードは防御カードでFW+${PROTOCOL_DEFENSE_FW}、解析モードは補助カードで1枚引く。モードはターンをまたいで残り、1ターン1回は帯域なしで切り替えられる。`,
+    description: `攻撃(+${PROTOCOL_ATTACK_BONUS})・防御(FW+${PROTOCOL_DEFENSE_FW})・解析(1枚引く)の3モードを切り替えて戦う万能型。`,
     maxHp: 65,
     // 基本の攻撃・防御と、モードを切り替えながら効く切り替えカード3枚
     deckIds: [
@@ -50,7 +50,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'レッドチーム（速攻連撃）',
     tag: 'RED TEAM',
     icon: 'redTeam',
-    description: `攻撃とHPを払うカードで侵入をため、user$ → admin# → root# と権限を上げて押し切る攻撃特化構成。root# で攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.root}。被弾すると権限が下がる。通常の戦闘に勝つとHPが最大HPの${Math.round(BATTLE_WIN_HEAL_RATIO * 100)}%回復する(レッドだけ)。`,
+    description: `権限を root# まで上げて攻撃+${PRIVILEGE_ATTACK_BONUS.root}で押し切る速攻型。戦闘勝利時にHP${Math.round(BATTLE_WIN_HEAL_RATIO * 100)}%回復。`,
     maxHp: 60,
     // 攻撃を使うほど侵入がたまるので、攻撃を多めにする
     deckIds: [
@@ -66,7 +66,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ブルーチーム（おとり防衛）',
     tag: 'BLUE TEAM',
     icon: 'blueTeam',
-    description: `おとりの盾「デコイシールド」に敵の攻撃を引きつけ、割れたら罠で返す防衛構成。戦闘開始時にデコイ(HP${HONEYPOT_KIT_DECOY_HP})を1枚出す。デコイはターンをまたいで残る。`,
+    description: `おとりの盾「デコイ」(開幕HP${HONEYPOT_KIT_DECOY_HP})で敵の攻撃を受け、罠で反撃する防衛型。`,
     maxHp: 65,
     deckIds: [
       'ssh_brute', 'ssh_brute', 'ssh_brute',
@@ -81,7 +81,7 @@ export const LOADOUT_DEFINITIONS: Record<LoadoutId, LoadoutDefinition> = {
     name: 'ウイルス工作員（ウイルス＆妨害）',
     tag: 'VIRUS OPS',
     icon: 'thermalOps',
-    description: `ウイルスをばらまいて起爆し、倒した敵のウイルスを残りの敵へ広げる技巧構成。毎ターン敵全体にウイルス+${THERMAL_CORE_BURN}。ウイルスを持った敵が倒れると、残りの敵全員にそのウイルスの${OUTBREAK_SPREAD_RATIO === 0.5 ? '半分' : `${OUTBREAK_SPREAD_RATIO * 100}%`}が移る。守りは妨害(ジャミング)で補う。`,
+    description: `毎ターン全体ウイルス+${THERMAL_CORE_BURN}＆撃破時に${OUTBREAK_SPREAD_RATIO === 0.5 ? '半分' : `${OUTBREAK_SPREAD_RATIO * 100}%`}を周囲へ拡散して戦う技巧型。`,
     maxHp: 58,
     deckIds: [
       'ssh_brute', 'ssh_brute', 'ssh_brute', 'ssh_brute',
