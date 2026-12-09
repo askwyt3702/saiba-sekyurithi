@@ -2847,6 +2847,42 @@ test('ウイルスの拡散:対象と同じ量のウイルスがほかの敵に�
   assert.equal(s.enemies[1].burn.amount, 2 + amount);
 });
 
+test('熱暴走連鎖:ほかの敵には対象のウイルスの半分(切り上げ)だけが広がり、その後に全員のウイルスが発動する', () => {
+  let s = setup([{ defId: 'thermal_runaway' }], ['argus', 'argus', 'argus'], ['c1']);
+  const amount = effectOf(s.cards.c1, 'burn').amount;
+  const { ratio } = effectOf(s.cards.c1, 'spreadBurn');
+  assert.ok(ratio > 0 && ratio < 1, '全部を写さない');
+  s.enemies[0].burn = { amount: 6, turns: 3 };
+  s.enemies[1].burn = { amount: 3, turns: 3 };
+  s.enemies[2].burn = { amount: 3, turns: 3 };
+  const targetVirus = 6 + amount;
+  const spreadVirus = 3 + Math.ceil(targetVirus * ratio);
+  s = play(s, 'c1', s.enemies[0].uid);
+  assert.equal(s.enemies[0].burn.amount, targetVirus);
+  assert.equal(s.enemies[1].burn.amount, spreadVirus);
+  assert.equal(s.enemies[2].burn.amount, spreadVirus);
+  // 即時発動:それぞれの敵が、今持っているウイルスの量だけHPを失う
+  assert.equal(s.enemies[0].hp, hp('argus') - targetVirus);
+  assert.equal(s.enemies[1].hp, hp('argus') - spreadVirus);
+});
+
+test('イベント3問目のレアカードは、手に入るレアから決まった枚数だけ重ならずに選ばれる', () => {
+  const { CARD_DEFINITIONS, canAcquireCard } = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { ALL_LOADOUT_IDS } = load(new URL('../src/game/deckbattle/roguelike.ts', import.meta.url));
+  for (const loadoutId of ALL_LOADOUT_IDS) {
+    for (const seed of [1, 42, 9001]) {
+      const choices = run.pickRareChoices({ loadoutId }, seed);
+      const available = run.pickRarePool({ loadoutId }, seed).length;
+      assert.equal(choices.length, Math.min(run.RARE_CHOICE_COUNT, available), `${loadoutId} の候補の数`);
+      assert.equal(new Set(choices).size, choices.length, '同じカードが2回出ない');
+      for (const id of choices) {
+        assert.equal(CARD_DEFINITIONS[id].rarity, 'rare');
+        assert.ok(canAcquireCard(id, loadoutId), `${id} は ${loadoutId} が手に入れられるカード`);
+      }
+    }
+  }
+});
+
 test('FWを反撃に変える効果と、FWをすべて使う攻撃', () => {
   // FWを反撃に変えるのは反射障壁の進化先「反射棘」、FWをすべて使うのは、FWカウンター衝撃波の進化先「重装甲パイルバンカー」
   let s = setup([{ defId: 'mirror_wall', level: 3, branchId: 'mirror_wall_spike' }, { defId: 'shield_slam', level: 3, branchId: 'slam_overdrive' }], ['argus'], ['c1', 'c2']);

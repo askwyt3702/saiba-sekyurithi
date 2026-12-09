@@ -181,7 +181,9 @@ export const detonate = (multiplier = 1, all = false): Part => {
     : multiplier === 1 ? 'ウイルスを即時発動' : `ウイルスの${multiplier}倍ダメージを即時発動`;
   return part(text, { type: 'triggerBurn', multiplier, target: all ? 'all' : 'single' });
 };
-export const spread = (): Part => part('対象のウイルスと同じ量を他の敵全員にも付ける', { type: 'spreadBurn' });
+export const spread = (ratio?: number): Part => ratio === undefined
+  ? part('対象のウイルスと同じ量を他の敵全員にも付ける', { type: 'spreadBurn' })
+  : part(`対象のウイルスの${ratio === 0.5 ? '半分' : `${Math.round(ratio * 100)}%`}(切り上げ)を他の敵全員にも付ける`, { type: 'spreadBurn', ratio });
 export const multiplyVirus = (multiplier: number, cap: number, all = false): Part =>
   part(`${all ? '敵全体' : '敵1体'}のウイルスを${multiplier}倍(増加最大${cap})`, { type: 'multiplyBurn', multiplier, cap, target: all ? 'all' : 'single' });
 

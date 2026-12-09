@@ -150,7 +150,8 @@ export type CardEffect =
   /** 捨て札の枚数×perCard の追加ダメージまたはFW(上限 cap) */
   | { type: 'discardScale'; perCard: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number }
   /** 対象の敵のウイルスと同じ量を、ほかの敵全員にも付ける(対象のウイルスは減らない) */
-  | { type: 'spreadBurn' }
+  /** 対象のウイルスを他の敵全員にも付ける。ratio を指定するとその割合(切り上げ)だけ付ける */
+  | { type: 'spreadBurn'; ratio?: number }
   /** 今の FW×ratio を反撃に加える(上限 cap) */
   | { type: 'blockToRetaliate'; ratio: number; cap?: number }
   /** 次の自分のターンの始めに、FW を得る・カードを引く・帯域を得る(FW は次のターンまで持ち越せる) */

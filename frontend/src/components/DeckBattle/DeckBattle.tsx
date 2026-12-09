@@ -108,7 +108,7 @@ import {
   pickAvailableRelic,
   pickEventQuestion,
   pickMysteryEvent,
-  pickRarePool,
+  pickRareChoices,
   pickRewardCard,
   pickRewardPool,
   pickShopTools,
@@ -940,7 +940,7 @@ function buildEventStep(run: RunState, eventId: RunEventId, step: number): Event
     stepRewardDone: false,
     xpGain: null,
     rewardCards: pickRewardPool(run, seed + 3),
-    rareCards: pickRarePool(run, seed + 7),
+    rareCards: pickRareChoices(run, seed + 7),
     offeredRelic: pickAvailableRelic(run, seed + 11),
     finished: false,
   };

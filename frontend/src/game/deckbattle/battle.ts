@@ -1239,7 +1239,8 @@ function applyEffect(
       break;
     }
     case 'spreadBurn': {
-      const amount = target?.burn?.amount ?? 0;
+      const total = target?.burn?.amount ?? 0;
+      const amount = effect.ratio === undefined ? total : Math.ceil(total * effect.ratio);
       if (amount <= 0) break;
       for (const enemy of livingEnemies(state)) {
         if (enemy === target) continue;
