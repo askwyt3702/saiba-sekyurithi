@@ -287,6 +287,7 @@ export function createRun(
     pendingEvolutions: [],
     askedQuestionIds: [],
     fastGrowth: options.fastGrowth ?? false,
+    recordStatus: options.fastGrowth ? 'excluded' : 'official',
     loadoutId,
     securityLevel,
     quizDifficulty: options.quizDifficulty ?? 'progressive',

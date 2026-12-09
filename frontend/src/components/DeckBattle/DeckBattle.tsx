@@ -43,10 +43,14 @@ import {
   recordDiscovery,
   recordEliteDefeat,
   recordEvolutionUnlocked,
+  recordQuizMistake,
   recordQuizOutcome,
   recordRunResult,
   saveDeckProfile,
 } from '../../game/deckbattle/profile';
+import { achievementNotifier } from '../../game/deckbattle/achievementNotifications';
+import '../Achievements/Achievements.css';
+import { isExcludedRun, isOfficialRun, setRunFastGrowth } from '../../game/deckbattle/runRecord';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
 import { randomSeed } from '../../game/deckbattle/rng';
 import {
@@ -1092,9 +1096,12 @@ function updateProfile(mutator: (p: DeckProfile) => DeckProfile): void {
   saveDeckProfile(next);
 }
 
-/** ラン中の記録(図鑑・実績・戦績・弱点ノート)を保存する。チュートリアルのランは記録しない */
+/**
+ * ラン中の記録(図鑑・実績・戦績・弱点ノート)を保存する。
+ * チュートリアルと、試用高速成長を一度でもONにしたランは記録しない(runRecord.ts の isOfficialRun)
+ */
 function updateProfileForRun(current: RunState, mutator: (p: DeckProfile) => DeckProfile): void {
-  if (current.tutorial) return;
+  if (!isOfficialRun(current)) return;
   updateProfile(mutator);
 }
 
@@ -2059,7 +2066,7 @@ export function DeckBattle({
     setRunNumber((number) => number + 1);
     playSound('breach');
     const fresh = createRunWithProfileCoins(fastGrowth, loadoutId, securityLevel, quizDifficulty);
-    updateProfile((p) => recordDiscovery(p, fresh.deck.map((c) => c.defId), []));
+    updateProfileForRun(fresh, (p) => recordDiscovery(p, fresh.deck.map((c) => c.defId), []));
     setRun(fresh);
     setTurn1CoachActive(false);
     setCoachAckStep(0);
@@ -2340,7 +2347,8 @@ export function DeckBattle({
 
   const toggleFastGrowth = () => {
     playSound('click');
-    setRun((prev) => ({ ...prev, fastGrowth: !prev.fastGrowth }));
+    // 一度ONにしたランは、OFFに戻しても実績・戦績の対象外のまま(runRecord.ts)
+    setRun((prev) => setRunFastGrowth(prev, !prev.fastGrowth));
   };
 
   const toggleAudio = () => {
@@ -2816,6 +2824,8 @@ export function DeckBattle({
     const resolved = resolveEventQuiz(run, eventView.eventId, eventView.question.id, choice.isCorrect);
     playSound(choice.isCorrect ? 'extract' : 'quizWrong');
     updateProfileForRun(run, (p) => recordQuizOutcome(p, eventView.question.id, choice.isCorrect, eventView.step));
+    // 試用高速成長のランでも、間違えた問題は弱点ノートにだけ載せる(戦績・実績には数えない)
+    if (!run.tutorial && isExcludedRun(run) && !choice.isCorrect) updateProfile((p) => recordQuizMistake(p, eventView.question.id));
     setRun(recordQuiz(recordResources(run, resolved.run), eventView.question, choice.isCorrect));
     setEventView({
       ...eventView,
@@ -2938,6 +2948,14 @@ export function DeckBattle({
   const gameOverBeast = gameOverPreviewing ? gameOverPreview.beast : run.act === FORBIDDEN_ROOT_ACT;
   const gameOverIntro = gameOverScreen && isGameOverIntro(gameOverStage);
   const gameOverBackdrop = gameOverIntro && (gameOverPreviewing || battleDefeatRun === runNumber);
+
+  // BEAST の覚醒・撃破演出、第4層への突入、エンディング、敗北演出の間は実績解除通知を止め、終わってから出す
+  const holdAchievementToasts = awakening !== null || gameOverIntro || phase === 'forbidden_entry' || phase === 'beast_defeat' ||
+    phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' || phase === 'ending';
+  useEffect(() => {
+    achievementNotifier.setHold('deckbattle-cinematic', holdAchievementToasts);
+  }, [holdAchievementToasts]);
+  useEffect(() => () => achievementNotifier.setHold('deckbattle-cinematic', false), []);
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
@@ -3176,10 +3194,15 @@ export function DeckBattle({
           type="button"
           className={`db-btn db-fast-toggle ${run.fastGrowth ? 'db-fast-toggle--on' : ''}`}
           onClick={toggleFastGrowth}
-          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。')}
+          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。一度ONにしたランは、OFFに戻しても実績・戦績に記録されません。')}
         >
           {run.fastGrowth ? <><GameIcon name="energy" /> 試用高速成長:ON</> : '試用高速成長:OFF'}
         </button>
+        {!run.tutorial && isExcludedRun(run) && (
+          <span className="db-record-excluded" {...tip('試用高速成長を使ったため、このランは実績の解除・戦績の集計の対象外です。')}>
+            <GameIcon name="lock" /> 実績・戦績 対象外
+          </span>
+        )}
       </div>
 
       {phase === 'setup' && isolatedElitePreview ? (
@@ -4457,6 +4480,11 @@ export function DeckBattle({
           />
         ) : (
           <ReviewModal label="作戦結果報告" onClose={onBackToTitle}>
+            {isExcludedRun(run) && (
+              <p className="db-record-excluded db-record-excluded--report">
+                <GameIcon name="lock" /> 試用高速成長を使ったため、このランは実績の解除・戦績の集計の対象外です。
+              </p>
+            )}
             <OperationReport run={run} endedAt={endedAt}
               onRetry={openSetupScreen} onBack={onBackToTitle} onHistory={() => setShowRunHistory(true)} />
           </ReviewModal>

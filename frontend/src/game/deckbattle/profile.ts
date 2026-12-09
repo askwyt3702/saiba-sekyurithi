@@ -1,32 +1,19 @@
 // デッキ構築ローグライトの永続プロフィール(図鑑・弱点ノート・戦績・実績)。
 // localStorage が使えない環境(Node テスト等)でも安全に動作する。
-import type { GameIconName } from './icons';
 import { getQuizQuestionsByType, type DeckQuizQuestion } from '../data/securityLearningData';
 import { DEEP_QUESTIONS } from './deepQuestions';
 import { ZERO_QUESTIONS } from './zeroQuestions';
 import { CARD_DEFINITIONS, REWARD_CARD_IDS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import type { RunState } from './types';
+import { evaluateAchievements, newlyUnlocked } from './achievements';
+import { isOfficialRun } from './runRecord';
+
+// 実績の定義と判定は achievements.ts にまとめてある(以前の import 先のまま使えるように、ここからも出す)
+export { ACHIEVEMENTS, type AchievementDef } from './achievements';
 
 export const DECK_PROFILE_STORAGE_KEY = 'cyber_mystery_deck_profile_v1';
 export const MAX_BONUS_START_COINS = 3;
-
-export interface AchievementDef {
-  id: string;
-  icon: GameIconName;
-  title: string;
-  description: string;
-}
-
-export const ACHIEVEMENTS: AchievementDef[] = [
-  { id: 'first_clear', icon: 'trophy', title: 'ボス撃破', description: 'ランを最後まで進め、最上階のボスを倒す。' },
-  { id: 'act2_clear', icon: 'trophy', title: '深層ネットワーク突破', description: 'ACT 2のボスを倒す。' },
-  { id: 'elite_slayer', icon: 'zeroTrustGate', title: '強敵突破', description: 'エリート敵「ゼロトラストゲート」を撃破する。' },
-  { id: 'quiz_streak_3', icon: 'brain', title: '連続診断パーフェクト', description: 'イベントマスの連続クイズで3問連続正解を達成する。' },
-  { id: 'evo_collector', icon: 'evolve', title: '進化の探求者', description: 'Lv.3 進化先を累計5種類以上解放する。' },
-  { id: 'card_collector', icon: 'layers', title: 'ツール収集家', description: 'カードを累計12種類以上図鑑に登録する。' },
-  { id: 'weakness_cleared', icon: 'book', title: '弱点克服', description: 'ホームの弱点ノートで復習クイズに1問以上正解する。' },
-];
 
 export interface DeckProfileStats {
   runsPlayed: number;
@@ -111,37 +98,49 @@ export function setProfileSaveListener(listener: ProfileSaveListener | null): vo
   profileSaveListener = listener;
 }
 
-/** カード基地をブラウザに保存する。silent でなければ、登録した関数にも知らせる(サーバーへ送られる) */
+type AchievementUnlockListener = (ids: string[]) => void;
+let achievementUnlockListener: AchievementUnlockListener | null = null;
+
+/** 実績が新しく解除されて保存されたときに呼ばれる関数を登録する(解除通知が使う) */
+export function setAchievementUnlockListener(listener: AchievementUnlockListener | null): void {
+  achievementUnlockListener = listener;
+}
+
+function readSavedAchievements(storage: StorageLike): string[] {
+  try {
+    const parsed = JSON.parse(storage.getItem(DECK_PROFILE_STORAGE_KEY) ?? 'null') as Partial<DeckProfile> | null;
+    return Array.isArray(parsed?.achievements) ? parsed.achievements : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * カード基地をブラウザに保存する。silent でなければ、登録した関数にも知らせる(サーバーへ送られる)。
+ * 保存できたときだけ、前に保存されていた内容になかった実績を解除通知へ知らせる。
+ * silent の保存(サーバーから読み込んだ内容)と、announce: false の保存(過去の記録からの一括解除)は知らせない。
+ * 戻り値はブラウザに保存できたかどうか。
+ */
 export function saveDeckProfile(
   profile: DeckProfile,
   storage: StorageLike | null = getDefaultStorage(),
-  options: { silent?: boolean } = {},
-): void {
+  options: { silent?: boolean; announce?: boolean } = {},
+): boolean {
+  let saved = false;
+  let unlocked: string[] = [];
   if (storage) {
     try {
+      const before = readSavedAchievements(storage);
       storage.setItem(DECK_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      saved = true;
+      unlocked = newlyUnlocked(before, profile.achievements);
     } catch {
       // ストレージ容量超過や無効環境では無視する
     }
   }
   if (!options.silent) profileSaveListener?.(profile);
-}
-
-function unlockAchievement(achievements: string[], id: string): string[] {
-  return achievements.includes(id) ? achievements : [...achievements, id];
-}
-
-function evaluateAchievements(profile: DeckProfile): DeckProfile {
-  let achievements = [...profile.achievements];
-  if (profile.stats.runsWon >= 1) achievements = unlockAchievement(achievements, 'first_clear');
-  if (profile.stats.elitesDefeated >= 1) achievements = unlockAchievement(achievements, 'elite_slayer');
-  if (profile.stats.maxEventStreak >= 3) achievements = unlockAchievement(achievements, 'quiz_streak_3');
-  if (profile.unlockedBranches.length >= 5) achievements = unlockAchievement(achievements, 'evo_collector');
-  if (profile.seenCardIds.length >= 12) {
-    achievements = unlockAchievement(achievements, 'card_collector');
-  }
-  if (profile.stats.reviewsCleared >= 1) achievements = unlockAchievement(achievements, 'weakness_cleared');
-  return { ...profile, achievements };
+  if (saved && !options.silent && options.announce !== false && unlocked.length) achievementUnlockListener?.(unlocked);
+  return saved;
 }
 
 function uniqueAdd(list: string[], items: string[]): string[] {
@@ -184,6 +183,11 @@ export function recordEvolutionUnlocked(profile: DeckProfile, branchId: string):
   });
 }
 
+/** 記録の対象外のラン(試用高速成長)でクイズを間違えたとき:戦績・実績には数えず、弱点ノートにだけ載せる */
+export function recordQuizMistake(profile: DeckProfile, questionId: string): DeckProfile {
+  return { ...profile, wrongQuestionIds: uniqueAdd(profile.wrongQuestionIds, [questionId]) };
+}
+
 /** イベントクイズの回答結果を戦績・弱点ノートに記録する */
 export function recordQuizOutcome(profile: DeckProfile, questionId: string, isCorrect: boolean, streak: number): DeckProfile {
   const wrongQuestionIds = isCorrect
@@ -211,8 +215,8 @@ export function recordEliteDefeat(profile: DeckProfile): DeckProfile {
 
 /** ラン終了(勝利/敗北)を戦績に記録する */
 export function recordRunResult(profile: DeckProfile, run: RunState): DeckProfile {
-  // チュートリアルは練習なので、挑戦回数・クリア回数・実績に数えない
-  if (run.tutorial) return profile;
+  // チュートリアル(練習)と試用高速成長のランは、挑戦回数・クリア回数・実績に数えない
+  if (!isOfficialRun(run)) return profile;
   if (run.status === 'playing') return profile;
   const cardIds = run.deck.filter((card) => !CARD_DEFINITIONS[card.defId]?.unplayable).map((card) => card.defId);
   const branches = run.deck.map((c) => c.branchId).filter((b): b is string => Boolean(b));
@@ -220,14 +224,12 @@ export function recordRunResult(profile: DeckProfile, run: RunState): DeckProfil
     ...profile,
     seenCardIds: uniqueAdd(profile.seenCardIds, cardIds),
     unlockedBranches: uniqueAdd(profile.unlockedBranches, branches),
-    achievements: (run.act === 3 || run.act === 4) || (run.act === 2 && (run.status === 'won' || run.intermission?.fromAct === 2))
-      ? unlockAchievement(profile.achievements, 'act2_clear') : profile.achievements,
     stats: {
       ...profile.stats,
       runsPlayed: profile.stats.runsPlayed + 1,
       runsWon: profile.stats.runsWon + (run.status === 'won' ? 1 : 0),
     },
-  });
+  }, { type: 'runEnd', run });
 }
 
 /** 弱点ノートで復習クイズに正解したときの処理(リストから外し、次回開始コイン+1) */
