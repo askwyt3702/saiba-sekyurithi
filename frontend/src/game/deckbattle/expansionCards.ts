@@ -317,11 +317,12 @@ const THERMAL: CardDefinition[] = [
   card({
     id: 'spark_gap', name: '放電ギャップ', kind: 'attack', rarity: 'common', affiliation: 'thermal',
     lore: '小さな火花を飛ばして、帯域を使わずにウイルスを植え付ける。',
-    l1: stats(0, dmg(2), virus(2)),
-    l2: stats(0, dmg(3), virus(2)),
+    // 揮発(cardKeywords.ts)を付けたぶん、ダメージとウイルスを+1した(2026-12-09)
+    l1: stats(0, dmg(3), virus(3)),
+    l2: stats(0, dmg(4), virus(3)),
     branches: [
-      branch('spark_arc', 'アーク放電', stats(0, dmg(2), virus(2), draw(1))),
-      branch('spark_chain', '連鎖放電', stats(0, dmg(1, { all: true }), virusAll(2))),
+      branch('spark_arc', 'アーク放電', stats(0, dmg(3), virus(3), draw(1))),
+      branch('spark_chain', '連鎖放電', stats(0, dmg(2, { all: true }), virusAll(3))),
     ],
   }),
   card({

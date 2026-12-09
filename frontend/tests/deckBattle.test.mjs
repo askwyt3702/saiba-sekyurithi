@@ -1301,11 +1301,12 @@ test('過熱消費は残量まで、防御とダメージを変換し、帯域�
   assert.equal(result.attackFrames[0].damageKind, 'burn');
   assert.equal(result.state.enemies[0].burn, undefined);
 
+  // 帯域の前借りは消去(2026-12-09)なので、引き直しても同じターンに戻ってこない
   const loop = setup([{ defId: 'burst_budget' }, { defId: 'port_scan' }], ['argus']);
   const first = play(loop, 'c1');
   const redrawn = play(first, 'c2');
-  assert.ok(redrawn.hand.includes('c1'));
-  assert.match(battle.playCard(redrawn, 'c1').reason, /1回まで/);
+  assert.ok(redrawn.exhausted.includes('c1'));
+  assert.ok(!redrawn.hand.includes('c1'));
 });
 
 test('連撃の追撃条件は累計ヒット数でなく、そのターンに先に使った攻撃カード枚数を使う', () => {
@@ -2847,6 +2848,97 @@ test('ウイルスの拡散:対象と同じ量のウイルスがほかの敵に�
   assert.equal(s.enemies[1].burn.amount, 2 + amount);
 });
 
+// ---------- キーワード(消去・揮発・キャッシュ・ブート) ----------
+// どのカードにキーワードを付けるかは調整で変わるので、テスト用のカードを一時的に足して確かめる
+function withKeywordCards(fn) {
+  const { CARD_DEFINITIONS } = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { withKeywords } = load(new URL('../src/game/deckbattle/keywords.ts', import.meta.url));
+  const base = CARD_DEFINITIONS.ssh_brute;
+  const ids = { exhaust: 'kw_test_exhaust', ethereal: 'kw_test_ethereal', retain: 'kw_test_retain', innate: 'kw_test_innate' };
+  for (const [keyword, id] of Object.entries(ids)) {
+    CARD_DEFINITIONS[id] = { ...base, id, levels: { 1: withKeywords(base.levels[1], keyword), 2: withKeywords(base.levels[2], keyword) }, branches: [] };
+  }
+  try {
+    fn(ids, CARD_DEFINITIONS);
+  } finally {
+    for (const id of Object.values(ids)) delete CARD_DEFINITIONS[id];
+  }
+}
+
+test('キーワード:説明文にブート・キャッシュ・揮発は先頭、消去は最後に入り、用語の説明が付く', () => {
+  const { withKeywords } = load(new URL('../src/game/deckbattle/keywords.ts', import.meta.url));
+  const { findGlossaryKeys } = load(new URL('../src/game/deckbattle/glossary.ts', import.meta.url));
+  const plain = { cost: 1, effects: [], text: '6ダメージ。' };
+  const both = withKeywords(plain, 'exhaust', 'innate', 'retain');
+  assert.equal(both.text, 'ブート・キャッシュ。6ダメージ。消去。');
+  assert.deepEqual([...both.keywords].sort(), ['exhaust', 'innate', 'retain']);
+  assert.deepEqual([...findGlossaryKeys(both.text)].filter((k) => ['exhaust', 'innate', 'retain', 'ethereal'].includes(k)), ['innate', 'retain', 'exhaust']);
+  assert.ok(findGlossaryKeys(withKeywords(plain, 'ethereal').text).includes('ethereal'));
+  // 「ノイズ消去」「FW消去」「データキャッシュ」はキーワードではない
+  for (const text of ['FW5＋全ノイズ消去(1枚につきFW+3)。', '復活する(FW消去・攻撃+2)。', 'データキャッシュで回収する。']) {
+    assert.ok(!findGlossaryKeys(text).some((k) => ['exhaust', 'retain'].includes(k)), text);
+  }
+});
+
+test('キーワード:消去のカードは使うと捨て札に戻らず、戦闘が終わるとデッキに戻る', () => {
+  withKeywordCards((ids) => {
+    let s = setup([{ defId: ids.exhaust }, { defId: 'ssh_brute' }], ['scanner_bot'], ['c1', 'c2']);
+    s = play(s, 'c1', s.enemies[0].uid);
+    s = play(s, 'c2', s.enemies[0].uid);
+    assert.deepEqual([...s.exhausted], ['c1']);
+    assert.ok(!s.discard.includes('c1'));
+    assert.ok(s.discard.includes('c2'));
+    assert.ok(battle.deckAfterBattle(s).some((c) => c.uid === 'c1'));
+  });
+});
+
+test('キーワード:揮発は手札に残ると消去、キャッシュは手札に残り、ほかは捨て札へ行く', () => {
+  withKeywordCards((ids) => {
+    const filler = Array.from({ length: 10 }, () => ({ defId: 'ssh_brute' }));
+    let s = setup([{ defId: ids.ethereal }, { defId: ids.retain }, { defId: 'ssh_brute' }, ...filler], ['scanner_bot'], ['c1', 'c2', 'c3']);
+    s = battle.endTurn(s);
+    assert.deepEqual([...s.exhausted], ['c1']);
+    assert.ok(![...s.hand, ...s.discard, ...s.drawPile].includes('c1'));
+    assert.ok(s.hand.includes('c2'), 'キャッシュは次のターンも手札にある');
+    assert.ok(s.discard.includes('c3'));
+  });
+});
+
+test('キーワード:ブートのカードは、山札のどこにあっても最初の手札に入る', () => {
+  withKeywordCards((ids) => {
+    const deck = Array.from({ length: battle.DRAW_PER_TURN * 3 }, (_, index) => ({ uid: String(index), defId: 'ssh_brute', level: 1, xp: 0 }));
+    deck.push({ uid: 'boot', defId: ids.innate, level: 1, xp: 0 });
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const s = battle.createBattle({ deck, playerHp: 65, playerMaxHp: 65, seed, enemyIds: ['scanner_bot'] });
+      assert.ok(s.hand.includes('boot'), `seed ${seed}`);
+    }
+  });
+});
+
+test('キーワードの表どおりに今あるカードへキーワードが付き、ブートは Lv.2 からになる', () => {
+  const { CARD_DEFINITIONS } = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const { CARD_KEYWORD_ASSIGNMENTS } = load(new URL('../src/game/deckbattle/cardKeywords.ts', import.meta.url));
+  const { CARD_KEYWORD_LABEL } = load(new URL('../src/game/deckbattle/keywords.ts', import.meta.url));
+  for (const [id, { keyword, from }] of Object.entries(CARD_KEYWORD_ASSIGNMENTS)) {
+    const def = CARD_DEFINITIONS[id];
+    const has = (stats) => Boolean(stats.keywords?.includes(keyword)) && stats.text.includes(CARD_KEYWORD_LABEL[keyword]);
+    assert.equal(has(def.levels[1]), from === 'all', `${id} Lv.1`);
+    assert.ok(has(def.levels[2]), `${id} Lv.2`);
+    for (const branch of def.branches) assert.ok(has(branch), `${id} ${branch.id}`);
+  }
+});
+
+test('キーワードを付けたカードがルールどおりに動く(ゼロデイは消去、先制連射は揮発、BAN執行はキャッシュ)', () => {
+  const filler = Array.from({ length: 10 }, () => ({ defId: 'ssh_brute' }));
+  let s = setup([{ defId: 'zero_day' }, { defId: 'rapid_entry' }, { defId: 'account_ban' }, ...filler], ['argus'], ['c1', 'c2', 'c3']);
+  s.player.energy = 2;
+  s = play(s, 'c1', s.enemies[0].uid);
+  assert.ok(s.exhausted.includes('c1') && !s.discard.includes('c1'));
+  s = battle.endTurn(s);
+  assert.ok(s.exhausted.includes('c2'), '使わなかった先制連射は消える');
+  assert.ok(s.hand.includes('c3'), 'BAN執行は手札に残る');
+});
+
 test('熱暴走連鎖:ほかの敵には対象のウイルスの半分(切り上げ)だけが広がり、その後に全員のウイルスが発動する', () => {
   let s = setup([{ defId: 'thermal_runaway' }], ['argus', 'argus', 'argus'], ['c1']);
   const amount = effectOf(s.cards.c1, 'burn').amount;
@@ -3837,17 +3929,18 @@ test('ACT3強敵: 全チーム・難易度で初期化し、出現候補と護�
   assert.equal(seen.size, act3.ACT3_ELITES.length);
 });
 
-test('エクスプロイト連鎖: 個体別、再ドローとセーブを経ても再使用不可、次ターンに解除', () => {
+// ゼロデイ攻撃は消去(2026-12-09)。進化先のエクスプロイト連鎖も、1ターン1回ではなく1戦闘1回になった
+test('エクスプロイト連鎖: 個体別に消去され、セーブを経ても戻らず、次ターンにも使えない', () => {
   const cards = ['a','b'].map(uid=>({uid,defId:'zero_day',level:3,branchId:'zd_chain',xp:5}));
   let state = battle.createBattle({deck:cards,enemyIds:['beast_absolute'],act:4,seed:42,playerHp:65,playerMaxHp:65});
   state.hand=['a'];state.drawPile=[];state.discard=['b'];
   const stats=battle.getCardStats(cards[0]);
   assert.equal(stats.cost,0);
   assert.equal(stats.effects[0].pierce,true);
-  assert.equal(stats.effects[0].amount,14);
-  assert.equal(stats.effects[1].amount,2);
+  assert.ok(stats.keywords.includes('exhaust'));
   state = play(state,'a');
   state = play(state,'b');
+  assert.deepEqual([...state.exhausted],['a','b']);
   const checkpoints=load(new URL('../src/game/deckbattle/runCheckpoint.ts',import.meta.url));
   let record;
   checkpoints.saveRunCheckpoint({run:run.createRun(),battle:state,view:{phase:'battle'}},{setItem:(_,data)=>record=data});
@@ -3857,22 +3950,23 @@ test('エクスプロイト連鎖: 個体別、再ドローとセーブを経て
   const restoredRun=checkpoints.readRunCheckpoint({getItem:()=>record}).run;
   assert.equal(restoredRun.deck[0].uid,'legacy');
   assert.equal(restoredRun.relics.length,0);
+  assert.deepEqual([...state.exhausted],['a','b'],'セーブから戻しても消去されたまま');
   const rejected=battle.playCard(state,'a');
   assert.equal(rejected.accepted,false);
   assert.equal(rejected.state,state);
-  assert.equal(battle.hasReachedCardTurnLimit(state,{...cards[0],branchId:'zd_rce'}),false);
   state=battle.endTurn(state);
-  assert.equal(battle.hasReachedCardTurnLimit(state,cards[0]),false);
+  assert.ok(![...state.hand,...state.drawPile,...state.discard].includes('a'),'次のターンにも戻らない');
 });
 
-test('エクスプロイト連鎖: 再帰改造の同一解決内の効果は残り、回収は使用済みを除外', () => {
+test('エクスプロイト連鎖: 再帰改造の同一解決内の効果は残り、回収は1ターン1回の使用済みを除外', () => {
   const state = setup([{defId:'zero_day',level:3,branchId:'zd_chain',injection:'recurse'}],['argus'],['c1']);
   const hp = state.enemies[0].hp;
   const after=play(state,'c1');
   const damage=battle.getCardStats(state.cards.c1).effects[0].amount;
   assert.equal(hp-after.enemies[0].hp,Math.floor(damage*1.5)*2);
-  assert.equal(battle.hasReachedCardTurnLimit(after,state.cards.c1),true);
-  const recovery=setup([{defId:'zero_day',level:3,branchId:'zd_chain'},{defId:'buffer_restore'}],['argus'],['c2']);
+  assert.ok(after.exhausted.includes('c1'));
+  // 回収(バッファ復元)は、このターンに使った「1ターン1回」のカードを戻さない(ポートスキャンで確かめる)
+  const recovery=setup([{defId:'port_scan'},{defId:'buffer_restore'}],['argus'],['c2']);
   recovery.discard=['c1'];
   recovery.drawPile=[];
   recovery.playedThisTurn=['c1'];
@@ -3974,7 +4068,8 @@ test('今ある標準のカードは3つの戦略に振り分けられ、全レ�
     assert.equal(def.affiliation, 'balanced', `${id} は標準のカード`);
     counts[link.strategy] = (counts[link.strategy] ?? 0) + 1;
     for (const stats of [def.levels[1], def.levels[2], ...def.branches]) {
-      assert.ok(stats.text.endsWith(`${link.part.text}。`), `${id} の説明文`);
+      // キーワード「消去」は一文のあとに付く(cardKeywords.ts)
+      assert.ok(stats.text.replace(/消去。$/, '').endsWith(`${link.part.text}。`), `${id} の説明文`);
       assert.equal(stats.text.split(link.part.text).length, 2, `${id} に一文が1回だけ付く`);
       assert.deepEqual(JSON.stringify(stats.effects.slice(-link.part.effects.length)), JSON.stringify(link.part.effects));
     }

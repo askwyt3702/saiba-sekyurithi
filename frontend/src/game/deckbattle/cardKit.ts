@@ -1,6 +1,7 @@
 // カード定義を書くための部品。効果と説明文を同じ部品から作るので、数値と説明文がずれない。
 // 例:stats(1, dmg(6), draw(1)) → { cost: 1, effects: [...], text: '6ダメージ＋1枚引く。' }
 import type { CardAffiliation, CardBranch, CardDefinition, CardEffect, CardKind, CardRarity, CardStats } from './types';
+export { withKeywords } from './keywords';
 import { PROTOCOL_ATTACK_BONUS, PROTOCOL_LABEL, PROTOCOL_OVERRIDE_ATTACK_BONUS, type ProtocolMode } from './protocol';
 
 /** 説明文の一部と、それに対応する効果 */
@@ -142,6 +143,31 @@ export const doubleNextAttack = (tier: 'admin' | 'root'): Part =>
   part(`${tier === 'root' ? 'root時' : 'admin以上なら'}、次の攻撃カードの基本ダメージ2倍`, { type: 'doubleNextAttack', tier });
 export const burnout = (ratio: number): Part => part(`常駐:HPを払うたび、払ったHPの${ratio}倍を次の攻撃に上乗せ`, { type: 'burnout', ratio });
 export const privilegeShield = (): Part => part('このターンは検知されても権限が下がらない', { type: 'privilegeShield' });
+/** 権限がその段階以上のときだけ働く効果 */
+export const ifPrivilege = (tier: 'admin' | 'root', ...parts: Part[]): Part =>
+  part(`${tier}#以上なら:${joinText(parts)}`, { type: 'ifPrivilege', tier, effects: parts.flatMap((p) => p.effects) });
+/** ためた侵入をダメージに変える(全権掌握) */
+export const consumeIntrusion = (perIntrusion: number, opt: { all?: boolean; keep?: boolean } = {}): Part =>
+  part(`今の侵入1につき${opt.all ? '敵全体に' : ''}FW貫通${perIntrusion}ダメージ${opt.keep ? '(侵入は減らない)' : '(侵入はすべて使う)'}`,
+    { type: 'consumeIntrusion', perIntrusion, target: opt.all ? 'all' : 'single', pierce: true, keep: opt.keep });
+/** 先に攻撃カードを何枚か使っていれば、追加で引く */
+export const drawAfterAttacks = (attacks: number, amount: number): Part =>
+  part(`先に攻撃カードを${attacks}枚以上使っていれば、さらに${amount}枚引く`, { type: 'drawAfterAttacks', attacks, amount });
+/** このターンに攻撃カードを使うたびに、このカードのコストが下がる */
+export const costDownPerAttack = (amount = 1): Part =>
+  part(`このターン攻撃カードを使うたびに、このカードのコスト−${amount}`, { type: 'costDownPerAttack', amount });
+/** HP を払ったぶんだけ強くなる追加ダメージ */
+export const missingHp = (perMissingHp: number, cap: number, pierce = true): Part =>
+  part(`失ったHP1につき${pierce ? '貫通' : ''}+${perMissingHp}(最大${cap})`, { type: 'missingHpScaleDamage', perMissingHp, cap, target: 'single', pierce });
+/** 与えたダメージの一部を回復・FWにするダメージ */
+export const drainHit = (amount: number, opt: { heal?: number; block?: number; pierce?: boolean }): Part => {
+  const tail = [
+    opt.heal ? `与えたダメージの${Math.round(opt.heal * 100)}%分HP回復` : '',
+    opt.block ? (opt.block === 1 ? '与えたダメージと同じだけFW' : `与えたダメージの${Math.round(opt.block * 100)}%分FW`) : '',
+  ].filter(Boolean).join('＋');
+  return part(`${opt.pierce ? 'FW貫通' : ''}${amount}ダメージ＋${tail}`,
+    { type: 'drainDamage', amount, healRatio: opt.heal, blockRatio: opt.block, target: 'single', pierce: Boolean(opt.pierce) });
+};
 
 // ---------- 標準:プロトコル切替(protocol.ts) ----------
 

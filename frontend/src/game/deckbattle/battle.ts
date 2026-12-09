@@ -6,6 +6,7 @@ import { BREAKER_ARMOR, BREAKER_REDUCTION, BREAKER_REPAIR, ELITE_PATTERNS, HIVE_
 import { CARD_DEFINITIONS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import { INJECTIONS, type InjectionId } from './injections';
+import { exhaustsOnPlay, hasKeyword } from './keywords';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
 import { addIntrusion, demotePrivilege, hasPrivilege, PRIVILEGE_PROMPT, privilegeAttackBonus, privilegeGain, privilegeTier } from './privilege';
@@ -331,7 +332,9 @@ export function createBattle({
     cards[uid] = { uid, defId: 'noise', level: 1, xp: 0 };
     drawPile.unshift(uid);
   }
-  const openingPriority = (uid: string) => cards[uid].defId === 'encryption_fault' ? 2 : Number(cards[uid].injection === 'force');
+  // ブート(キーワード)と強制実行(改造)のカードは、最初の手札に優先して入る
+  const openingPriority = (uid: string) => cards[uid].defId === 'encryption_fault' ? 2
+    : Number(cards[uid].injection === 'force' || hasKeyword(getCardStats(cards[uid]), 'innate'));
   drawPile.sort((a, b) => openingPriority(b) - openingPriority(a));
 
   const state: BattleState = {
@@ -415,6 +418,11 @@ function drawCards(state: BattleState, count: number): void {
       if (state.status !== 'playing') return;
     }
   }
+}
+
+/** カードを消去する(この戦闘中は除外。戦闘が終わるとデッキに戻る) */
+function exhaustCard(state: BattleState, uid: string): void {
+  state.exhausted = [...(state.exhausted ?? []), uid];
 }
 
 function activateRelic(state: BattleState, id: RelicId): boolean {
@@ -1463,7 +1471,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     CARD_DEFINITIONS[state.cards[used].defId].kind === 'defense').length === 3 && activateRelic(state, 'defense_chip')) {
     gainBlock(state, 6);
   }
-  if (card.injection !== 'overload' && !stats.exhaust) state.discard.push(uid);
+  if (card.injection === 'overload' || exhaustsOnPlay(stats)) exhaustCard(state, uid);
+  else state.discard.push(uid);
   if (stats.effects.some((effect) => effect.type === 'wormReplicate')) replicateWorm(state, card);
   delete state.fullOutbreak;
   if (card.injection === 'defend') {
@@ -1571,9 +1580,15 @@ export function endTurn(prev: BattleState): BattleState {
   }
   state.lastEnemyActions = [];
   resolveTurnHazards(state);
-  state.discard.push(...state.hand.filter((uid) => state.cards[uid].injection !== 'retain'));
-  state.hand = state.hand.filter((uid) => state.cards[uid].injection === 'retain');
-  if (state.hand.length) recordInjection(state, 'retain', state.hand.length);
+  // 揮発は手札に残っていたら消去。キャッシュ(キーワード)とキャッシュ保持(改造)は手札に残る。ほかは捨て札へ
+  const volatile = (uid: string) => hasKeyword(getCardStats(state.cards[uid]), 'ethereal');
+  const kept = (uid: string) => !volatile(uid) &&
+    (state.cards[uid].injection === 'retain' || hasKeyword(getCardStats(state.cards[uid]), 'retain'));
+  for (const uid of state.hand.filter(volatile)) exhaustCard(state, uid);
+  state.discard.push(...state.hand.filter((uid) => !volatile(uid) && !kept(uid)));
+  state.hand = state.hand.filter(kept);
+  const retainedByInjection = state.hand.filter((uid) => state.cards[uid].injection === 'retain').length;
+  if (retainedByInjection) recordInjection(state, 'retain', retainedByInjection);
   if (state.turn === 1 && state.relics.includes('echo_overclock')) {
     const damage = Math.min(Math.max(0, state.player.hp - 1), ECHO_OVERCLOCK_HP);
     state.player.hp -= damage;

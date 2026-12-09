@@ -62,15 +62,15 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   burst_budget: {
     id: 'burst_budget', affiliation: 'balanced', kind: 'utility', rarity: 'uncommon',
-    oncePerTurn: true,
+    // 消去(cardKeywords.ts)を付けたので、1ターン1回の制限をなくし、帯域を+1した(2026-12-09)
     name: "帯域の前借り", lore: "予備帯域を取り出し、次の操作に回す。",
     levels: {
-      1: stats(1, "帯域+2。このカードは1ターン1回。", energy(2)),
-      2: stats(1, "帯域+2、FW3。このカードは1ターン1回。", energy(2), fw(3)),
+      1: stats(1, "帯域+3。", energy(3)),
+      2: stats(1, "帯域+3、FW3。", energy(3), fw(3)),
     },
     branches: [
-      branch('burst_budget_brief', "瞬間増速", stats(1, "HPを2払い、帯域+3。", self(2), energy(3))),
-      branch('burst_budget_buffered', "緩衝増速", stats(1, "帯域+2、FW7。", energy(2), fw(7))),
+      branch('burst_budget_brief', "瞬間増速", stats(1, "HPを2払い、帯域+4。", self(2), energy(4))),
+      branch('burst_budget_buffered', "緩衝増速", stats(1, "帯域+3、FW7。", energy(3), fw(7))),
     ],
   },
   checkpoint_buffer: {
@@ -111,14 +111,15 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   },
   rapid_entry: {
     id: 'rapid_entry', affiliation: 'red', kind: 'attack', rarity: 'common',
+    // 揮発(cardKeywords.ts)を付けたぶん、1ヒットの威力を+1した(2026-12-09)
     name: "先制連射", lore: "安いが単独では威力が低い。攻撃強化と組み合わせる。",
     levels: {
-      1: stats(0, "1ダメージを2回。", hit(1, 2)),
-      2: stats(0, "2ダメージを2回。", hit(2, 2)),
+      1: stats(0, "2ダメージを2回。", hit(2, 2)),
+      2: stats(0, "3ダメージを2回。", hit(3, 2)),
     },
     branches: [
-      branch('rapid_entry_triple', "三連先制", stats(0, "2ダメージを3回。", hit(2, 3))),
-      branch('rapid_entry_breach', "先制突破", stats(1, "FW貫通5ダメージを2回。", hit(5, 2, 'single', true))),
+      branch('rapid_entry_triple', "三連先制", stats(0, "3ダメージを3回。", hit(3, 3))),
+      branch('rapid_entry_breach', "先制突破", stats(1, "FW貫通6ダメージを2回。", hit(6, 2, 'single', true))),
     ],
   },
   expose_route: {
