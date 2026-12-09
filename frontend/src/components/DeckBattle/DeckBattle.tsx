@@ -1123,7 +1123,7 @@ const BattleLogPanel = memo(function BattleLogPanel({ entries }: { entries: Batt
   return (
     <div className="db-log">
       <ol className="db-log__list db-log__list--recent" aria-label="直近の戦闘ログ">
-        {recent.slice(0, 2).map((entry) => <BattleLogRow key={entry.id} entry={entry} />)}
+        {recent.slice(0, 1).map((entry) => <BattleLogRow key={entry.id} entry={entry} />)}
       </ol>
       <details>
         <summary className="db-log__summary">戦闘ログ</summary>
