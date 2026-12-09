@@ -80,9 +80,8 @@
 }
 
 /* バッジの列:1段(自分は8個・敵は6個ほど)に入りきらなければ2段目に回す。
-   自分の列は2段ぶんの高さを最初から空けておき、バッジが増えてもキャラの位置・大きさが変わらないようにする。
-   敵は2段になることがまれで、2段ぶん空けると敵の絵が小さくなりすぎるので1段ぶんだけ空ける
-   (2段目が出たときは DeckBattle.css の仕組みで敵の絵が少し縮んで収まり、見切れない) */
+   自分も敵と同じ1段ぶん(32px)だけ確保してキャラとHPバーが上に浮きすぎないようにし、
+   固有ギミック欄(プロトコル/権限/デコイ)があるキャラはバッジ空時に余分な段を消して高さを揃える */
 .db-player__stats .db-badge-row,
 .db-enemy .db-enemy__status {
   display: flex;
@@ -90,10 +89,11 @@
   align-content: flex-start;
   justify-content: center;
   gap: 4px;
-  min-height: 68px; /* 32px のバッジ2段 + 間隔 */
-}
-.db-enemy .db-enemy__status {
   min-height: 32px;
+}
+
+.db-player__stats:has(.db-protocol, .db-privilege, .db-decoy-chip) .db-badge-row:empty {
+  display: none;
 }
 
 .db-badge-row {
