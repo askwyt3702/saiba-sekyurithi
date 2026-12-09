@@ -375,7 +375,7 @@ import './BattleMotion.css';
 import './ForbiddenRoot.css';
 import { CardName } from './CardName';
 
-const TURN_CUE_MS = 520;
+const TURN_CUE_MS = 950;
 const ENEMY_STEP_MS = 420;
 const HIT_STEP_MS = 270;
 const FX_MS = 500;
