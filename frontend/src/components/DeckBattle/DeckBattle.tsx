@@ -224,6 +224,26 @@ import { getDiscardPileCards, getDrawPileCards, type PileViewKind } from '../../
 import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import { isTouchUi, UI_SCALE_EVENT } from '../../uiScale';
 import operatorBalancedImg from '../../assets/operator-balanced.webp';
+import operatorBalancedAttack01 from '../../assets/operator-balanced-attack-01.webp';
+import operatorBalancedAttack02 from '../../assets/operator-balanced-attack-02.webp';
+import operatorBalancedAttack03 from '../../assets/operator-balanced-attack-03.webp';
+import operatorBalancedAttack04 from '../../assets/operator-balanced-attack-04.webp';
+import operatorBalancedAttackMode01 from '../../assets/operator-balanced-attack-mode-01.webp';
+import operatorBalancedAttackMode02 from '../../assets/operator-balanced-attack-mode-02.webp';
+import operatorBalancedAttackMode03 from '../../assets/operator-balanced-attack-mode-03.webp';
+import operatorBalancedAttackMode04 from '../../assets/operator-balanced-attack-mode-04.webp';
+import operatorBalancedGuard01 from '../../assets/operator-balanced-guard-01.webp';
+import operatorBalancedGuard02 from '../../assets/operator-balanced-guard-02.webp';
+import operatorBalancedGuard03 from '../../assets/operator-balanced-guard-03.webp';
+import operatorBalancedGuard04 from '../../assets/operator-balanced-guard-04.webp';
+import operatorBalancedDefenseMode01 from '../../assets/operator-balanced-defense-mode-01.webp';
+import operatorBalancedDefenseMode02 from '../../assets/operator-balanced-defense-mode-02.webp';
+import operatorBalancedDefenseMode03 from '../../assets/operator-balanced-defense-mode-03.webp';
+import operatorBalancedDefenseMode04 from '../../assets/operator-balanced-defense-mode-04.webp';
+import operatorBalancedAnalysis01 from '../../assets/operator-balanced-analysis-01.webp';
+import operatorBalancedAnalysis02 from '../../assets/operator-balanced-analysis-02.webp';
+import operatorBalancedAnalysis03 from '../../assets/operator-balanced-analysis-03.webp';
+import operatorBalancedAnalysis04 from '../../assets/operator-balanced-analysis-04.webp';
 import operatorRedImg from '../../assets/operator-red.webp';
 import operatorRedAttack01 from '../../assets/operator-red-attack-01.webp';
 import operatorRedAttack02 from '../../assets/operator-red-attack-02.webp';
@@ -243,7 +263,6 @@ import operatorBlueGuard02 from '../../assets/operator-blue-guard-02.webp';
 import operatorBlueGuard03 from '../../assets/operator-blue-guard-03.webp';
 import operatorBlueGuard04 from '../../assets/operator-blue-guard-04.webp';
 import operatorVirusImg from '../../assets/operator-virus.webp';
-import operatorBalancedAttack from '../../assets/operator-balanced-attack.jpg';
 import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
 
 /** 敵の弱点の種類ごとのアイコン(弱点はアイコンだけで見分ける) */
@@ -260,7 +279,7 @@ const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
 // 初期ビルド選択の顔写真の縦位置(object-position の Y)。絵ごとに頭の高さが違うので、
 // 頭の上に少し余白があり、頭から胸までバランスよく入る位置を1枚ずつ決めている
 const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
-  balanced: '4%',
+  balanced: '1%',
   red_team: '10%',
   blue_team: '2%',
   thermal_ops: '2%',
@@ -276,8 +295,9 @@ type BattleSpriteMode =
   | 'mask-red-attack'
   | 'mask-blue'
   | 'mask-blue-attack'
-  | 'mask-balanced-attack'
   | 'mask-virus-attack';
+type SpriteSeqKind = 'attack' | 'guard' | 'utility';
+type SpriteSeqTheme = 'crimson' | 'aegis' | 'scan';
 type SpriteStepMotion = 'blend' | 'charge' | 'lunge' | 'recover' | 'crouch' | 'barrier' | 'spark' | 'block' | 'reblock' | 'deflect';
 type SpriteOutroMotion = 'settle' | 'standup';
 
@@ -288,6 +308,7 @@ interface SpriteFrameSequence {
   outroMs?: number;
   outroMotion?: SpriteOutroMotion;
   className?: string;
+  theme?: SpriteSeqTheme;
 }
 interface SpriteSeqTriggerOptions {
   startIndex?: number;
@@ -296,7 +317,8 @@ interface SpriteSeqTriggerOptions {
   emitShock?: boolean;
 }
 interface ActiveSpriteSeq {
-  kind: 'attack' | 'guard';
+  kind: SpriteSeqKind;
+  seq: SpriteFrameSequence;
   frameIndex: number;
   prevFrameIndex: number | null;
   stepMotion: SpriteStepMotion;
@@ -310,15 +332,134 @@ interface LoadoutBattleSprites {
   attack?: { src: string; mode: BattleSpriteMode; className?: string };
   attackVideo?: { src: string; durationMs: number; className?: string };
   attackFrames?: SpriteFrameSequence;
+  attackModeFrames?: SpriteFrameSequence;
   guard?: { src: string; mode: BattleSpriteMode; className?: string };
   guardFrames?: SpriteFrameSequence;
+  guardModeFrames?: SpriteFrameSequence;
+  utilityFrames?: SpriteFrameSequence;
   hurt?: { src: string; mode: BattleSpriteMode; className?: string };
+}
+
+function selectAttackSeq(set: LoadoutBattleSprites, protocol?: ProtocolMode): SpriteFrameSequence | undefined {
+  return protocol === 'attack' && set.attackModeFrames ? set.attackModeFrames : set.attackFrames;
+}
+
+function selectGuardSeq(set: LoadoutBattleSprites, protocol?: ProtocolMode): SpriteFrameSequence | undefined {
+  return protocol === 'defense' && set.guardModeFrames ? set.guardModeFrames : set.guardFrames;
+}
+
+// 連番スプライトをblob URL＋デコード済みImageとしてメモリ常駐させ、
+// 開発サーバーのno-cache再検証やコマ切替時の再デコードによる一瞬の消失を完全に防ぐ
+const spriteBlobUrlCache = new Map<string, string>();
+const spriteDecodedCache = new Map<string, HTMLImageElement>();
+const spritePreloadInflight = new Map<string, Promise<void>>();
+
+function resolveSpriteSrc(src: string): string {
+  return spriteBlobUrlCache.get(src) ?? src;
+}
+
+function isSpriteReady(src: string): boolean {
+  const img = spriteDecodedCache.get(src);
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
+function preloadSpriteSrc(src: string): Promise<void> {
+  if (isSpriteReady(src)) return Promise.resolve();
+  const existing = spritePreloadInflight.get(src);
+  if (existing) return existing;
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return Promise.resolve();
+
+  const task = (async () => {
+    let resolvedUrl = spriteBlobUrlCache.get(src) ?? src;
+    if (
+      !spriteBlobUrlCache.has(src) &&
+      typeof fetch === 'function' &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function'
+    ) {
+      try {
+        const res = await fetch(src);
+        if (res.ok) {
+          const blob = await res.blob();
+          resolvedUrl = URL.createObjectURL(blob);
+          spriteBlobUrlCache.set(src, resolvedUrl);
+        }
+      } catch {
+        // 取得に失敗した場合は元URLのままデコードする
+      }
+    }
+    const img = new Image();
+    img.decoding = 'sync';
+    img.src = resolvedUrl;
+    try {
+      await img.decode();
+    } catch {
+      if (!img.complete) {
+        await new Promise<void>((resolve) => {
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+        });
+      }
+    }
+    if (img.naturalWidth > 0) {
+      spriteDecodedCache.set(src, img);
+    }
+  })().finally(() => {
+    spritePreloadInflight.delete(src);
+  });
+
+  spritePreloadInflight.set(src, task);
+  return task;
 }
 
 const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   balanced: {
-    idle: { src: operatorBalancedImg, mode: 'alpha' },
-    attack: { src: operatorBalancedAttack, mode: 'mask-balanced-attack' },
+    idle: { src: operatorBalancedImg, mode: 'alpha', className: 'db-fighter__human-img--balanced-idle' },
+    attack: { src: operatorBalancedAttack03, mode: 'alpha', className: 'db-fighter__human-img--balanced-attack-seq' },
+    attackFrames: {
+      frames: [operatorBalancedAttack01, operatorBalancedAttack02, operatorBalancedAttack03, operatorBalancedAttack04],
+      frameDurationsMs: [75, 130, 300, 185],
+      stepMotions: ['blend', 'charge', 'lunge', 'recover'],
+      outroMs: 140,
+      outroMotion: 'settle',
+      className: 'db-fighter__human-img--balanced-attack-seq',
+    },
+    attackModeFrames: {
+      frames: [operatorBalancedAttackMode01, operatorBalancedAttackMode02, operatorBalancedAttackMode03, operatorBalancedAttackMode04],
+      frameDurationsMs: [75, 130, 310, 190],
+      stepMotions: ['blend', 'charge', 'lunge', 'recover'],
+      outroMs: 140,
+      outroMotion: 'settle',
+      className: 'db-fighter__human-img--balanced-attack-mode-seq',
+      theme: 'crimson',
+    },
+    guard: { src: operatorBalancedGuard03, mode: 'alpha', className: 'db-fighter__human-img--balanced-guard-seq' },
+    guardFrames: {
+      frames: [operatorBalancedGuard01, operatorBalancedGuard02, operatorBalancedGuard03, operatorBalancedGuard04],
+      frameDurationsMs: [80, 130, 270, 215],
+      stepMotions: ['blend', 'crouch', 'barrier', 'spark'],
+      outroMs: 145,
+      outroMotion: 'standup',
+      className: 'db-fighter__human-img--balanced-guard-seq',
+    },
+    guardModeFrames: {
+      frames: [operatorBalancedDefenseMode01, operatorBalancedDefenseMode02, operatorBalancedDefenseMode03, operatorBalancedDefenseMode04],
+      frameDurationsMs: [80, 130, 285, 220],
+      stepMotions: ['blend', 'crouch', 'barrier', 'spark'],
+      outroMs: 145,
+      outroMotion: 'standup',
+      className: 'db-fighter__human-img--balanced-defense-mode-seq',
+      theme: 'aegis',
+    },
+    utilityFrames: {
+      frames: [operatorBalancedAnalysis01, operatorBalancedAnalysis02, operatorBalancedAnalysis03, operatorBalancedAnalysis04],
+      frameDurationsMs: [85, 145, 285, 195],
+      stepMotions: ['blend', 'charge', 'barrier', 'spark'],
+      outroMs: 145,
+      outroMotion: 'settle',
+      className: 'db-fighter__human-img--balanced-analysis-seq',
+      theme: 'scan',
+    },
   },
   red_team: {
     idle: { src: operatorRedImg, mode: 'alpha', className: 'db-fighter__human-img--red-idle' },
@@ -1309,9 +1450,11 @@ export function DeckBattle({
   const spriteSeqStageRef = useRef(0);
   const spriteSeqStepRef = useRef(0);
   const spriteSeqBurstRef = useRef(0);
-  const spriteSeqActiveRef = useRef<'attack' | 'guard' | null>(null);
+  const spriteSeqActiveRef = useRef<SpriteSeqKind | null>(null);
   const spriteSeqStateRef = useRef<ActiveSpriteSeq | null>(null);
   const [spriteSeq, setSpriteSeq] = useState<ActiveSpriteSeq | null>(null);
+  const [, setSpriteCacheVersion] = useState(0);
+  const [loadedSeqSrcs, setLoadedSeqSrcs] = useState<ReadonlySet<string>>(() => new Set());
 
   const stopSpriteSeq = useCallback(() => {
     if (spriteSeqTimerRef.current !== null) {
@@ -1325,20 +1468,29 @@ export function DeckBattle({
   }, []);
 
   const triggerSpriteSeq = useCallback((
-    kind: 'attack' | 'guard',
+    kind: SpriteSeqKind,
     seq: SpriteFrameSequence,
     options: SpriteSeqTriggerOptions = {},
   ) => {
     if (reduceBattleMotion() || seq.frames.length === 0) return false;
+    for (const src of seq.frames) {
+      if (!isSpriteReady(src)) {
+        void preloadSpriteSrc(src).then(() => {
+          setSpriteCacheVersion((v) => v + 1);
+        });
+      }
+    }
     if (spriteSeqTimerRef.current !== null) {
       window.clearTimeout(spriteSeqTimerRef.current);
       spriteSeqTimerRef.current = null;
     }
     const prev = spriteSeqStateRef.current;
-    const continuingSameKind = Boolean(prev && prev.kind === kind);
+    const continuingSameSeq = Boolean(
+      prev && prev.kind === kind && prev.seq === seq && options.startIndex !== undefined,
+    );
     const runId = spriteSeqRunRef.current + 1;
     spriteSeqRunRef.current = runId;
-    const stageId = continuingSameKind && prev ? prev.stageId : ++spriteSeqStageRef.current;
+    const stageId = continuingSameSeq && prev ? prev.stageId : ++spriteSeqStageRef.current;
     const burstId = options.emitShock ? ++spriteSeqBurstRef.current : null;
     spriteSeqActiveRef.current = kind;
 
@@ -1347,8 +1499,9 @@ export function DeckBattle({
     const initialIndex = Math.min(Math.max(0, options.startIndex ?? 0), seq.frames.length - 1);
     const initialState: ActiveSpriteSeq = {
       kind,
+      seq,
       frameIndex: initialIndex,
-      prevFrameIndex: continuingSameKind && prev ? prev.frameIndex : null,
+      prevFrameIndex: continuingSameSeq && prev ? prev.frameIndex : null,
       stepMotion: motions?.[initialIndex] ?? 'blend',
       phase: 'playing',
       stageId,
@@ -1368,6 +1521,7 @@ export function DeckBattle({
           if (outroMs > 0) {
             const outroState: ActiveSpriteSeq = {
               kind,
+              seq,
               frameIndex: idx,
               prevFrameIndex: null,
               stepMotion: motions?.[idx] ?? 'blend',
@@ -1395,6 +1549,7 @@ export function DeckBattle({
         }
         const nextState: ActiveSpriteSeq = {
           kind,
+          seq,
           frameIndex: nextIdx,
           prevFrameIndex: idx,
           stepMotion: motions?.[nextIdx] ?? 'blend',
@@ -1468,13 +1623,25 @@ export function DeckBattle({
   const act = run.act;
   const loadoutId = run.loadoutId;
   useEffect(() => {
+    let cancelled = false;
     const set = LOADOUT_BATTLE_SPRITE[loadoutId];
-    const frames = [...(set.attackFrames?.frames ?? []), ...(set.guardFrames?.frames ?? [])];
-    for (const src of frames) {
-      const image = new Image();
-      image.src = src;
-      void image.decode().catch(() => {});
-    }
+    const frames = Array.from(new Set([
+      set.idle.src,
+      ...(set.attack ? [set.attack.src] : []),
+      ...(set.guard ? [set.guard.src] : []),
+      ...(set.hurt ? [set.hurt.src] : []),
+      ...(set.attackFrames?.frames ?? []),
+      ...(set.attackModeFrames?.frames ?? []),
+      ...(set.guardFrames?.frames ?? []),
+      ...(set.guardModeFrames?.frames ?? []),
+      ...(set.utilityFrames?.frames ?? []),
+    ]));
+    void Promise.all(frames.map((src) => preloadSpriteSrc(src))).then(() => {
+      if (!cancelled) setSpriteCacheVersion((v) => v + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadoutId]);
   const preloadedBeastSprites = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
@@ -1723,25 +1890,43 @@ export function DeckBattle({
         pushFx(finalFrame ? [...damage, ...playSpecs] : damage);
         const { banner: action } = playback;
         const spriteSet = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+        const activeProtocol = final.player.protocol;
         if (action.kind === 'attack' && frame.damageKind !== 'burn') {
+          const attackSeq = selectAttackSeq(spriteSet, activeProtocol);
           if (spriteSet.attackVideo && !attackVideoActiveRef.current) {
             triggerAttackVideo(spriteSet.attackVideo.durationMs);
-          } else if (spriteSet.attackFrames && spriteSeqActiveRef.current !== 'attack') {
-            triggerSpriteSeq('attack', spriteSet.attackFrames);
+          } else if (
+            attackSeq &&
+            (spriteSeqActiveRef.current !== 'attack' || spriteSeqStateRef.current?.seq !== attackSeq)
+          ) {
+            triggerSpriteSeq('attack', attackSeq);
           }
           pushFx([{ at: 'player-launch', text: '', tone: 'buff', power }], PLAYER_POSE_MS);
-        } else if (action.kind === 'defense' && finalFrame && !playSpecs.some((spec) => spec.at === 'player' && spec.impact === 'guard')) {
-          if (spriteSet.guardFrames && spriteSeqActiveRef.current !== 'guard') {
-            triggerSpriteSeq('guard', spriteSet.guardFrames);
+        } else if (action.kind === 'defense' && finalFrame) {
+          const guardSeq = selectGuardSeq(spriteSet, activeProtocol);
+          if (
+            guardSeq &&
+            (spriteSeqActiveRef.current !== 'guard' || spriteSeqStateRef.current?.seq !== guardSeq)
+          ) {
+            triggerSpriteSeq('guard', guardSeq);
           }
-          pushFx([{ at: 'player', text: '', tone: 'shield', impact: 'guard' }], PLAYER_POSE_MS);
+          if (!playSpecs.some((spec) => spec.at === 'player' && spec.impact === 'guard')) {
+            pushFx([{ at: 'player', text: '', tone: 'shield', impact: 'guard' }], PLAYER_POSE_MS);
+          }
+        } else if (action.kind === 'utility' && spriteSet.utilityFrames) {
+          if (
+            spriteSeqActiveRef.current !== 'utility' ||
+            spriteSeqStateRef.current?.seq !== spriteSet.utilityFrames
+          ) {
+            triggerSpriteSeq('utility', spriteSet.utilityFrames);
+          }
         } else if (
           finalFrame &&
           playSpecs.some((spec) => spec.at === 'player' && spec.impact === 'guard') &&
-          spriteSet.guardFrames &&
           spriteSeqActiveRef.current === null
         ) {
-          triggerSpriteSeq('guard', spriteSet.guardFrames);
+          const guardSeq = selectGuardSeq(spriteSet, activeProtocol);
+          if (guardSeq) triggerSpriteSeq('guard', guardSeq);
         }
         const hitSound: SoundEffectType =
           frame.damageKind === 'burn'
@@ -1778,10 +1963,11 @@ export function DeckBattle({
         playSound(playback.heavyEnemy ? 'bossBeam' : 'enemyBeam');
         if (ev.damage === 0) {
           playSound('recover', 0.08);
-          const guardFrames = LOADOUT_BATTLE_SPRITE[run.loadoutId].guardFrames;
+          const guardFrames = selectGuardSeq(LOADOUT_BATTLE_SPRITE[run.loadoutId], base.player.protocol);
           if (guardFrames) {
             const barrierStart = Math.min(2, guardFrames.frames.length - 1);
-            const alreadyGuarding = spriteSeqActiveRef.current === 'guard';
+            const alreadyGuarding =
+              spriteSeqActiveRef.current === 'guard' && spriteSeqStateRef.current?.seq === guardFrames;
             // 敵の多段攻撃で2発目以降も途切れず防御反応が出るよう、連撃間隔(262-270ms)内に収まる尺と即時リブロック演出を使う
             triggerSpriteSeq('guard', guardFrames, {
               startIndex: barrierStart,
@@ -2333,14 +2519,21 @@ export function DeckBattle({
     };
     launchCard(uid, kind === 'attack' ? 'discard' : 'player');
     const spriteSet = LOADOUT_BATTLE_SPRITE[run.loadoutId];
+    const activeProtocol = result.state.player.protocol;
     if (kind === 'attack') {
+      const attackSeq = selectAttackSeq(spriteSet, activeProtocol);
       if (spriteSet.attackVideo) {
         triggerAttackVideo(spriteSet.attackVideo.durationMs);
-      } else if (spriteSet.attackFrames) {
-        triggerSpriteSeq('attack', spriteSet.attackFrames);
+      } else if (attackSeq) {
+        triggerSpriteSeq('attack', attackSeq);
       }
-    } else if (kind === 'defense' && spriteSet.guardFrames) {
-      triggerSpriteSeq('guard', spriteSet.guardFrames);
+    } else if (kind === 'defense') {
+      const guardSeq = selectGuardSeq(spriteSet, activeProtocol);
+      if (guardSeq) {
+        triggerSpriteSeq('guard', guardSeq);
+      }
+    } else if (kind === 'utility' && spriteSet.utilityFrames) {
+      triggerSpriteSeq('utility', spriteSet.utilityFrames);
     }
     actionLocked.current = true;
     setSelectedUid(null);
@@ -2469,6 +2662,12 @@ export function DeckBattle({
     playSound('click');
     setNotice(`${PROTOCOL_LABEL[mode]}モードに切り替えた`);
     setBattle(res.state);
+    if (mode === 'recon') {
+      const utilityFrames = LOADOUT_BATTLE_SPRITE[run.loadoutId].utilityFrames;
+      if (utilityFrames) triggerSpriteSeq('utility', utilityFrames);
+    } else if (spriteSeqActiveRef.current === 'utility') {
+      stopSpriteSeq();
+    }
   };
 
   const onUseTool = (toolIndex: number) => {
@@ -2784,27 +2983,6 @@ export function DeckBattle({
     bgm.setIntensity(intensity);
   }, [phase, isBoss, run.currentBattleElite, hpRatio]);
 
-  // 初回の攻撃・防御タイミングで画像デコード待ちの一瞬のチラつきが起きないよう先読み＋デコード保持する
-  const preloadedSpritesRef = useRef<HTMLImageElement[]>([]);
-  useEffect(() => {
-    const set = LOADOUT_BATTLE_SPRITE[run.loadoutId];
-    const urls = new Set<string>();
-    for (const sprite of [set.idle, set.attack, set.guard, set.hurt]) {
-      if (sprite?.src) urls.add(sprite.src);
-    }
-    for (const src of [...(set.attackFrames?.frames ?? []), ...(set.guardFrames?.frames ?? [])]) {
-      urls.add(src);
-    }
-    const imgs: HTMLImageElement[] = [];
-    for (const src of urls) {
-      const img = new Image();
-      img.decoding = 'sync';
-      img.src = src;
-      img.decode?.().catch(() => {});
-      imgs.push(img);
-    }
-    preloadedSpritesRef.current = imgs;
-  }, [run.loadoutId]);
   const bossPhase = shown.enemies.reduce((max, enemy) => Math.max(max, enemy.phase), 1);
   const freeCoachKey = `${runNumber}:${run.currentNodeId}:p${bossPhase}`;
   const rawCoach =
@@ -3415,19 +3593,6 @@ export function DeckBattle({
                           filter="url(#db-soft-cut)"
                         />
                       </mask>
-                      <mask id="db-mask-balanced-attack" maskContentUnits="objectBoundingBox">
-                        <rect width="1" height="1" fill="black" />
-                        <path
-                          d="M0.18 0.34 C0.15 0.19 0.22 0.04 0.33 0.04 C0.40 0.06 0.42 0.16 0.39 0.28 C0.38 0.34 0.36 0.39 0.37 0.44 L0.50 0.45 L0.62 0.54 L0.78 0.44 L0.86 0.27 L0.93 0.27 C0.94 0.35 0.89 0.44 0.84 0.52 C0.84 0.62 0.81 0.70 0.77 0.72 L0.84 0.79 L0.98 0.88 L0.99 0.99 L0.22 0.99 L0.01 0.78 L0.00 0.56 C0.05 0.48 0.13 0.43 0.20 0.41 Z"
-                          fill="white"
-                          filter="url(#db-soft-cut)"
-                        />
-                        <path
-                          d="M0.54 0.32 C0.55 0.19 0.69 0.08 0.84 0.08 C0.96 0.09 1.00 0.17 0.97 0.26 C0.92 0.38 0.77 0.46 0.64 0.43 C0.56 0.41 0.53 0.37 0.54 0.32 Z"
-                          fill="white"
-                          filter="url(#db-soft-cut)"
-                        />
-                      </mask>
                       <mask id="db-mask-red-attack" maskContentUnits="objectBoundingBox">
                         <rect width="1" height="1" fill="black" />
                         <path
@@ -3464,38 +3629,52 @@ export function DeckBattle({
                     const reduced = reduceBattleMotion();
                     const hasAttackVideo = Boolean(set.attackVideo);
                     const showAttackVideo = hasAttackVideo && !playerHurt && attackVideoActive;
-                    const activeSeqDef =
-                      !playerHurt && spriteSeq
-                        ? spriteSeq.kind === 'attack'
-                          ? set.attackFrames
-                          : set.guardFrames
-                        : undefined;
+                    const activeSeqDef = !playerHurt && spriteSeq ? spriteSeq.seq : undefined;
                     const showAttackSeq = Boolean(activeSeqDef && spriteSeq?.kind === 'attack');
                     const showGuardSeq = Boolean(activeSeqDef && spriteSeq?.kind === 'guard');
-                    const showSpriteSeq = showAttackSeq || showGuardSeq;
+                    const showUtilitySeq = Boolean(activeSeqDef && spriteSeq?.kind === 'utility');
+                    const showSpriteSeq = showAttackSeq || showGuardSeq || showUtilitySeq;
+                    const seqTheme = showSpriteSeq ? activeSeqDef?.theme : undefined;
                     const seqInOutro = showSpriteSeq && spriteSeq?.phase === 'outro';
                     const seqOutroMotion: SpriteOutroMotion = activeSeqDef?.outroMotion ?? 'settle';
                     const seqStepMotion: SpriteStepMotion = showSpriteSeq ? spriteSeq!.stepMotion : 'blend';
-                    const seqCurrSrc = showSpriteSeq
+                    const seqCurrRawSrc = showSpriteSeq
                       ? (activeSeqDef!.frames[spriteSeq!.frameIndex] ?? set.idle.src)
                       : null;
-                    const seqPrevSrc =
-                      showSpriteSeq && !seqInOutro && spriteSeq!.prevFrameIndex !== null
-                        ? (activeSeqDef!.frames[spriteSeq!.prevFrameIndex] ?? null)
-                        : null;
+                    const seqCurrSrc = seqCurrRawSrc ? resolveSpriteSrc(seqCurrRawSrc) : null;
+                    const seqCurrReady = Boolean(
+                      seqCurrRawSrc && (isSpriteReady(seqCurrRawSrc) || loadedSeqSrcs.has(seqCurrRawSrc)),
+                    );
                     const seqExtraClass = activeSeqDef?.className ?? '';
-                    const usesAttackFrames = Boolean(set.attackFrames && !reduced);
-                    const usesGuardFrames = Boolean(set.guardFrames && !reduced);
+                    const usesAttackFrames = Boolean((set.attackFrames || set.attackModeFrames) && !reduced);
+                    const usesGuardFrames = Boolean((set.guardFrames || set.guardModeFrames) && !reduced);
+                    const usesUtilityFrames = Boolean(set.utilityFrames && !reduced);
                     const videoPower: FxPower = launch?.power ?? 'normal';
+                    const fallbackAttackSprite =
+                      player.protocol === 'attack' && set.attackModeFrames
+                        ? {
+                            src: set.attackModeFrames.frames[Math.min(2, set.attackModeFrames.frames.length - 1)] ?? set.idle.src,
+                            mode: 'alpha' as const,
+                            className: set.attackModeFrames.className,
+                          }
+                        : set.attack;
+                    const fallbackGuardSprite =
+                      player.protocol === 'defense' && set.guardModeFrames
+                        ? {
+                            src: set.guardModeFrames.frames[Math.min(2, set.guardModeFrames.frames.length - 1)] ?? set.idle.src,
+                            mode: 'alpha' as const,
+                            className: set.guardModeFrames.className,
+                          }
+                        : set.guard;
                     const fallbackSprite =
-                      (playerAttacking && !showAttackVideo && !usesAttackFrames && set.attack) ||
-                      (playerGuarding && !usesGuardFrames && set.guard) ||
+                      (playerAttacking && !showAttackVideo && !usesAttackFrames && fallbackAttackSprite) ||
+                      (playerGuarding && !usesGuardFrames && fallbackGuardSprite) ||
                       (playerHurt && set.hurt) ||
                       set.idle;
                     const fallbackExtraClass = 'className' in fallbackSprite ? (fallbackSprite.className ?? '') : '';
                     const avatarKey = hasAttackVideo
                       ? (playerHurt || playerGuarding ? (playerMotion?.id ?? 'idle') : 'idle')
-                      : (usesAttackFrames || usesGuardFrames)
+                      : (usesAttackFrames || usesGuardFrames || usesUtilityFrames)
                         ? (playerHurt ? (playerMotion?.id ?? 'idle') : 'idle')
                         : (playerMotion?.id ?? 'idle');
                     return (
@@ -3512,6 +3691,8 @@ export function DeckBattle({
                             showAttackSeq ? 'db-fighter__avatar--seq-glow-attack' : '',
                             showAttackSeq && videoPower !== 'normal' ? `db-fighter__avatar--seq-attack-${videoPower}` : '',
                             showGuardSeq ? 'db-fighter__avatar--seq-glow-guard' : '',
+                            showUtilitySeq ? 'db-fighter__avatar--seq-glow-utility' : '',
+                            seqTheme ? `db-fighter__avatar--seq-theme-${seqTheme}` : '',
                             playerAttacking && !showAttackVideo && !usesAttackFrames ? 'db-fighter__avatar--launch' : '',
                             playerGuarding && !usesGuardFrames ? 'db-fighter__avatar--guard' : '',
                             playerHurt ? 'db-fighter__avatar--hit' : '',
@@ -3523,13 +3704,13 @@ export function DeckBattle({
                         >
                           <span className={`db-fighter__poses db-fighter__poses--human${showSpriteSeq ? ' db-fighter__poses--seq' : ''}`}>
                             <img
-                              src={fallbackSprite.src}
+                              src={resolveSpriteSrc(fallbackSprite.src)}
                               alt={LOADOUT_DEFINITIONS[run.loadoutId].name}
                               className={[
                                 'db-fighter__human-img',
                                 `db-fighter__human-img--${fallbackSprite.mode}`,
                                 fallbackExtraClass,
-                                showSpriteSeq && !seqInOutro ? 'db-fighter__human-img--seq-base-hidden' : '',
+                                showSpriteSeq && !seqInOutro && seqCurrReady ? 'db-fighter__human-img--seq-base-hidden' : '',
                                 seqInOutro ? `db-fighter__human-img--seq-base-return db-fighter__human-img--seq-base-return-${seqOutroMotion}` : '',
                               ]
                                 .filter(Boolean)
@@ -3537,62 +3718,59 @@ export function DeckBattle({
                               decoding="sync"
                               draggable={false}
                             />
-                            {showSpriteSeq && seqCurrSrc && spriteSeq && (
+                            {showSpriteSeq && activeSeqDef && seqCurrSrc && spriteSeq && (
                               <span
                                 key={`seq-stage-${spriteSeq.stageId}`}
                                 className={[
                                   'db-fighter__seq-stage',
                                   showAttackSeq ? 'db-fighter__seq-stage--attack' : '',
                                   showGuardSeq ? 'db-fighter__seq-stage--guard' : '',
+                                  showUtilitySeq ? 'db-fighter__seq-stage--utility' : '',
                                 ]
                                   .filter(Boolean)
                                   .join(' ')}
                               >
-                                {seqPrevSrc && (
-                                  <span
-                                    key={`prev-${spriteSeq.stepId}`}
-                                    className={`db-fighter__seq-slot db-fighter__seq-slot--out db-fighter__seq-slot--out-${seqStepMotion}`}
-                                  >
-                                    <img
-                                      src={seqPrevSrc}
-                                      alt=""
-                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
-                                      decoding="sync"
-                                      draggable={false}
-                                    />
-                                  </span>
-                                )}
+                                {activeSeqDef.frames.map((rawSrc, idx) => {
+                                  const isCurr = idx === spriteSeq.frameIndex;
+                                  const isPrev = !seqInOutro && spriteSeq.prevFrameIndex === idx && !isCurr;
+                                  const slotClass =
+                                    isCurr && seqInOutro
+                                      ? `db-fighter__seq-slot db-fighter__seq-slot--outro db-fighter__seq-slot--outro-${seqOutroMotion}`
+                                      : isCurr
+                                        ? `db-fighter__seq-slot db-fighter__seq-slot--in db-fighter__seq-slot--in-${seqStepMotion}`
+                                        : isPrev
+                                          ? `db-fighter__seq-slot db-fighter__seq-slot--out db-fighter__seq-slot--out-${seqStepMotion}`
+                                          : 'db-fighter__seq-slot db-fighter__seq-slot--standby';
+                                  const frameKey =
+                                    isCurr && seqStepMotion === 'reblock'
+                                      ? `frame-${idx}-reblock-${spriteSeq.stepId}`
+                                      : `frame-${idx}`;
+                                  return (
+                                    <span key={frameKey} className={slotClass}>
+                                      <img
+                                        src={resolveSpriteSrc(rawSrc)}
+                                        alt=""
+                                        className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
+                                        decoding="sync"
+                                        draggable={false}
+                                        onLoad={() => {
+                                          if (!loadedSeqSrcs.has(rawSrc)) {
+                                            setLoadedSeqSrcs((prev) => {
+                                              if (prev.has(rawSrc)) return prev;
+                                              const next = new Set(prev);
+                                              next.add(rawSrc);
+                                              return next;
+                                            });
+                                          }
+                                        }}
+                                      />
+                                    </span>
+                                  );
+                                })}
                                 {!seqInOutro && seqStepMotion === 'lunge' && (
                                   <span
                                     key={`ghost-${spriteSeq.stepId}`}
                                     className="db-fighter__seq-slot db-fighter__seq-slot--afterimage"
-                                  >
-                                    <img
-                                      src={seqCurrSrc}
-                                      alt=""
-                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
-                                      decoding="sync"
-                                      draggable={false}
-                                    />
-                                  </span>
-                                )}
-                                {seqInOutro ? (
-                                  <span
-                                    key={`outro-${spriteSeq.stageId}-${spriteSeq.stepId}`}
-                                    className={`db-fighter__seq-slot db-fighter__seq-slot--outro db-fighter__seq-slot--outro-${seqOutroMotion}`}
-                                  >
-                                    <img
-                                      src={seqCurrSrc}
-                                      alt=""
-                                      className={`db-fighter__human-img db-fighter__human-img--alpha ${seqExtraClass}`}
-                                      decoding="sync"
-                                      draggable={false}
-                                    />
-                                  </span>
-                                ) : (
-                                  <span
-                                    key={`curr-${spriteSeq.stepId}`}
-                                    className={`db-fighter__seq-slot db-fighter__seq-slot--in db-fighter__seq-slot--in-${seqStepMotion}`}
                                   >
                                     <img
                                       src={seqCurrSrc}
