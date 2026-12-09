@@ -69,7 +69,14 @@
 .ach-emblem--locked .ach-emblem__frame { fill: #0b1220; stroke: #3b4658; }
 .ach-emblem--locked .ach-emblem__inner,
 .ach-emblem--locked .ach-emblem__wing { stroke: #3b4658; }
-.ach-emblem--locked .ach-emblem__icon { color: #64748b; }
+/* キャラクター専用の実績:中のアイコンをキャラクターの色に(枠はレアリティの色のまま)。色はキャラクターのオーラと同じ */
+.ach-accent--balanced { --ach-accent: #38d2ff; }
+.ach-accent--red { --ach-accent: #ff4d6a; }
+.ach-accent--blue { --ach-accent: #3b82f6; }
+.ach-accent--virus { --ach-accent: #76ff03; }
+.ach-emblem[class*='ach-accent--'] .ach-emblem__icon { color: var(--ach-accent); }
+.ach-emblem--locked .ach-emblem__icon,
+.ach-emblem--locked[class*='ach-accent--'] .ach-emblem__icon { color: #64748b; }
 
 .ach-emblem--concealed .ach-emblem__frame {
   fill: #0a0f1a;
@@ -324,6 +331,13 @@
 .ach-card__desc { font: 11px/1.45 var(--font-dot); color: #a3b1c4; }
 .ach-card__meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font: 10px var(--font-dot); color: #64748b; }
 .ach-card__state { font: 10px var(--font-dot); white-space: nowrap; }
+.ach-op-tag {
+  padding: 0 5px;
+  color: var(--ach-accent);
+  border: 1px solid color-mix(in srgb, var(--ach-accent) 60%, transparent);
+  border-radius: 2px;
+}
+.ach-card--locked .ach-op-tag { color: color-mix(in srgb, var(--ach-accent) 55%, #64748b); }
 .ach-card__state--done { color: #67e8f9; }
 .ach-card__state--locked { color: #64748b; }
 .ach-card__progress { display: flex; align-items: center; gap: 6px; font: 10px var(--font-dot); color: #94a3b8; }

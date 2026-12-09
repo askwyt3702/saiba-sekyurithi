@@ -14,6 +14,7 @@ import { injectCard, pickInjection, SHOP_INJECTION_COST } from './injections';
 import { BEAST_ID } from './forbiddenRoot';
 import { CACHE_RELICS, type CacheRelicId } from './cacheRelics';
 import { emptyReport, recordReportBattle, recordResources, routeEntry } from './operationReport';
+import { emptyRunFeats, noteRunFeat } from './achievementTracking';
 import { BOSS_ENEMY_IDS, generateRunMap } from './map';
 import { nextRandom, shuffled } from './rng';
 import {
@@ -80,9 +81,11 @@ export function claimInjection(run: RunState, source: string, uid: string): RunS
   if (!offer || run.reconCoins < cost) return run;
   const next = injectCard(run, uid, offer);
   if (next === run) return run;
-  return { ...next, reconCoins: run.reconCoins - cost, claimedExpansionRewards: {
+  const claimed: RunState = { ...next, reconCoins: run.reconCoins - cost, claimedExpansionRewards: {
     ...run.claimedExpansionRewards, [expansionRewardKey(run, source)]: offer,
   } };
+  // 実績用の記録:改造した回数と、闇市でコインを使った回数
+  return noteRunFeat(noteRunFeat(claimed, 'injections'), 'shopPurchases', cost > 0 ? 1 : 0);
 }
 
 export function openDataCache(run: RunState): RunState {
@@ -288,6 +291,7 @@ export function createRun(
     askedQuestionIds: [],
     fastGrowth: options.fastGrowth ?? false,
     recordStatus: options.fastGrowth ? 'excluded' : 'official',
+    feats: emptyRunFeats(),
     loadoutId,
     securityLevel,
     quizDifficulty: options.quizDifficulty ?? 'progressive',
@@ -594,6 +598,7 @@ export function applyBattleResult(run: RunState, battle: BattleState, rewardSeed
       lastResolvedBattleKey: battleKey,
       status: finalBoss ? 'won' : run.status,
       relics: eliteRelic ? [...run.relics, eliteRelic] : run.relics,
+      ...(eliteRelic && run.feats ? { feats: { ...run.feats, relicsGained: run.feats.relicsGained + 1 } } : {}),
       backupUsed: run.backupUsed || Boolean(battle.relicActivations?.backup_core),
       genesisBackupUsed: run.genesisBackupUsed || Boolean(battle.relicActivations?.genesis_backup),
       intermission: actCleared ? { step: 'cleared', fromAct: act === 2 ? 2 : 1 } : run.intermission,
@@ -728,6 +733,11 @@ export function pickShopCards(run: RunState): string[] {
 
 /** 解析コインの闇市ショップで交換する */
 export function spendCoinShop(run: RunState, action: CoinShopAction): RunState {
+  // 実績用の記録:闇市でコインを使った回数(買えなかったときは例外になるので数えない)
+  return noteRunFeat(spendCoinShopAction(run, action), 'shopPurchases');
+}
+
+function spendCoinShopAction(run: RunState, action: CoinShopAction): RunState {
   if (run.status !== 'playing' || getCurrentNode(run).kind !== 'shop') {
     throw new Error('闇市マスでのみ交換できます');
   }
@@ -802,11 +812,11 @@ export function chooseEvolution(run: RunState, cardUid: string, branchId: string
   const valid = getEvolutionBranches(target.defId, run.loadoutId).some((b) => b.id === branchId);
   if (!valid) throw new Error(`invalid branch ${branchId} for ${target.defId}`);
 
-  return {
+  return noteRunFeat({
     ...run,
     deck: run.deck.map((c) => (c.uid === cardUid ? { ...c, branchId } : c)),
     pendingEvolutions: run.pendingEvolutions.filter((id) => id !== cardUid),
-  };
+  }, 'evolutions');
 }
 
 /** 戦闘報酬のカードを受け取る(null ならスキップ) */
@@ -1090,7 +1100,7 @@ export function getToolLimit(run: Pick<RunState, 'relics'>): number {
 /** パッシブ装備をランに追加する */
 export function grantRelic(run: RunState, relicId: RelicId): RunState {
   if (run.relics.includes(relicId)) return run;
-  return { ...run, relics: [...run.relics, relicId] };
+  return noteRunFeat({ ...run, relics: [...run.relics, relicId] }, 'relicsGained');
 }
 
 /** 報酬・闇市でカードの各レア度が出る割合。
@@ -1163,7 +1173,7 @@ export function applyRestAction(run: RunState, action: RestAction): { run: RunSt
     const nextHp = Math.min(run.maxHp, run.hp + amount);
     const gained = nextHp - run.hp;
     return {
-      run: { ...run, hp: nextHp },
+      run: noteRunFeat({ ...run, hp: nextHp }, 'restHeals'),
       summary: `回線を保守し、HP を +${gained} 回復した（${nextHp}/${run.maxHp}）。`,
     };
   }

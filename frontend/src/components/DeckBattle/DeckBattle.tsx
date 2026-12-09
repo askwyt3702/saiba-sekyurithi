@@ -43,8 +43,10 @@ import {
   recordDiscovery,
   recordEliteDefeat,
   recordEvolutionUnlocked,
+  recordBattleAchievements,
   recordQuizMistake,
   recordQuizOutcome,
+  recordRunAchievements,
   recordRunResult,
   saveDeckProfile,
 } from '../../game/deckbattle/profile';
@@ -1101,8 +1103,19 @@ function updateProfile(mutator: (p: DeckProfile) => DeckProfile): void {
  * チュートリアルと、試用高速成長を一度でもONにしたランは記録しない(runRecord.ts の isOfficialRun)
  */
 function updateProfileForRun(current: RunState, mutator: (p: DeckProfile) => DeckProfile): void {
-  if (!isOfficialRun(current)) return;
+  if (!isOfficialRun(current) || devPreviewRecordingBlocked) return;
   updateProfile(mutator);
+}
+
+/** 開発用のプレビュー(?forbidden など)を開いている間は、図鑑・実績・戦績に記録しない */
+let devPreviewRecordingBlocked = false;
+
+/** ランの状態が変わったときの実績判定。何も解除されなければ保存しない */
+function recordRunProgress(current: RunState): void {
+  if (!isOfficialRun(current) || devPreviewRecordingBlocked) return;
+  const profile = loadDeckProfile();
+  const next = recordRunAchievements(profile, current);
+  if (next !== profile) saveDeckProfile(next);
 }
 
 function createRunWithProfileCoins(
@@ -1333,6 +1346,20 @@ export function DeckBattle({
       resultRecorded.current = true;
     }
   }, [forbiddenPreview, tutorialOnly, startFresh, run, phase]);
+
+  // 開発用のプレビューを開いている間は、図鑑・実績・戦績に記録しない
+  useLayoutEffect(() => {
+    devPreviewRecordingBlocked = forbiddenPreview;
+    return () => {
+      devPreviewRecordingBlocked = false;
+    };
+  }, [forbiddenPreview]);
+
+  // ランの状態が変わったら(マップの移動・報酬・ショップ・進化・ACT の移動など)、ランで決まる実績を判定する
+  useEffect(() => {
+    if (forbiddenPreview || tutorialOnly || run.tutorial || phase === 'setup') return;
+    recordRunProgress(run);
+  }, [forbiddenPreview, tutorialOnly, run, phase]);
 
   // 大きな状態の JSON.stringify + localStorage 書込でカード演出の初回フレームを止めないよう描画後に非同期保存する
   useEffect(() => {
@@ -1819,7 +1846,7 @@ export function DeckBattle({
           finishedBattle.enemies.map((e) => e.defId),
         );
         if (wasElite && finishedBattle.status === 'won') next = recordEliteDefeat(next);
-        return next;
+        return recordBattleAchievements(next, run, finishedBattle, resolved.run);
       });
       setRun(resolved.run);
       if (resolved.run.tutorial && resolved.run.status === 'won') {

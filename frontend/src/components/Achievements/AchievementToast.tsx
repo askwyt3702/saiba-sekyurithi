@@ -57,7 +57,7 @@ export function AchievementToastHost({ notifier = achievementNotifier }: { notif
             {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}
           </span>
         )}
-        <AchievementEmblem rarity={current.rarity} icon={current.icon} size={legendary ? 60 : 52} />
+        <AchievementEmblem rarity={current.rarity} icon={current.icon} accent={current.accent} size={legendary ? 60 : 52} />
         <div className="ach-toast__body">
           <div className="ach-toast__kicker">
             <span>ACHIEVEMENT UNLOCKED</span>

@@ -1,8 +1,42 @@
 // 実績の定義と解除判定。実績を足すときは ACHIEVEMENTS に1件足すだけでよい(画面・通知・保存はこの定義を読む)。
-// 画面に依存しない純粋な関数だけを置く。カード基地(DeckProfile)の読み書きは profile.ts が行う。
+// 画面に依存しない純粋な関数だけを置く。カード基地(DeckProfile)の読み書きは profile.ts、
+// ラン・戦闘の記録の読み方としきい値は achievementRules.ts、記録の取り方は achievementTracking.ts にある。
+import {
+  ACHIEVEMENT_THRESHOLDS as T,
+  bestTurnDamage,
+  bestTurnDamageInRun,
+  battleWon,
+  beastDefeatedIn,
+  beastQuickKill,
+  clearedAct1,
+  clearedAct3,
+  clearedAct3As,
+  clearedAct3At,
+  clearedWithout,
+  deckFullyEvolved,
+  defeatedBeast,
+  defeatedBeastAtMax,
+  defeatedBeastAtMaxAs,
+  eliteWinsInRun,
+  evolvedACard,
+  flawlessWin,
+  injectedACard,
+  isBeastBattle,
+  isBossBattle,
+  isEliteBattle,
+  lostToBeast,
+  passedAct2,
+  quizBestStreakInRun,
+  quizCorrectInRun,
+  reachedAct4,
+  wonAtOneHp,
+  wonByRetaliationOnly,
+  wonWithAllProtocols,
+  type AchievementAccent,
+} from './achievementRules';
 import type { GameIconName } from './icons';
 import type { DeckProfile } from './profile';
-import type { RunState } from './types';
+import type { BattleState, RunState } from './types';
 
 /** レアリティ(低い順) */
 export const ACHIEVEMENT_RARITIES = ['bronze', 'silver', 'gold', 'platinum', 'legendary'] as const;
@@ -33,12 +67,20 @@ export const CATEGORY_LABEL: Record<AchievementCategory, string> = {
   hidden: '隠し',
 };
 
+export type { AchievementAccent } from './achievementRules';
+export { ACCENT_LABEL } from './achievementRules';
+
 /**
- * 判定のきっかけ。
+ * 判定のきっかけ。どれも正式なラン(runRecord.ts の isOfficialRun)のときだけ渡す。
  * - 省略: カード基地(戦績・図鑑)が変わったとき。カード基地だけで決まる条件は、いつ判定しても同じ結果になる
- * - runEnd: 正式なランが終わったとき(勝利・敗北・リタイア)
+ * - run: ランの状態が変わったとき(マップの移動・報酬・ショップ・進化など)
+ * - battle: 戦闘が終わったとき。run は戦闘の前のラン(どのマスの戦闘か)、after は結果を反映したあとのラン
+ * - runEnd: ランが終わったとき(勝利・敗北・リタイア)
  */
-export type AchievementEvent = { type: 'runEnd'; run: RunState };
+export type AchievementEvent =
+  | { type: 'runEnd'; run: RunState }
+  | { type: 'run'; run: RunState }
+  | { type: 'battle'; run: RunState; battle: BattleState; after?: RunState };
 
 export interface AchievementContext {
   profile: DeckProfile;
@@ -59,6 +101,8 @@ export interface AchievementDef {
   description: string;
   rarity: AchievementRarity;
   category: AchievementCategory;
+  /** キャラクター専用の実績の色 */
+  accent?: AchievementAccent;
   /** 隠し実績。解除するまで名前・条件・レアリティ・アイコンを出さない */
   hidden?: boolean;
   /** 解除条件 */
@@ -72,34 +116,251 @@ export interface AchievementDef {
   fromHistory?: (run: RunState) => boolean;
 }
 
-/** ACT 2 のボスを倒して ACT 3 以降へ進んでいた(以前からの判定をそのまま使う) */
-function passedAct2(run: RunState): boolean {
-  return run.act === 3 || run.act === 4 ||
-    (run.act === 2 && (run.status === 'won' || run.intermission?.fromAct === 2));
+type Rule = Pick<AchievementDef, 'unlocked' | 'fromHistory'>;
+
+/** その時点のラン(戦闘のあとなら、結果を反映したあとのラン) */
+function latestRun(event: AchievementEvent | undefined): RunState | undefined {
+  if (!event) return undefined;
+  return event.type === 'battle' ? event.after ?? event.run : event.run;
 }
 
+/** ランの状態で決まる条件。過去の正式なランからも同じ条件で遡って解除できる */
+const onRun = (check: (run: RunState) => boolean): Rule => ({
+  unlocked: ({ event }) => {
+    const run = latestRun(event);
+    return run !== undefined && check(run);
+  },
+  fromHistory: check,
+});
+
+/** 戦闘が終わったときの状態で決まる条件(戦闘の記録はセーブにしか残らないので、遡っては解除しない) */
+const onBattle = (check: (battle: BattleState, run: RunState) => boolean): Rule => ({
+  unlocked: ({ event }) => event?.type === 'battle' && check(event.battle, event.run),
+});
+
+/** カード基地(戦績・図鑑・解除済みの実績)だけで決まる条件 */
+const onProfile = (check: (profile: DeckProfile) => boolean): Rule => ({
+  unlocked: ({ profile }) => check(profile),
+});
+
+/** どれか1つを満たせばよい */
+function anyOf(...rules: Rule[]): Rule {
+  const history = rules.flatMap((rule) => (rule.fromHistory ? [rule.fromHistory] : []));
+  return {
+    unlocked: (context) => rules.some((rule) => rule.unlocked(context)),
+    ...(history.length ? { fromHistory: (run: RunState) => history.some((check) => check(run)) } : {}),
+  };
+}
+
+/** ほかの実績をすべて解除した */
+const countOwned = (profile: DeckProfile, ids: readonly string[]) => ids.filter((id) => profile.achievements.includes(id)).length;
+const allOf = (ids: readonly string[]): Pick<AchievementDef, 'unlocked' | 'progress'> => ({
+  unlocked: ({ profile }) => countOwned(profile, ids) === ids.length,
+  progress: (profile) => ({ current: countOwned(profile, ids), target: ids.length }),
+});
+
+const losses = (profile: DeckProfile) => Math.max(0, profile.stats.runsPlayed - profile.stats.runsWon);
+
+/** キャラクターごとの ACT3 クリア・最高難易度の BEAST 撃破(四人の侵入者・四極の支配者の条件にも使う) */
+const OPERATOR_CLEAR_IDS = ['balanced_clear', 'red_clear', 'blue_clear', 'virus_clear'] as const;
+const OPERATOR_BEAST_IDS = ['balanced_beast_lv5', 'red_beast_lv5', 'blue_beast_lv5', 'virus_beast_lv5'] as const;
+
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
+  // ---------- 攻略 ----------
   {
-    id: 'first_clear', icon: 'trophy', title: 'ボス撃破', description: 'ランを最後まで進め、最上階のボスを倒す。',
-    rarity: 'silver', category: 'progress',
-    unlocked: ({ profile }) => profile.stats.runsWon >= 1,
+    id: 'first_battle', icon: 'battle', title: '侵入開始', description: '初めて戦闘に勝利する。',
+    rarity: 'bronze', category: 'progress',
+    ...anyOf(
+      onBattle(battleWon),
+      onProfile((profile) => profile.stats.elitesDefeated >= 1 || profile.stats.runsWon >= 1),
+      // 続いているランに戦闘の記録があれば、その戦闘には勝っている(負ければランが終わる)
+      onRun((run) => clearedAct1(run) || (run.status === 'playing' && (run.report?.battles.length ?? 0) > 0)),
+    ),
+  },
+  {
+    id: 'elite_slayer', icon: 'elite', title: '強敵突破', description: 'エリートを撃破する。',
+    rarity: 'bronze', category: 'progress',
+    unlocked: ({ profile }) => profile.stats.elitesDefeated >= 1,
+  },
+  {
+    id: 'act1_clear', icon: 'firewallAi', title: '第一防衛線突破', description: 'ACT 1のボスを倒す。',
+    rarity: 'bronze', category: 'progress',
+    ...anyOf(onRun(clearedAct1), onProfile((profile) => profile.achievements.includes('act2_clear') || profile.stats.runsWon >= 1)),
   },
   {
     id: 'act2_clear', icon: 'trophy', title: '深層ネットワーク突破', description: 'ACT 2のボスを倒す。',
     rarity: 'bronze', category: 'progress',
-    unlocked: ({ event }) => event?.type === 'runEnd' && passedAct2(event.run),
-    fromHistory: passedAct2,
+    ...onRun(passedAct2),
   },
   {
-    id: 'elite_slayer', icon: 'elite', title: '強敵突破', description: 'エリートを撃破する。',
+    id: 'first_clear', icon: 'trophy', title: 'ボス撃破', description: 'ACT 3のボスを倒し、作戦を完遂する。',
+    rarity: 'silver', category: 'progress',
+    unlocked: ({ profile }) => profile.stats.runsWon >= 1,
+  },
+  {
+    id: 'act4_reach', icon: 'zeroDay', title: '禁断の領域', description: 'ACT 3クリア後、第4層(ACT 4)に到達する。',
+    rarity: 'silver', category: 'progress',
+    ...onRun(reachedAct4),
+  },
+  {
+    id: 'beast_slayer', icon: 'argus', title: '神殺し', description: 'BEASTを撃破する。',
+    rarity: 'gold', category: 'progress',
+    ...onRun(defeatedBeast),
+  },
+  {
+    id: 'clear_lv2', icon: 'stats', title: '高度な侵入者', description: `難易度Lv.${T.clearLevels[0]}以上でACT 3をクリアする。`,
+    rarity: 'silver', category: 'progress',
+    ...onRun(clearedAct3At(T.clearLevels[0])),
+  },
+  {
+    id: 'clear_lv4', icon: 'idsSensor', title: '歴戦の侵入者', description: `難易度Lv.${T.clearLevels[1]}以上でACT 3をクリアする。`,
+    rarity: 'gold', category: 'progress',
+    ...onRun(clearedAct3At(T.clearLevels[1])),
+  },
+  {
+    id: 'clear_lv5', icon: 'key', title: '最高機密突破', description: `難易度Lv.${T.clearLevels[2]}でACT 3をクリアする。`,
+    rarity: 'platinum', category: 'progress',
+    ...onRun(clearedAct3At(T.clearLevels[2])),
+  },
+  {
+    id: 'clear_all_operators', icon: 'user', title: '四人の侵入者', description: '4人すべてのオペレーターでACT 3をクリアする。',
+    rarity: 'gold', category: 'progress',
+    ...allOf(OPERATOR_CLEAR_IDS),
+  },
+  {
+    id: 'beast_lv5', icon: 'argus', title: '絶対を超えし者', description: `難易度Lv.${T.maxLevel}でBEASTを撃破する。`,
+    rarity: 'legendary', category: 'progress',
+    ...onRun(defeatedBeastAtMax),
+  },
+
+  // ---------- 戦闘 ----------
+  {
+    id: 'turn_damage_50', icon: 'attack', title: '火力集中', description: `1ターンに敵のHPを合計${T.turnDamage[0]}以上減らす。`,
     rarity: 'bronze', category: 'combat',
-    unlocked: ({ profile }) => profile.stats.elitesDefeated >= 1,
+    ...anyOf(onBattle((battle) => bestTurnDamage(battle) >= T.turnDamage[0]), onRun((run) => bestTurnDamageInRun(run) >= T.turnDamage[0])),
   },
   {
-    id: 'quiz_streak_3', icon: 'brain', title: '連続診断パーフェクト', description: 'イベントマスの連続クイズで3問連続正解を達成する。',
-    rarity: 'bronze', category: 'knowledge',
-    unlocked: ({ profile }) => profile.stats.maxEventStreak >= 3,
+    id: 'turn_damage_100', icon: 'combo', title: 'オーバーキル', description: `1ターンに敵のHPを合計${T.turnDamage[1]}以上減らす。`,
+    rarity: 'silver', category: 'combat',
+    ...anyOf(onBattle((battle) => bestTurnDamage(battle) >= T.turnDamage[1]), onRun((run) => bestTurnDamageInRun(run) >= T.turnDamage[1])),
   },
+  {
+    id: 'turn_damage_200', icon: 'nextAttack', title: '破壊の極致', description: `1ターンに敵のHPを合計${T.turnDamage[2]}以上減らす。`,
+    rarity: 'gold', category: 'combat',
+    ...anyOf(onBattle((battle) => bestTurnDamage(battle) >= T.turnDamage[2]), onRun((run) => bestTurnDamageInRun(run) >= T.turnDamage[2])),
+  },
+  {
+    id: 'firewall_50', icon: 'shield', title: '鉄壁', description: `FWを同時に${T.firewall[0]}以上持つ。`,
+    rarity: 'bronze', category: 'combat',
+    ...onBattle((battle) => (battle.feats?.maxBlock ?? 0) >= T.firewall[0]),
+  },
+  {
+    id: 'firewall_100', icon: 'vpn', title: '要塞', description: `FWを同時に${T.firewall[1]}以上持つ。`,
+    rarity: 'silver', category: 'combat',
+    ...onBattle((battle) => (battle.feats?.maxBlock ?? 0) >= T.firewall[1]),
+  },
+  {
+    id: 'firewall_200', icon: 'zeroTrustGate', title: '絶対防壁', description: `FWを同時に${T.firewall[2]}以上持つ。`,
+    rarity: 'gold', category: 'combat',
+    ...onBattle((battle) => (battle.feats?.maxBlock ?? 0) >= T.firewall[2]),
+  },
+  {
+    id: 'flawless_battle', icon: 'check', title: '完璧な立ち回り', description: '一度もHPを減らさずに戦闘に勝利する。',
+    rarity: 'bronze', category: 'combat',
+    ...onBattle(flawlessWin),
+  },
+  {
+    id: 'flawless_elite', icon: 'elite', title: '傷一つなく', description: '一度もHPを減らさずにエリート戦に勝利する。',
+    rarity: 'silver', category: 'combat',
+    ...onBattle((battle, run) => isEliteBattle(run) && flawlessWin(battle)),
+  },
+  {
+    id: 'flawless_boss', icon: 'boss', title: '完全勝利', description: '一度もHPを減らさずにボス戦に勝利する。',
+    rarity: 'gold', category: 'combat',
+    ...onBattle((battle, run) => (isBossBattle(run) || isBeastBattle(battle)) && flawlessWin(battle)),
+  },
+  {
+    id: 'elite_turn1', icon: 'energy', title: '瞬殺', description: 'エリート戦に1ターン目で勝利する。',
+    rarity: 'gold', category: 'combat',
+    ...onBattle((battle, run) => isEliteBattle(run) && battleWon(battle) && battle.turn === 1),
+  },
+  {
+    id: 'cards_in_turn_15', icon: 'repeat', title: '終わらないターン', description: `1ターンに${T.cardsInTurn}枚以上のカードを使う。`,
+    rarity: 'gold', category: 'combat',
+    ...onBattle((battle) => (battle.feats?.maxCardsInTurn ?? 0) >= T.cardsInTurn),
+  },
+  {
+    id: 'hp1_win', icon: 'hp', title: '限界からの生還', description: '残りHP1で戦闘に勝利する。',
+    rarity: 'silver', category: 'combat',
+    ...onBattle(wonAtOneHp),
+  },
+
+  // ---------- キャラクター ----------
+  {
+    id: 'balanced_clear', icon: 'balanced', title: '万能の戦術家', description: '標準侵入者でACT 3をクリアする。',
+    rarity: 'bronze', category: 'character', accent: 'balanced',
+    ...onRun(clearedAct3As('balanced')),
+  },
+  {
+    id: 'balanced_protocols', icon: 'settings', title: '戦術転換', description: '標準侵入者で、1戦の中で攻撃・防御・解析すべてのモードでカードを使って勝利する。',
+    rarity: 'silver', category: 'character', accent: 'balanced',
+    ...onBattle((battle, run) => run.loadoutId === 'balanced' && wonWithAllProtocols(battle)),
+  },
+  {
+    id: 'balanced_beast_lv5', icon: 'balanced', title: '完成された演算', description: `標準侵入者で、難易度Lv.${T.maxLevel}のBEASTを撃破する。`,
+    rarity: 'platinum', category: 'character', accent: 'balanced',
+    ...onRun(defeatedBeastAtMaxAs('balanced')),
+  },
+  {
+    id: 'red_clear', icon: 'redTeam', title: '攻撃こそ最大の防御', description: 'レッドチームでACT 3をクリアする。',
+    rarity: 'bronze', category: 'character', accent: 'red',
+    ...onRun(clearedAct3As('red_team')),
+  },
+  {
+    id: 'red_turn_150', icon: 'attack', title: '破壊衝動', description: `レッドチームで、1ターンに敵のHPを合計${T.redTurnDamage}以上減らす。`,
+    rarity: 'gold', category: 'character', accent: 'red',
+    ...anyOf(
+      onBattle((battle, run) => run.loadoutId === 'red_team' && bestTurnDamage(battle) >= T.redTurnDamage),
+      onRun((run) => run.loadoutId === 'red_team' && bestTurnDamageInRun(run) >= T.redTurnDamage),
+    ),
+  },
+  {
+    id: 'red_beast_lv5', icon: 'redTeam', title: '紅蓮の破壊者', description: `レッドチームで、難易度Lv.${T.maxLevel}のBEASTを撃破する。`,
+    rarity: 'platinum', category: 'character', accent: 'red',
+    ...onRun(defeatedBeastAtMaxAs('red_team')),
+  },
+  {
+    id: 'blue_clear', icon: 'blueTeam', title: '守護者', description: 'ブルーチームでACT 3をクリアする。',
+    rarity: 'bronze', category: 'character', accent: 'blue',
+    ...onRun(clearedAct3As('blue_team')),
+  },
+  {
+    id: 'blue_retaliation', icon: 'retaliate', title: '触れられぬ存在', description: 'ブルーチームで、反撃(反撃・デコイの罠)のダメージだけで敵を倒して戦闘に勝利する。',
+    rarity: 'gold', category: 'character', accent: 'blue',
+    ...onBattle((battle, run) => run.loadoutId === 'blue_team' && wonByRetaliationOnly(battle)),
+  },
+  {
+    id: 'blue_beast_lv5', icon: 'blueTeam', title: '蒼穹の守護神', description: `ブルーチームで、難易度Lv.${T.maxLevel}のBEASTを撃破する。`,
+    rarity: 'platinum', category: 'character', accent: 'blue',
+    ...onRun(defeatedBeastAtMaxAs('blue_team')),
+  },
+  {
+    id: 'virus_clear', icon: 'thermalOps', title: '感染拡大', description: 'ウイルス工作員でACT 3をクリアする。',
+    rarity: 'bronze', category: 'character', accent: 'virus',
+    ...onRun(clearedAct3As('thermal_ops')),
+  },
+  {
+    id: 'virus_pandemic', icon: 'burn', title: 'パンデミック', description: `ウイルス工作員で、ウイルスの即時発動1回で敵を${T.detonationKills}体以上同時に倒す。`,
+    rarity: 'gold', category: 'character', accent: 'virus',
+    ...onBattle((battle, run) => run.loadoutId === 'thermal_ops' && (battle.feats?.maxDetonationKills ?? 0) >= T.detonationKills),
+  },
+  {
+    id: 'virus_beast_lv5', icon: 'thermalOps', title: '終焉の感染源', description: `ウイルス工作員で、難易度Lv.${T.maxLevel}のBEASTを撃破する。`,
+    rarity: 'platinum', category: 'character', accent: 'virus',
+    ...onRun(defeatedBeastAtMaxAs('thermal_ops')),
+  },
+
+  // ---------- デッキ構築 ----------
   {
     id: 'evo_collector', icon: 'evolve', title: '進化の探求者', description: 'Lv.3 進化先を累計5種類以上解放する。',
     rarity: 'bronze', category: 'deck',
@@ -113,9 +374,121 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     progress: (profile) => ({ current: profile.seenCardIds.length, target: 12 }),
   },
   {
+    id: 'first_evolution', icon: 'sprout', title: '新たな可能性', description: '初めてカードをLv.3の進化先へ分岐進化させる。',
+    rarity: 'bronze', category: 'deck',
+    ...anyOf(onRun(evolvedACard), onProfile((profile) => profile.unlockedBranches.length >= 1)),
+  },
+  {
+    id: 'first_injection', icon: 'forge', title: '改造の第一歩', description: '初めてカードを改造する。',
+    rarity: 'bronze', category: 'deck',
+    ...onRun(injectedACard),
+  },
+  {
+    id: 'small_deck_clear', icon: 'target', title: '少数精鋭', description: `デッキ${T.smallDeck}枚以下でACT 3をクリアする。`,
+    rarity: 'gold', category: 'deck',
+    ...onRun((run) => clearedAct3(run) && run.deck.length <= T.smallDeck),
+  },
+  {
+    id: 'maxed_deck_clear', icon: 'levelUp', title: '完成されたデッキ', description: '使えるカードをすべてLv.3まで育てて進化させた状態でACT 3をクリアする。',
+    rarity: 'platinum', category: 'deck',
+    ...onRun((run) => clearedAct3(run) && deckFullyEvolved(run)),
+  },
+  {
+    id: 'relics_10', icon: 'package', title: '遺物収集家', description: `レリックを同時に${T.relics[0]}個以上持つ。`,
+    rarity: 'silver', category: 'deck',
+    ...onRun((run) => run.relics.length >= T.relics[0]),
+  },
+  {
+    id: 'relics_15', icon: 'cache', title: '完全武装', description: `レリックを同時に${T.relics[1]}個以上持つ。`,
+    rarity: 'gold', category: 'deck',
+    ...onRun((run) => run.relics.length >= T.relics[1]),
+  },
+
+  // ---------- 探索・知識 ----------
+  {
+    id: 'quiz_streak_3', icon: 'brain', title: '連続診断パーフェクト', description: 'イベントマスの連続クイズで3問連続正解を達成する。',
+    rarity: 'bronze', category: 'knowledge',
+    unlocked: ({ profile }) => profile.stats.maxEventStreak >= 3,
+  },
+  {
     id: 'weakness_cleared', icon: 'book', title: '弱点克服', description: 'ホームの弱点ノートで復習クイズに1問以上正解する。',
     rarity: 'bronze', category: 'knowledge',
     unlocked: ({ profile }) => profile.stats.reviewsCleared >= 1,
+  },
+  {
+    id: 'quiz_run_5', icon: 'quiz', title: 'セキュリティの専門家', description: `1回のランでクイズに${T.quizCorrectInRun}問以上正解する。`,
+    rarity: 'silver', category: 'knowledge',
+    ...onRun((run) => quizCorrectInRun(run) >= T.quizCorrectInRun),
+  },
+  {
+    id: 'quiz_streak_10', icon: 'brain', title: 'セキュリティマスター', description: `1回のランの中で、クイズに${T.quizStreakInRun}問連続で正解する。`,
+    rarity: 'gold', category: 'knowledge',
+    ...onRun((run) => quizBestStreakInRun(run) >= T.quizStreakInRun),
+  },
+  {
+    id: 'first_mystery', icon: 'mystery', title: '未知との遭遇', description: '初めてハプニングマスのイベントに遭遇する。',
+    rarity: 'bronze', category: 'knowledge',
+    ...onRun((run) => run.seenMysteryIds.length > 0),
+  },
+  {
+    id: 'elites_in_run_10', icon: 'elite', title: '強者を求めて', description: `1回のランでエリートを${T.elitesInRun}体以上撃破する。`,
+    rarity: 'gold', category: 'knowledge',
+    ...onRun((run) => eliteWinsInRun(run) >= T.elitesInRun),
+  },
+
+  // ---------- 挑戦 ----------
+  {
+    id: 'no_shop_clear', icon: 'shop', title: '自力突破', description: '闇市で一度も解析コインを使わずにACT 3をクリアする。',
+    rarity: 'silver', category: 'challenge',
+    ...onRun(clearedWithout('shopPurchases')),
+  },
+  {
+    id: 'no_rest_heal_clear', icon: 'rest', title: '休息なき戦い', description: '休憩マスで一度も回復を選ばずにACT 3をクリアする(ほかの回復は使ってよい)。',
+    rarity: 'gold', category: 'challenge',
+    ...onRun(clearedWithout('restHeals')),
+  },
+  {
+    id: 'no_evolution_clear', icon: 'start', title: '原点回帰', description: 'カードを一度も分岐進化させずにACT 3をクリアする。',
+    rarity: 'silver', category: 'challenge',
+    ...onRun(clearedWithout('evolutions')),
+  },
+  {
+    id: 'no_relic_clear', icon: 'lock', title: '遺物に頼らず', description: '初期レリックのほかにレリックを手に入れずにACT 3をクリアする。',
+    rarity: 'silver', category: 'challenge',
+    ...onRun(clearedWithout('relicsGained')),
+  },
+  {
+    id: 'beast_lv5_flawless', icon: 'shield', title: '完全なる侵入', description: `難易度Lv.${T.maxLevel}のBEAST戦に、一度もHPを減らさずに勝利する。`,
+    rarity: 'legendary', category: 'challenge',
+    ...onBattle((battle, run) => run.securityLevel >= T.maxLevel && beastDefeatedIn(battle) && flawlessWin(battle)),
+  },
+  {
+    id: 'beast_lv5_all_operators', icon: 'trophy', title: '四極の支配者', description: `4人すべてのオペレーターで、難易度Lv.${T.maxLevel}のBEASTを撃破する。`,
+    rarity: 'legendary', category: 'challenge',
+    ...allOf(OPERATOR_BEAST_IDS),
+  },
+
+  // ---------- 隠し ----------
+  {
+    id: 'beast_first_loss', icon: 'argus', title: '身の程知らず', description: '初めてBEASTに敗北する。',
+    rarity: 'silver', category: 'hidden', hidden: true,
+    ...onRun(lostToBeast),
+  },
+  {
+    id: 'losses_10', icon: 'heal', title: '不屈の精神', description: `累計${T.losses}回敗北する(リタイアも含む)。`,
+    rarity: 'silver', category: 'hidden', hidden: true,
+    unlocked: ({ profile }) => losses(profile) >= T.losses,
+    progress: (profile) => ({ current: losses(profile), target: T.losses }),
+  },
+  {
+    id: 'beast_quick_kill', icon: 'overclock', title: '進化を超えて', description: `BEASTを紅蓮形態(第二形態)に移したターンから${T.beastQuickTurns}ターン以内に撃破する。`,
+    rarity: 'platinum', category: 'hidden', hidden: true,
+    ...onBattle(beastQuickKill),
+  },
+  {
+    id: 'beast_lv5_last_hope', icon: 'hp', title: '人類最後の希望', description: `難易度Lv.${T.maxLevel}のBEASTを、残りHP1で撃破する。`,
+    rarity: 'legendary', category: 'hidden', hidden: true,
+    ...onBattle((battle, run) => run.securityLevel >= T.maxLevel && beastDefeatedIn(battle) && battle.player.hp === 1),
   },
 ];
 
@@ -125,18 +498,28 @@ export function findAchievement(id: string, defs: readonly AchievementDef[] = AC
   return defs === ACHIEVEMENTS ? BY_ID.get(id) : defs.find((def) => def.id === id);
 }
 
+/** 解除済みの実績で決まる実績(四人の侵入者など)があるので、増えなくなるまでくり返す */
+function unlockUntilStable(profile: DeckProfile, check: (def: AchievementDef, current: DeckProfile) => boolean, defs: readonly AchievementDef[]): DeckProfile {
+  let current = profile;
+  for (let pass = 0; pass < defs.length; pass++) {
+    const owned = new Set(current.achievements);
+    const added = defs.filter((def) => !owned.has(def.id) && check(def, current)).map((def) => def.id);
+    if (!added.length) break;
+    current = { ...current, achievements: [...current.achievements, ...added] };
+  }
+  return current;
+}
+
 /**
  * 条件を満たした実績を解除済みに足す。何度呼んでも同じ結果になり、解除済みの実績は取り消さない
- * (定義から消えた古いIDも、保存されていればそのまま残す)。
+ * (定義から消えた古いIDも、保存されていればそのまま残す)。何も増えなければ同じ profile を返す。
  */
 export function evaluateAchievements(
   profile: DeckProfile,
   event?: AchievementEvent,
   defs: readonly AchievementDef[] = ACHIEVEMENTS,
 ): DeckProfile {
-  const owned = new Set(profile.achievements);
-  const added = defs.filter((def) => !owned.has(def.id) && def.unlocked({ profile, event })).map((def) => def.id);
-  return added.length ? { ...profile, achievements: [...profile.achievements, ...added] } : profile;
+  return unlockUntilStable(profile, (def, current) => def.unlocked({ profile: current, event }), defs);
 }
 
 /**
@@ -148,10 +531,8 @@ export function evaluateRetroactiveAchievements(
   verifiedRuns: readonly RunState[],
   defs: readonly AchievementDef[] = ACHIEVEMENTS,
 ): DeckProfile {
-  const base = evaluateAchievements(profile, undefined, defs);
-  const owned = new Set(base.achievements);
-  const added = defs.filter((def) => !owned.has(def.id) && def.fromHistory && verifiedRuns.some(def.fromHistory)).map((def) => def.id);
-  return added.length ? { ...base, achievements: [...base.achievements, ...added] } : base;
+  return unlockUntilStable(profile, (def, current) => def.unlocked({ profile: current }) ||
+    (def.fromHistory !== undefined && verifiedRuns.some(def.fromHistory)), defs);
 }
 
 /** 新しく解除された実績のID(定義にあるものだけ、定義の順) */
@@ -196,6 +577,8 @@ export interface AchievementView {
   rarity: AchievementRarity | null;
   category: AchievementCategory;
   icon: GameIconName | null;
+  /** キャラクター専用の実績の色(伏せているときは null) */
+  accent: AchievementAccent | null;
   progress: AchievementProgress | null;
   /** 定義の順番(標準順の並べ替えに使う) */
   order: number;
@@ -217,6 +600,7 @@ export function viewAchievement(def: AchievementDef, profile: DeckProfile, order
     rarity: concealed ? null : def.rarity,
     category: concealed ? 'hidden' : def.category,
     icon: concealed ? null : def.icon,
+    accent: concealed ? null : def.accent ?? null,
     progress: progress && { current: Math.min(progress.current, progress.target), target: progress.target },
     order,
   };

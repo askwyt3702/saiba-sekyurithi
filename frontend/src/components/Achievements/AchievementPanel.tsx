@@ -2,6 +2,7 @@
 // 未解除の隠し実績は名前・条件・レアリティ・アイコンを出さない(achievements.ts の viewAchievement が伏せる)。
 import { useMemo, useState } from 'react';
 import {
+  ACCENT_LABEL,
   ACHIEVEMENTS,
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_RARITIES,
@@ -36,10 +37,12 @@ const SORT_OPTIONS: { value: AchievementSort; label: string }[] = [
 interface AchievementPanelProps {
   profile: DeckProfile;
   defs?: readonly AchievementDef[];
+  /** 最初の絞り込み(開発用プレビューで使う) */
+  initialQuery?: Partial<AchievementQuery>;
 }
 
-export function AchievementPanel({ profile, defs = ACHIEVEMENTS }: AchievementPanelProps) {
-  const [query, setQuery] = useState<AchievementQuery>(DEFAULT_ACHIEVEMENT_QUERY);
+export function AchievementPanel({ profile, defs = ACHIEVEMENTS, initialQuery }: AchievementPanelProps) {
+  const [query, setQuery] = useState<AchievementQuery>(() => ({ ...DEFAULT_ACHIEVEMENT_QUERY, ...initialQuery }));
   const summary = useMemo(() => summarizeAchievements(profile.achievements, defs), [profile.achievements, defs]);
   const views = useMemo(() => listAchievements(profile, query, defs), [profile, query, defs]);
   const update = (next: Partial<AchievementQuery>) => {
@@ -116,9 +119,10 @@ export function AchievementPanel({ profile, defs = ACHIEVEMENTS }: AchievementPa
 
 function AchievementCard({ view }: { view: AchievementView }) {
   const rarityClass = view.unlocked && view.rarity ? ` ach-card--${view.rarity}` : ' ach-card--locked';
+  const accentClass = view.accent ? ` ach-accent--${view.accent}` : '';
   return (
-    <article className={`ach-card${rarityClass}`} aria-label={`${view.title} ${view.unlocked ? '解除済み' : '未解除'}`}>
-      <AchievementEmblem rarity={view.rarity} icon={view.icon} locked={!view.unlocked} concealed={view.concealed} size={46} />
+    <article className={`ach-card${rarityClass}${accentClass}`} aria-label={`${view.title} ${view.unlocked ? '解除済み' : '未解除'}`}>
+      <AchievementEmblem rarity={view.rarity} icon={view.icon} accent={view.accent} locked={!view.unlocked} concealed={view.concealed} size={46} />
       <div className="ach-card__body">
         <div className="ach-card__head">
           <span className="ach-card__title">{view.title}</span>
@@ -128,6 +132,7 @@ function AchievementCard({ view }: { view: AchievementView }) {
         <div className="ach-card__meta">
           <RarityBadge rarity={view.rarity} />
           <span>{CATEGORY_LABEL[view.category]}</span>
+          {view.accent && <span className="ach-op-tag">{ACCENT_LABEL[view.accent]}</span>}
         </div>
         {view.progress && (
           <div className="ach-card__progress">

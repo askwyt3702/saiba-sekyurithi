@@ -5,7 +5,7 @@ import { DEEP_QUESTIONS } from './deepQuestions';
 import { ZERO_QUESTIONS } from './zeroQuestions';
 import { CARD_DEFINITIONS, REWARD_CARD_IDS } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
-import type { RunState } from './types';
+import type { BattleState, RunState } from './types';
 import { evaluateAchievements, newlyUnlocked } from './achievements';
 import { isOfficialRun } from './runRecord';
 
@@ -230,6 +230,24 @@ export function recordRunResult(profile: DeckProfile, run: RunState): DeckProfil
       runsWon: profile.stats.runsWon + (run.status === 'won' ? 1 : 0),
     },
   }, { type: 'runEnd', run });
+}
+
+/**
+ * ランの状態が変わったときの実績判定(レリックの数・ACT の到達・進化など)。何も解除されなければ同じ profile を返す。
+ * チュートリアルと試用高速成長のランは判定しない
+ */
+export function recordRunAchievements(profile: DeckProfile, run: RunState): DeckProfile {
+  if (!isOfficialRun(run)) return profile;
+  return evaluateAchievements(profile, { type: 'run', run });
+}
+
+/**
+ * 戦闘が終わったときの実績判定。before は戦闘の前のラン(どのマスの戦闘か)、after は結果を反映したあとのラン。
+ * 戦闘中の記録(battle.feats)の無い古いセーブの戦闘では、その記録を使う実績は解除しない
+ */
+export function recordBattleAchievements(profile: DeckProfile, before: RunState, battle: BattleState, after?: RunState): DeckProfile {
+  if (!isOfficialRun(before)) return profile;
+  return evaluateAchievements(profile, { type: 'battle', run: before, battle, after });
 }
 
 /** 弱点ノートで復習クイズに正解したときの処理(リストから外し、次回開始コイン+1) */

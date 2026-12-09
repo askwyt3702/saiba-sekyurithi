@@ -1,7 +1,7 @@
 // 実績のエンブレム。レアリティは色だけでなく、枠の形・段数の印・文字でも見分けられるようにする。
 //   BRONZE 円 / SILVER 六角形 / GOLD 盾 / PLATINUM ひし形 / LEGENDARY 翼付きの星形
 // 未解除の隠し実績は、専用の「？」付きの錠前を出す(レアリティもアイコンも出さない)。
-import type { AchievementRarity } from '../../game/deckbattle/achievements';
+import type { AchievementAccent, AchievementRarity } from '../../game/deckbattle/achievements';
 import { RARITY_LABEL, RARITY_TIER } from '../../game/deckbattle/achievements';
 import type { GameIconName } from '../../game/deckbattle/icons';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -31,10 +31,12 @@ interface AchievementEmblemProps {
   locked?: boolean;
   /** 未解除の隠し実績 */
   concealed?: boolean;
+  /** キャラクター専用の実績:中のアイコンをキャラクターの色にする(枠はレアリティの色のまま) */
+  accent?: AchievementAccent | null;
   size?: number;
 }
 
-export function AchievementEmblem({ rarity, icon, locked = false, concealed = false, size = 48 }: AchievementEmblemProps) {
+export function AchievementEmblem({ rarity, icon, locked = false, concealed = false, accent = null, size = 48 }: AchievementEmblemProps) {
   if (concealed || !rarity || !icon) {
     return (
       <span className="ach-emblem ach-emblem--concealed" style={{ width: size, height: size }} aria-label="隠し実績" role="img">
@@ -49,7 +51,7 @@ export function AchievementEmblem({ rarity, icon, locked = false, concealed = fa
   }
   return (
     <span
-      className={`ach-emblem ach-emblem--${rarity}${locked ? ' ach-emblem--locked' : ''}`}
+      className={`ach-emblem ach-emblem--${rarity}${locked ? ' ach-emblem--locked' : ''}${accent ? ` ach-accent--${accent}` : ''}`}
       style={{ width: size, height: size }}
       role="img"
       aria-label={`${RARITY_LABEL[rarity]}${locked ? '(未解除)' : ''}`}
