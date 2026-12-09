@@ -2,6 +2,7 @@
 // operatorCards.ts・archetypeCards.ts・expansionCards.ts、呪いは curses.ts にある。数値の考え方は docs/deckbattle-plan-v0.3.md の6章。
 import { applyPhase2CardBalance } from './phase2Cards';
 import { applyProtocolLinks } from './protocolLinks';
+import { applyCardKeywords } from './cardKeywords';
 import { ARCHETYPE_CARDS } from './archetypeCards';
 import { OPERATOR_CARDS } from './operatorCards';
 import { CURSE_DEFINITIONS } from './curses';
@@ -53,13 +54,14 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'rare',
     lore: '修正パッチが存在しない未知の脆弱性を突き、防御を根底から突破する。',
     levels: {
-      1: { cost: 2, effects: [{ type: 'damage', amount: 14, target: 'single', pierce: true }], text: 'FW貫通14ダメージ。' },
-      2: { cost: 2, effects: [{ type: 'damage', amount: 20, target: 'single', pierce: true }], text: 'FW貫通20ダメージ。' },
+      // 消去(cardKeywords.ts)を付けたぶん、1回の威力を上げた(2026-12-09。前は 14 / 20 / 28 / 全体18 / 0EN14)
+      1: { cost: 2, effects: [{ type: 'damage', amount: 22, target: 'single', pierce: true }], text: 'FW貫通22ダメージ。' },
+      2: { cost: 2, effects: [{ type: 'damage', amount: 28, target: 'single', pierce: true }], text: 'FW貫通28ダメージ。' },
     },
     branches: [
-      { id: 'zd_rce', name: 'RCE特化型', cost: 2, effects: [{ type: 'damage', amount: 28, target: 'single', pierce: true }], text: 'FW貫通28ダメージ。' },
-      { id: 'zd_worm', name: 'ワーム拡散', cost: 2, effects: [{ type: 'damage', amount: 18, target: 'all', pierce: true }], text: '敵全体にFW貫通18ダメージ。' },
-      { id: 'zd_chain', oncePerTurn: true, name: 'エクスプロイト連鎖', cost: 0, effects: [{ type: 'damage', amount: 14, target: 'single', pierce: true }, { type: 'draw', amount: 2 }], text: '0EN・FW貫通14＋2枚引く。同じカードは1ターンに1回。' },
+      { id: 'zd_rce', name: 'RCE特化型', cost: 2, effects: [{ type: 'damage', amount: 36, target: 'single', pierce: true }], text: 'FW貫通36ダメージ。' },
+      { id: 'zd_worm', name: 'ワーム拡散', cost: 2, effects: [{ type: 'damage', amount: 24, target: 'all', pierce: true }], text: '敵全体にFW貫通24ダメージ。' },
+      { id: 'zd_chain', name: 'エクスプロイト連鎖', cost: 0, effects: [{ type: 'damage', amount: 20, target: 'single', pierce: true }, { type: 'draw', amount: 2 }], text: '0EN・FW貫通20＋2枚引く。' },
     ],
   },
   backdoor: {
@@ -445,6 +447,8 @@ export const STARTER_DECK_IDS: string[] = [
 applyPhase2CardBalance(CARD_DEFINITIONS);
 // 今ある標準のカードを、プロトコル切替の3つの戦略に振り分ける(各カードに「攻撃モードなら:〜」などを足す)
 applyProtocolLinks(CARD_DEFINITIONS);
+// 今あるカードにキーワード(消去・揮発・キャッシュ・ブート)を付ける。説明文に言葉を足すので、ほかの書き換えのあとに行う
+applyCardKeywords(CARD_DEFINITIONS);
 
 /** 図鑑・入手候補の全カード(ノイズを除く) */
 export const REWARD_CARD_IDS: string[] = Object.keys(CARD_DEFINITIONS).filter((id) => !CARD_DEFINITIONS[id].unplayable);

@@ -427,11 +427,12 @@ const NEW_COMMON_CARDS = cardTable([
   card({
     id: 'zero_click', name: 'ゼロクリック攻撃', kind: 'attack', rarity: 'uncommon', affiliation: 'common', oncePerTurn: true,
     lore: '相手が何も操作しなくても入り込む。帯域を使わずに防壁の裏を突く。',
-    l1: stats(0, dmg(4, { pierce: true })),
-    l2: stats(0, dmg(6, { pierce: true })),
+    // 揮発(cardKeywords.ts)を付けたぶん、ダメージを+2した(2026-12-09)
+    l1: stats(0, dmg(6, { pierce: true })),
+    l2: stats(0, dmg(8, { pierce: true })),
     branches: [
-      branch('zero_click_chain', '連鎖侵入', stats(0, dmg(4, { pierce: true }), draw(1))),
-      branch('zero_click_silent', '無通知実行', stats(0, dmg(4, { pierce: true }), vuln(1))),
+      branch('zero_click_chain', '連鎖侵入', stats(0, dmg(6, { pierce: true }), draw(1))),
+      branch('zero_click_silent', '無通知実行', stats(0, dmg(6, { pierce: true }), vuln(1))),
     ],
   }),
   card({
@@ -455,13 +456,14 @@ const NEW_COMMON_CARDS = cardTable([
     ],
   }),
   card({
-    id: 'cryptojack', name: 'クリプトジャッキング', kind: 'utility', rarity: 'uncommon', affiliation: 'common', oncePerTurn: true,
+    id: 'cryptojack', name: 'クリプトジャッキング', kind: 'utility', rarity: 'uncommon', affiliation: 'common',
     lore: '相手の計算資源をこっそり借りて、次のターンの帯域をためておく。',
-    l1: stats(1, later({ energy: 2 })),
-    l2: stats(1, draw(1), later({ energy: 2 })),
+    // 消去(cardKeywords.ts)を付けたので、1ターン1回の制限をなくし、ためる帯域を+1した(2026-12-09)
+    l1: stats(1, later({ energy: 3 })),
+    l2: stats(1, draw(1), later({ energy: 3 })),
     branches: [
-      branch('cryptojack_pool', 'マイニングプール', stats(0, later({ energy: 1, draw: 1 }))),
-      branch('cryptojack_farm', '大規模採掘', stats(1, later({ energy: 2, draw: 2 }))),
+      branch('cryptojack_pool', 'マイニングプール', stats(0, later({ energy: 2, draw: 1 }))),
+      branch('cryptojack_farm', '大規模採掘', stats(1, later({ energy: 3, draw: 2 }))),
     ],
   }),
   card({

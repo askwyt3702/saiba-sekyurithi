@@ -1136,9 +1136,18 @@ export function pickRewardPool(run: Pick<RunState, 'loadoutId'>, seed: number, c
   return pickWeightedCards(eligible, count, seed);
 }
 
-/** イベント3問目報酬用:レアカード候補を返す */
+/** 手に入るレアカードを全部、ランダムな順番で返す(先頭の1枚を報酬にする処理で使う) */
 export function pickRarePool(run: Pick<RunState, 'loadoutId'>, seed: number): string[] {
   return shuffled(RARE_CARD_IDS.filter((id) => canAcquireCard(id, run.loadoutId)), seed).items;
+}
+
+/** イベント3問目に正解したときに選べるレアカードの枚数。
+ * 全部を並べるとレアが「いつでも選べる一覧」になって、出たときの嬉しさが無くなるので、ランダムな数枚から選ぶ */
+export const RARE_CHOICE_COUNT = 3;
+
+/** イベント3問目報酬用:レアカードの候補を RARE_CHOICE_COUNT 枚返す */
+export function pickRareChoices(run: Pick<RunState, 'loadoutId'>, seed: number): string[] {
+  return pickRarePool(run, seed).slice(0, RARE_CHOICE_COUNT);
 }
 
 export type RestAction =

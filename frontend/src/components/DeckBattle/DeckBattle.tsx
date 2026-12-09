@@ -108,7 +108,7 @@ import {
   pickAvailableRelic,
   pickEventQuestion,
   pickMysteryEvent,
-  pickRarePool,
+  pickRareChoices,
   pickRewardCard,
   pickRewardPool,
   pickShopTools,
@@ -516,7 +516,7 @@ import './BattleMotion.css';
 import './ForbiddenRoot.css';
 import { CardName } from './CardName';
 
-const TURN_CUE_MS = 520;
+const TURN_CUE_MS = 750;
 const ENEMY_STEP_MS = 420;
 const HIT_STEP_MS = 270;
 const FX_MS = 500;
@@ -1081,7 +1081,7 @@ function buildEventStep(run: RunState, eventId: RunEventId, step: number): Event
     stepRewardDone: false,
     xpGain: null,
     rewardCards: pickRewardPool(run, seed + 3),
-    rareCards: pickRarePool(run, seed + 7),
+    rareCards: pickRareChoices(run, seed + 7),
     offeredRelic: pickAvailableRelic(run, seed + 11),
     finished: false,
   };
@@ -5943,10 +5943,17 @@ function MysteryScreen({
                         <div className="db-event-choice__title">{c.label}</div>
                       </div>
                       <div className="db-event-choice__desc">
-                        {c.description}{reason && ` · ${reason}`}
+                        {c.description}
                       </div>
+                      {reason && (
+                        <div className="db-mystery-choice__reason">
+                          ※ {reason}
+                        </div>
+                      )}
                     </div>
-                    {!reason && (
+                    {reason ? (
+                      <span className="db-mystery-choice__locked">選択不可</span>
+                    ) : (
                       <span className="db-event-choice__chevron" aria-hidden="true">
                         {isSelected ? '✓' : '›'}
                       </span>

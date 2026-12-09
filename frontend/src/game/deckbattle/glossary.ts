@@ -31,7 +31,11 @@ export type GlossaryKey =
   | 'outbreak'
   | 'worm'
   | 'bomb'
-  | 'trace';
+  | 'trace'
+  | 'exhaust'
+  | 'ethereal'
+  | 'retain'
+  | 'innate';
 
 export interface GlossaryEntry {
   term: string;
@@ -62,11 +66,21 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
   bomb: { term: '爆弾(ロジックボム)', text: '敵に仕掛ける時限爆弾。自分のターンの終わり(ウイルスのあと)に残りターンが1減り、0になると爆発して、書かれたダメージを与える(FWを無視)。爆発するまでは何も起きない。' },
   trace: { term: '痕跡・特定(脅威ハンティング)', text: `ブルーチームの「脅威インテリジェンス」を使うとハンティングが始まる。デコイを殴った敵に痕跡+${TRACE_PER_DECOY_HIT}。痕跡が${TRACE_IDENTIFIED_AT}以上の敵は「特定」になり、受けるダメージが1.5倍(脆弱とは重ならない)。「ハンティング中:」の効果は、ハンティングを始めるまで働かない。` },
   decoy: { term: 'デコイ', text: `ブルーチームのおとりの盾。敵の攻撃は先頭のデコイが先に受け、HPを超えたぶんだけ自分(FW → HP)に来る。割れると、殴った敵にデコイの最大HPと同じダメージを返す。ターンをまたいで残り、最大${DECOY_MAX}枚。` },
+  exhaust: { term: '消去', text: '使うと捨て札に戻らず、その戦闘のあいだ除外される。戦闘が終わるとデッキに戻る。' },
+  ethereal: { term: '揮発', text: '自分のターンの終わりに手札に残っていると、消去される(その戦闘のあいだ除外)。使うならそのターンのうちに。' },
+  retain: { term: 'キャッシュ', text: '自分のターンの終わりに捨て札へ行かず、手札に残る。大事なカードを次のターンまで握っておける。' },
+  innate: { term: 'ブート', text: '戦闘の最初の手札に必ず入る。' },
   privilege: { term: '権限(user$ / admin# / root#)', text: `レッドチームの仕組み。攻撃カードやHPを払うカードで「侵入」がたまり、${PRIVILEGE_ADMIN_AT}で admin#(攻撃カードのダメージ+${PRIVILEGE_ATTACK_BONUS.admin})、${PRIVILEGE_ROOT_AT}で root#(+${PRIVILEGE_ATTACK_BONUS.root})になる。敵のターンにHPへダメージを受けるか検知されると1段下がる。` },
 };
 
 // 説明文の中から言葉を探すときの手がかり(先に書いたものから優先して当てる)
 const KEYWORD_PATTERNS: Array<[GlossaryKey, RegExp]> = [
+  // キーワード(keywords.ts)。説明文では「揮発。」「ブート・キャッシュ。」「消去。」のように1つの文として書くので、
+  // 文の切れ目にはさまれたときだけ当てる(「ノイズ消去」「FW消去」「データキャッシュ」は別の意味)
+  ['exhaust', /(?<=^|。|・)消去(?=。|・|$)/],
+  ['ethereal', /(?<=^|。|・)揮発(?=。|・|$)/],
+  ['retain', /(?<=^|。|・)キャッシュ(?=。|・|$)/],
+  ['innate', /(?<=^|。|・)ブート(?=。|・|$)/],
   ['privilege', /root#|admin#/],
   ['decoy', /デコイ/],
   ['outbreak', /感染拡大/],
@@ -109,4 +123,4 @@ export function findGlossaryKeys(text: string): GlossaryKey[] {
 }
 
 /** 言葉としてそのまま文中に出るもの(数字を含まないので色分けの対象にならない) */
-export const PLAIN_KEYWORD_PATTERN = /root#|admin#|デコイ|ワーム|爆弾|痕跡|ハンティング中|毎ターン|次のターン開始時|HP半分以下|FWをすべて使い|ノイズ|弱点|解析コンボ|全体|貫通|ウイルス|脆弱|ジャミング|ジャム|反撃/g;
+export const PLAIN_KEYWORD_PATTERN = /(?<=^|。|・)(?:消去|揮発|キャッシュ|ブート)(?=。|・|$)|root#|admin#|デコイ|ワーム|爆弾|痕跡|ハンティング中|毎ターン|次のターン開始時|HP半分以下|FWをすべて使い|ノイズ|弱点|解析コンボ|全体|貫通|ウイルス|脆弱|ジャミング|ジャム|反撃/g;

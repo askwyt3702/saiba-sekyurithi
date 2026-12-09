@@ -214,7 +214,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  padding: 12px 7% 14px;
+  padding: 12px 7% 2px;
   background:
     radial-gradient(ellipse at 24% 55%, rgba(8, 22, 42, 0.28), transparent 38%),
     radial-gradient(ellipse at 77% 50%, rgba(8, 22, 42, 0.3), transparent 44%);
@@ -227,6 +227,7 @@
   width: 290px;
   margin-left: 32px;
   min-width: 0;
+  max-height: 100%;
 }
 
 .db-enemies {
@@ -243,6 +244,8 @@
   position: relative;
   display: grid;
   place-items: center;
+  flex: 0 1 auto;
+  min-height: 0;
   width: 236px;
 }
 
@@ -2323,7 +2326,7 @@
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  flex: 0 1 clamp(174px, calc(var(--app-h) * 0.32), 255px);
+  flex: 0 1 clamp(160px, calc(var(--app-h) * 0.255), 192px);
   min-height: 96px;
 }
 
@@ -2575,8 +2578,9 @@
 .db-player {
   position: relative;
   z-index: 3;
+  flex: 0 0 auto;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .db-player__stats {
@@ -2620,7 +2624,7 @@
   display: flex;
   align-items: flex-end;
   gap: 12px;
-  height: 242px;
+  height: 218px;
   padding: 0 24px 8px;
   background: transparent;
   flex-shrink: 0;
@@ -2912,7 +2916,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  flex: 0 0 32px;
+  flex: 0 0 28px;
   min-width: 0;
   padding: 0 24px;
   border-block: none;
@@ -4142,7 +4146,7 @@
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  padding: 26px 8px 6px;
+  padding: 18px 8px 6px;
 }
 
 .db-hand__cards--crowded {
@@ -7764,6 +7768,43 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
 .db-event-card--mystery .db-mystery-choice--neutral:hover:not(:disabled) .db-event-choice__chevron,
 .db-event-card--mystery .db-mystery-choice--neutral[aria-pressed="true"]:not(:disabled) .db-event-choice__chevron {
   color: #fde68a;
+}
+
+/* 条件未達で選択不可のハプニング選択肢 */
+.db-event-card--mystery .db-event-choice:disabled {
+  cursor: not-allowed;
+  background: rgba(15, 23, 42, 0.35);
+}
+.db-event-card--mystery .db-event-choice:disabled::before {
+  background: rgba(148, 163, 184, 0.28);
+}
+.db-event-card--mystery .db-event-choice:disabled .db-event-choice__num {
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #94a3b8;
+  box-shadow: none;
+}
+.db-event-card--mystery .db-event-choice:disabled .db-event-choice__title,
+.db-event-card--mystery .db-event-choice:disabled .db-event-choice__desc,
+.db-event-card--mystery .db-event-choice:disabled .db-mystery-tag {
+  opacity: 0.62;
+}
+.db-event-card--mystery .db-mystery-choice__reason {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+.db-event-card--mystery .db-mystery-choice__locked {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  background: rgba(136, 19, 55, 0.42);
+  color: #fecdd3;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 .db-elite-preview {

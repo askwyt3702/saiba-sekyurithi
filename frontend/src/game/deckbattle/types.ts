@@ -127,6 +127,14 @@ export type CardEffect =
   | { type: 'ifProtocol'; mode: ProtocolMode; effects: CardEffect[] }
   /** 標準:このターンにモードを切り替えていれば、中の効果が働く */
   | { type: 'ifSwitched'; effects: CardEffect[] }
+  /** レッド:権限がその段階以上のときだけ、中の効果が働く */
+  | { type: 'ifPrivilege'; tier: 'admin' | 'root'; effects: CardEffect[] }
+  /** レッド:今の侵入1につき perIntrusion ダメージ。keep でなければ、使った侵入は0に戻る */
+  | { type: 'consumeIntrusion'; perIntrusion: number; target: 'single' | 'all'; pierce?: boolean; keep?: boolean }
+  /** このターンに先に攻撃カードを attacks 枚以上使っていれば amount 枚引く */
+  | { type: 'drawAfterAttacks'; attacks: number; amount: number }
+  /** このターンに使った攻撃カード1枚につき、このカードのコストが amount 下がる(効果としては何もしない) */
+  | { type: 'costDownPerAttack'; amount: number }
   /** 標準:このターンに切り替えた回数1回につき FW+per(最大 cap) */
   | { type: 'perSwitchFw'; per: number; cap: number }
   | { type: 'consumeHeat'; amount: number; multiplier: number; result: 'damage' | 'block'; target: 'single' | 'all' }
@@ -150,7 +158,8 @@ export type CardEffect =
   /** 捨て札の枚数×perCard の追加ダメージまたはFW(上限 cap) */
   | { type: 'discardScale'; perCard: number; result: 'damage' | 'block'; target?: 'single' | 'all'; cap?: number }
   /** 対象の敵のウイルスと同じ量を、ほかの敵全員にも付ける(対象のウイルスは減らない) */
-  | { type: 'spreadBurn' }
+  /** 対象のウイルスを他の敵全員にも付ける。ratio を指定するとその割合(切り上げ)だけ付ける */
+  | { type: 'spreadBurn'; ratio?: number }
   /** 今の FW×ratio を反撃に加える(上限 cap) */
   | { type: 'blockToRetaliate'; ratio: number; cap?: number }
   /** 次の自分のターンの始めに、FW を得る・カードを引く・帯域を得る(FW は次のターンまで持ち越せる) */
@@ -167,7 +176,13 @@ export interface CardStats {
   text: string;
   /** true なら使用後に捨て札へ戻らずその戦闘中だけ除外(インストール型常駐カード用) */
   exhaust?: boolean;
+  /** キーワード(keywords.ts)。説明文の言葉は withKeywords で一緒に足す */
+  keywords?: CardKeyword[];
 }
+
+/** カードのキーワード。exhaust=消去(使うと戦闘中は除外)、ethereal=揮発(ターン終了時に手札にあれば消去)、
+ * retain=キャッシュ(ターン終了時に手札に残る)、innate=ブート(戦闘の最初の手札に入る) */
+export type CardKeyword = 'exhaust' | 'ethereal' | 'retain' | 'innate';
 
 /** Lv.3 の進化先 */
 export type CardAffiliation = 'common' | 'balanced' | 'red' | 'blue' | 'thermal' | 'colorless';
@@ -487,6 +502,8 @@ export interface BattleState {
   drawPile: string[];
   hand: string[];
   discard: string[];
+  /** この戦闘で消去されたカード(消去・揮発・常駐カード・過負荷処理)。戦闘が終わるとデッキに戻る */
+  exhausted?: string[];
   modifiers: Modifiers;
   /** この戦闘で各カードを使った回数(経験値の計算に使う。M2) */
   usesThisBattle: Record<string, number>;

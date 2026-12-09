@@ -8,6 +8,9 @@ import {
 } from './cardKit';
 import type { CardDefinition } from './types';
 
+/** 熱暴走連鎖が他の敵へ広げるウイルスの割合(感染拡大コアと同じく半分・切り上げ) */
+export const THERMAL_RUNAWAY_SPREAD_RATIO = 0.5;
+
 /** 敵1体のウイルスを即時発動(ウイルスを付けないカード用の書き方) */
 const detonateOne = custom('敵1体のウイルスを即時発動', { type: 'triggerBurn', multiplier: 1, target: 'single' });
 
@@ -314,11 +317,12 @@ const THERMAL: CardDefinition[] = [
   card({
     id: 'spark_gap', name: '放電ギャップ', kind: 'attack', rarity: 'common', affiliation: 'thermal',
     lore: '小さな火花を飛ばして、帯域を使わずにウイルスを植え付ける。',
-    l1: stats(0, dmg(2), virus(2)),
-    l2: stats(0, dmg(3), virus(2)),
+    // 揮発(cardKeywords.ts)を付けたぶん、ダメージとウイルスを+1した(2026-12-09)
+    l1: stats(0, dmg(3), virus(3)),
+    l2: stats(0, dmg(4), virus(3)),
     branches: [
-      branch('spark_arc', 'アーク放電', stats(0, dmg(2), virus(2), draw(1))),
-      branch('spark_chain', '連鎖放電', stats(0, dmg(1, { all: true }), virusAll(2))),
+      branch('spark_arc', 'アーク放電', stats(0, dmg(3), virus(3), draw(1))),
+      branch('spark_chain', '連鎖放電', stats(0, dmg(2, { all: true }), virusAll(3))),
     ],
   }),
   card({
@@ -394,11 +398,12 @@ const THERMAL: CardDefinition[] = [
   card({
     id: 'thermal_runaway', name: '熱暴走連鎖', kind: 'attack', rarity: 'rare', affiliation: 'thermal',
     lore: '1台の熱暴走を周りの機器へ次々に飛び火させ、まとめて発症させる。',
-    l1: stats(2, virus(4), spread(), detonate(1, true)),
-    l2: stats(2, virus(6), spread(), detonate(1, true)),
+    // 広げる量は対象のウイルスの半分(感染拡大コアと同じ)。全部を写すと、敵が多い戦闘で他のコスト2のレアの3倍以上の威力になっていた
+    l1: stats(2, virus(4), spread(THERMAL_RUNAWAY_SPREAD_RATIO), detonate(1, true)),
+    l2: stats(2, virus(6), spread(THERMAL_RUNAWAY_SPREAD_RATIO), detonate(1, true)),
     branches: [
-      branch('runaway_cascade', 'カスケード崩壊', stats(2, virus(6), spread(), detonate(1.5, true))),
-      branch('runaway_contain', '制御暴走', stats(1, virus(4), spread(), fw(8))),
+      branch('runaway_cascade', 'カスケード崩壊', stats(2, virus(6), spread(THERMAL_RUNAWAY_SPREAD_RATIO), detonate(1.5, true))),
+      branch('runaway_contain', '制御暴走', stats(1, virus(4), spread(THERMAL_RUNAWAY_SPREAD_RATIO), fw(8))),
       branch('runaway_feedback', '帰還熱', stats(2, virus(5), detonate(1, true), heal(5))),
     ],
   }),
