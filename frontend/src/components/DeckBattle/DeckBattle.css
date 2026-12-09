@@ -368,6 +368,15 @@
 .db-fighter--loadout-thermal_ops {
   --fighter-aura: #76ff03;
   --fighter-rim: rgba(118, 255, 3, 0.76);
+  --seq-glow-attack: rgba(118, 255, 3, 0.88);
+  --seq-glow-heavy: rgba(132, 255, 24, 0.96);
+  --seq-glow-crit: rgba(190, 255, 92, 1);
+  --seq-glow-guard: rgba(74, 255, 118, 0.92);
+  --seq-shock-inset: 4% -22% 8% 28%;
+  --seq-shock-border: rgba(196, 255, 148, 0.96);
+  --seq-shock-bg: radial-gradient(ellipse at 60% 50%, rgba(196, 255, 148, 0.46) 0%, rgba(74, 255, 118, 0.22) 52%, transparent 78%);
+  --seq-shock-shadow: 0 0 26px rgba(118, 255, 3, 0.92), inset 0 0 20px rgba(196, 255, 148, 0.6);
+  --seq-shock-clip: polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
 }
 
 .db-fighter__avatar--cutout-lighten {
@@ -438,18 +447,6 @@
   transform: translateX(-16px) translateY(2px);
   mask: url(#db-mask-red-attack);
   -webkit-mask: url(#db-mask-red-attack);
-}
-
-.db-fighter__human-img--mask-virus-attack {
-  flex-shrink: 0;
-  width: auto;
-  height: 90%;
-  max-width: none;
-  object-fit: contain;
-  object-position: center bottom;
-  transform: translateX(-14px) translateY(2px);
-  mask: url(#db-mask-virus-attack);
-  -webkit-mask: url(#db-mask-virus-attack);
 }
 
 .db-fighter__human-img--mask-blue-attack {
@@ -638,14 +635,35 @@
   transform: translate3d(2%, 1.2%, 0);
 }
 
+.db-fighter__poses .db-fighter__human-img--virus-attack-seq {
+  flex-shrink: 0;
+  width: auto;
+  height: 99.7%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translate3d(17%, -0.1%, 0);
+}
+
+.db-fighter__poses .db-fighter__human-img--virus-guard-seq {
+  flex-shrink: 0;
+  width: auto;
+  height: 99.7%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  transform: translate3d(0, -0.1%, 0);
+}
+
 /* 待機立ち絵の退場・復帰（事前デコード済みの連番フレームへ即切替し二重像を防ぐ） */
 .db-fighter__human-img--seq-base-hidden {
   opacity: 0;
   transition: none;
 }
 
-/* 標準侵入者は立ち姿が全5モーションの1コマ目と一致するため、極短クロスディゾルブで初動を滑らかに繋ぐ */
-.db-fighter--loadout-balanced .db-fighter__human-img--seq-base-hidden {
+/* 立ち姿が連番1コマ目と一致するビルドは極短クロスディゾルブで初動を滑らかに繋ぐ */
+.db-fighter--loadout-balanced .db-fighter__human-img--seq-base-hidden,
+.db-fighter--loadout-thermal_ops .db-fighter__human-img--seq-base-hidden {
   opacity: 0;
   transition: opacity 42ms ease-out 10ms;
 }
@@ -751,8 +769,16 @@
   animation: db-seq-bal-stage-attack 845ms cubic-bezier(0.25, 0.85, 0.25, 1) both;
 }
 
+.db-fighter--loadout-thermal_ops .db-fighter__seq-stage--attack {
+  animation: db-seq-bal-stage-attack 835ms cubic-bezier(0.25, 0.85, 0.25, 1) both;
+}
+
 .db-fighter--loadout-balanced .db-fighter__seq-stage--guard {
   animation: db-seq-bal-stage-guard 860ms cubic-bezier(0.25, 0.85, 0.25, 1) both;
+}
+
+.db-fighter--loadout-thermal_ops .db-fighter__seq-stage--guard {
+  animation: db-seq-bal-stage-guard 850ms cubic-bezier(0.25, 0.85, 0.25, 1) both;
 }
 
 .db-fighter--loadout-balanced .db-fighter__seq-stage--utility {
@@ -884,84 +910,111 @@
   animation: db-seq-red-base-return-standup 95ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 標準侵入者専用：速度連動クロスフェード＋方向ブラー＋60fps連続フォロースルー（合成不透明度を常に維持して消失ゼロ） */
+/* 標準侵入者・ウイルス工作員専用：速度連動クロスフェード＋方向ブラー＋60fps連続フォロースルー（合成不透明度を常に維持して消失ゼロ） */
 .db-fighter--loadout-balanced .db-fighter__seq-slot--out-blend,
-.db-fighter--loadout-balanced .db-fighter__seq-slot--out-charge {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--out-charge,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-blend,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-charge {
   animation: db-seq-bal-out-charge 95ms cubic-bezier(0.25, 0.8, 0.3, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--out-lunge {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--out-lunge,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-lunge {
   animation: db-seq-bal-out-lunge 92ms cubic-bezier(0.2, 0.85, 0.3, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--out-recover {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--out-recover,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-recover {
   animation: db-seq-bal-out-recover 110ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--out-crouch {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--out-crouch,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-crouch {
   animation: db-seq-bal-out-crouch 95ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-balanced .db-fighter__seq-slot--out-barrier,
 .db-fighter--loadout-balanced .db-fighter__seq-slot--out-block,
-.db-fighter--loadout-balanced .db-fighter__seq-slot--out-reblock {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--out-reblock,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-barrier,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-block,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-reblock {
   animation: db-seq-bal-out-hold 100ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-balanced .db-fighter__seq-slot--out-spark,
-.db-fighter--loadout-balanced .db-fighter__seq-slot--out-deflect {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--out-deflect,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-spark,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--out-deflect {
   animation: db-seq-bal-out-hold 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-blend {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-blend,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-blend {
   animation: db-seq-bal-in-blend 85ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-charge {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-charge,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-charge {
   animation: db-seq-bal-in-charge 135ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-lunge {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-lunge,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-lunge {
   animation: db-seq-bal-in-lunge 305ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-recover {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-recover,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-recover {
   animation: db-seq-bal-in-recover 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-crouch {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-crouch,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-crouch {
   animation: db-seq-bal-in-crouch 135ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-barrier {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-barrier,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-barrier {
   animation: db-seq-bal-in-barrier 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-spark {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-spark,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-spark {
   animation: db-seq-bal-in-spark 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--in-deflect {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--in-deflect,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--in-deflect {
   animation: db-seq-bal-in-deflect 195ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--outro-settle {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--outro-settle,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--outro-settle {
   animation: db-seq-bal-outro-settle 135ms cubic-bezier(0.25, 0.8, 0.3, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__seq-slot--outro-standup {
+.db-fighter--loadout-balanced .db-fighter__seq-slot--outro-standup,
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--outro-standup {
   animation: db-seq-bal-outro-standup 140ms cubic-bezier(0.25, 0.8, 0.3, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__human-img--seq-base-return-settle {
+.db-fighter--loadout-balanced .db-fighter__human-img--seq-base-return-settle,
+.db-fighter--loadout-thermal_ops .db-fighter__human-img--seq-base-return-settle {
   animation: db-seq-bal-base-return-settle 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.db-fighter--loadout-balanced .db-fighter__human-img--seq-base-return-standup {
+.db-fighter--loadout-balanced .db-fighter__human-img--seq-base-return-standup,
+.db-fighter--loadout-thermal_ops .db-fighter__human-img--seq-base-return-standup {
   animation: db-seq-bal-base-return-standup 145ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-balanced .db-fighter__seq-slot--afterimage {
+  animation: db-seq-bal-afterimage 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.db-fighter--loadout-thermal_ops .db-fighter__seq-slot--afterimage {
+  filter: brightness(1.24) sepia(1) hue-rotate(56deg) saturate(4.4) blur(1.6px);
   animation: db-seq-bal-afterimage 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 

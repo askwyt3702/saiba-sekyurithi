@@ -263,7 +263,14 @@ import operatorBlueGuard02 from '../../assets/operator-blue-guard-02.webp';
 import operatorBlueGuard03 from '../../assets/operator-blue-guard-03.webp';
 import operatorBlueGuard04 from '../../assets/operator-blue-guard-04.webp';
 import operatorVirusImg from '../../assets/operator-virus.webp';
-import operatorVirusAttack from '../../assets/operator-virus-attack.jpg';
+import operatorVirusAttack01 from '../../assets/operator-virus-attack-01.webp';
+import operatorVirusAttack02 from '../../assets/operator-virus-attack-02.webp';
+import operatorVirusAttack03 from '../../assets/operator-virus-attack-03.webp';
+import operatorVirusAttack04 from '../../assets/operator-virus-attack-04.webp';
+import operatorVirusGuard01 from '../../assets/operator-virus-guard-01.webp';
+import operatorVirusGuard02 from '../../assets/operator-virus-guard-02.webp';
+import operatorVirusGuard03 from '../../assets/operator-virus-guard-03.webp';
+import operatorVirusGuard04 from '../../assets/operator-virus-guard-04.webp';
 
 /** 敵の弱点の種類ごとのアイコン(弱点はアイコンだけで見分ける) */
 const WEAKNESS_ICON: Record<keyof typeof WEAKNESS_LABEL, StatusIconId> = {
@@ -294,8 +301,7 @@ type BattleSpriteMode =
   | 'mask-red'
   | 'mask-red-attack'
   | 'mask-blue'
-  | 'mask-blue-attack'
-  | 'mask-virus-attack';
+  | 'mask-blue-attack';
 type SpriteSeqKind = 'attack' | 'guard' | 'utility';
 type SpriteSeqTheme = 'crimson' | 'aegis' | 'scan';
 type SpriteStepMotion = 'blend' | 'charge' | 'lunge' | 'recover' | 'crouch' | 'barrier' | 'spark' | 'block' | 'reblock' | 'deflect';
@@ -505,7 +511,24 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
   },
   thermal_ops: {
     idle: { src: operatorVirusImg, mode: 'alpha' },
-    attack: { src: operatorVirusAttack, mode: 'mask-virus-attack' },
+    attack: { src: operatorVirusAttack03, mode: 'alpha', className: 'db-fighter__human-img--virus-attack-seq' },
+    attackFrames: {
+      frames: [operatorVirusAttack01, operatorVirusAttack02, operatorVirusAttack03, operatorVirusAttack04],
+      frameDurationsMs: [75, 130, 305, 185],
+      stepMotions: ['blend', 'charge', 'lunge', 'recover'],
+      outroMs: 140,
+      outroMotion: 'settle',
+      className: 'db-fighter__human-img--virus-attack-seq',
+    },
+    guard: { src: operatorVirusGuard03, mode: 'alpha', className: 'db-fighter__human-img--virus-guard-seq' },
+    guardFrames: {
+      frames: [operatorVirusGuard01, operatorVirusGuard02, operatorVirusGuard03, operatorVirusGuard04],
+      frameDurationsMs: [80, 130, 280, 215],
+      stepMotions: ['blend', 'crouch', 'barrier', 'spark'],
+      outroMs: 145,
+      outroMotion: 'standup',
+      className: 'db-fighter__human-img--virus-guard-seq',
+    },
   },
 };
 import './DeckBattle.css';
@@ -3602,14 +3625,6 @@ export function DeckBattle({
                         />
                         <path
                           d="M0.71 0.16 C0.86 0.17 0.98 0.28 0.99 0.46 C1.00 0.65 0.87 0.82 0.56 0.88 C0.33 0.91 0.12 0.89 0.00 0.84 C0.05 0.76 0.16 0.72 0.30 0.71 C0.50 0.70 0.69 0.65 0.81 0.54 C0.90 0.45 0.90 0.31 0.78 0.21 C0.75 0.19 0.72 0.18 0.71 0.16 Z"
-                          fill="white"
-                          filter="url(#db-soft-cut)"
-                        />
-                      </mask>
-                      <mask id="db-mask-virus-attack" maskContentUnits="objectBoundingBox">
-                        <rect width="1" height="1" fill="black" />
-                        <path
-                          d="M0.56 0.13 C0.59 0.03 0.72 0.02 0.78 0.10 C0.80 0.14 0.79 0.18 0.78 0.22 L0.88 0.18 C0.91 0.18 0.91 0.23 0.88 0.25 L0.74 0.28 C0.73 0.35 0.76 0.45 0.81 0.57 L0.91 0.84 C0.93 0.92 0.91 0.98 0.86 0.99 L0.66 0.99 C0.54 0.97 0.42 0.98 0.28 0.97 C0.12 0.92 0.04 0.78 0.06 0.58 C0.08 0.45 0.16 0.37 0.28 0.33 C0.33 0.28 0.38 0.30 0.41 0.34 L0.42 0.29 L0.34 0.23 L0.18 0.24 C0.15 0.21 0.18 0.17 0.26 0.17 L0.34 0.16 L0.38 0.04 C0.42 0.00 0.50 0.00 0.53 0.06 Z"
                           fill="white"
                           filter="url(#db-soft-cut)"
                         />
