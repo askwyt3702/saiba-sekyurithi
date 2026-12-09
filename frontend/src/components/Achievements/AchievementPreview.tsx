@@ -1,5 +1,6 @@
 // 開発用:実績の一覧と解除通知の見本(?dev=achievements、開発ビルドだけ)。
 // 本番の60件の定義を使う。見本の記録(解除状態・戦績)はこの画面の中だけで作り、カード基地(ブラウザ・サーバー)には保存しない。
+// コンプリート演出もプレビューとして出し(何度でも再生できる)、「見た」記録は残さない。
 import { useMemo, useState } from 'react';
 import {
   ACHIEVEMENTS,
@@ -44,6 +45,9 @@ function sampleProfile(mode: UnlockMode, hiddenUnlocked: boolean): DeckProfile {
   };
 }
 
+/** LEGENDARY 4件(それぞれの専用紋章の通知を確かめる) */
+const LEGENDARY_DEFS = ACHIEVEMENTS.filter((def) => def.rarity === 'legendary');
+
 /** レアリティごとの本番の実績(通知の見本に使う。隠し実績は使わない) */
 function sampleOf(rarity: AchievementRarity): AchievementDef {
   return ACHIEVEMENTS.find((def) => def.rarity === rarity && !def.hidden) ?? ACHIEVEMENTS[0];
@@ -82,6 +86,15 @@ export function AchievementPreview() {
           <button type="button" className={`ach-chip${held ? ' ach-chip--on' : ''}`} onClick={toggleHold}>{held ? '保留中(演出中の想定)' : '通知を保留'}</button>
           <button type="button" className="ach-chip" onClick={() => achievementNotifier.clear()}>通知を消す</button>
         </div>
+        <div className="ach-filters" style={{ marginBottom: 6 }}>
+          <span className="ach-filters__label">LEGENDARY</span>
+          {LEGENDARY_DEFS.map((def) => (
+            <button key={def.id} type="button" className="ach-chip" onClick={() => show([def])}>{def.title}</button>
+          ))}
+          <span className="ach-filters__label" style={{ marginLeft: 12 }}>コンプリート</span>
+          <button type="button" className="ach-chip" onClick={() => achievementNotifier.requestCompletion({ preview: true })}>演出を再生</button>
+          <button type="button" className="ach-chip" onClick={() => achievementNotifier.finishCompletion()}>演出を閉じる</button>
+        </div>
         <div className="ach-filters" style={{ marginBottom: 8 }}>
           <span className="ach-filters__label">一覧</span>
           {(Object.keys(UNLOCK_LABEL) as UnlockMode[]).map((value) => (
@@ -92,6 +105,7 @@ export function AchievementPreview() {
             onClick={() => setHiddenUnlocked(!hiddenUnlocked)}>
             隠し実績:{hiddenUnlocked ? '一部解除後' : '解除前'}
           </button>
+          <span className="ach-filters__label">全解除で 100% COMPLETE 表示</span>
           <button type="button" className={`ach-chip${characterView ? ' ach-chip--on' : ''}`} onClick={() => setCharacterView(!characterView)}>
             キャラクター別
           </button>

@@ -3064,6 +3064,12 @@ export function DeckBattle({
     achievementNotifier.setHold('deckbattle-cinematic', holdAchievementToasts);
   }, [holdAchievementToasts]);
   useEffect(() => () => achievementNotifier.setHold('deckbattle-cinematic', false), []);
+  // 全実績コンプリートの演出は、戦闘・イベント・演出の途中には出さず、マップ・出撃準備・結果画面のときだけ出す
+  const blockAchievementComplete = phase !== 'map' && phase !== 'setup' && phase !== 'run_result';
+  useEffect(() => {
+    achievementNotifier.setCompletionBlock('deckbattle-scene', blockAchievementComplete);
+  }, [blockAchievementComplete]);
+  useEffect(() => () => achievementNotifier.setCompletionBlock('deckbattle-scene', false), []);
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);

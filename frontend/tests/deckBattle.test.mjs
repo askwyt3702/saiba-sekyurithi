@@ -4978,3 +4978,86 @@ test('実績:遡及解除は正式と確かめられた過去のランからだ�
   delete legacy.recordStatus;
   assert.equal(runRecord.isVerifiedOfficialRun(legacy), false);
 });
+
+
+// ---------- 実績システム(Phase 3:固有アイコン・コンプリート) ----------
+const achComplete = load(new URL('../src/game/deckbattle/achievementCompletion.ts', import.meta.url));
+const ALL_IDS = () => achMod.ACHIEVEMENTS.map((d) => d.id);
+
+test('実績の固有アイコン:60件で組み合わせが重ならず、LEGENDARY 4件だけが別々の専用紋章を持つ', () => {
+  const defs = achMod.ACHIEVEMENTS;
+  assert.equal(new Set(defs.map(achMod.glyphKey)).size, defs.length);
+  const crests = defs.filter((d) => d.crest);
+  assert.deepEqual(crests.map((d) => d.id).sort(), defs.filter((d) => d.rarity === 'legendary').map((d) => d.id).sort());
+  assert.equal(new Set(crests.map((d) => d.crest)).size, crests.length);
+  // 同じカテゴリの中でも見分けられる(中心の絵+文字+小さな絵の組み合わせが重ならない)
+  for (const category of achMod.ACHIEVEMENT_CATEGORIES) {
+    const inCategory = defs.filter((d) => d.category === category);
+    assert.equal(new Set(inCategory.map(achMod.glyphKey)).size, inCategory.length, category);
+  }
+});
+
+test('実績の固有アイコン:未解除の隠し実績は、文字・小さな絵・紋章も伏せる', () => {
+  const empty = achProfile.createEmptyProfile();
+  for (const def of achMod.ACHIEVEMENTS.filter((d) => d.hidden)) {
+    const view = achMod.viewAchievement(def, empty);
+    assert.deepEqual([view.icon, view.mark, view.badge, view.crest], [null, null, null, null], def.id);
+    const unlocked = achMod.viewAchievement(def, { ...empty, achievements: [def.id] });
+    assert.equal(unlocked.icon, def.icon);
+    assert.equal(unlocked.crest, def.crest ?? null);
+  }
+  // ふつうの未解除の実績は固有アイコンを出す(暗くして錠前を添えるのは画面の役目)
+  const normal = achMod.viewAchievement(achDef('turn_damage_50'), empty);
+  assert.equal(normal.mark, achDef('turn_damage_50').mark);
+});
+
+test('全実績コンプリート:正式な60件すべてのときだけ。初回だけ自動再生し、見たあとは再読み込みしても出さない', () => {
+  const all = ALL_IDS();
+  assert.equal(achComplete.isAchievementComplete(all), true);
+  assert.equal(achComplete.isAchievementComplete(all.slice(1)), false);
+  assert.equal(achComplete.isAchievementComplete([...all.slice(1), 'unknown_extra']), false, '定義に無いIDでは数を埋めない');
+  const storage = memoryStorage();
+  assert.equal(achComplete.shouldAutoPlayCompletion(all.slice(1), storage), false);
+  assert.equal(achComplete.shouldAutoPlayCompletion(all, storage), true);
+  achComplete.markCompletionSeen(storage);
+  assert.equal(achComplete.shouldAutoPlayCompletion(all, storage), false);
+  // 読み込み直したカード基地(同じ解除の一覧)でも出さない。解除の記録は変えない
+  const reloaded = memoryStorage(Object.fromEntries(storage.mem));
+  assert.equal(achComplete.shouldAutoPlayCompletion([...all], reloaded), false);
+  assert.equal(achComplete.hasSeenCompletion(null), false);
+});
+
+test('全実績コンプリートの演出:通知を出し終え、止める理由も場面の理由もなくなってから1回だけ出る', () => {
+  const notifier = achNotify.createAchievementNotifier((id) => achMod.ACHIEVEMENTS.find((d) => d.id === id));
+  notifier.setCompletionBlock('battle', true);
+  notifier.enqueue(['first_battle', 'elite_slayer']);
+  notifier.requestCompletion();
+  notifier.requestCompletion();
+  assert.equal(notifier.getSnapshot().current.id, 'first_battle');
+  assert.equal(notifier.getSnapshot().completion, null);
+  notifier.dismiss();
+  notifier.dismiss();
+  assert.equal(notifier.getSnapshot().current, null);
+  assert.equal(notifier.getSnapshot().completion, null, '戦闘中は出さない');
+  notifier.setHold('beast', true);
+  notifier.setCompletionBlock('battle', false);
+  assert.equal(notifier.getSnapshot().completion, null, 'BEAST の演出中は出さない');
+  notifier.setHold('beast', false);
+  const shown = notifier.getSnapshot().completion;
+  assert.ok(shown && shown.preview === false);
+  // 演出中に解除された実績は、演出が終わってから出す
+  notifier.enqueue(['act1_clear']);
+  assert.equal(notifier.getSnapshot().current, null);
+  notifier.finishCompletion();
+  assert.equal(notifier.getSnapshot().current.id, 'act1_clear');
+  notifier.dismiss();
+  assert.equal(notifier.getSnapshot().completion, null, '予約は1回分だけ');
+  // 開発用プレビューは何度でも出せる
+  notifier.requestCompletion({ preview: true });
+  assert.equal(notifier.getSnapshot().completion.preview, true);
+  notifier.finishCompletion();
+  notifier.requestCompletion({ preview: true });
+  assert.ok(notifier.getSnapshot().completion.serial > shown.serial);
+  notifier.clear();
+  assert.equal(notifier.getSnapshot().completion, null);
+});
