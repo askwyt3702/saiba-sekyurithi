@@ -214,7 +214,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  padding: 12px 7% 14px;
+  padding: 12px 7% 2px;
   background:
     radial-gradient(ellipse at 24% 55%, rgba(8, 22, 42, 0.28), transparent 38%),
     radial-gradient(ellipse at 77% 50%, rgba(8, 22, 42, 0.3), transparent 44%);
@@ -227,6 +227,7 @@
   width: 290px;
   margin-left: 32px;
   min-width: 0;
+  max-height: 100%;
 }
 
 .db-enemies {
@@ -243,6 +244,8 @@
   position: relative;
   display: grid;
   place-items: center;
+  flex: 0 1 auto;
+  min-height: 0;
   width: 236px;
 }
 
@@ -1719,7 +1722,7 @@
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  flex: 0 1 clamp(174px, calc(var(--app-h) * 0.32), 255px);
+  flex: 0 1 clamp(160px, calc(var(--app-h) * 0.255), 192px);
   min-height: 96px;
 }
 
@@ -1971,8 +1974,9 @@
 .db-player {
   position: relative;
   z-index: 3;
+  flex: 0 0 auto;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .db-player__stats {
@@ -2016,7 +2020,7 @@
   display: flex;
   align-items: flex-end;
   gap: 12px;
-  height: 242px;
+  height: 218px;
   padding: 0 24px 8px;
   background: transparent;
   flex-shrink: 0;
@@ -2308,7 +2312,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  flex: 0 0 32px;
+  flex: 0 0 28px;
   min-width: 0;
   padding: 0 24px;
   border-block: none;
@@ -3538,7 +3542,7 @@
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  padding: 26px 8px 6px;
+  padding: 18px 8px 6px;
 }
 
 .db-hand__cards--crowded {
