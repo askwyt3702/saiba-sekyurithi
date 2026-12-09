@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { achievementNotifier } from './game/deckbattle/achievementNotifications';
 import { ClassifiedArchive } from './components/DeckBattle/ClassifiedArchive';
 import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
@@ -20,6 +21,11 @@ import {
 } from './game/story/storySettings';
 
 type Screen = 'story' | 'mission' | 'deckbattle' | 'tutorial' | 'new';
+
+// 開発用:実績の一覧と解除通知の見本(?dev=achievements)。本番のビルドには含めない
+const AchievementPreview = import.meta.env.DEV
+  ? lazy(() => import('./components/Achievements/AchievementPreview').then((m) => ({ default: m.AchievementPreview })))
+  : null;
 
 interface StoryState {
   start: number;
@@ -62,6 +68,14 @@ function App() {
   // オープニングをスキップした直後は、タイトル画面を作戦開始ボタンの状態(オープニングの最後と同じ画面)で出す
   const [titleGate, setTitleGate] = useState(false);
   const storyNext = story?.next;
+
+  // オープニング・ストーリーの再生中は実績解除通知を止める
+  // (開発用プレビュー ?dev=… ではストーリーを出さないので止めない)
+  const storyPlaying = screen === 'story' && Boolean(story) &&
+    !(import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev'));
+  useEffect(() => {
+    achievementNotifier.setHold('story', storyPlaying);
+  }, [storyPlaying]);
 
   const openStoryReplay = () => {
     saveIntroResume({ scene: 0, next: 'mission' });
@@ -113,6 +127,9 @@ function App() {
   };
 
   const preview = new URLSearchParams(window.location.search).get('dev');
+  if (import.meta.env.DEV && preview === 'achievements' && AchievementPreview) {
+    return <Suspense fallback={null}><AchievementPreview /></Suspense>;
+  }
   if (import.meta.env.DEV && (preview === 'act4' || preview === 'act1-elites' || preview === 'act2-elites' || preview === 'act3-elites')) {
     const exitPreview = () => {
       const url = new URL(window.location.href);

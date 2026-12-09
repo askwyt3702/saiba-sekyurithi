@@ -4410,3 +4410,571 @@ test('権限昇格の核:sudo・ブルートフォース・カーネル権限奪
   assert.ok(w.player.hp < hpBeforeHit, 'HP にダメージを受けた');
   assert.equal(w.player.intrusion, privilege.PRIVILEGE_ROOT_AT, '痕跡消去のターンは降格しない');
 });
+
+// ---------- 実績システム(Phase 1) ----------
+const achMod = load(new URL('../src/game/deckbattle/achievements.ts', import.meta.url));
+const achProfile = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
+const runRecord = load(new URL('../src/game/deckbattle/runRecord.ts', import.meta.url));
+const achNotify = load(new URL('../src/game/deckbattle/achievementNotifications.ts', import.meta.url));
+const achRetro = load(new URL('../src/game/deckbattle/achievementRetro.ts', import.meta.url));
+
+function memoryStorage(initial = {}) {
+  const mem = new Map(Object.entries(initial));
+  return { mem, getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+}
+const achDef = (id) => achMod.ACHIEVEMENTS.find((def) => def.id === id);
+
+const PHASE1_IDS = ['first_clear', 'act2_clear', 'elite_slayer', 'quiz_streak_3', 'evo_collector', 'card_collector', 'weakness_cleared'];
+
+test('実績:既存7件のIDを保ち、すべてにレアリティ・カテゴリ・アイコンがある', () => {
+  const ids = achMod.ACHIEVEMENTS.map((def) => def.id);
+  for (const id of PHASE1_IDS) assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length, 'IDが重複しない');
+  for (const def of achMod.ACHIEVEMENTS) {
+    assert.ok(achMod.ACHIEVEMENT_RARITIES.includes(def.rarity), def.id);
+    assert.ok(achMod.ACHIEVEMENT_CATEGORIES.includes(def.category), def.id);
+    assert.ok(def.icon && def.title && def.description, def.id);
+  }
+  for (const id of PHASE1_IDS) assert.notEqual(achDef(id).hidden, true, '既存の実績は隠しにしない');
+  // 以前の import 先(profile.ts)からも同じ定義が読める
+  assert.equal(achProfile.ACHIEVEMENTS, achMod.ACHIEVEMENTS);
+});
+
+test('実績:強敵突破はどのエリートでも解除され、説明文も条件どおり', () => {
+  const def = achDef('elite_slayer');
+  assert.equal(def.description, 'エリートを撃破する。');
+  assert.ok(!def.description.includes('ゼロトラスト'));
+  const p = achProfile.recordEliteDefeat(achProfile.createEmptyProfile());
+  assert.ok(p.achievements.includes('elite_slayer'));
+});
+
+test('実績:既存7件がそれぞれの条件で解除される(累計は定義の目標値まで数える)', () => {
+  let p = achProfile.createEmptyProfile();
+  const evo = achDef('evo_collector').progress(p);
+  for (let i = 0; i < evo.target; i += 1) p = achProfile.recordEvolutionUnlocked(p, `branch_${i}`);
+  assert.ok(p.achievements.includes('evo_collector'));
+  const cards = Object.keys(run.createRun().deck.reduce((acc, c) => ({ ...acc, [c.defId]: 1 }), {}));
+  const extra = (load(new URL('../src/game/deckbattle/cards.ts', import.meta.url)).REWARD_CARD_IDS);
+  const need = achDef('card_collector').progress(p).target;
+  p = achProfile.recordDiscovery(p, [...cards, ...extra].slice(0, need + 4), []);
+  assert.ok(p.seenCardIds.length >= need);
+  assert.ok(p.achievements.includes('card_collector'));
+  // ACT 2 突破:ACT 3 まで進んだランが終わったとき
+  const r = run.createRun();
+  assert.equal(achProfile.recordRunResult(p, { ...r, act: 2, status: 'lost' }).achievements.includes('act2_clear'), false);
+  p = achProfile.recordRunResult(p, { ...r, act: 3, status: 'lost' });
+  assert.ok(p.achievements.includes('act2_clear'));
+  assert.equal(p.achievements.includes('first_clear'), false, '負けたランではクリアにならない');
+  p = achProfile.recordRunResult(p, { ...r, act: 3, status: 'won' });
+  assert.ok(p.achievements.includes('first_clear'));
+  p = achProfile.recordEliteDefeat(p);
+  p = achProfile.recordQuizOutcome(p, 'q1', true, 3);
+  p = achProfile.resolveWeaknessReview({ ...p, wrongQuestionIds: ['q2'] }, 'q2', true);
+  for (const id of PHASE1_IDS) assert.ok(p.achievements.includes(id), id);
+});
+
+test('実績:判定は何度行っても結果が変わらず、解除済みや知らないIDを消さない', () => {
+  const base = { ...achProfile.createEmptyProfile(), achievements: ['retired_old_id'], stats: { ...achProfile.createEmptyProfile().stats, runsWon: 1 } };
+  const once = achMod.evaluateAchievements(base);
+  const twice = achMod.evaluateAchievements(once);
+  assert.deepEqual([...twice.achievements], [...once.achievements]);
+  assert.ok(once.achievements.includes('retired_old_id'));
+  assert.equal(once.achievements.filter((id) => id === 'first_clear').length, 1);
+  // 条件を満たしていなくても、解除済みは取り消さない
+  const kept = achMod.evaluateAchievements({ ...achProfile.createEmptyProfile(), achievements: ['evo_collector'] });
+  assert.ok(kept.achievements.includes('evo_collector'));
+});
+
+test('実績:試用高速成長のランは実績・戦績に数えず、途中でOFFにしても・保存し直しても対象外のまま', () => {
+  const empty = achProfile.createEmptyProfile();
+  const fast = run.createRun({ fastGrowth: true });
+  assert.equal(fast.recordStatus, 'excluded');
+  assert.equal(achProfile.recordRunResult(empty, { ...fast, act: 3, status: 'won' }), empty);
+
+  const normal = run.createRun();
+  assert.equal(normal.recordStatus, 'official');
+  assert.equal(runRecord.isOfficialRun(normal), true);
+  const toggledBack = runRecord.setRunFastGrowth(runRecord.setRunFastGrowth(normal, true), false);
+  assert.equal(toggledBack.fastGrowth, false);
+  assert.equal(runRecord.isOfficialRun(toggledBack), false, 'OFFに戻しても対象外');
+  const reloaded = JSON.parse(JSON.stringify(toggledBack));
+  assert.equal(runRecord.isOfficialRun(reloaded), false, 'セーブ・ロード後も対象外');
+  const won = achProfile.recordRunResult(empty, { ...reloaded, act: 3, status: 'won' });
+  assert.equal(won.stats.runsPlayed, 0);
+  assert.equal(won.achievements.length, 0);
+
+  // チュートリアルも数えない
+  assert.equal(runRecord.isOfficialRun({ ...normal, tutorial: true }), false);
+  // この仕組みより前に始めたラン:今の設定で判断する。遡及解除には使わない
+  const legacy = { ...normal };
+  delete legacy.recordStatus;
+  assert.equal(runRecord.isOfficialRun(legacy), true);
+  assert.equal(runRecord.isOfficialRun({ ...legacy, fastGrowth: true }), false);
+  assert.equal(runRecord.isVerifiedOfficialRun(legacy), false);
+  assert.equal(runRecord.isVerifiedOfficialRun(normal), true);
+});
+
+test('実績:隠し実績は解除前に名前・条件・レアリティ・アイコンを出さず、達成率には数える', () => {
+  const secret = { id: 'secret_x', icon: 'boss', title: '本当の名前', description: '本当の条件', rarity: 'legendary', category: 'combat', hidden: true, unlocked: () => false };
+  // 本番の定義にも隠し実績があるので、ここでは隠しでない既存7件と見本の1件で確かめる
+  const defs = [...PHASE1_IDS.map(achDef), secret];
+  const locked = achMod.viewAchievement(secret, achProfile.createEmptyProfile());
+  assert.equal(locked.title, achMod.CONCEALED_TEXT);
+  assert.equal(locked.description, achMod.CONCEALED_TEXT);
+  assert.equal(locked.rarity, null);
+  assert.equal(locked.icon, null);
+  assert.ok(!JSON.stringify(locked).includes('本当'));
+  const open = achMod.viewAchievement(secret, { ...achProfile.createEmptyProfile(), achievements: ['secret_x'] });
+  assert.equal(open.title, '本当の名前');
+  assert.equal(open.rarity, 'legendary');
+  const summary = achMod.summarizeAchievements([], defs);
+  assert.equal(summary.total, defs.length);
+  // レアリティで絞り込んでも、未解除の隠し実績からはレアリティが分からない
+  const legendary = achMod.listAchievements(achProfile.createEmptyProfile(), { ...achMod.DEFAULT_ACHIEVEMENT_QUERY, rarity: 'legendary' }, defs);
+  assert.equal(legendary.length, 0);
+  const hiddenOnly = achMod.listAchievements(achProfile.createEmptyProfile(), { ...achMod.DEFAULT_ACHIEVEMENT_QUERY, category: 'hidden' }, defs);
+  assert.deepEqual([...hiddenOnly.map((v) => v.id)], ['secret_x']);
+  const combat = achMod.listAchievements(achProfile.createEmptyProfile(), { ...achMod.DEFAULT_ACHIEVEMENT_QUERY, category: 'combat' }, defs);
+  assert.ok(!combat.some((v) => v.id === 'secret_x'), '未解除のうちは本当のカテゴリにも出さない');
+});
+
+test('実績:一覧の絞り込み・並べ替え・達成状況', () => {
+  const p = { ...achProfile.createEmptyProfile(), achievements: ['card_collector', 'first_clear'] };
+  const q = achMod.DEFAULT_ACHIEVEMENT_QUERY;
+  assert.deepEqual([...achMod.listAchievements(p, { ...q, status: 'unlocked' }).map((v) => v.id)], ['first_clear', 'card_collector']);
+  assert.equal(achMod.listAchievements(p, { ...q, status: 'locked' }).length, achMod.ACHIEVEMENTS.length - 2);
+  const byCategory = achMod.listAchievements(p, { ...q, category: 'deck' });
+  assert.ok(byCategory.every((v) => achDef(v.id).category === 'deck'));
+  const byRarity = achMod.listAchievements(p, { ...q, rarity: achDef('first_clear').rarity });
+  assert.ok(byRarity.every((v) => v.rarity === achDef('first_clear').rarity));
+  assert.equal(achMod.listAchievements(p, { ...q, sort: 'unlockedFirst' })[0].unlocked, true);
+  assert.equal(achMod.listAchievements(p, { ...q, sort: 'lockedFirst' })[0].unlocked, false);
+  const ranks = [...achMod.listAchievements(p, { ...q, sort: 'rarity' }).map((v) => achMod.ACHIEVEMENT_RARITIES.indexOf(v.rarity))];
+  assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a));
+  const summary = achMod.summarizeAchievements(p.achievements);
+  assert.equal(summary.unlocked, 2);
+  assert.equal(summary.percent, Math.floor((2 / achMod.ACHIEVEMENTS.length) * 100));
+  assert.equal(Object.values(summary.byRarity).reduce((n, r) => n + r.total, 0), achMod.ACHIEVEMENTS.length);
+  // 進捗は記録から数えられる累計の実績だけ。解除済みには出さない
+  const views = achMod.listAchievements(p);
+  assert.equal(views.find((v) => v.id === 'evo_collector').progress.target, achDef('evo_collector').progress(p).target);
+  assert.equal(views.find((v) => v.id === 'card_collector').progress, null);
+  assert.equal(views.find((v) => v.id === 'elite_slayer').progress, null);
+});
+
+test('実績:保存できたときだけ新しく解除された実績を知らせ、サーバーからの読み込みや一括解除では知らせない', () => {
+  const heard = [];
+  achProfile.setAchievementUnlockListener((ids) => heard.push([...ids]));
+  try {
+    const storage = memoryStorage();
+    const p1 = achProfile.recordEliteDefeat(achProfile.createEmptyProfile());
+    assert.equal(achProfile.saveDeckProfile(p1, storage), true);
+    assert.ok(heard[0].includes('elite_slayer'));
+    assert.deepEqual(heard, [[...achMod.newlyUnlocked([], p1.achievements)]]);
+    achProfile.saveDeckProfile(p1, storage);
+    assert.equal(heard.length, 1, '同じ内容を保存し直しても知らせない');
+    const p2 = { ...p1, achievements: [...p1.achievements, 'first_clear'] };
+    achProfile.saveDeckProfile(p2, memoryStorage({ [achProfile.DECK_PROFILE_STORAGE_KEY]: JSON.stringify(p1) }), { silent: true });
+    achProfile.saveDeckProfile(p2, memoryStorage({ [achProfile.DECK_PROFILE_STORAGE_KEY]: JSON.stringify(p1) }), { announce: false });
+    assert.equal(heard.length, 1);
+    const broken = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+    assert.equal(achProfile.saveDeckProfile(p2, broken), false);
+    assert.equal(heard.length, 1, '保存に失敗したら知らせない');
+  } finally {
+    achProfile.setAchievementUnlockListener(null);
+  }
+});
+
+test('実績:過去の記録からの遡及解除は、正式と確かめられたランだけを使い、通知しない', () => {
+  const normal = run.createRun();
+  const legacy = { ...normal, act: 3, status: 'lost' };
+  delete legacy.recordStatus;
+  const base = achProfile.createEmptyProfile();
+  assert.equal(achMod.evaluateRetroactiveAchievements(base, [legacy].filter(runRecord.isVerifiedOfficialRun)).achievements.includes('act2_clear'), false);
+  const verified = { ...normal, act: 3, status: 'lost' };
+  assert.ok(achMod.evaluateRetroactiveAchievements(base, [verified]).achievements.includes('act2_clear'));
+
+  const heard = [];
+  achProfile.setAchievementUnlockListener((ids) => heard.push(ids));
+  try {
+    const storage = memoryStorage({
+      [achProfile.DECK_PROFILE_STORAGE_KEY]: JSON.stringify({ ...base, stats: { ...base.stats, runsWon: 1, elitesDefeated: 2 } }),
+      'deck-breach:operation-reports': JSON.stringify([{ endedAt: 1, run: verified }, { endedAt: 0, run: { ...legacy, act: 4 } }]),
+    });
+    assert.equal(achRetro.applyRetroactiveAchievements(storage), true);
+    const saved = achProfile.loadDeckProfile(storage);
+    for (const id of ['first_clear', 'elite_slayer', 'act2_clear']) assert.ok(saved.achievements.includes(id), id);
+    assert.equal(heard.length, 0, '一括解除は通知しない');
+    assert.equal(achRetro.applyRetroactiveAchievements(storage), false, '2回目は何もしない');
+  } finally {
+    achProfile.setAchievementUnlockListener(null);
+  }
+});
+
+test('実績:解除通知は順番に1件ずつ出し、同じ実績を重ねて出さず、演出中は保留する', () => {
+  const n = achNotify.createAchievementNotifier();
+  n.enqueue(['elite_slayer', 'first_clear', 'elite_slayer', 'unknown_id']);
+  assert.equal(n.getSnapshot().current.id, 'elite_slayer');
+  assert.equal(n.getSnapshot().waiting, 1);
+  n.enqueue(['elite_slayer']);
+  assert.equal(n.getSnapshot().waiting, 1, '一度出した実績は足さない');
+  n.setHold('cinematic', true);
+  n.dismiss();
+  assert.equal(n.getSnapshot().current, null, '保留中は次を出さない');
+  assert.equal(n.getSnapshot().held, true);
+  n.setHold('cinematic', false);
+  assert.equal(n.getSnapshot().current.id, 'first_clear');
+  const serial = n.getSnapshot().serial;
+  n.dismiss();
+  assert.equal(n.getSnapshot().current, null);
+  n.enqueue(['first_clear']);
+  assert.equal(n.getSnapshot().current, null, '同じ起動中に同じ実績を2回出さない');
+  assert.equal(n.getSnapshot().serial, serial);
+  // 通知の長さ:LEGENDARY は通常より長い
+  assert.ok(achMod.toastDurationMs('legendary') > achMod.toastDurationMs('bronze'));
+});
+
+// ---------- 実績システム(Phase 2:60件) ----------
+const achRules = load(new URL('../src/game/deckbattle/achievementRules.ts', import.meta.url));
+const achTrack = load(new URL('../src/game/deckbattle/achievementTracking.ts', import.meta.url));
+const TH = achRules.ACHIEVEMENT_THRESHOLDS;
+const has = (profile, id) => profile.achievements.includes(id);
+
+/** 戦闘が終わったときの判定(before は戦闘の前のラン) */
+function judgeBattle(battleState, before = run.createRun(), after = undefined, profile = achProfile.createEmptyProfile()) {
+  return achProfile.recordBattleAchievements(profile, before, battleState, after);
+}
+/** 記録を書き換えた、終わった戦闘を作る */
+function finishedBattle(overrides = {}, feats = {}) {
+  const s = setup([{ defId: 'ssh_brute' }, { defId: 'firewall' }], ['scanner_bot']);
+  return { ...s, status: 'won', ...overrides, feats: { ...s.feats, ...feats } };
+}
+const judgeRun = (r, profile = achProfile.createEmptyProfile()) => achProfile.recordRunAchievements(profile, r);
+const cleared = (options = {}, extra = {}) => ({ ...run.createRun(options), act: 3, status: 'won', ...extra });
+
+test('実績60件:IDが重複せず、カテゴリ・レアリティの数が企画どおり、LEGENDARY は4件', () => {
+  const defs = achMod.ACHIEVEMENTS;
+  assert.equal(defs.length, 60);
+  assert.equal(new Set(defs.map((d) => d.id)).size, 60);
+  const count = (key) => defs.reduce((acc, d) => ({ ...acc, [d[key]]: (acc[d[key]] ?? 0) + 1 }), {});
+  assert.deepEqual(count('category'), { progress: 12, combat: 12, character: 12, deck: 8, knowledge: 6, challenge: 6, hidden: 4 });
+  assert.equal(count('rarity').legendary, 4);
+  const summary = achMod.summarizeAchievements([]);
+  assert.equal(Object.values(summary.byRarity).reduce((n, r) => n + r.total, 0), 60);
+  // 隠し実績は「隠し」のカテゴリだけ。既存の実績は隠しにしない
+  for (const d of defs) assert.equal(Boolean(d.hidden), d.category === 'hidden', d.id);
+  // アイコンは1種類に偏らない。キャラクター専用は色がつく
+  assert.ok(new Set(defs.map((d) => d.icon)).size >= 30);
+  for (const d of defs.filter((x) => x.category === 'character')) assert.ok(d.accent, d.id);
+  // 既存7件のレアリティは Phase 1 のまま
+  assert.equal(achDef('first_clear').rarity, 'silver');
+  for (const id of PHASE1_IDS.filter((x) => x !== 'first_clear')) assert.equal(achDef(id).rarity, 'bronze', id);
+});
+
+test('実績の記録:HPの減少は回復しても戻らず、FW・カード枚数は最大値、古い戦闘には記録を足さない', () => {
+  const s = setup([{ defId: 'firewall' }, { defId: 'ssh_brute' }, { defId: 'port_scan' }], ['scanner_bot'], ['c1', 'c2', 'c3']);
+  assert.deepEqual({ ...s.feats, protocols: [...s.feats.protocols] }, { ...achTrack.emptyBattleFeats(), protocols: [] });
+  let w = play(s, 'c1');
+  assert.equal(w.feats.maxBlock, w.player.block);
+  w = play(w, 'c2', w.enemies[0].uid);
+  assert.equal(w.feats.maxCardsInTurn, 2);
+  const blockBefore = w.player.block;
+  w.player.block = 0;
+  const hpBefore = w.player.hp;
+  w = battle.endTurn(w);
+  const lost = hpBefore - w.player.hp;
+  assert.ok(lost > 0, '敵の攻撃でHPが減る');
+  assert.equal(w.feats.hpLost, lost);
+  assert.equal(w.feats.maxCardsInTurn, 2, '次のターンになっても最大値は残る');
+  assert.ok(w.feats.maxBlock >= blockBefore);
+  // 回復してHPを戻しても、減った記録は消えない
+  w.player.hp = w.player.maxHp;
+  assert.equal(achRules.flawlessWin({ ...w, status: 'won' }), false);
+  // 記録の無い(この仕組みより前の)戦闘:記録を作らず、無傷とも判断しない
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.feats;
+  const after = battle.endTurn(old);
+  assert.equal(after.feats, undefined);
+  assert.equal(achRules.flawlessWin({ ...after, status: 'won' }), false);
+});
+
+test('実績の記録:ダメージは実際に減ったHPだけ(倒しすぎた分は入らない)、反撃とそれ以外を分けて数える', () => {
+  const s = setup([{ defId: 'ssh_brute' }], ['scanner_bot'], ['c1']);
+  s.enemies[0].hp = 2;
+  s.enemies[0].block = 0;
+  const w = play(s, 'c1', s.enemies[0].uid);
+  assert.equal(w.metrics.peak, 2, '1ターンのダメージは倒しすぎた分を除く');
+  assert.equal(w.feats.otherDamage, 2);
+  assert.equal(w.feats.retaliateDamage, 0);
+  // 反撃:敵の攻撃を受けたときに返したダメージ
+  const r = setup([{ defId: 'firewall' }], ['scanner_bot'], ['c1']);
+  r.player.retaliate = 3;
+  const t = battle.endTurn(r);
+  assert.ok(t.feats.retaliateDamage > 0);
+  assert.equal(t.feats.otherDamage, 0);
+});
+
+test('実績の記録:ウイルスの即時発動1回で倒した敵の数、プロトコルはカードを使ったときのモード', () => {
+  const s = setup([{ defId: 'critical_mass' }], ['scanner_bot', 'scanner_bot'], ['c1']);
+  for (const e of s.enemies) { e.hp = 3; e.burn = { amount: 10, turns: 3 }; }
+  s.player.energy = 9;
+  const w = play(s, 'c1');
+  assert.equal(w.feats.maxDetonationKills, 2);
+  const one = setup([{ defId: 'critical_mass' }], ['scanner_bot', 'scanner_bot'], ['c1']);
+  one.enemies[0].hp = 3; one.enemies[0].burn = { amount: 10, turns: 3 };
+  one.player.energy = 9;
+  assert.equal(play(one, 'c1').feats.maxDetonationKills, 1);
+
+  const deck = [{ defId: 'ssh_brute' }, { defId: 'firewall' }, { defId: 'port_scan' }].map((c, i) => ({ uid: `c${i + 1}`, level: 1, xp: 0, ...c }));
+  let p = battle.createBattle({ deck, playerHp: 65, playerMaxHp: 65, enemyIds: ['scanner_bot'], seed: 1, relics: ['tactical_processor'] });
+  p = { ...JSON.parse(JSON.stringify(p)), hand: ['c1', 'c2', 'c3'], drawPile: [] };
+  p.player.protocolSwitches = 2;
+  p.player.energy = 9;
+  p = play(p, 'c1', p.enemies[0].uid);
+  assert.deepEqual([...p.feats.protocols], ['attack']);
+  p = battle.switchProtocol(p, 'defense').state;
+  assert.deepEqual([...p.feats.protocols], ['attack'], '切り替えただけでは数えない');
+  p = play(p, 'c2');
+  p = battle.switchProtocol(p, 'recon').state;
+  p = play(p, 'c3');
+  assert.deepEqual([...p.feats.protocols].sort(), ['attack', 'defense', 'recon']);
+});
+
+test('実績の記録:BEAST が紅蓮形態に移ったターンを残す', () => {
+  const { state } = forbiddenChallenge();
+  const s = JSON.parse(JSON.stringify(state));
+  const beast = s.enemies[0];
+  beast.hp = Math.floor(beast.maxHp / 2) + 1;
+  beast.block = 0;
+  const uid = s.hand.find((u) => battle.getCardDefinition(s.cards[u].defId).kind === 'attack');
+  s.player.energy = 9;
+  const w = play(s, uid, beast.uid);
+  assert.ok(w.enemies[0].phase >= 3);
+  assert.equal(w.feats.crimsonTurn, s.turn);
+});
+
+test('実績の記録:ランの行動はラン開始から数え、記録の無い古いランには足さない・保存しても消えない', () => {
+  let r = run.createRun();
+  assert.deepEqual({ ...r.feats }, { ...achTrack.emptyRunFeats() });
+  r = run.grantRelic(r, 'packet_cache');
+  assert.equal(r.feats.relicsGained, 1);
+  r = run.applyRestAction(r, { type: 'heal' }).run;
+  assert.equal(r.feats.restHeals, 1);
+  const lv3 = { ...r, deck: r.deck.map((c, i) => (i === 0 ? { ...c, level: 3, xp: 99 } : c)), pendingEvolutions: [r.deck[0].uid] };
+  const branch = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url)).getEvolutionBranches(lv3.deck[0].defId, lv3.loadoutId)[0];
+  r = run.chooseEvolution(lv3, lv3.deck[0].uid, branch.id);
+  assert.equal(r.feats.evolutions, 1);
+  const shop = { ...atNode(r, isKind('shop')), reconCoins: 5 };
+  const bought = run.spendCoinShop(shop, { type: 'heal' });
+  assert.equal(bought.feats.shopPurchases, 1);
+  // 進化したカードを消しても、進化した記録は残る
+  const removed = run.removeCardFromDeck(bought, bought.deck[0].uid);
+  assert.equal(removed.feats.evolutions, 1);
+  assert.deepEqual({ ...JSON.parse(JSON.stringify(removed)).feats }, { ...removed.feats });
+  // 古いセーブのラン:途中から記録を作らない
+  const legacy = { ...run.createRun() };
+  delete legacy.feats;
+  assert.equal(run.grantRelic(legacy, 'packet_cache').feats, undefined);
+});
+
+test('実績:戦闘の実績はしきい値ちょうどで解除され、1足りないと解除されない', () => {
+  for (const [i, id] of ['turn_damage_50', 'turn_damage_100', 'turn_damage_200'].entries()) {
+    const at = TH.turnDamage[i];
+    assert.equal(has(judgeBattle(finishedBattle({ metrics: { ...battle.createBattle({ deck: [], playerHp: 1, playerMaxHp: 1, enemyIds: ['scanner_bot'], seed: 1 }).metrics, peak: at - 1, damage: 0, received: 0, fw: 0, blocked: 0, healed: 0, energy: 0, tools: 0, cards: {} } })), id), false, id);
+    assert.equal(has(judgeBattle(finishedBattle({ metrics: { peak: at, damage: at, received: 0, fw: 0, blocked: 0, healed: 0, energy: 0, tools: 0, cards: {} } })), id), true, id);
+  }
+  for (const [i, id] of ['firewall_50', 'firewall_100', 'firewall_200'].entries()) {
+    assert.equal(has(judgeBattle(finishedBattle({}, { maxBlock: TH.firewall[i] - 1 })), id), false, id);
+    assert.equal(has(judgeBattle(finishedBattle({}, { maxBlock: TH.firewall[i] })), id), true, id);
+  }
+  assert.equal(has(judgeBattle(finishedBattle({}, { maxCardsInTurn: TH.cardsInTurn - 1 })), 'cards_in_turn_15'), false);
+  assert.equal(has(judgeBattle(finishedBattle({}, { maxCardsInTurn: TH.cardsInTurn })), 'cards_in_turn_15'), true);
+  // 負けた戦闘でも、1ターンの記録は残る
+  assert.equal(has(judgeBattle(finishedBattle({ status: 'lost' }, { maxBlock: TH.firewall[0] })), 'firewall_50'), true);
+});
+
+test('実績:無傷・HP1・1ターン目の勝利は、勝った戦闘と戦闘の種類で決まる', () => {
+  const r = run.createRun();
+  const elite = { ...atNode(r, isKind('elite')) };
+  const boss = { ...r, currentNodeId: r.map.bossId };
+  assert.equal(has(judgeBattle(finishedBattle({}, { hpLost: 0 })), 'flawless_battle'), true);
+  assert.equal(has(judgeBattle(finishedBattle({}, { hpLost: 1 })), 'flawless_battle'), false);
+  assert.equal(has(judgeBattle(finishedBattle({ status: 'lost' }, { hpLost: 0 })), 'flawless_battle'), false);
+  assert.equal(has(judgeBattle(finishedBattle(), r), 'flawless_elite'), false);
+  assert.equal(has(judgeBattle(finishedBattle(), elite), 'flawless_elite'), true);
+  assert.equal(has(judgeBattle(finishedBattle(), boss), 'flawless_boss'), true);
+  assert.equal(has(judgeBattle(finishedBattle({}, { hpLost: 3 }), boss), 'flawless_boss'), false);
+  assert.equal(has(judgeBattle(finishedBattle({ turn: 1 }), elite), 'elite_turn1'), true);
+  assert.equal(has(judgeBattle(finishedBattle({ turn: 2 }), elite), 'elite_turn1'), false);
+  assert.equal(has(judgeBattle(finishedBattle({ turn: 1 }), r), 'elite_turn1'), false);
+  const hp = (value) => finishedBattle({ player: { ...finishedBattle().player, hp: value } });
+  assert.equal(has(judgeBattle(hp(1)), 'hp1_win'), true);
+  assert.equal(has(judgeBattle(hp(2)), 'hp1_win'), false);
+  assert.equal(has(judgeBattle(hp(1)), 'first_battle'), true);
+});
+
+test('実績:キャラクター専用の戦闘実績は、そのキャラクターと記録の条件を両方満たしたときだけ', () => {
+  const as = (loadoutId) => run.createRun({ loadoutId });
+  // 触れられぬ存在:反撃だけ。反撃以外のダメージが少しでもあれば対象外。敵の自滅だけ(反撃0)も対象外
+  assert.equal(has(judgeBattle(finishedBattle({}, { retaliateDamage: 30, otherDamage: 0 }), as('blue_team')), 'blue_retaliation'), true);
+  assert.equal(has(judgeBattle(finishedBattle({}, { retaliateDamage: 30, otherDamage: 1 }), as('blue_team')), 'blue_retaliation'), false);
+  assert.equal(has(judgeBattle(finishedBattle({}, { retaliateDamage: 0, otherDamage: 0 }), as('blue_team')), 'blue_retaliation'), false);
+  assert.equal(has(judgeBattle(finishedBattle({}, { retaliateDamage: 30, otherDamage: 0 }), as('red_team')), 'blue_retaliation'), false);
+  // パンデミック
+  assert.equal(has(judgeBattle(finishedBattle({}, { maxDetonationKills: TH.detonationKills }), as('thermal_ops')), 'virus_pandemic'), true);
+  assert.equal(has(judgeBattle(finishedBattle({}, { maxDetonationKills: TH.detonationKills - 1 }), as('thermal_ops')), 'virus_pandemic'), false);
+  assert.equal(has(judgeBattle(finishedBattle({}, { maxDetonationKills: TH.detonationKills }), as('balanced')), 'virus_pandemic'), false);
+  // 戦術転換:勝った戦闘で3つのモードすべて
+  assert.equal(has(judgeBattle(finishedBattle({}, { protocols: ['attack', 'defense', 'recon'] }), as('balanced')), 'balanced_protocols'), true);
+  assert.equal(has(judgeBattle(finishedBattle({}, { protocols: ['attack', 'defense'] }), as('balanced')), 'balanced_protocols'), false);
+  assert.equal(has(judgeBattle(finishedBattle({ status: 'lost' }, { protocols: ['attack', 'defense', 'recon'] }), as('balanced')), 'balanced_protocols'), false);
+  // 破壊衝動
+  const peak = (value) => finishedBattle({ metrics: { peak: value, damage: value, received: 0, fw: 0, blocked: 0, healed: 0, energy: 0, tools: 0, cards: {} } });
+  assert.equal(has(judgeBattle(peak(TH.redTurnDamage), as('red_team')), 'red_turn_150'), true);
+  assert.equal(has(judgeBattle(peak(TH.redTurnDamage - 1), as('red_team')), 'red_turn_150'), false);
+  assert.equal(has(judgeBattle(peak(TH.redTurnDamage), as('blue_team')), 'red_turn_150'), false);
+});
+
+test('実績:ACT のクリアと難易度。ACT3 クリア後に第4層で負けても取り消さない', () => {
+  assert.equal(has(judgeRun({ ...run.createRun(), act: 2 }), 'act1_clear'), true);
+  assert.equal(has(judgeRun(run.createRun()), 'act1_clear'), false);
+  let p = judgeRun(cleared({ securityLevel: TH.clearLevels[0] - 1 }));
+  assert.ok(has(p, 'act1_clear') && has(p, 'act2_clear') && has(p, 'balanced_clear'));
+  assert.equal(has(p, 'clear_lv2'), false);
+  p = judgeRun(cleared({ securityLevel: TH.clearLevels[1] }));
+  assert.ok(has(p, 'clear_lv2') && has(p, 'clear_lv4'));
+  assert.equal(has(p, 'clear_lv5'), false);
+  assert.ok(has(judgeRun(cleared({ securityLevel: TH.clearLevels[2] })), 'clear_lv5'));
+  // 第4層で負けたラン:クリア・第4層到達・初めての敗北は解除、BEAST 撃破は解除しない
+  const lostInAct4 = cleared({ loadoutId: 'red_team' }, { act: 4, forbiddenRoot: { outcome: 'lost' } });
+  p = judgeRun(lostInAct4);
+  for (const id of ['red_clear', 'act4_reach', 'beast_first_loss']) assert.ok(has(p, id), id);
+  assert.equal(has(p, 'beast_slayer'), false);
+  assert.equal(has(judgeRun(cleared({ securityLevel: 5 })), 'beast_lv5'), false);
+});
+
+test('実績:BEAST 撃破と最高難易度・4人の条件(解除済みの実績から決まる実績も同じ判定で解除される)', () => {
+  const beat = (loadoutId, securityLevel) => cleared({ loadoutId, securityLevel }, { act: 4, forbiddenRoot: { outcome: 'won' } });
+  let p = judgeRun(beat('blue_team', TH.maxLevel - 1));
+  assert.ok(has(p, 'beast_slayer'));
+  assert.equal(has(p, 'beast_lv5') || has(p, 'blue_beast_lv5'), false);
+  p = achProfile.createEmptyProfile();
+  const loadouts = ['balanced', 'red_team', 'blue_team', 'thermal_ops'];
+  for (const [i, id] of loadouts.entries()) {
+    p = judgeRun(beat(id, TH.maxLevel), p);
+    assert.equal(achDef('clear_all_operators').progress(p).current, i + 1);
+    assert.equal(has(p, 'beast_lv5_all_operators'), i === loadouts.length - 1);
+  }
+  for (const id of ['beast_lv5', 'clear_all_operators', 'balanced_beast_lv5', 'red_beast_lv5', 'blue_beast_lv5', 'virus_beast_lv5']) assert.ok(has(p, id), id);
+  assert.equal(new Set(p.achievements).size, p.achievements.length, '重ねて足さない');
+});
+
+test('実績:BEAST 戦の隠し実績と LEGENDARY(難易度・無傷・HP1・紅蓮形態からのターン数)', () => {
+  const beastBattle = (level, overrides = {}, feats = {}) => {
+    const { challenge, state } = forbiddenChallenge(level);
+    const s = JSON.parse(JSON.stringify(state));
+    s.enemies[0].hp = 0;
+    return { before: challenge, battle: { ...s, status: 'won', ...overrides, feats: { ...s.feats, ...feats } } };
+  };
+  const judge = ({ before, battle: b }) => judgeBattle(b, before);
+  assert.ok(has(judge(beastBattle(TH.maxLevel, {}, { hpLost: 0 })), 'beast_lv5_flawless'));
+  assert.equal(has(judge(beastBattle(TH.maxLevel - 1, {}, { hpLost: 0 })), 'beast_lv5_flawless'), false);
+  assert.equal(has(judge(beastBattle(TH.maxLevel, {}, { hpLost: 1 })), 'beast_lv5_flawless'), false);
+  const atHp = (level, hp) => { const x = beastBattle(level); x.battle.player.hp = hp; return x; };
+  assert.ok(has(judge(atHp(TH.maxLevel, 1)), 'beast_lv5_last_hope'));
+  assert.equal(has(judge(atHp(TH.maxLevel, 2)), 'beast_lv5_last_hope'), false);
+  assert.equal(has(judge(atHp(TH.maxLevel - 1, 1)), 'beast_lv5_last_hope'), false);
+  // 紅蓮形態に移ったターンを1ターン目として beastQuickTurns ターン目まで
+  const quick = (turns) => judge(beastBattle(0, { turn: 5 + turns - 1 }, { crimsonTurn: 5 }));
+  assert.ok(has(quick(TH.beastQuickTurns), 'beast_quick_kill'));
+  assert.equal(has(quick(TH.beastQuickTurns + 1), 'beast_quick_kill'), false);
+  assert.equal(has(judge(beastBattle(0, { turn: 5 })), 'beast_quick_kill'), false, '紅蓮形態の記録が無ければ解除しない');
+  assert.ok(has(judge(beastBattle(0, {}, { hpLost: 0 })), 'flawless_boss'));
+  // 負けた BEAST 戦では解除しない
+  assert.equal(has(judge(beastBattle(TH.maxLevel, { status: 'lost' }, { hpLost: 0 })), 'beast_lv5_flawless'), false);
+});
+
+test('実績:デッキ・レリック・クイズ・エリート数・ハプニング(ランの状態から判定)', () => {
+  const r = run.createRun();
+  const small = cleared({}, { deck: r.deck.slice(0, TH.smallDeck) });
+  assert.ok(has(judgeRun(small), 'small_deck_clear'));
+  assert.equal(has(judgeRun(cleared({}, { deck: [...r.deck, { ...r.deck[0], uid: 'x1' }].slice(0, TH.smallDeck + 1) })), 'small_deck_clear'), false);
+  const maxed = r.deck.map((c) => ({ ...c, level: 3, branchId: 'any' }));
+  assert.ok(has(judgeRun(cleared({}, { deck: maxed })), 'maxed_deck_clear'));
+  assert.equal(has(judgeRun(cleared({}, { deck: [...maxed.slice(1), { ...maxed[0], branchId: undefined }] })), 'maxed_deck_clear'), false);
+  assert.equal(has(judgeRun({ ...r, deck: maxed }), 'maxed_deck_clear'), false, 'クリアしていなければ解除しない');
+  assert.ok(has(judgeRun({ ...r, deck: [{ ...r.deck[0], injection: 'retain' }, ...r.deck.slice(1)] }), 'first_injection'));
+  assert.ok(has(judgeRun({ ...r, deck: maxed }), 'first_evolution'));
+  const relics = (n) => ({ ...r, relics: Array.from({ length: n }, (_, i) => `relic_${i}`) });
+  assert.equal(has(judgeRun(relics(TH.relics[0] - 1)), 'relics_10'), false);
+  assert.ok(has(judgeRun(relics(TH.relics[0])), 'relics_10'));
+  assert.equal(has(judgeRun(relics(TH.relics[1] - 1)), 'relics_15'), false);
+  assert.ok(has(judgeRun(relics(TH.relics[1])), 'relics_15'));
+  const quizzes = (pattern) => ({ ...r, report: { ...r.report, quizzes: pattern.map((correct, i) => ({ id: `q${i}`, correct })) } });
+  const streak = (n) => Array.from({ length: n }, () => true);
+  assert.ok(has(judgeRun(quizzes(streak(TH.quizStreakInRun))), 'quiz_streak_10'));
+  assert.equal(has(judgeRun(quizzes([...streak(TH.quizStreakInRun - 1), false, ...streak(TH.quizStreakInRun - 1)])), 'quiz_streak_10'), false);
+  assert.ok(has(judgeRun(quizzes([...streak(TH.quizStreakInRun - 1), false, ...streak(TH.quizStreakInRun - 1)])), 'quiz_run_5'));
+  assert.equal(has(judgeRun(quizzes([...streak(TH.quizCorrectInRun - 1), false])), 'quiz_run_5'), false);
+  const elites = (n, status = 'playing') => ({ ...r, status, report: { ...r.report, battles: Array.from({ length: n }, () => ({ kind: 'elite', defeated: [], turns: 1, metrics: { peak: 0 } })) } });
+  assert.ok(has(judgeRun(elites(TH.elitesInRun)), 'elites_in_run_10'));
+  assert.equal(has(judgeRun(elites(TH.elitesInRun - 1)), 'elites_in_run_10'), false);
+  assert.equal(has(judgeRun(elites(TH.elitesInRun, 'lost')), 'elites_in_run_10'), false, '負けたランの最後のエリート戦は数えない');
+  assert.ok(has(judgeRun({ ...r, seenMysteryIds: ['dark_zero_day'] }), 'first_mystery'));
+});
+
+test('実績:縛りの実績はラン開始からの記録で判定し、古いセーブのランでは解除しない', () => {
+  const clean = cleared();
+  const p = judgeRun(clean);
+  for (const id of ['no_shop_clear', 'no_rest_heal_clear', 'no_evolution_clear', 'no_relic_clear']) assert.ok(has(p, id), id);
+  for (const [key, id] of [['shopPurchases', 'no_shop_clear'], ['restHeals', 'no_rest_heal_clear'], ['evolutions', 'no_evolution_clear'], ['relicsGained', 'no_relic_clear']]) {
+    assert.equal(has(judgeRun({ ...clean, feats: { ...clean.feats, [key]: 1 } }), id), false, id);
+  }
+  const legacy = { ...clean };
+  delete legacy.feats;
+  const q = judgeRun(legacy);
+  for (const id of ['no_shop_clear', 'no_rest_heal_clear', 'no_evolution_clear', 'no_relic_clear']) assert.equal(has(q, id), false, id);
+  assert.ok(has(q, 'balanced_clear'), 'ほかの実績はそのまま判定する');
+  // まだクリアしていなければ解除しない
+  assert.equal(has(judgeRun({ ...clean, status: 'playing', act: 3 }), 'no_shop_clear'), false);
+});
+
+test('実績:不屈の精神は累計の敗北数。隠し実績のうちは進捗も見せない', () => {
+  const stats = (runsPlayed, runsWon) => ({ ...achProfile.createEmptyProfile(), stats: { ...achProfile.createEmptyProfile().stats, runsPlayed, runsWon } });
+  assert.equal(has(achMod.evaluateAchievements(stats(TH.losses + 2, 3)), 'losses_10'), false);
+  assert.ok(has(achMod.evaluateAchievements(stats(TH.losses + 3, 3)), 'losses_10'));
+  const view = achMod.viewAchievement(achDef('losses_10'), stats(5, 0));
+  assert.equal(view.progress, null);
+  assert.equal(view.title, achMod.CONCEALED_TEXT);
+  const hiddenViews = achMod.listAchievements(achProfile.createEmptyProfile(), { ...achMod.DEFAULT_ACHIEVEMENT_QUERY, category: 'hidden' });
+  assert.equal(hiddenViews.length, 4);
+  assert.ok(hiddenViews.every((v) => v.concealed && v.rarity === null && v.icon === null && v.progress === null && v.accent === null));
+  for (const r of achMod.ACHIEVEMENT_RARITIES) {
+    const views = achMod.listAchievements(achProfile.createEmptyProfile(), { ...achMod.DEFAULT_ACHIEVEMENT_QUERY, rarity: r });
+    assert.ok(views.every((v) => !v.concealed), '未解除の隠し実績はレアリティで絞り込んでも出ない');
+  }
+});
+
+test('実績:試用高速成長・チュートリアルのランでは、戦闘・ランの実績も解除しない', () => {
+  const empty = achProfile.createEmptyProfile();
+  // 途中でONにして、OFFに戻したラン
+  const fast = runRecord.setRunFastGrowth(runRecord.setRunFastGrowth(cleared({ securityLevel: 5 }, { act: 4, forbiddenRoot: { outcome: 'won' } }), true), false);
+  assert.equal(achProfile.recordRunAchievements(empty, fast), empty);
+  assert.equal(achProfile.recordBattleAchievements(empty, fast, finishedBattle({}, { maxBlock: 999 })), empty);
+  const tutorial = { ...cleared(), tutorial: true };
+  assert.equal(achProfile.recordRunAchievements(empty, tutorial), empty);
+  assert.equal(achProfile.recordBattleAchievements(empty, tutorial, finishedBattle()), empty);
+});
+
+test('実績:遡及解除は正式と確かめられた過去のランからだけ。戦闘中だけの記録が要る実績は遡らない', () => {
+  const won = { ...cleared({ loadoutId: 'thermal_ops', securityLevel: 5 }, { act: 4, forbiddenRoot: { outcome: 'won' } }) };
+  won.report = { ...won.report, battles: [{ kind: 'battle', defeated: ['x'], turns: 2, metrics: { peak: TH.turnDamage[1] } }] };
+  delete won.feats;
+  const p = achMod.evaluateRetroactiveAchievements(achProfile.createEmptyProfile(), [won]);
+  for (const id of ['virus_clear', 'virus_beast_lv5', 'beast_lv5', 'clear_lv5', 'act4_reach', 'turn_damage_100']) assert.ok(has(p, id), id);
+  for (const id of ['turn_damage_200', 'no_shop_clear', 'beast_lv5_flawless', 'beast_lv5_last_hope', 'flawless_battle']) assert.equal(has(p, id), false, id);
+  // 高速成長を使ったか分からない古いランは渡さない(applyRetroactiveAchievements が isVerifiedOfficialRun で除く)
+  const legacy = { ...won };
+  delete legacy.recordStatus;
+  assert.equal(runRecord.isVerifiedOfficialRun(legacy), false);
+});

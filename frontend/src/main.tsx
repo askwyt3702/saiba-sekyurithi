@@ -5,6 +5,7 @@ import './index.css'
 import { startUiScaling } from './uiScale'
 import { applyLiteMode } from './game/performanceMode'
 import { startPlayerSync } from './game/deckbattle/defaultPlayerSync'
+import { AchievementToastHost } from './components/Achievements/AchievementToast'
 
 startUiScaling()
 applyLiteMode()
@@ -13,5 +14,6 @@ startPlayerSync()
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
+    <AchievementToastHost />
   </React.StrictMode>,
 )

@@ -60,7 +60,12 @@ export type SoundEffectType =
   | 'beastDefeatFatal'
   | 'beastDefeatChain'
   | 'beastDefeatBlast'
-  | 'beastDefeatDissolve';
+  | 'beastDefeatDissolve'
+  // 実績解除(BRONZE・SILVER / GOLD / PLATINUM / LEGENDARY)
+  | 'achievementMinor'
+  | 'achievementGold'
+  | 'achievementPlatinum'
+  | 'achievementLegendary';
 
 const STORAGE_KEY = 'cyber_labyrinth_se_enabled';
 
@@ -1726,6 +1731,44 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
       ], () => {
         playCleanPartial(ctx, { freq: 520, endFreq: 160, duration: 0.4, delay: delaySec, type: 'sine', gain: 0.11, attack: 0.005, reverbSend: 0.9 });
       });
+      break;
+    }
+
+    // 実績解除:合成音を主にして、手持ちの素材を薄く重ねる(新しい音源は使わない)
+    case 'achievementMinor': {
+      // 短く軽快な2音
+      playCleanPartial(ctx, { freq: 1318.5, duration: 0.11, delay: delaySec, type: 'sine', gain: 0.10, attack: 0.002 });
+      playCleanPartial(ctx, { freq: 1975.5, duration: 0.22, delay: delaySec + 0.08, type: 'sine', gain: 0.10, attack: 0.002, reverbSend: 0.6 });
+      playHighAirSnap(ctx, { duration: 0.05, delay: delaySec, gain: 0.03, freq: 5200 });
+      break;
+    }
+
+    case 'achievementGold': {
+      // 上がっていく分散和音+決まりの音
+      playArpFallback(ctx, [783.99, 987.77, 1174.66, 1567.98], delaySec, 0.10, 0.8);
+      playCleanPartial(ctx, { freq: 2349.3, duration: 0.5, delay: delaySec + 0.32, type: 'sine', gain: 0.07, attack: 0.004, reverbSend: 0.9 });
+      playLabSample(ctx, { file: 'kira2.mp3', gain: 0.22, delay: delaySec + 0.3 });
+      break;
+    }
+
+    case 'achievementPlatinum': {
+      // 低い土台の和音の上に、澄んだ高音を重ねた重めの音
+      playCleanPartial(ctx, { freq: 196.0, duration: 0.9, delay: delaySec, type: 'triangle', gain: 0.10, attack: 0.01 });
+      playCleanPartial(ctx, { freq: 293.66, duration: 0.85, delay: delaySec + 0.02, type: 'sine', gain: 0.07, attack: 0.01 });
+      playArpFallback(ctx, [587.33, 783.99, 1174.66, 1567.98, 2349.3], delaySec + 0.1, 0.09, 0.9);
+      playLabSample(ctx, { file: 'data-display3.mp3', gain: 0.24, delay: delaySec, lowpassHz: 5200 });
+      playLabSample(ctx, { file: 'kira2.mp3', gain: 0.24, delay: delaySec + 0.46 });
+      break;
+    }
+
+    case 'achievementLegendary': {
+      // 重い一打→長い上昇→きらめき
+      playCleanPartial(ctx, { freq: 130.81, endFreq: 98.0, duration: 1.2, delay: delaySec, type: 'triangle', gain: 0.13, attack: 0.008 });
+      playCleanPartial(ctx, { freq: 261.63, duration: 1.1, delay: delaySec + 0.04, type: 'sine', gain: 0.07, attack: 0.02 });
+      playArpFallback(ctx, [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0], delaySec + 0.22, 0.085, 1);
+      playCleanPartial(ctx, { freq: 2637.0, duration: 1.0, delay: delaySec + 0.78, type: 'sine', gain: 0.06, attack: 0.01, reverbSend: 1 });
+      playLabSample(ctx, { file: 'solemnity1.mp3', gain: 0.30, rate: 1.06, maxDuration: 1.6, delay: delaySec, lowpassHz: 4800 });
+      playLabSample(ctx, { file: 'kira2.mp3', gain: 0.28, delay: delaySec + 0.74 });
       break;
     }
   }

@@ -492,6 +492,8 @@ export interface BattleState {
   nextTurnBlock?: number;
   nextTurnDraw?: number;
   metrics?: import('./operationReport').CombatMetrics;
+  /** 実績用の記録(achievementTracking.ts)。ルールには使わない。古いセーブには無い */
+  feats?: import('./achievementTracking').BattleFeats;
   turnDamage?: number;
   relicActivations?: Partial<Record<RelicId, number>>;
   damageTaken?: number;
@@ -613,6 +615,13 @@ export interface RunState {
   askedQuestionIds: string[];
   /** 試作用:true にすると経験値が多く入り、すぐ Lv.2/Lv.3 を試せる */
   fastGrowth: boolean;
+  /**
+   * 実績・戦績に数えるか。official: 正式なランとして始まった / excluded: 試用高速成長を一度でもONにした。
+   * この項目より前のセーブにはない(runRecord.ts の isOfficialRun を使って判断する)
+   */
+  recordStatus?: 'official' | 'excluded';
+  /** 実績用のランの記録(achievementTracking.ts)。ラン開始時にだけ作るので、古いセーブには無い */
+  feats?: import('./achievementTracking').RunFeats;
   /** 選んだ初期ビルド */
   loadoutId: LoadoutId;
   /** 高難度モード(セキュリティレベル 0〜5) */

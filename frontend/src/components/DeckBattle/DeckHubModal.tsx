@@ -4,8 +4,9 @@ import { useState } from 'react';
 import type { DeckQuizQuestion } from '../../game/data/securityLearningData';
 import { CARD_AFFILIATION_LABEL, CARD_DEFINITIONS, REWARD_CARD_IDS } from '../../game/deckbattle/cards';
 import { ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
+import { summarizeAchievements } from '../../game/deckbattle/achievements';
+import { AchievementPanel } from '../Achievements/AchievementPanel';
 import {
-  ACHIEVEMENTS,
   MAX_BONUS_START_COINS,
   type DeckProfile,
   getWeaknessQuestions,
@@ -53,6 +54,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
   const visibleStories = previewAllStories ? ALL_STORY_CHAPTER_IDS : seenStories;
   const allStoriesUnlocked = seenStories.length >= STORY_CHAPTERS.length;
 
+  const achievementSummary = summarizeAchievements(profile.achievements);
   const weaknessList = getWeaknessQuestions(profile.wrongQuestionIds);
   const winRate =
     profile.stats.runsPlayed > 0
@@ -124,7 +126,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
             <GameIcon name="stats" /> 戦績
           </button>
           <button type="button" className={`db-hub__tab ${tab === 'achievements' ? 'db-hub__tab--active' : ''}`} onClick={() => { playSound('uiTab'); setTab('achievements'); }}>
-            <GameIcon name="trophy" /> 実績 ({profile.achievements.length}/{ACHIEVEMENTS.length})
+            <GameIcon name="trophy" /> 実績 ({achievementSummary.unlocked}/{achievementSummary.total})
           </button>
         </div>
 
@@ -468,24 +470,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
 
         {tab === 'achievements' && (
           <div className="db-hub__body">
-            <div className="db-codex-grid">
-              {ACHIEVEMENTS.map((ach) => {
-                const done = profile.achievements.includes(ach.id);
-                return (
-                  <div key={ach.id} className={`db-codex-card ${done ? 'db-codex-branch--open' : 'db-codex-card--locked'}`}>
-                    <div className="db-codex-card__top">
-                      <span>
-                        <GameIcon name={ach.icon} /> <strong>{ach.title}</strong>
-                      </span>
-                      <span className={done ? 'db-xp-row__lv' : 'db-muted'}>{done ? <>解除済 <GameIcon name="check" /></> : '未解除'}</span>
-                    </div>
-                    <div className="db-muted" style={{ fontSize: 11, marginTop: 4 }}>
-                      {ach.description}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <AchievementPanel profile={profile} />
           </div>
         )}
       </div>

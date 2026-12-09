@@ -9,6 +9,7 @@ import { INJECTIONS, type InjectionId } from './injections';
 import { exhaustsOnPlay, hasKeyword } from './keywords';
 import { addStatus, STATUSES, type StatusId } from './statuses';
 import { emptyCombat } from './operationReport';
+import { emptyBattleFeats, noteBeastCrimson, noteDetonationKills, noteEnemyDamage, noteHpLoss, notePeaks, noteProtocolUsed } from './achievementTracking';
 import { addIntrusion, demotePrivilege, hasPrivilege, PRIVILEGE_PROMPT, privilegeAttackBonus, privilegeGain, privilegeTier } from './privilege';
 import { decoyTrapDamage, deployDecoy, hitDecoy, HONEYPOT_KIT_DECOY_HP, repairDecoys } from './decoy';
 import { addVirus, disruptionFw, isDisrupted, outbreakSpread } from './infection';
@@ -371,6 +372,7 @@ export function createBattle({
     nextUid,
     rngState,
     securityLevel: securityLevel || undefined,
+    feats: emptyBattleFeats(),
   };
   if (activateRelic(state, 'genesis_bandwidth')) pollute(state, 2, 'discard');
   startPlayerTurn(state);
@@ -447,6 +449,7 @@ function damagePlayerDirect(state: BattleState, amount: number, source: 'curseDa
   if (state.status !== 'playing' || amount <= 0) return 0;
   const damage = Math.min(state.player.hp, amount);
   state.player.hp -= damage;
+  noteHpLoss(state, damage);
   const metrics = state.metrics ??= emptyCombat();
   metrics.received += damage;
   metrics[source] = (metrics[source] ?? 0) + damage;
@@ -624,6 +627,7 @@ function startPlayerTurn(state: BattleState): void {
   if (state.turn === 1) {
     for (const uid of state.hand) if (state.cards[uid].injection === 'force') recordInjection(state, 'force');
   }
+  notePeaks(state);
 }
 
 /** 敵にダメージ(脆弱1.5倍・FW から先に削る)。実際に HP が減った量を返す */
@@ -661,6 +665,7 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
   const dealt = Math.min(enemy.hp, rest, boss ? Math.max(0, BEAST_STATS.armor - (state.turnDamage ?? 0)) : Infinity);
   if (boss && Math.min(enemy.hp, rest) > dealt) boss.armorPrevented += Math.min(enemy.hp, rest) - dealt;
   enemy.hp -= dealt;
+  noteEnemyDamage(state, source === 'retaliate', dealt);
   if (stage && dealt > 0) reactToAct3Damage(state, enemy, source, dealt);
   if (!enemy.hp && dealt > 0) spreadOutbreak(state, enemy);
   if (reduceStability(enemy, dealt) && enemy.hp > 0) {
@@ -741,6 +746,7 @@ function updatePhases(state: BattleState): void {
         enemy.phase = phase;
         enemy.moveIndex = 0;
         if (phase >= 3 && !enemy.beast.judgment) enemy.beast.judgment = 3;
+        if (phase >= 3) noteBeastCrimson(state);
         addLog(state, `BEAST // PHASE ${phase}`, 'bad', 'enemy');
       }
       continue;
@@ -1293,18 +1299,22 @@ function applyEffect(
       const mult = effect.multiplier ?? 1;
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       let damaged = false;
+      let kills = 0;
       for (const enemy of targets) {
         if (enemy.burn && enemy.burn.amount > 0) {
           const dealt = hit(enemy, Math.floor(enemy.burn.amount * mult), true, true);
           damaged = damaged || dealt > 0;
+          if (dealt > 0 && enemy.hp <= 0) kills += 1;
         }
       }
+      noteDetonationKills(state, kills);
       if (damaged) attackFrames.push({ ...battleSnapshot(state), damageKind: 'burn' });
       break;
     }
     case 'selfDamage': {
       const before = state.player.hp;
       state.player.hp = Math.max(1, state.player.hp - effect.amount);
+      noteHpLoss(state, before - state.player.hp);
       // 回線焼却(レッド):払った HP の何倍かを次の攻撃に上乗せ
       if (state.player.burnout) state.modifiers.nextAttackBonus += (before - state.player.hp) * state.player.burnout;
       break;
@@ -1399,6 +1409,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   // 切り替えカード(標準):効果の前にモードを切り替える。自由な切り替えの回数は減らない
   const setProtocol = stats.effects.find((effect) => effect.type === 'setProtocol');
   if (setProtocol && state.player.protocol) changeProtocol(state, setProtocol.mode);
+  noteProtocolUsed(state);
   const strikeChip = isAttack && !state.relicActivations?.strike_chip && activateRelic(state, 'strike_chip');
   const genesisBoost = isAttack && !state.attacksThisTurn && activateRelic(state, 'genesis_forbidden') ? 5 : 0;
   // 権限昇格(レッド)の上乗せは、このカードで侵入が増える前の段階で決まる
@@ -1436,6 +1447,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
       metrics.fw += Math.max(0, state.player.block - block);
       metrics.healed += Math.max(0, state.player.hp - hp);
       metrics.received += Math.max(0, hp - state.player.hp - ((metrics.curseDamage ?? 0) - curseDamageBefore));
+      notePeaks(state);
     }
   }
   if (def.kind === 'defense' && (state.player.disruptFw ?? 0) > 0) {
@@ -1527,6 +1539,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
     const landed = Math.min(state.player.hp, amount - absorbed);
     state.player.block -= absorbed;
     state.player.hp -= landed;
+    noteHpLoss(state, landed);
     metrics.blocked += absorbed;
     metrics.received += landed;
     state.damageTaken = (state.damageTaken ?? 0) + landed;
@@ -1564,6 +1577,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   updatePhases(state);
   checkVictory(state);
   if (state.status !== 'playing' || !livingEnemies(state).some((enemy) => enemy.defId === 'null_overseer')) delete state.domain;
+  notePeaks(state);
   return { state, accepted: true, attackFrames };
 }
 
@@ -1592,6 +1606,7 @@ export function endTurn(prev: BattleState): BattleState {
   if (state.turn === 1 && state.relics.includes('echo_overclock')) {
     const damage = Math.min(Math.max(0, state.player.hp - 1), ECHO_OVERCLOCK_HP);
     state.player.hp -= damage;
+    noteHpLoss(state, damage);
     metrics.received += damage;
     if (damage) {
       recordAction(state, { kind: 'hazard', enemyUid: '', damage });
@@ -1686,6 +1701,7 @@ export function endTurn(prev: BattleState): BattleState {
     }
     startPlayerTurn(state);
   } else delete state.domain;
+  notePeaks(state);
   return state;
 }
 
@@ -2179,6 +2195,7 @@ function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits
     if (trackedDamage > 0) metrics.statusDamage = (metrics.statusDamage ?? 0) + trackedDamage;
     state.player.block -= absorbed;
     state.player.hp -= landed;
+    noteHpLoss(state, landed);
     state.damageTaken = (state.damageTaken ?? 0) + landed;
     metrics.blocked += absorbed;
     metrics.received += landed;
@@ -2207,6 +2224,7 @@ function enemyAttack(state: BattleState, enemy: EnemyState, amount: number, hits
       gainBlock(state, 10);
       metrics.fw += state.player.block - previous;
     }
+    notePeaks(state);
   }
   if (state.player.hp <= 0 && !revivePlayer(state)) state.status = 'lost';
   addLog(state, `${enemy.name} → あなた：${damage}ダメージ${decoyTotal ? `（デコイが${decoyTotal}受け止め）` : ''}${blocked ? `（FWで${blocked}防御）` : ''}`, damage > 0 ? 'bad' : 'info', 'enemy');
@@ -2297,6 +2315,7 @@ export function activateBattleTool(prev: BattleState, toolIndex: number): PlayRe
       addLog(state, `あなた → 敵全体：脆弱・ジャミング各2ターン［${def.name}］`, 'good', 'player', 'status');
       break;
   }
+  notePeaks(state);
   return { state, accepted: true };
 }
 

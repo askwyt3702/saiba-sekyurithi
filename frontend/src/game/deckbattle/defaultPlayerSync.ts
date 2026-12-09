@@ -1,6 +1,8 @@
 // 画面で使うカード基地の保存の仕組み(1つだけ作る)。接続先は環境変数 VITE_API_BASE で変えられる。
+import { achievementNotifier } from './achievementNotifications';
+import { applyRetroactiveAchievements } from './achievementRetro';
 import { createPlayerSync } from './playerSync';
-import { setProfileSaveListener } from './profile';
+import { setAchievementUnlockListener, setProfileSaveListener } from './profile';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000';
 
@@ -14,8 +16,15 @@ function browserStorage() {
 
 export const playerSync = createPlayerSync({ api: { base: API_BASE }, storage: browserStorage() });
 
-/** 起動時に1回呼ぶ。カード基地を保存するたびにサーバーへも送るようにし、サーバーの内容を読み込む */
+/**
+ * 起動時に1回呼ぶ。カード基地を保存するたびにサーバーへも送るようにし、サーバーの内容を読み込む。
+ * 実績が解除されて保存されたら解除通知を出す。サーバーとの照らし合わせが終わったら、過去の記録から遡って解除する
+ * (サーバーの内容で上書きされたあとに行い、一括解除の通知は出さない)。
+ */
 export function startPlayerSync(): void {
   setProfileSaveListener((profile) => playerSync.onProfileSaved(profile));
-  void playerSync.start();
+  setAchievementUnlockListener((ids) => achievementNotifier.enqueue(ids));
+  void playerSync.start().finally(() => {
+    applyRetroactiveAchievements();
+  });
 }

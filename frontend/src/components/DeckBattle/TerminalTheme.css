@@ -505,15 +505,15 @@
 }
 
 .db-shell .db-log__summary {
-  background: rgba(8, 22, 40, 0.62);
-  border-color: rgba(96, 205, 255, 0.36);
-  color: #eef7ff;
+  background: rgba(10, 28, 50, 0.86);
+  border-color: rgba(103, 232, 249, 0.55);
+  color: #f0f9ff;
   font-family: var(--term-mono);
 }
 
 .db-shell .db-log__list--full {
-  background: rgba(20, 42, 72, 0.97);
-  border-color: rgba(96, 205, 255, 0.48);
+  background: rgba(6, 16, 32, 0.96);
+  border-color: rgba(103, 232, 249, 0.55);
 }
 
 /* ---- 山札と捨て札・帯域 ---- */

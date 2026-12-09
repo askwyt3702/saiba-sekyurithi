@@ -43,10 +43,16 @@ import {
   recordDiscovery,
   recordEliteDefeat,
   recordEvolutionUnlocked,
+  recordBattleAchievements,
+  recordQuizMistake,
   recordQuizOutcome,
+  recordRunAchievements,
   recordRunResult,
   saveDeckProfile,
 } from '../../game/deckbattle/profile';
+import { achievementNotifier } from '../../game/deckbattle/achievementNotifications';
+import '../Achievements/Achievements.css';
+import { isExcludedRun, isOfficialRun, setRunFastGrowth } from '../../game/deckbattle/runRecord';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
 import { randomSeed } from '../../game/deckbattle/rng';
 import {
@@ -1115,10 +1121,24 @@ function updateProfile(mutator: (p: DeckProfile) => DeckProfile): void {
   saveDeckProfile(next);
 }
 
-/** ラン中の記録(図鑑・実績・戦績・弱点ノート)を保存する。チュートリアルのランは記録しない */
+/**
+ * ラン中の記録(図鑑・実績・戦績・弱点ノート)を保存する。
+ * チュートリアルと、試用高速成長を一度でもONにしたランは記録しない(runRecord.ts の isOfficialRun)
+ */
 function updateProfileForRun(current: RunState, mutator: (p: DeckProfile) => DeckProfile): void {
-  if (current.tutorial) return;
+  if (!isOfficialRun(current) || devPreviewRecordingBlocked) return;
   updateProfile(mutator);
+}
+
+/** 開発用のプレビュー(?forbidden など)を開いている間は、図鑑・実績・戦績に記録しない */
+let devPreviewRecordingBlocked = false;
+
+/** ランの状態が変わったときの実績判定。何も解除されなければ保存しない */
+function recordRunProgress(current: RunState): void {
+  if (!isOfficialRun(current) || devPreviewRecordingBlocked) return;
+  const profile = loadDeckProfile();
+  const next = recordRunAchievements(profile, current);
+  if (next !== profile) saveDeckProfile(next);
 }
 
 function createRunWithProfileCoins(
@@ -1146,7 +1166,7 @@ const BattleLogPanel = memo(function BattleLogPanel({ entries }: { entries: Batt
   return (
     <div className="db-log">
       <ol className="db-log__list db-log__list--recent" aria-label="直近の戦闘ログ">
-        {recent.slice(0, 2).map((entry) => <BattleLogRow key={entry.id} entry={entry} />)}
+        {recent.slice(0, 1).map((entry) => <BattleLogRow key={entry.id} entry={entry} />)}
       </ol>
       <details>
         <summary className="db-log__summary">戦闘ログ</summary>
@@ -1350,6 +1370,20 @@ export function DeckBattle({
     }
   }, [forbiddenPreview, tutorialOnly, startFresh, run, phase]);
 
+  // 開発用のプレビューを開いている間は、図鑑・実績・戦績に記録しない
+  useLayoutEffect(() => {
+    devPreviewRecordingBlocked = forbiddenPreview;
+    return () => {
+      devPreviewRecordingBlocked = false;
+    };
+  }, [forbiddenPreview]);
+
+  // ランの状態が変わったら(マップの移動・報酬・ショップ・進化・ACT の移動など)、ランで決まる実績を判定する
+  useEffect(() => {
+    if (forbiddenPreview || tutorialOnly || run.tutorial || phase === 'setup') return;
+    recordRunProgress(run);
+  }, [forbiddenPreview, tutorialOnly, run, phase]);
+
   // 大きな状態の JSON.stringify + localStorage 書込でカード演出の初回フレームを止めないよう描画後に非同期保存する
   useEffect(() => {
     if (forbiddenPreview || tutorialOnly || run.tutorial || (startFresh && phase === 'setup')) return;
@@ -1392,6 +1426,12 @@ export function DeckBattle({
   const [fx, setFx] = useState<Fx[]>([]);
   const [banner, setBanner] = useState<ActionBanner | null>(null);
   const [bossPhaseCutin, setBossPhaseCutin] = useState<{ id: number; name: string; sub: string } | null>(null);
+  const [victoryCue, setVictoryCue] = useState<{
+    id: number;
+    tier: 'normal' | 'elite' | 'boss';
+    duration: number;
+    finishedBattle: BattleState;
+  } | null>(null);
   const [activeStoryId, setActiveStoryId] = useState<StoryChapterId | null>(null);
   const [awakening, setAwakening] = useState<AwakeningStage | null>(null);
   const beastCrimsonSpokenRef = useRef(false);
@@ -1402,6 +1442,23 @@ export function DeckBattle({
   const fxId = useRef(1);
   const bannerTimer = useRef<number | null>(null);
   const phaseCutinTimer = useRef<number | null>(null);
+  const victoryTimerRef = useRef<number | null>(null);
+
+  const clearVictoryCue = useCallback(() => {
+    if (victoryTimerRef.current !== null) {
+      window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = null;
+    }
+    setVictoryCue(null);
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'battle') clearVictoryCue();
+  }, [phase, clearVictoryCue]);
+
+  useEffect(() => () => {
+    if (victoryTimerRef.current !== null) window.clearTimeout(victoryTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (run.tutorial || forbiddenPreview) return;
@@ -1716,7 +1773,7 @@ export function DeckBattle({
   const beastFrame = beastPending ?? beastImpact;
   const beastPose = beastFrame?.stage === 'release' || (beastFrame?.kind !== 'roar' &&
     (beastFrame?.stage === 'impact' && !beastFrame.last || beastFrame?.stage === 'windup' && beastFrame.hit > 1));
-  const busy = playback !== null || awakening !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
+  const busy = playback !== null || awakening !== null || victoryCue !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
   const enemyTurnCue = playback?.actor === 'enemy' && playback.index < 0;
 
@@ -1812,7 +1869,7 @@ export function DeckBattle({
           finishedBattle.enemies.map((e) => e.defId),
         );
         if (wasElite && finishedBattle.status === 'won') next = recordEliteDefeat(next);
-        return next;
+        return recordBattleAchievements(next, run, finishedBattle, resolved.run);
       });
       setRun(resolved.run);
       if (resolved.run.tutorial && resolved.run.status === 'won') {
@@ -1846,12 +1903,47 @@ export function DeckBattle({
     [isolatedElitePreview, run, runNumber, setRun, setGameOverStage, showLevelUps],
   );
 
+  const triggerBattleEnd = useCallback(
+    (finishedBattle: BattleState) => {
+      if (handledBattle.current === finishedBattle) return;
+      handledBattle.current = finishedBattle;
+      const shouldCelebrate =
+        finishedBattle.status === 'won' &&
+        !isolatedElitePreview &&
+        run.act !== FORBIDDEN_ROOT_ACT;
+      if (!shouldCelebrate) {
+        handleBattleFinished(finishedBattle);
+        return;
+      }
+      const isBossNode = getCurrentNode(run).kind === 'boss';
+      const tier: 'normal' | 'elite' | 'boss' = isBossNode ? 'boss' : run.currentBattleElite ? 'elite' : 'normal';
+      const reduced = reduceBattleMotion();
+      const duration = reduced ? 450 : tier === 'boss' ? 1400 : tier === 'elite' ? 1250 : 1050;
+      playSound(tier === 'normal' ? 'extract' : 'actClear');
+      if (victoryTimerRef.current !== null) window.clearTimeout(victoryTimerRef.current);
+      const id = fxId.current++;
+      setVictoryCue({ id, tier, duration, finishedBattle });
+      victoryTimerRef.current = window.setTimeout(() => {
+        victoryTimerRef.current = null;
+        setVictoryCue(null);
+        handleBattleFinished(finishedBattle);
+      }, duration);
+    },
+    [handleBattleFinished, isolatedElitePreview, run],
+  );
+
+  const skipVictoryCue = useCallback(() => {
+    if (!victoryCue) return;
+    const finished = victoryCue.finishedBattle;
+    clearVictoryCue();
+    handleBattleFinished(finished);
+  }, [clearVictoryCue, handleBattleFinished, victoryCue]);
+
   useLayoutEffect(() => {
     if (phase !== 'battle' || run.status !== 'playing' || battle.status === 'playing' ||
       handledBattle.current === battle) return;
-    handledBattle.current = battle;
-    handleBattleFinished(battle);
-  }, [battle, handleBattleFinished, phase, run.status]);
+    triggerBattleEnd(battle);
+  }, [battle, phase, run.status, triggerBattleEnd]);
 
   const completePlayback = useCallback((current: Playback, skipped = false) => {
     if (!actionLocked.current) return;
@@ -1870,10 +1962,10 @@ export function DeckBattle({
     setBattle(current.final);
     setPlayback(null);
     if (current.final.status !== 'playing') {
-      playSound(current.final.status === 'won' ? 'extract' : 'enemyHit');
-      handleBattleFinished(current.final);
+      if (current.final.status !== 'won') playSound('enemyHit');
+      triggerBattleEnd(current.final);
     }
-  }, [clearMotion, handleBattleFinished, maybeTriggerBossPhase2, run, stopAttackVideo, stopSpriteSeq]);
+  }, [clearMotion, maybeTriggerBossPhase2, run, stopAttackVideo, stopSpriteSeq, triggerBattleEnd]);
 
   useEffect(() => {
     if (!playback) return;
@@ -2082,7 +2174,7 @@ export function DeckBattle({
     setRunNumber((number) => number + 1);
     playSound('breach');
     const fresh = createRunWithProfileCoins(fastGrowth, loadoutId, securityLevel, quizDifficulty);
-    updateProfile((p) => recordDiscovery(p, fresh.deck.map((c) => c.defId), []));
+    updateProfileForRun(fresh, (p) => recordDiscovery(p, fresh.deck.map((c) => c.defId), []));
     setRun(fresh);
     setTurn1CoachActive(false);
     setCoachAckStep(0);
@@ -2363,7 +2455,8 @@ export function DeckBattle({
 
   const toggleFastGrowth = () => {
     playSound('click');
-    setRun((prev) => ({ ...prev, fastGrowth: !prev.fastGrowth }));
+    // 一度ONにしたランは、OFFに戻しても実績・戦績の対象外のまま(runRecord.ts)
+    setRun((prev) => setRunFastGrowth(prev, !prev.fastGrowth));
   };
 
   const toggleAudio = () => {
@@ -2839,6 +2932,8 @@ export function DeckBattle({
     const resolved = resolveEventQuiz(run, eventView.eventId, eventView.question.id, choice.isCorrect);
     playSound(choice.isCorrect ? 'extract' : 'quizWrong');
     updateProfileForRun(run, (p) => recordQuizOutcome(p, eventView.question.id, choice.isCorrect, eventView.step));
+    // 試用高速成長のランでも、間違えた問題は弱点ノートにだけ載せる(戦績・実績には数えない)
+    if (!run.tutorial && isExcludedRun(run) && !choice.isCorrect) updateProfile((p) => recordQuizMistake(p, eventView.question.id));
     setRun(recordQuiz(recordResources(run, resolved.run), eventView.question, choice.isCorrect));
     setEventView({
       ...eventView,
@@ -2961,6 +3056,14 @@ export function DeckBattle({
   const gameOverBeast = gameOverPreviewing ? gameOverPreview.beast : run.act === FORBIDDEN_ROOT_ACT;
   const gameOverIntro = gameOverScreen && isGameOverIntro(gameOverStage);
   const gameOverBackdrop = gameOverIntro && (gameOverPreviewing || battleDefeatRun === runNumber);
+
+  // BEAST の覚醒・撃破演出、第4層への突入、エンディング、敗北演出の間は実績解除通知を止め、終わってから出す
+  const holdAchievementToasts = awakening !== null || gameOverIntro || phase === 'forbidden_entry' || phase === 'beast_defeat' ||
+    phase === 'beast_defeat_preview' || phase === 'beast_ending_preview' || phase === 'ending';
+  useEffect(() => {
+    achievementNotifier.setHold('deckbattle-cinematic', holdAchievementToasts);
+  }, [holdAchievementToasts]);
+  useEffect(() => () => achievementNotifier.setHold('deckbattle-cinematic', false), []);
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
@@ -3199,10 +3302,15 @@ export function DeckBattle({
           type="button"
           className={`db-btn db-fast-toggle ${run.fastGrowth ? 'db-fast-toggle--on' : ''}`}
           onClick={toggleFastGrowth}
-          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。')}
+          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。一度ONにしたランは、OFFに戻しても実績・戦績に記録されません。')}
         >
           {run.fastGrowth ? <><GameIcon name="energy" /> 試用高速成長:ON</> : '試用高速成長:OFF'}
         </button>
+        {!run.tutorial && isExcludedRun(run) && (
+          <span className="db-record-excluded" {...tip('試用高速成長を使ったため、このランは実績の解除・戦績の集計の対象外です。')}>
+            <GameIcon name="lock" /> 実績・戦績 対象外
+          </span>
+        )}
       </div>
 
       {phase === 'setup' && isolatedElitePreview ? (
@@ -3493,9 +3601,11 @@ export function DeckBattle({
                   ? 'db-arena--targeting'
                   : '',
                 banner?.power === 'crit' ? 'db-arena--shake-crit' : banner?.power === 'heavy' ? 'db-arena--shake-heavy' : '',
+                victoryCue ? `db-arena--victory-spot db-arena--victory-${victoryCue.tier} db-arena--victory-${run.loadoutId}` : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
+              style={victoryCue ? ({ '--spot-ms': `${victoryCue.duration}ms` } as CSSProperties) : undefined}
             >
               {beastFrame && <BeastAttackEffects key={`${beastFrame.id}-${beastFrame.stage}`} frame={beastFrame} />}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
@@ -3578,6 +3688,35 @@ export function DeckBattle({
                   <div className="db-phase2-cutin__stripe" aria-hidden="true" />
                 </div>
               )}
+              {victoryCue && (
+                <>
+                  <div key={`spot-shade-${victoryCue.id}`} className="db-victory-spot__shade" aria-hidden="true" />
+                  <button
+                    key={`victory-${victoryCue.id}`}
+                    type="button"
+                    className={`db-victory-spot db-victory-spot--${victoryCue.tier}`}
+                    onClick={skipVictoryCue}
+                    aria-label="戦闘勝利（クリックで次へ進む）"
+                  >
+                    <span className="db-victory-spot__label">
+                      <span className="db-victory-spot__tag">
+                        {victoryCue.tier === 'boss'
+                          ? 'SECTOR BREACHED'
+                          : victoryCue.tier === 'elite'
+                            ? 'ELITE NEUTRALIZED'
+                            : 'OPERATION CLEAR'}
+                      </span>
+                      <strong className="db-victory-spot__title">
+                        {victoryCue.tier === 'boss'
+                          ? 'BOSS CLEAR!'
+                          : victoryCue.tier === 'elite'
+                            ? 'ELITE CLEAR!'
+                            : 'CLEAR!'}
+                      </strong>
+                    </span>
+                  </button>
+                </>
+              )}
               <div className="db-player-side">
                 <div
                   className={[
@@ -3588,12 +3727,20 @@ export function DeckBattle({
                     modifiers.nextAttackBonus > 0 || modifiers.repeatNextAttack || modifiers.reconCombo === 'ready'
                       ? 'db-fighter--charged'
                       : '',
+                    victoryCue ? 'db-fighter--victory' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   data-battle-anchor="player"
                   aria-hidden="true"
                 >
+                  {victoryCue && (
+                    <span className="db-fighter__victory-aura" aria-hidden="true">
+                      <span className="db-fighter__spotlight" />
+                      <span className="db-fighter__aura-ring" />
+                      <span className="db-fighter__aura-ring db-fighter__aura-ring--2" />
+                    </span>
+                  )}
                   {/* 人型シルエット切り抜き用SVGマスク（赤・青オペレーター用） */}
                   <svg width="0" height="0" className="db-fighter-mask-defs" aria-hidden="true">
                     <defs>
@@ -4472,6 +4619,11 @@ export function DeckBattle({
           />
         ) : (
           <ReviewModal label="作戦結果報告" onClose={onBackToTitle}>
+            {isExcludedRun(run) && (
+              <p className="db-record-excluded db-record-excluded--report">
+                <GameIcon name="lock" /> 試用高速成長を使ったため、このランは実績の解除・戦績の集計の対象外です。
+              </p>
+            )}
             <OperationReport run={run} endedAt={endedAt}
               onRetry={openSetupScreen} onBack={onBackToTitle} onHistory={() => setShowRunHistory(true)} />
           </ReviewModal>

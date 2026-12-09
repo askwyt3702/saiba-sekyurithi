@@ -2975,6 +2975,9 @@
   border-block: none;
   background: transparent;
 }
+.db-battle-strip:has(details[open]) {
+  z-index: 40;
+}
 
 .db-battle-status {
   flex: 0 0 auto;
@@ -2999,16 +3002,21 @@
 .db-log details { flex: 0 0 auto; }
 
 .db-log__summary {
-  padding: 4px 9px;
-  border: 1px solid #42627d;
+  padding: 4px 11px;
+  border: 1px solid rgba(103, 232, 249, 0.55);
   border-radius: 6px;
-  background: #10273a;
-  color: #e2f5ff;
+  background: rgba(10, 28, 50, 0.86);
+  color: #f0f9ff;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
   white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(2, 6, 18, 0.55);
 }
-.db-log__summary:hover, .db-log__summary:focus-visible { border-color: #67e8f9; }
+.db-log__summary:hover, .db-log__summary:focus-visible {
+  border-color: #7dd3fc;
+  background: rgba(16, 44, 76, 0.94);
+}
 
 .db-log__list {
   padding: 0;
@@ -3019,42 +3027,88 @@
 .db-log__list--recent {
   display: flex;
   justify-content: flex-end;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
-  text-shadow: 0 1px 6px rgba(2, 6, 18, 0.95), 0 0 10px rgba(2, 6, 18, 0.85);
+}
+
+.db-log__list--recent .db-log__item {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 205, 255, 0.28);
+  background: rgba(5, 14, 28, 0.78);
+  box-shadow: 0 2px 10px rgba(2, 6, 18, 0.55);
+  backdrop-filter: blur(4px);
 }
 
 .db-log__list--full {
   position: absolute;
+  z-index: 30;
   bottom: calc(100% + 9px);
   right: 0;
-  width: min(460px, 100%);
-  max-height: 272px;
-  padding: 8px;
+  width: min(520px, 100%);
+  max-height: 320px;
+  padding: 10px 12px;
   box-sizing: border-box;
   overflow: auto;
-  border: 1px solid #42627d;
-  border-radius: 8px;
-  background: #081522;
-  box-shadow: 0 12px 28px #000a;
+  border: 1.5px solid rgba(103, 232, 249, 0.55);
+  border-radius: 10px;
+  background: rgba(6, 16, 32, 0.96);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 18px rgba(56, 189, 248, 0.16);
+  backdrop-filter: blur(6px);
 }
 
 .db-log__item {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
   min-width: 0;
-  color: #cbd5e1;
-  font-size: 12px;
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1.45;
 }
-.db-log__list--full .db-log__item { padding: 5px 3px; }
-.db-log__list--full .db-log__item + .db-log__item { border-top: 1px solid #203449; }
-.db-log__item--actor-player { color: #9ee7ff; }
-.db-log__item--actor-enemy { color: #fda4af; }
-.db-log__item--heal { color: #86efac; }
-.db-log__item--status { color: #d8b4fe; }
-.db-log__badge { white-space: nowrap; font-weight: 800; }
-.db-log__turn { color: #9db1c5; white-space: nowrap; }
+.db-log__list--full .db-log__item {
+  align-items: flex-start;
+  padding: 7px 6px;
+}
+.db-log__list--full .db-log__item + .db-log__item { border-top: 1px solid rgba(103, 215, 255, 0.16); }
+.db-log__item--actor-player { color: #e0f6ff; }
+.db-log__item--actor-enemy { color: #ffe4e6; }
+.db-log__item--heal { color: #bbf7d0; }
+.db-log__item--status { color: #e9d5ff; }
+.db-log__badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.db-log__badge--player {
+  background: rgba(14, 116, 144, 0.55);
+  border: 1px solid rgba(103, 232, 249, 0.55);
+  color: #cffafe;
+}
+.db-log__badge--enemy {
+  background: rgba(159, 18, 57, 0.55);
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  color: #ffe4e6;
+}
+.db-log__badge--system {
+  background: rgba(51, 65, 85, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+}
+.db-log__turn {
+  flex-shrink: 0;
+  color: #93c5fd;
+  font-family: var(--term-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .db-log__list--recent .db-log__msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- 結果 ---------- */
@@ -4283,7 +4337,7 @@
   border-color: #fde047;
   outline: 2px solid #fde68a;
   outline-offset: 2px;
-  z-index: 5;
+  z-index: 32;
 }
 
 @keyframes db-card-deal {
