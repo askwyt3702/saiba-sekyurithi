@@ -9,6 +9,7 @@ import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbatt
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { BossCore } from './BossCore';
+import { EnemyArtwork, hasEnemyArtwork } from './EnemyArtwork';
 import { TutorialSlideGuide } from './TutorialStepperModal';
 import './RunMap.css';
 
@@ -645,7 +646,10 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
         )}
         <details className="rm-boss-brief">
           <summary onClick={() => playSound('uiTab')}><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
-          <p><BossCore id={boss.id} />{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</p>
+          <p className="rm-boss-brief__body">
+            {hasEnemyArtwork(boss.id) ? <EnemyArtwork defId={boss.id} compact /> : <BossCore id={boss.id} />}
+            <span>{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</span>
+          </p>
         </details>
         <div className="rm-overview">
           <ol className="rm-progress" aria-label="全階層の進捗">
