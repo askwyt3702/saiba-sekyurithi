@@ -647,7 +647,11 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
         <details className="rm-boss-brief">
           <summary onClick={() => playSound('uiTab')}><GameIcon name={boss.icon} /> {bossDisplayName(boss.id)}</summary>
           <p className="rm-boss-brief__body">
-            {hasEnemyArtwork(boss.id) ? <EnemyArtwork defId={boss.id} compact /> : <BossCore id={boss.id} />}
+            {hasEnemyArtwork(boss.id, run.loadoutId, run.securityLevel) ? (
+              <EnemyArtwork defId={boss.id} compact loadoutId={run.loadoutId} securityLevel={run.securityLevel} />
+            ) : (
+              <BossCore id={boss.id} />
+            )}
             <span>{BOSS_BRIEFINGS[boss.id] ?? NODE_INFO.boss.detail}</span>
           </p>
         </details>

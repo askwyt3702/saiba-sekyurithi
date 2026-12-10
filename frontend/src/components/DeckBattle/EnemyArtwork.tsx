@@ -6,6 +6,7 @@ import { ACT2_ELITE_DEFINITIONS, type Act2EliteState } from '../../game/deckbatt
 import { ACT1_ELITE_DEFINITIONS, type Act1EliteState } from '../../game/deckbattle/act1Elites';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
+import type { LoadoutId } from '../../game/deckbattle/types';
 
 const ENEMY_IMAGE_MODULES = import.meta.glob<string>(
   '../../assets/enemies/*.{webp,png,jpg}',
@@ -20,17 +21,33 @@ for (const [path, url] of Object.entries(ENEMY_IMAGE_MODULES)) {
   }
 }
 
-function resolveEnemyImage(defId: string, phase: 1 | 2): string | undefined {
+// チーム別・セキュリティレベル別の専用ボス姿を適用する中枢ボス枠
+const TEAM_VARIANT_BOSS_IDS = new Set(['argus', 'argus_tutorial', 'nexus', 'omega']);
+
+function resolveEnemyImage(
+  defId: string,
+  phase: 1 | 2,
+  loadoutId?: LoadoutId,
+  securityLevel = 0,
+): string | undefined {
   const baseId = defId === 'argus_tutorial' ? 'argus' : defId;
+  if (loadoutId && TEAM_VARIANT_BOSS_IDS.has(defId)) {
+    const highTier = securityLevel >= 3;
+    if (highTier && ENEMY_IMAGE_BY_ID[`boss_${loadoutId}_high`]) {
+      return ENEMY_IMAGE_BY_ID[`boss_${loadoutId}_high`];
+    }
+    if (ENEMY_IMAGE_BY_ID[`boss_${loadoutId}`]) {
+      return ENEMY_IMAGE_BY_ID[`boss_${loadoutId}`];
+    }
+  }
   if (phase === 2 && ENEMY_IMAGE_BY_ID[`${baseId}_phase2`]) {
     return ENEMY_IMAGE_BY_ID[`${baseId}_phase2`];
   }
   return ENEMY_IMAGE_BY_ID[baseId];
 }
 
-export function hasEnemyArtwork(defId: string): boolean {
-  const baseId = defId === 'argus_tutorial' ? 'argus' : defId;
-  return Boolean(ENEMY_IMAGE_BY_ID[baseId]);
+export function hasEnemyArtwork(defId: string, loadoutId?: LoadoutId, securityLevel = 0): boolean {
+  return Boolean(resolveEnemyImage(defId, 1, loadoutId, securityLevel));
 }
 
 export type EnemyVisualTier = 'minion' | 'normal' | 'elite' | 'boss';
@@ -97,6 +114,8 @@ interface EnemyArtworkProps {
   compact?: boolean;
   eliteState?: Act1EliteState;
   act2Elite?: Act2EliteState;
+  loadoutId?: LoadoutId;
+  securityLevel?: number;
 }
 
 function renderScannerBot(gradId: string): ReactNode {
@@ -489,8 +508,8 @@ function renderHydraNet(gradId: string, phase: 1 | 2): ReactNode {
   );
 }
 
-export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, eliteState, act2Elite }: EnemyArtworkProps) {
-  const imageUrl = resolveEnemyImage(defId, phase);
+export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, eliteState, act2Elite, loadoutId, securityLevel = 0 }: EnemyArtworkProps) {
+  const imageUrl = resolveEnemyImage(defId, phase, loadoutId, securityLevel);
   const isBoss = Boolean(ENEMY_DEFINITIONS[defId]?.phase2);
   const enraged = isBoss && phase === 2 && !dead;
 

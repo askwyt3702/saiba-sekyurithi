@@ -198,18 +198,22 @@ export function createCardInstance(defId: string, uid: string): CardInstance {
   return { uid, defId, level: 1, xp: 0 };
 }
 
-/** チュートリアルマップ(1戦目で基本・マナ・コンボ・ウイルス・レリック・ツール・FW・貫通を実戦学習、2戦目でボスARGUS戦を体験) */
+/** チュートリアルマップ(標準侵入者で1戦目を3ターンに分けて基本・固有能力プロトコル切替・コンボ・貫通・弱点・ツールを実戦学習、2戦目でボスARGUS戦を体験) */
 export function createTutorialTrialRun(): RunState {
   const trialDeckIds = [
-    'thermal_spike', 'thermal_spike',
-    'port_scan', 'port_scan',
-    'firewall', 'firewall',
-    'sql_injection', 'sql_injection',
-    'ssh_brute', 'ssh_brute',
+    // 1T目手札(5枚): 帯域・基本攻撃・レリック・敵予告とFW防御
+    'ssh_brute', 'firewall', 'ssh_brute', 'firewall', 'ssh_brute',
+    // 2T目手札(5枚): 固有能力「プロトコル切替」(解析モード＆攻撃モード)＋解析コンボ
+    'scan_protocol', 'strike_protocol', 'firewall', 'ssh_brute', 'port_scan',
+    // 2T目の解析モード発動による追加ドロー(1枚)
+    'shield_protocol',
+    // 3T目手札の上位3枚: FW貫通＆弱点×1.5＋防御モード手動切替＋常備ツール
+    'sql_injection', 'firewall', 'sql_injection',
   ];
-  const deck = createStarterDeck(trialDeckIds, 'thermal_ops');
+  const balanced = LOADOUT_DEFINITIONS.balanced;
+  const deck = createStarterDeck(trialDeckIds, 'balanced');
   const lessonNodes: RunNode[] = [
-    { id: 't1', floor: 0, col: 3, kind: 'battle', next: ['practice_rest'], enemyIds: ['scanner_bot'] },
+    { id: 't1', floor: 0, col: 3, kind: 'battle', next: ['practice_rest'], enemyIds: ['scanner_tutorial'] },
     { id: 'practice_rest', floor: 1, col: 3, kind: 'rest', next: ['practice_cache'] },
     { id: 'practice_cache', floor: 2, col: 3, kind: 'cache', next: ['practice_shop'] },
     { id: 'practice_shop', floor: 3, col: 3, kind: 'shop', next: ['practice_quiz'] },
@@ -222,8 +226,8 @@ export function createTutorialTrialRun(): RunState {
     act: 1,
     tutorial: true,
     deck,
-    hp: PLAYER_MAX_HP,
-    maxHp: PLAYER_MAX_HP,
+    hp: balanced.maxHp,
+    maxHp: balanced.maxHp,
     map: {
       nodes: Object.fromEntries(lessonNodes.map((node) => [node.id, node])),
       startId: 't1',
@@ -233,14 +237,14 @@ export function createTutorialTrialRun(): RunState {
     currentNodeId: 't1',
     visitedNodeIds: ['t1'],
     startBonusChoices: [],
-    relics: ['encrypted_vpn'],
+    relics: ['tactical_processor', 'encrypted_vpn'],
     tools: ['overclock', 'hotfix'],
     reconCoins: STARTING_RECON_COINS,
     currentBattleElite: false,
     pendingEvolutions: [],
     askedQuestionIds: [],
     fastGrowth: false,
-    loadoutId: 'thermal_ops',
+    loadoutId: 'balanced',
     securityLevel: 0,
     seenMysteryIds: [],
     nextUid: deck.length + 1,
@@ -417,6 +421,7 @@ export function createBattleForCurrentNode(run: RunState, seed: number): BattleS
     tools: run.tools,
     securityLevel: run.securityLevel,
     act: run.act ?? 1,
+    preserveDeckOrder: Boolean(run.tutorial && node.id === 't1'),
     backupUsed: run.backupUsed,
     genesisBackupUsed: run.genesisBackupUsed,
   });

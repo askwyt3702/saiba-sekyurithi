@@ -53,7 +53,7 @@ import {
 } from '../../game/deckbattle/profile';
 import { achievementNotifier } from '../../game/deckbattle/achievementNotifications';
 import '../Achievements/Achievements.css';
-import { isExcludedRun, isOfficialRun, setRunFastGrowth } from '../../game/deckbattle/runRecord';
+import { isExcludedRun, isOfficialRun } from '../../game/deckbattle/runRecord';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
 import { randomSeed } from '../../game/deckbattle/rng';
 import {
@@ -215,6 +215,7 @@ import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './Ca
 import { markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
 import {
   TUTORIAL_BATTLE_SEED,
+  TUTORIAL_GUIDED_TURNS,
   TUTORIAL_MASTERED_TOPICS,
   clearSeenTutorialSlides,
   computeTutorialCoach,
@@ -550,6 +551,8 @@ import './TerminalTheme.css';
 import { CARD_DISCARD_MS, CARD_TRAVEL_MS, reduceBattleMotion, useBattleMotion } from './useBattleMotion';
 import './BattleMotion.css';
 import './ForbiddenRoot.css';
+import './CyberCard.css';
+import './PixelDock.css';
 import { CardName } from './CardName';
 
 const TURN_CUE_MS = 750;
@@ -2486,12 +2489,6 @@ export function DeckBattle({
     setPhase('run_result');
   };
 
-  const toggleFastGrowth = () => {
-    playSound('click');
-    // 一度ONにしたランは、OFFに戻しても実績・戦績の対象外のまま(runRecord.ts)
-    setRun((prev) => setRunFastGrowth(prev, !prev.fastGrowth));
-  };
-
   const toggleAudio = () => {
     const next = !audioOn;
     setAudioOn(next);
@@ -3198,7 +3195,7 @@ export function DeckBattle({
               bossWeakness: livingEnemies(shown)[0] ? WEAKNESS_LABEL[livingEnemies(shown)[0].weakness] : '貫通',
             }),
           }
-        : shown.turn >= 2
+        : shown.turn > TUTORIAL_GUIDED_TURNS
           ? {
               guideKey: `battle_free:${runNumber}:${run.currentNodeId}`,
               deck: getTutorialFacilitySlides('battle_free'),
@@ -3242,8 +3239,14 @@ export function DeckBattle({
         </div>
 
         {phase !== 'setup' && phase !== 'map' && phase !== 'start_bonus' && phase !== 'act_clear' && phase !== 'echo' && (
-          <button type="button" className="db-btn db-btn--ghost db-map-btn" onClick={() => { playSound('modalOpen'); setShowMap(true); }} {...tip('今いる場所と、この先のルートを確認する。')}>
-            <GameIcon name="map" /> マップを見る
+          <button
+            type="button"
+            className="db-btn db-btn--ghost db-map-btn"
+            onClick={() => { playSound('modalOpen'); setShowMap(true); }}
+            aria-label="マップを見る"
+            {...tip('今いる場所と、この先のルートを確認する。', 'マップを見る', 'info', 'map')}
+          >
+            <GameIcon name="map" />
           </button>
         )}
 
@@ -3262,7 +3265,13 @@ export function DeckBattle({
             <button type="button" className="db-btn db-btn--ghost" disabled={busy}
               onClick={() => startForbiddenPreview(run.loadoutId, run.securityLevel, 'crimson', true)}>覚醒を再生</button>
           )}
-          <span className="db-chip db-chip--buff" {...tip('闇市でのカード購入・削除や、クイズのヒントに使う。', '解析コイン', 'buff', 'coin')}><GameIcon name="coin" /> 解析コイン {run.reconCoins}枚</span>
+          <span
+            className="db-chip db-chip--buff db-chip--coin"
+            aria-label={`解析コイン ${run.reconCoins}枚`}
+            {...tip('闇市でのカード購入・削除や、クイズのヒントに使う。', '解析コイン', 'buff', 'coin')}
+          >
+            <GameIcon name="coin" /> {run.reconCoins}
+          </span>
           <button
             type="button"
             className="db-btn db-btn--ghost db-topbar__audio-btn"
@@ -3272,11 +3281,8 @@ export function DeckBattle({
           >
             {audioOn ? '🔊' : '🔇'}
           </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setDeckView('deck'); }}>
+          <button type="button" className="db-btn db-btn--ghost db-deck-btn" onClick={() => { playSound('modalOpen'); setDeckView('deck'); }}>
             デッキ ({run.deck.length})
-          </button>
-          <button type="button" className="db-btn db-btn--ghost" onClick={() => { playSound('modalOpen'); setShowHowToPlay(true); }} {...tip('遊び方と用語の説明を開く。')}>
-            <GameIcon name="help" /> 遊び方
           </button>
           <button
             type="button"
@@ -3285,7 +3291,7 @@ export function DeckBattle({
               playSound('click');
               setShowMenu(true);
             }}
-            {...tip('セーブ・中断・リタイア・設定(Escキー)')}
+            {...tip('遊び方・セーブ・中断・リタイア・設定(Escキー)')}
           >
             <GameIcon name="settings" /> メニュー
           </button>
@@ -3293,78 +3299,74 @@ export function DeckBattle({
         </div>
       </header>
 
-      <div className="db-reload-note">
-        <span>{forbiddenPreview || run.tutorial ? '練習中 · 作戦のセーブや戦績には反映されません' : '進行はこのブラウザに自動保存されます。'}</span>
-        <span className="db-top-items">
-        {run.relics.length > 0 && (
-          <span className={`db-relic-bar${isGuidedCoach && coachSpotlights.has('relic') ? ' db-relic-bar--coach-spotlight' : ''}`}>
-            {run.relics.map((id) => {
-              const r = RELIC_DEFINITIONS[id];
-              return (
-                <button key={id} type="button" className="db-relic-detail-link db-relic-detail-link--icon"
-                  onClick={() => setSelectedRelic(id)} aria-label={`${r.name}(クリックで詳細)`}
-                  {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff', undefined, { delay: BADGE_TIP_DELAY_MS })}>
-                  <span key={battle.relicActivations?.[id] ?? 0}
-                    className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
-                    <RelicIcon id={id} size={BADGE_ICON_SIZE} />
-                  </span>
-                </button>
-              );
-            })}
-            {isGuidedCoach && coachSpotlights.has('relic') && (
-              <span className="db-relic-bar__coach-badge">◀ レリック（毎ターン自動発動中）</span>
-            )}
-          </span>
-        )}
-        {/* 常備ツールは戦闘中だけ、レリックの右にアイコンで並べる(キャラの下を空けて、キャラが見切れないようにするため) */}
-        {phase === 'battle' && shown.tools.length > 0 && (
-          <span className="db-top-tools" role="group" aria-label="常備ツール(帯域0で使える)">
-            {shown.tools.map((toolId, idx) => {
-              const t = TOOL_DEFINITIONS[toolId];
-              const isCoachTool = isGuidedCoach && turn1Coach?.highlightToolIndex === idx;
-              const lockedToolByCoach = isGuidedCoach && !isCoachTool;
-              return (
-                <Fragment key={`${toolId}-${idx}`}>
-                  <button
-                    type="button"
-                    className={[
-                      'db-top-tool',
-                      isCoachTool ? 'db-top-tool--coach' : '',
-                      lockedToolByCoach ? 'db-top-tool--coach-locked' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    disabled={busy || lockedToolByCoach}
-                    onClick={() => onUseTool(idx)}
-                    aria-label={`${t.name}(帯域0で使う)`}
-                    {...tip(`${t.description}
-帯域0で使える使い捨てツール。クリックで使う。`, t.name, 'buff', t.icon, { delay: BADGE_TIP_DELAY_MS })}
-                  >
-                    <GameIcon name={t.icon} />
+      {(forbiddenPreview || run.tutorial || run.relics.length > 0 || (phase === 'battle' && shown.tools.length > 0) || (!run.tutorial && isExcludedRun(run))) && (
+        <div className="db-reload-note">
+          {(forbiddenPreview || run.tutorial) && (
+            <span>練習中 · 作戦のセーブや戦績には反映されません</span>
+          )}
+          <span className="db-top-items">
+          {run.relics.length > 0 && (
+            <span className={`db-relic-bar${isGuidedCoach && coachSpotlights.has('relic') ? ' db-relic-bar--coach-spotlight' : ''}`}>
+              {run.relics.map((id) => {
+                const r = RELIC_DEFINITIONS[id];
+                return (
+                  <button key={id} type="button" className="db-relic-detail-link db-relic-detail-link--icon"
+                    onClick={() => setSelectedRelic(id)} aria-label={`${r.name}(クリックで詳細)`}
+                    {...tip(`${r.description}${phase === 'battle' && battle.relicActivations?.[id] ? `\nこの戦闘で${battle.relicActivations[id]}回発動。` : ''}\nクリックで詳細。`, r.name, 'buff', undefined, { delay: BADGE_TIP_DELAY_MS })}>
+                    <span key={battle.relicActivations?.[id] ?? 0}
+                      className={phase === 'battle' && battle.relicActivations?.[id] ? 'db-relic-flash' : undefined}>
+                      <RelicIcon id={id} size={BADGE_ICON_SIZE} />
+                    </span>
                   </button>
-                  {isCoachTool && turn1Coach?.toolBadge && (
-                    <span className="db-relic-bar__coach-badge">◀ {turn1Coach.toolBadge}</span>
-                  )}
-                </Fragment>
-              );
-            })}
+                );
+              })}
+              {isGuidedCoach && coachSpotlights.has('relic') && (
+                <span className="db-relic-bar__coach-badge">◀ レリック（毎ターン自動発動中）</span>
+              )}
+            </span>
+          )}
+          {/* 常備ツールは戦闘中だけ、レリックの右にアイコンで並べる(キャラの下を空けて、キャラが見切れないようにするため) */}
+          {phase === 'battle' && shown.tools.length > 0 && (
+            <span className="db-top-tools" role="group" aria-label="常備ツール(帯域0で使える)">
+              {shown.tools.map((toolId, idx) => {
+                const t = TOOL_DEFINITIONS[toolId];
+                const isCoachTool = isGuidedCoach && turn1Coach?.highlightToolIndex === idx;
+                const lockedToolByCoach = isGuidedCoach && !isCoachTool;
+                return (
+                  <Fragment key={`${toolId}-${idx}`}>
+                    <button
+                      type="button"
+                      className={[
+                        'db-top-tool',
+                        isCoachTool ? 'db-top-tool--coach' : '',
+                        lockedToolByCoach ? 'db-top-tool--coach-locked' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      disabled={busy || lockedToolByCoach}
+                      onClick={() => onUseTool(idx)}
+                      aria-label={`${t.name}(帯域0で使う)`}
+                      {...tip(`${t.description}
+帯域0で使える使い捨てツール。クリックで使う。`, t.name, 'buff', t.icon, { delay: BADGE_TIP_DELAY_MS })}
+                    >
+                      <GameIcon name={t.icon} />
+                    </button>
+                    {isCoachTool && turn1Coach?.toolBadge && (
+                      <span className="db-relic-bar__coach-badge">◀ {turn1Coach.toolBadge}</span>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </span>
+          )}
           </span>
-        )}
-        </span>
-        <button
-          type="button"
-          className={`db-btn db-fast-toggle ${run.fastGrowth ? 'db-fast-toggle--on' : ''}`}
-          onClick={toggleFastGrowth}
-          {...tip('試作用:ONにすると1回の戦闘・クイズですぐLv.3進化まで試せます。一度ONにしたランは、OFFに戻しても実績・戦績に記録されません。')}
-        >
-          {run.fastGrowth ? <><GameIcon name="energy" /> 試用高速成長:ON</> : '試用高速成長:OFF'}
-        </button>
-        {!run.tutorial && isExcludedRun(run) && (
-          <span className="db-record-excluded" {...tip('試用高速成長を使ったため、このランは実績の解除・戦績の集計の対象外です。')}>
-            <GameIcon name="lock" /> 実績・戦績 対象外
-          </span>
-        )}
-      </div>
+          {!run.tutorial && isExcludedRun(run) && (
+            <span className="db-record-excluded" {...tip('試用高速成長を使ったため、このランは実績の解除・戦績の集計の対象外です。')}>
+              <GameIcon name="lock" /> 実績・戦績 対象外
+            </span>
+          )}
+        </div>
+      )}
 
       {phase === 'setup' && isolatedElitePreview ? (
         <div className="db-elite-preview" style={{ maxHeight: 'calc(var(--app-h) - 116px)', overflowY: 'auto' }}>
@@ -3586,7 +3588,13 @@ export function DeckBattle({
               >
                 <div className="db-coach-card__top">
                   <span className="db-coach-bar__step">
-                    {isGuidedCoach ? `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}` : turn1Coach.tone === 'warning' ? 'PHASE CHANGE' : 'TUTORIAL GUIDE'}
+                    {isGuidedCoach
+                      ? (turn1Coach.phaseLabel
+                        ? `${turn1Coach.phaseLabel} · ${turn1Coach.step} / ${turn1Coach.totalSteps}`
+                        : `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}`)
+                      : turn1Coach.tone === 'warning'
+                        ? 'PHASE CHANGE'
+                        : 'TUTORIAL GUIDE'}
                   </span>
                   <span className="db-coach-card__topic">{turn1Coach.topic}</span>
                   {isGuidedCoach && (
@@ -4053,8 +4061,19 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
-                    {player.protocol && <ProtocolSwitch mode={player.protocol} switches={player.protocolSwitches ?? 0}
-                      override={player.protocolOverride} disabled={busy} onSwitch={onSwitchProtocol} />}
+                    {player.protocol && (
+                      <ProtocolSwitch
+                        mode={player.protocol}
+                        switches={player.protocolSwitches ?? 0}
+                        override={player.protocolOverride}
+                        disabled={busy}
+                        spotlight={isGuidedCoach && coachSpotlights.has('protocol')}
+                        highlightMode={isGuidedCoach ? turn1Coach?.highlightProtocolMode : undefined}
+                        badge={isGuidedCoach ? turn1Coach?.protocolBadge : undefined}
+                        locked={isGuidedCoach}
+                        onSwitch={onSwitchProtocol}
+                      />
+                    )}
                     {player.intrusion !== undefined && <PrivilegePrompt intrusion={player.intrusion} detected={shown.privilegeDetectedTurn === shown.turn} />}
                     {(player.decoys !== undefined || (player.turnDecoyHp ?? 0) > 0) && <DecoyChip decoys={player.decoys ?? []} turnDecoyHp={player.turnDecoyHp} />}
                     {/* バフ・デバフはアイコンだけのバッジで1段に並べる(名前と説明はカーソルを長めに合わせると出る) */}
@@ -4246,11 +4265,11 @@ export function DeckBattle({
                               src={crimson
                                 ? (attacking ? beastCrimsonAttack : guarding ? beastCrimsonGuard : beastHurtNow ? beastCrimsonHurt : beastCrimsonIdle)
                                 : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
-                          </> : hasEnemyArtwork(enemy.defId) ? (
-                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
+                          </> : hasEnemyArtwork(enemy.defId, run?.loadoutId, run?.securityLevel) ? (
+                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
                           ) : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
-                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
+                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
                           } />}
                         </span>
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}
