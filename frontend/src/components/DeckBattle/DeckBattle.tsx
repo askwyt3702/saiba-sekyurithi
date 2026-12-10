@@ -2893,7 +2893,7 @@ export function DeckBattle({
     }
     if (updated.status === 'won') {
       // ラン結果の記録は handleBattleFinished で済んでいるので、ここでは画面だけ進める
-      setPhase('run_result');
+      setPhase(updated.act === FINAL_ACT ? 'ending' : 'run_result');
       return;
     }
     if (postBattle && postBattle.rewardChoices.length > 0) {
