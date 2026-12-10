@@ -12,6 +12,7 @@ import {
 } from '../../game/story/storyScript';
 import { isStoryAutoEnabled, markNameSetupCompleted, setStoryAutoEnabled } from '../../game/story/storySettings';
 import { storyAudio } from '../../game/sound/storyAudio';
+import { FullscreenToggleButton } from '../MobileLandscapeGuard/MobileLandscapeGuard';
 import './StoryIntro.css';
 
 interface StoryIntroProps {
@@ -101,6 +102,7 @@ export function StoryIntro({
     <main className="si-root" data-ending={script.id !== 'intro' || undefined} data-story={script.id} aria-label={label}>
       {!nameModalOpen && (
         <div className="si-controls">
+          <FullscreenToggleButton />
           <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
             AUTO
           </button>

@@ -86,6 +86,12 @@ svg text {
   font-family: var(--font-dot);
 }
 
+#viewport-stage {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 #root {
   zoom: var(--ui-scale, 1);
   width: var(--app-w, 100vw);
@@ -98,6 +104,78 @@ svg text {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 縦画面ガード表示中は #root の拡大サイズ(1114x2411等)を抑え、iOS Safari 回転時のビューポート誤計測を防ぐ */
+:root[data-portrait-blocked='true'] #root {
+  zoom: 1;
+  width: 100%;
+  height: 100%;
+}
+
+/* アプリ内ブラウザ（Discord / LINE 等）や回転ロック端末で OS 回転が効かないときの 90° 仮想横画面モード */
+/* body ではなく通常の要素 #viewport-stage を回転させることで、配下の position: fixed モーダルも確実に一緒に回転する */
+:root[data-virtual-landscape] {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+:root[data-virtual-landscape='cw'] {
+  --safe-l: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+  --safe-r: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
+  --safe-t: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+  --safe-b: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+}
+
+:root[data-virtual-landscape='ccw'] {
+  --safe-l: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
+  --safe-r: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+  --safe-t: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+  --safe-b: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+}
+
+:root[data-virtual-landscape='cw'] #viewport-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--vl-w);
+  height: var(--vl-h);
+  transform-origin: 0 0;
+  transform: translateX(var(--vl-h)) rotate(90deg);
+  overflow: hidden;
+}
+
+:root[data-virtual-landscape='ccw'] #viewport-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--vl-w);
+  height: var(--vl-h);
+  transform-origin: 0 0;
+  transform: translateY(var(--vl-w)) rotate(-90deg);
+  overflow: hidden;
+}
+
+/* showModal() で Top Layer へ昇格したネイティブ <dialog> も仮想横画面の向きへ合わせて中央回転する */
+:root[data-virtual-landscape] dialog[open] {
+  position: fixed;
+  top: calc(var(--app-w) / 2);
+  left: calc(var(--app-h) / 2);
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  max-width: none;
+  transform-origin: center center;
+  animation: none;
+}
+
+:root[data-virtual-landscape='cw'] dialog[open] {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+:root[data-virtual-landscape='ccw'] dialog[open] {
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 #root input,

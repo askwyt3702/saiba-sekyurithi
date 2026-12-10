@@ -7,6 +7,7 @@ import { getCurrentNode, getNextNodes, getRunBoss, START_BONUS_CHOICES } from '.
 import { getTutorialMapSlides } from '../../game/deckbattle/tutorial';
 import type { RunMap, RunNode, RunNodeKind, RunState } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
+import { getVirtualLandscape } from '../../uiScale';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { BossCore } from './BossCore';
 import { EnemyArtwork, hasEnemyArtwork } from './EnemyArtwork';
@@ -433,12 +434,25 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     else setMoving({ id: nodeId, deadline: performance.now() + MOVE_MS });
   };
 
-  // SVG座標へ変換（画面幅・スクロールに関係なくマスに追従）
+  // SVG座標へ変換（画面幅・スクロール・仮想90°横画面に関係なくマスに追従）
   const toGraphPoint = (event: ReactPointerEvent<SVGSVGElement>): SketchPoint | null => {
     const svg = sketchSvgRef.current;
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
+    const vl = getVirtualLandscape();
+    if (vl === 'cw') {
+      return {
+        x: ((event.clientY - rect.top) / rect.height) * GRAPH_WIDTH,
+        y: ((rect.right - event.clientX) / rect.width) * GRAPH_HEIGHT,
+      };
+    }
+    if (vl === 'ccw') {
+      return {
+        x: ((rect.bottom - event.clientY) / rect.height) * GRAPH_WIDTH,
+        y: ((event.clientX - rect.left) / rect.width) * GRAPH_HEIGHT,
+      };
+    }
     return {
       x: ((event.clientX - rect.left) / rect.width) * GRAPH_WIDTH,
       y: ((event.clientY - rect.top) / rect.height) * GRAPH_HEIGHT,

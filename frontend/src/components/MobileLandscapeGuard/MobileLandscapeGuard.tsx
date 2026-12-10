@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  flipVirtualLandscape,
   getCompactLandscape,
   getPortraitBlocked,
+  getViewportDiagnosticSummary,
+  getVirtualLandscape,
   refreshUiScale,
+  requestMotionOrientationPermission,
+  setVirtualLandscape,
   UI_SCALE_EVENT,
 } from '../../uiScale';
 import './MobileLandscapeGuard.css';
@@ -27,6 +32,24 @@ function canRequestFullscreen(): boolean {
   return Boolean(el.requestFullscreen || el.webkitRequestFullscreen);
 }
 
+function withTimeout<T>(promise: Promise<T> | void, ms: number): Promise<T | undefined> {
+  if (!promise || typeof (promise as Promise<T>).then !== 'function') {
+    return Promise.resolve(undefined);
+  }
+  return new Promise<T | undefined>((resolve) => {
+    const timer = window.setTimeout(() => resolve(undefined), ms);
+    (promise as Promise<T>)
+      .then((val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve(undefined);
+      });
+  });
+}
+
 async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRotateHint: boolean }> {
   if (typeof document === 'undefined') return { entered: false, manualRotateHint: true };
   const doc = document as Document & {
@@ -40,8 +63,8 @@ async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRo
 
   if (isFullscreen) {
     try {
-      if (doc.exitFullscreen) await doc.exitFullscreen();
-      else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+      if (doc.exitFullscreen) await withTimeout(doc.exitFullscreen(), 600);
+      else if (doc.webkitExitFullscreen) await withTimeout(doc.webkitExitFullscreen(), 600);
     } catch {
       // Ignore exit errors
     }
@@ -51,11 +74,11 @@ async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRo
   let entered = false;
   try {
     if (el.requestFullscreen) {
-      await el.requestFullscreen();
-      entered = true;
+      await withTimeout(el.requestFullscreen(), 600);
+      entered = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
     } else if (el.webkitRequestFullscreen) {
-      await el.webkitRequestFullscreen();
-      entered = true;
+      await withTimeout(el.webkitRequestFullscreen(), 600);
+      entered = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
     }
   } catch {
     entered = false;
@@ -65,8 +88,8 @@ async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRo
   try {
     const orientation = window.screen?.orientation as OrientationWithLock | undefined;
     if (orientation?.lock) {
-      await orientation.lock('landscape');
-      locked = true;
+      await withTimeout(orientation.lock('landscape'), 600);
+      locked = window.screen?.orientation?.type?.startsWith('landscape') ?? false;
     }
   } catch {
     locked = false;
@@ -79,6 +102,7 @@ function useViewportFlags() {
   const [state, setState] = useState(() => ({
     portraitBlocked: getPortraitBlocked(),
     compactLandscape: getCompactLandscape(),
+    virtualLandscape: getVirtualLandscape(),
   }));
 
   useEffect(() => {
@@ -86,6 +110,7 @@ function useViewportFlags() {
       setState({
         portraitBlocked: getPortraitBlocked(),
         compactLandscape: getCompactLandscape(),
+        virtualLandscape: getVirtualLandscape(),
       });
     };
     sync();
@@ -97,11 +122,12 @@ function useViewportFlags() {
 }
 
 /**
- * スマホ横画面時にブラウザのアドレスバーを隠してPC並みに広く遊ぶための全画面ボタン。
- * Fullscreen API非対応端末(iOS Safari等)やPC標準表示では非表示にする。
+ * スマホ横画面時の補助ボタン。
+ * - 仮想90°横画面モード中は「向き反転（180°）」ボタンを表示し、左右どちら向き持ちにも対応する。
+ * - Fullscreen API対応端末（Android Chrome等）では全画面切替ボタンも表示する。
  */
 export function FullscreenToggleButton({ className = '' }: { className?: string }) {
-  const { compactLandscape } = useViewportFlags();
+  const { compactLandscape, virtualLandscape } = useViewportFlags();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const supported = canRequestFullscreen();
 
@@ -119,33 +145,54 @@ export function FullscreenToggleButton({ className = '' }: { className?: string 
     };
   }, []);
 
-  if (!compactLandscape || !supported) return null;
+  const showFullscreen = compactLandscape && supported;
+  const showFlip = virtualLandscape !== null;
+  if (!showFullscreen && !showFlip) return null;
 
   return (
-    <button
-      type="button"
-      className={`mlg-fs-btn ${className}`.trim()}
-      onClick={() => {
-        void toggleLandscapeFullscreen();
-      }}
-      title={isFullscreen ? '全画面表示を解除' : '全画面にして広く表示'}
-      aria-label={isFullscreen ? '全画面表示を解除' : '全画面表示にする'}
-    >
-      <span className="mlg-fs-btn__icon" aria-hidden="true">{isFullscreen ? '⤢' : '⛶'}</span>
-      <span>{isFullscreen ? '通常' : '全画面'}</span>
-    </button>
+    <>
+      {showFlip && (
+        <button
+          type="button"
+          className={`mlg-fs-btn mlg-fs-btn--flip ${className}`.trim()}
+          onClick={(e) => {
+            e.stopPropagation();
+            flipVirtualLandscape();
+          }}
+          title="画面の向きを180°反転"
+          aria-label="画面の向きを180°反転する"
+        >
+          <span className="mlg-fs-btn__icon" aria-hidden="true">↻</span>
+          <span>向き反転</span>
+        </button>
+      )}
+      {showFullscreen && (
+        <button
+          type="button"
+          className={`mlg-fs-btn ${className}`.trim()}
+          onClick={(e) => {
+            e.stopPropagation();
+            void toggleLandscapeFullscreen();
+          }}
+          title={isFullscreen ? '全画面表示を解除' : '全画面にして広く表示'}
+          aria-label={isFullscreen ? '全画面表示を解除' : '全画面表示にする'}
+        >
+          <span className="mlg-fs-btn__icon" aria-hidden="true">{isFullscreen ? '⤢' : '⛶'}</span>
+          <span>{isFullscreen ? '通常' : '全画面'}</span>
+        </button>
+      )}
+    </>
   );
 }
 
 /**
  * 縦画面時に 1:1 のネイティブ解像度で表示する横画面専用オーバーレイ。
  * #root の zoom の外（document.body 直下）へポータル描画するため、常に鮮明でゲーム状態も維持される。
+ * OSやアプリ内ブラウザ（Discord / LINE 等）が横回転しない場合でも、ワンタップで90°仮想横画面モードへ切り替えられる。
  */
 export function MobileLandscapeGuard() {
   const { portraitBlocked } = useViewportFlags();
   const [hint, setHint] = useState<string | null>(null);
-  const [checkedPortrait, setCheckedPortrait] = useState(false);
-  const [manualBypass, setManualBypass] = useState(false);
   const supported = canRequestFullscreen();
   const inApp = isLikelyInAppBrowser();
 
@@ -153,35 +200,39 @@ export function MobileLandscapeGuard() {
     const onScaleChange = () => {
       if (!getPortraitBlocked()) {
         setHint(null);
-        setCheckedPortrait(false);
-        setManualBypass(false);
       }
     };
     window.addEventListener(UI_SCALE_EVENT, onScaleChange);
     return () => window.removeEventListener(UI_SCALE_EVENT, onScaleChange);
   }, []);
 
-  if (!portraitBlocked || manualBypass || typeof document === 'undefined') return null;
+  if (!portraitBlocked || typeof document === 'undefined') return null;
 
-  const handleTryLandscape = async () => {
-    const result = await toggleLandscapeFullscreen();
+  const handleStartLandscapeMode = () => {
+    void requestMotionOrientationPermission();
     refreshUiScale();
-    setCheckedPortrait(true);
-    setHint(
-      result.manualRotateHint
-        ? '端末の画面回転ロックを解除してスマホを横に倒してください。Discord・LINE等のアプリ内ブラウザでは横回転が無効なため、Safari / Chrome で開くと改善します。'
-        : null,
-    );
+    if (!getPortraitBlocked()) return;
+
+    // まず即座に 90° 仮想横画面モードへ切り替えてゲームを開始する
+    // （WebView等で requestFullscreen / orientation.lock が応答しない環境でも絶対に止まらない）
+    setVirtualLandscape('cw');
+
+    // Fullscreen + 画面向きロック対応ブラウザ（Android Chrome 等）では並行してネイティブ横画面も試みる
+    // 成功すれば applyUiScale() がネイティブ横画面を検知して仮想回転を自動で解除する
+    if (supported) {
+      void toggleLandscapeFullscreen().then(() => refreshUiScale());
+    }
   };
 
   const handleRecheck = () => {
+    void requestMotionOrientationPermission();
     refreshUiScale();
-    setCheckedPortrait(true);
     if (getPortraitBlocked()) {
+      const diag = getViewportDiagnosticSummary();
       setHint(
         inApp
-          ? 'アプリ内ブラウザが画面回転を制限している可能性があります。右上メニューから「Safari / Chrome で開く」を選ぶと横画面で遊べます。'
-          : '横向きを検知できませんでした。端末の回転ロック解除をご確認のうえ、Discord・LINE経由の場合は Safari / Chrome で開き直してください。',
+          ? `アプリ内ブラウザが画面回転を制限しています（${diag}）。上の「横画面モードでそのまま遊ぶ」を押すか、Safari / Chrome で開いてください。`
+          : `ブラウザ側がまだ縦画面のままです（${diag}）。Discord・LINE経由や回転が効かない端末では、上の「横画面モードでそのまま遊ぶ」からすぐ開始できます。`,
       );
     } else {
       setHint(null);
@@ -221,43 +272,29 @@ export function MobileLandscapeGuard() {
         <p className="mlg-desc">
           このゲームは<strong>横画面専用</strong>です。
           <br />
-          端末を横に傾けると、PC版と同じレイアウト・見やすさでそのままプレイできます。
+          端末を横に傾けても切り替わらない場合は、下のボタンから<strong>そのまま横画面モード</strong>で遊べます。
         </p>
 
         <ul className="mlg-tips">
-          <li>端末の「画面の向きをロック」がOFFになっているか確認</li>
+          <li>端末の「画面の向きをロック」がOFFなら、横に倒すと自動で切り替わります</li>
           <li>
             {inApp
-              ? 'アプリ内ブラウザでは横回転が効かない場合があります（Safari / Chrome で開くのがおすすめです）'
-              : 'Discord・LINE等から開いた場合は、メニューから「Safari / Chrome で開く」をお試しください'}
+              ? 'アプリ内ブラウザは横回転が無効なため、下のボタン（画面を90°回転）か Safari / Chrome をお使いください'
+              : 'Discord・LINE等から開いた場合や回転しない端末は、下のボタンで強制横画面にできます'}
           </li>
         </ul>
 
         <div className="mlg-actions">
-          {supported && (
-            <button type="button" className="mlg-btn" onClick={() => void handleTryLandscape()}>
-              横画面・全画面に切り替える
-            </button>
-          )}
+          <button type="button" className="mlg-btn" onClick={handleStartLandscapeMode}>
+            横画面モードでそのまま遊ぶ（画面を90°回転）
+          </button>
           <button
             type="button"
-            className={supported ? 'mlg-btn mlg-btn--sub' : 'mlg-btn'}
+            className="mlg-btn mlg-btn--sub"
             onClick={handleRecheck}
           >
             横画面にしたのに切り替わらない（再確認）
           </button>
-          {(checkedPortrait || inApp) && (
-            <button
-              type="button"
-              className="mlg-btn mlg-btn--ghost"
-              onClick={() => {
-                refreshUiScale();
-                setManualBypass(true);
-              }}
-            >
-              このままゲームを表示する
-            </button>
-          )}
         </div>
 
         {hint && <p className="mlg-hint" role="status">{hint}</p>}

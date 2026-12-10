@@ -14,6 +14,8 @@ const {
   isPortraitBlocked,
   isCompactLandscape,
   resolveViewportSize,
+  detectVirtualLandscapeFromTilt,
+  detectVirtualLandscapeFromScreenAngle,
   MIN_UI_SCALE,
   MAX_UI_SCALE,
 } = module.exports;
@@ -126,4 +128,23 @@ test('resolveViewportSize recovers from stale or zoomed visualViewport after rot
   });
   assert.deepEqual({ ...portrait }, { width: 390, height: 740 });
   assert.equal(isPortraitBlocked(portrait.width, portrait.height), true);
+});
+
+test('Virtual landscape helpers detect physical phone landscape tilt/angle without affecting desktop', () => {
+  // PC / 縦持ちでは null のまま
+  assert.equal(detectVirtualLandscapeFromScreenAngle(0, 0), null);
+  assert.equal(detectVirtualLandscapeFromScreenAngle(180, 180), null);
+  assert.equal(detectVirtualLandscapeFromScreenAngle(undefined, null), null);
+
+  // スマホが横向き角度を返しているのにビューポートが縦のままの場合、回転方向を検出
+  assert.equal(detectVirtualLandscapeFromScreenAngle(90, 0), 'cw');
+  assert.equal(detectVirtualLandscapeFromScreenAngle(270, 0), 'ccw');
+  assert.equal(detectVirtualLandscapeFromScreenAngle(0, -90), 'ccw');
+
+  // アプリ内ブラウザで傾きセンサーのみ効く場合、横持ちで左右の向きを検出（縦持ち・テーブル平置きは無視）
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: -72, beta: 8 }), 'cw');
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: 68, beta: -12 }), 'ccw');
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: 10, beta: 75 }), null);
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: 5, beta: 5 }), null);
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: null, beta: null }), null);
 });

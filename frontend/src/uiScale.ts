@@ -40,6 +40,45 @@ export interface ViewportMetrics {
   mediaLandscape?: boolean;
 }
 
+export type VirtualLandscapeMode = 'cw' | 'ccw' | null;
+
+export interface PhysicalTiltMetrics {
+  gamma: number | null;
+  beta: number | null;
+}
+
+/**
+ * 端末の傾きセンサー値から「物理的にスマホが横向きに持たれているか」を判定する。
+ * アプリ内ブラウザ（Discord / LINE 等）がビューポート回転をブロックしていても横持ちを検知できる。
+ */
+export function detectVirtualLandscapeFromTilt(m: PhysicalTiltMetrics): VirtualLandscapeMode {
+  if (typeof m.gamma !== 'number' || !Number.isFinite(m.gamma)) return null;
+  if (typeof m.beta !== 'number' || !Number.isFinite(m.beta)) return null;
+  // 横持ち時は左右傾き |gamma| が大きく、前後傾き |beta| が小さくなる
+  if (Math.abs(m.gamma) >= 50 && Math.abs(m.beta) <= 45) {
+    // gamma < 0: 左側が下（反時計回り持ち → コンテンツは +90° 時計回り回転で正立）
+    // gamma > 0: 右側が下（時計回り持ち → コンテンツは -90° 反時計回り回転で正立）
+    return m.gamma < 0 ? 'cw' : 'ccw';
+  }
+  return null;
+}
+
+/**
+ * screen.orientation.angle / window.orientation が ±90°（横持ち）を返しているのに
+ * ビューポートだけが縦のまま止まっている端末向けに、仮想横画面の回転方向を返す。
+ * ※ PC ブラウザ（angle === 0）では絶対に発動しない。
+ */
+export function detectVirtualLandscapeFromScreenAngle(
+  screenAngle?: number | null,
+  legacyOrientation?: number | null,
+): VirtualLandscapeMode {
+  if (screenAngle === 90) return 'cw';
+  if (screenAngle === 270 || screenAngle === -90) return 'ccw';
+  if (legacyOrientation === 90) return 'cw';
+  if (legacyOrientation === -90 || legacyOrientation === 270) return 'ccw';
+  return null;
+}
+
 /**
  * iOS Safari / Android Chrome / アプリ内ブラウザで縦→横へ回転した直後に
  * visualViewport が旧縦サイズやズーム倍率のまま残る現象を回避し、正しい表示領域を返す。
@@ -130,6 +169,10 @@ let currentScale = 1;
 let currentPortraitBlocked = false;
 let currentCompactLandscape = false;
 let currentTouchUi = false;
+let currentVirtualLandscape: VirtualLandscapeMode = null;
+let manualVirtualLandscape: VirtualLandscapeMode = null;
+let sensorVirtualLandscape: VirtualLandscapeMode = null;
+let lastAppliedKey = '';
 
 export function getUiScale(): number {
   return currentScale;
@@ -147,58 +190,182 @@ export function isTouchUi(): boolean {
   return currentTouchUi;
 }
 
+export function getVirtualLandscape(): VirtualLandscapeMode {
+  return currentVirtualLandscape;
+}
+
+/**
+ * OSやアプリ内ブラウザ（Discord / LINE 等）が横回転を許可しない端末向けに
+ * 90° CSS 仮想横画面モードをON/OFFする。OSが実際に横向きになれば自動解除される。
+ */
+export function setVirtualLandscape(mode: VirtualLandscapeMode): void {
+  manualVirtualLandscape = mode;
+  if (mode === null) sensorVirtualLandscape = null;
+  applyUiScale();
+}
+
+/** 仮想横画面モードの向きを 180° 反転する（左右どちら向きに持っても正立させる） */
+export function flipVirtualLandscape(): void {
+  const next: VirtualLandscapeMode = currentVirtualLandscape === 'ccw' ? 'cw' : 'ccw';
+  manualVirtualLandscape = next;
+  applyUiScale();
+}
+
+/** 縦画面から抜けられないときの確認用診断サマリを返す */
+export function getViewportDiagnosticSummary(): string {
+  if (typeof window === 'undefined') return '';
+  const vv = window.visualViewport;
+  const mediaLandscape = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(orientation: landscape)').matches
+    : false;
+  const angle = window.screen?.orientation?.angle ?? 'n/a';
+  const vvPart = vv ? ` / vv:${Math.round(vv.width)}×${Math.round(vv.height)}@${vv.scale.toFixed(2)}` : '';
+  return `${Math.round(window.innerWidth)}×${Math.round(window.innerHeight)}${vvPart} / CSS:${mediaLandscape ? '横' : '縦'} / 角度:${angle}°`;
+}
+
+/** iOS 13+ で傾きセンサー許可が取れる環境なら取得を試みる（非対応環境では何もしない） */
+export async function requestMotionOrientationPermission(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const doe = (window as Window & {
+    DeviceOrientationEvent?: { requestPermission?: () => Promise<'granted' | 'denied'> };
+  }).DeviceOrientationEvent;
+  if (typeof doe?.requestPermission !== 'function') return true;
+  try {
+    return (await doe.requestPermission()) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 export const UI_SCALE_EVENT = 'uiscalechange';
 
 let portraitPollTimer: number | null = null;
 let pendingSyncTimers: number[] = [];
+let pendingTiltMode: VirtualLandscapeMode = null;
+let pendingTiltSince = 0;
 
-function updatePortraitPoll(blocked: boolean): void {
+function updatePortraitPoll(active: boolean): void {
   if (typeof window === 'undefined') return;
-  if (blocked && portraitPollTimer === null) {
-    // 回転イベントを取りこぼす一部スマホ／アプリ内ブラウザでも横回転後に必ず復帰させる（縦ガード中のみ稼働）
+  if (active && portraitPollTimer === null) {
+    // 回転イベントを取りこぼす一部スマホ／アプリ内ブラウザでも横回転後に必ず復帰させる
     portraitPollTimer = window.setInterval(applyUiScale, 450);
-  } else if (!blocked && portraitPollTimer !== null) {
+  } else if (!active && portraitPollTimer !== null) {
     window.clearInterval(portraitPollTimer);
     portraitPollTimer = null;
   }
 }
 
 function applyUiScale(): void {
-  const { width, height } = getViewportSize();
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const raw = getViewportSize();
   const prevScale = currentScale;
   const prevPortrait = currentPortraitBlocked;
   const prevCompact = currentCompactLandscape;
   const prevTouch = currentTouchUi;
+  const prevVirtual = currentVirtualLandscape;
+
+  const rawPortraitBlocked = isPortraitBlocked(raw.width, raw.height);
+  let width = raw.width;
+  let height = raw.height;
+
+  if (!rawPortraitBlocked) {
+    // ブラウザ自体が横画面（またはPC幅）になった瞬間に仮想回転を自動解除してネイティブ表示へ戻す
+    manualVirtualLandscape = null;
+    sensorVirtualLandscape = null;
+    currentVirtualLandscape = null;
+    currentPortraitBlocked = false;
+  } else {
+    const legacyWin = window as Window & { orientation?: number };
+    const angleMode = detectVirtualLandscapeFromScreenAngle(
+      window.screen?.orientation?.angle,
+      typeof legacyWin.orientation === 'number' ? legacyWin.orientation : null,
+    );
+    const activeVirtual = manualVirtualLandscape ?? angleMode ?? sensorVirtualLandscape;
+    if (activeVirtual) {
+      currentVirtualLandscape = activeVirtual;
+      width = raw.height;
+      height = raw.width;
+      currentPortraitBlocked = false;
+    } else {
+      currentVirtualLandscape = null;
+      currentPortraitBlocked = true;
+    }
+  }
 
   currentScale = computeUiScale(width, height);
-  currentPortraitBlocked = isPortraitBlocked(width, height);
   currentCompactLandscape = isCompactLandscape(width, height, currentScale);
-  currentTouchUi = detectTouchUi();
+  currentTouchUi = detectTouchUi() || currentVirtualLandscape !== null;
 
-  const root = document.documentElement;
-  const style = root.style;
-  style.setProperty('--ui-scale', String(currentScale));
-  style.setProperty('--app-w', `${width / currentScale}px`);
-  style.setProperty('--app-h', `${height / currentScale}px`);
+  const applyKey = `${raw.width}x${raw.height}|${width}x${height}|${currentScale}|${currentPortraitBlocked}|${currentCompactLandscape}|${currentTouchUi}|${currentVirtualLandscape}`;
+  if (applyKey !== lastAppliedKey) {
+    lastAppliedKey = applyKey;
+    const root = document.documentElement;
+    const style = root.style;
+    style.setProperty('--ui-scale', String(currentScale));
+    style.setProperty('--app-w', `${width / currentScale}px`);
+    style.setProperty('--app-h', `${height / currentScale}px`);
 
-  if (currentCompactLandscape) root.dataset.compactLandscape = 'true';
-  else delete root.dataset.compactLandscape;
+    if (currentVirtualLandscape) {
+      style.setProperty('--vl-w', `${raw.height}px`);
+      style.setProperty('--vl-h', `${raw.width}px`);
+      root.dataset.virtualLandscape = currentVirtualLandscape;
+    } else {
+      style.removeProperty('--vl-w');
+      style.removeProperty('--vl-h');
+      delete root.dataset.virtualLandscape;
+    }
 
-  if (currentTouchUi) root.dataset.touchUi = 'true';
-  else delete root.dataset.touchUi;
+    if (currentCompactLandscape) root.dataset.compactLandscape = 'true';
+    else delete root.dataset.compactLandscape;
 
-  if (currentPortraitBlocked) root.dataset.portraitBlocked = 'true';
-  else delete root.dataset.portraitBlocked;
+    if (currentTouchUi) root.dataset.touchUi = 'true';
+    else delete root.dataset.touchUi;
 
-  updatePortraitPoll(currentPortraitBlocked);
+    if (currentPortraitBlocked) root.dataset.portraitBlocked = 'true';
+    else delete root.dataset.portraitBlocked;
+  }
+
+  updatePortraitPoll(currentPortraitBlocked || currentVirtualLandscape !== null);
 
   if (
     prevScale !== currentScale ||
     prevPortrait !== currentPortraitBlocked ||
     prevCompact !== currentCompactLandscape ||
-    prevTouch !== currentTouchUi
+    prevTouch !== currentTouchUi ||
+    prevVirtual !== currentVirtualLandscape
   ) {
     window.dispatchEvent(new Event(UI_SCALE_EVENT));
+  }
+}
+
+function handleDeviceOrientation(event: DeviceOrientationEvent): void {
+  // ブラウザ自体が縦画面のスマホ状態でのみ傾きセンサーから横持ちを自動検知する
+  const raw = getViewportSize();
+  if (!isPortraitBlocked(raw.width, raw.height)) {
+    pendingTiltMode = null;
+    pendingTiltSince = 0;
+    return;
+  }
+  const detected = detectVirtualLandscapeFromTilt({ gamma: event.gamma, beta: event.beta });
+  if (detected === null) {
+    pendingTiltMode = null;
+    pendingTiltSince = 0;
+    return;
+  }
+  const now = Date.now();
+  if (pendingTiltMode !== detected) {
+    pendingTiltMode = detected;
+    pendingTiltSince = now;
+    return;
+  }
+  if (now - pendingTiltSince < 350) return;
+  if (sensorVirtualLandscape !== detected) {
+    sensorVirtualLandscape = detected;
+    // ユーザーが手動で向きを選んでいる場合でも、物理的に180°反転したら追従する
+    if (manualVirtualLandscape !== null && manualVirtualLandscape !== detected) {
+      manualVirtualLandscape = detected;
+    }
+    applyUiScale();
   }
 }
 
@@ -228,6 +395,7 @@ export function startUiScaling(): void {
   window.screen?.orientation?.addEventListener?.('change', scheduleApplyUiScale);
   window.visualViewport?.addEventListener?.('resize', applyUiScale);
   window.visualViewport?.addEventListener?.('scroll', applyUiScale);
+  window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
 
   // コントロールセンター／クイック設定で画面回転ロックを解除して戻った直後にも再計測する
   document.addEventListener('visibilitychange', () => {

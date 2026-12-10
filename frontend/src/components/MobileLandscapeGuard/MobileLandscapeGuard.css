@@ -285,6 +285,11 @@
   color: #ffffff;
 }
 
+.mlg-fs-btn--flip {
+  border-color: rgba(0, 255, 136, 0.55);
+  color: #a7f3d0;
+}
+
 .mlg-fs-btn__icon {
   font-size: 14px;
   line-height: 1;
