@@ -3,7 +3,7 @@
 // 説明文は cardKit の部品から作る(数値と説明文がずれないようにするため)。
 import {
   bash, branch, card, cardTable, clearBuff, counter, counterBurst, custom, daemonFw, decoy, detonate, discard,
-  discount, disruptFw, dmg, draw, execute, fw, guard, heal, install, jam, jamAll, jamOne, later, multiplyVirus, nextAtk, persist,
+  discount, disruptFw, dmg, draw, execute, fw, guard, heal, inMode, install, jam, jamAll, jamOne, later, multiplyVirus, nextAtk, persist,
   played, recover, repeatNext, self, spread, stats, virus, virusAll, virusOne, vuln, vulnAll, vulnOne,
 } from './cardKit';
 import type { CardDefinition } from './types';
@@ -52,7 +52,8 @@ const BALANCED: CardDefinition[] = [
     l1: stats(0, dmg(3), fw(2)),
     l2: stats(0, dmg(4), fw(3)),
     branches: [
-      branch('ms_scale', 'スケールアウト', stats(0, dmg(2, { hits: 2 }), fw(2))),
+      // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):2×2→3×2、FW2→3
+      branch('ms_scale', 'スケールアウト', stats(0, dmg(3, { hits: 2 }), fw(3))),
       branch('ms_mesh', 'サービスメッシュ', stats(0, dmg(3), fw(2), draw(1))),
     ],
   }),
@@ -93,7 +94,9 @@ const BALANCED: CardDefinition[] = [
     l2: stats(2, dmg(10), fw(10), draw(1), nextAtk(4)),
     branches: [
       branch('fullstack_front', 'フロント特化', stats(2, dmg(14), draw(1), nextAtk(6))),
-      branch('fullstack_back', 'バック特化', stats(2, fw(16), draw(1), later({ block: 6 }))),
+      // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):防御カードに作り直した(攻撃ダメージを持たないのに「次の攻撃+N」「2回発動」を空振りで使っていたため)。
+      // 「攻撃モードなら:次の攻撃+4」は外す(protocolLinks.ts)
+      { ...branch('fullstack_back', 'バック特化', stats(2, fw(20), draw(1), later({ block: 10 }), inMode('defense', later({ energy: 1 })))), kind: 'defense' },
       branch('fullstack_devops', 'DevOps統合', stats(1, dmg(6), fw(6), draw(1))),
     ],
   }),

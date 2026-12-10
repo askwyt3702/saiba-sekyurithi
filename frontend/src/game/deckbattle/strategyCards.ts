@@ -334,11 +334,12 @@ const PROTOCOL: CardDefinition[] = [
   card({
     id: 'daemon_overseer', name: 'デーモン統括', kind: 'utility', rarity: 'rare', affiliation: 'balanced',
     lore: '裏で動く常駐プログラムをまとめて監視し、空いた処理時間でもう一周回す。',
-    l1: install(1, daemonOverseer()),
-    l2: install(1, daemonOverseer(), persist('turnBlock', 2)),
+    // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):即時FWを追加(5 / 8 / 統括起動5 / 統括キャッシュ8)。即時FWは「毎ターン」ではないので2倍にならない
+    l1: install(1, fw(5), daemonOverseer()),
+    l2: install(1, fw(8), daemonOverseer(), persist('turnBlock', 2)),
     branches: [
-      branch('overseer_boot', '統括起動', install(0, setProtocol('recon'), daemonOverseer())),
-      branch('overseer_cache', '統括キャッシュ', install(1, daemonOverseer(), persist('turnDraw', 1))),
+      branch('overseer_boot', '統括起動', install(0, setProtocol('recon'), fw(5), daemonOverseer())),
+      branch('overseer_cache', '統括キャッシュ', install(1, fw(8), daemonOverseer(), persist('turnDraw', 1))),
     ],
   }),
   card({

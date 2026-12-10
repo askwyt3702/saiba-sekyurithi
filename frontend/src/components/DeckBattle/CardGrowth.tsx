@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getCardDefinition, getCardStats } from '../../game/deckbattle/battle';
-import { getEvolutionBranches } from '../../game/deckbattle/cards';
+import { getCardKind, getEvolutionBranches } from '../../game/deckbattle/cards';
 import { getTutorialFacilitySlides } from '../../game/deckbattle/tutorial';
 import type { CardInstance, LoadoutId } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
@@ -63,7 +63,7 @@ function GrowthCard({ card, faceDelay = false }: { card: CardInstance; faceDelay
       <span className="db-growth-card__meta">
         <span>Lv.{card.level}</span><span>{stats.cost} EN</span>
       </span>
-      <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
+      <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
       <CardName as="strong" className="db-growth-card__name" name={stats.name} />
       <span className="db-growth-card__effect"><EffectText text={stats.text} /></span>
     </span>

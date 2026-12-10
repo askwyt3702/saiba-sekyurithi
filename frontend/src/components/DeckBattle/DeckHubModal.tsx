@@ -40,6 +40,9 @@ interface DeckHubModalProps {
   initialTab?: HubTab;
 }
 
+/** 進化先で種類が変わるカードの表示(カード調整 Phase 2:フルスタック展開→バック特化は防御)。 */
+const BRANCH_KIND_LABEL = { attack: '攻撃', defense: '防御', utility: '補助', curse: '呪い' } as const;
+
 export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProps) {
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [profile, setProfile] = useState<DeckProfile>(() => loadDeckProfile());
@@ -185,6 +188,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                               <div key={b.id} className={`db-codex-branch ${unlocked ? 'db-codex-branch--open' : ''}`}>
                                 <span>
                                   <GameIcon name={unlocked ? 'evolve' : 'lock'} /> {unlocked ? <CardName inline name={b.name} /> : '未進化ルート'}
+                                  {b.kind && b.kind !== def.kind && ` · ${BRANCH_KIND_LABEL[b.kind]}カード`}
                                   {b.affiliation && ` · ${CARD_AFFILIATION_LABEL[b.affiliation]}`}
                                 </span>
                                 <span className="db-muted">{unlocked ? <>{b.cost}EN / <EffectText text={b.text} /></> : 'Lv.3進化で解放'}</span>

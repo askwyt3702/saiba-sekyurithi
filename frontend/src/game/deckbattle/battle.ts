@@ -3,7 +3,7 @@ import { ACT2_PATTERNS, CHRONOS_STABILITY, PARASITE_ABSORB, PARASITE_CAP, REPLIC
 import { BREAKER_ARMOR, BREAKER_REDUCTION, BREAKER_REPAIR, ELITE_PATTERNS, HIVE_FW, HIVE_HEAL, OVERDRIVE_START_GAUGE, TRAPPER_ATTACK_FW, TRAPPER_FW_LOSS, TRAPPER_NOISE, TRAP_LABEL, eliteChoice, eliteIntent, eliteRoll, eliteTrap } from './act1Elites';
 // 戦闘のルール(docs/deckbattle-plan-v0.3.md の4章・7章・8章)。
 // すべて「今の状態を受け取って、新しい状態を返す」純粋な関数。画面からもテストからも同じように呼ぶ。
-import { CARD_DEFINITIONS } from './cards';
+import { CARD_DEFINITIONS, getCardKind } from './cards';
 import { ENEMY_DEFINITIONS } from './enemies';
 import { INJECTIONS, type InjectionId } from './injections';
 import { exhaustsOnPlay, hasKeyword } from './keywords';
@@ -15,7 +15,7 @@ import { decoyTrapDamage, deployDecoy, hitDecoy, HONEYPOT_KIT_DECOY_HP, repairDe
 import { addVirus, disruptionFw, isDisrupted, outbreakSpread } from './infection';
 import { detonateAllBombs, isWormCopy, plantBomb, tickBombs, WORM_COPY_CAP, WORM_COPY_PREFIX, WORM_ENGINE_DRAW_CAP, wormScaleValue } from './malware';
 import { addTrace, banDamage, isIdentified, TRACE_PER_DECOY_HIT } from './hunting';
-import { HOT_SWAP_DRAW_CAP, PROTOCOL_DEFENSE_FW, PROTOCOL_FREE_SWITCHES, PROTOCOL_LABEL, PROTOCOL_RECON_DRAW_CAP, PROTOCOL_START_MODE, protocolAttackBonus, type ProtocolMode } from './protocol';
+import { HOT_SWAP_DRAW_CAP, PROTOCOL_DEFENSE_FW, PROTOCOL_FREE_SWITCHES, PROTOCOL_LABEL, PROTOCOL_MODES, PROTOCOL_RECON_DRAW_CAP, PROTOCOL_START_MODE, protocolAttackBonus, type ProtocolMode } from './protocol';
 import { ADAPTIVE_FILTER_FW, AUTO_SCRAPER_ATTACK_BONUS, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import {
   BEAST_ID, BEAST_STATS, beastAction, beastAdaptScale, beastEnrage, beastFwKeep, beastMaxHp, beastRegen, beastState, learnBeast,
@@ -32,6 +32,7 @@ import type {
   CardDefinition,
   CardEffect,
   CardInstance,
+  CardKind,
   CardStats,
   EnemyActionEvent,
   EnemyActionKind,
@@ -85,9 +86,32 @@ function getBaseCardStats(card: CardInstance): CardStats & { name: string } {
   return { ...def.levels[card.level], name: def.name };
 }
 
-/** 対象の敵を選ぶ必要があるカードか(1体を狙うダメージ・ウイルス等を含む) */
-export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
-  return stats.effects.some(
+export { getCardKind };
+
+/** 戦闘中ずっと効く常駐の効果(「次の常駐カード−1EN」の対象を、カード名ではなく効果で決めるため) */
+const INSTALL_EFFECT_TYPES: ReadonlySet<CardEffect['type']> = new Set<CardEffect['type']>([
+  'persistent', 'daemonOverseer', 'hotSwap', 'protocolOverride', 'wormEngine', 'chainBombs', 'startHunting', 'retainFw', 'burnout',
+  'disruptionFw', 'modeTrigger',
+]);
+
+/** 常駐カードか(使うと戦闘中ずっと効き、捨て札に戻らない「戦闘中1回」のカード) */
+export function isInstallCard(stats: Pick<CardStats, 'effects' | 'exhaust'>): boolean {
+  return Boolean(stats.exhaust) && stats.effects.some((e) =>
+    INSTALL_EFFECT_TYPES.has(e.type) || (e.type === 'deployDecoy' && Boolean(e.everyTurn)));
+}
+
+/** 今のモードで働く「〜モードなら:」の中の効果も含めた、カードの効果の一覧 */
+function activeEffects(effects: readonly CardEffect[], mode: ProtocolMode | undefined): CardEffect[] {
+  return effects.flatMap((e) => e.type === 'ifProtocol' && e.mode === mode ? [e, ...activeEffects(e.effects, mode)] : [e]);
+}
+
+/**
+ * 対象の敵を選ぶ必要があるカードか(1体を狙うダメージ・ウイルス等を含む)。
+ * state を渡すと、今のモードで働く「〜モードなら:敵1体に〜」も数える(モードが合わないときは対象を選ばせない)
+ */
+export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>, state?: Pick<BattleState, 'player'>): boolean {
+  const effects = state ? activeEffects(stats.effects, state.player.protocol) : stats.effects;
+  return effects.some(
     (e) =>
       ((e.type === 'damage' ||
         e.type === 'shieldBash' ||
@@ -114,7 +138,9 @@ export function cardNeedsTarget(stats: Pick<CardStats, 'effects'>): boolean {
         e.type === 'detonateBombs' ||
         e.type === 'trace' ||
         e.type === 'banTrace' ||
-        e.type === 'executeDamage') &&
+        e.type === 'executeDamage' ||
+        e.type === 'kindPlayedBonus' ||
+        e.type === 'bonusDamage') &&
         e.target === 'single') ||
       e.type === 'burn' || e.type === 'targetJam' || e.type === 'targetVulnerable' || e.type === 'spreadBurn',
   );
@@ -133,7 +159,10 @@ function getCostBeforeDomain(state: BattleState, uid: string): number {
   const firstCardDiscount = state.relics.includes('echo_analysis') && !state.playedThisTurn?.length ? 1 : 0;
   // 呪い「破損コード」:手札にある間、毎ターン最初に使うカードのコスト+1
   const corrupted = !state.playedThisTurn?.length && hasInHand(state, 'corrupt_code') ? 1 : 0;
-  return Math.max(0, getCardStats(card).cost - state.modifiers.nextCardDiscount - firstCardDiscount) +
+  const stats = getCardStats(card);
+  // プロセス事前解析:「次の常駐カード−NEN」は常駐カードにだけ効く
+  const installDiscount = isInstallCard(stats) ? state.modifiers.nextInstallDiscount ?? 0 : 0;
+  return Math.max(0, stats.cost - state.modifiers.nextCardDiscount - installDiscount - firstCardDiscount) +
     (state.player.conditions?.lockout?.amount ?? 0) + corrupted;
 }
 
@@ -229,7 +258,7 @@ export function predictConditionalMove(state: BattleState, move: EnemyMove): Con
   }
   if (move.type === 'mirror') {
     const attacks = state.attacksThisTurn ?? 0;
-    const defenses = state.playedThisTurn?.filter((uid) => CARD_DEFINITIONS[state.cards[uid]?.defId]?.kind === 'defense').length ?? 0;
+    const defenses = state.playedThisTurn?.filter((uid) => state.cards[uid] && getCardKind(state.cards[uid]) === 'defense').length ?? 0;
     // 攻撃カードが防御カードより多いと FW、それ以外は攻撃
     return { kind: 'mirror', attacks, defenses, enemyBlocks: attacks > defenses };
   }
@@ -554,6 +583,12 @@ function startPlayerTurn(state: BattleState): void {
   state.turnDamage = 0;
   state.playedThisTurn = [];
   state.attacksThisTurn = 0;
+  if (state.modesUsedThisTurn) state.modesUsedThisTurn = [];
+  if (state.modifiers.nextInstallDiscount) state.modifiers.nextInstallDiscount = 0;
+  for (const trigger of state.player.modeTriggers ?? []) {
+    trigger.count = 0;
+    trigger.fired = false;
+  }
   // 完全防御態勢(ブルー):ターンが変わっても FW の一部が残る
   state.player.block = Math.floor(state.player.block * Math.min(1, state.player.fwRetain ?? 0));
   if (state.player.wormEngineDraws) state.player.wormEngineDraws = 0;
@@ -818,6 +853,18 @@ function jamEnemy(state: BattleState, enemy: EnemyState, turns: number): void {
   if (reduceStability(enemy, 5)) addLog(state, 'CHRONOS // 時限演算中断', 'good', 'player', 'status');
 }
 
+/** カード1枚を使っている間だけの情報(playCard が作り、applyEffect に渡す) */
+interface PlayContext {
+  uid: string;
+  name: string;
+  /** 使い始めたときのモード(切り替えカードで変わる前) */
+  startMode?: ProtocolMode;
+  /** 動的プロトコル最適化で選んだ切り替え先 */
+  protocolTarget?: ProtocolMode;
+  /** このカードで奪った敵の FW の合計(暗号鍵反転砲) */
+  stolenFw: number;
+}
+
 function applyEffect(
   state: BattleState,
   effect: CardEffect,
@@ -827,11 +874,13 @@ function applyEffect(
   attackFrames: BattleSnapshot[],
   directHits?: Map<EnemyState, number>,
   attackCard = false,
+  ctx?: PlayContext,
 ): void {
   // 基本ダメージを含むカードでは二重加算を避けるためスケーリング側の攻撃加算を0にする
   const hit = (enemy: EnemyState, amount: number, piercing = false, virus = false) => {
     const isVirus = virus || effect.type === 'consumeHeat';
-    const source = isVirus ? 'virus' : effect.type === 'purgeNoise' ? 'other' : piercing ? 'pierce' : 'direct';
+    // 常駐が自動で与える追加ダメージ(分散演算ネットワーク)はカードの攻撃ではない
+    const source = isVirus ? 'virus' : effect.type === 'purgeNoise' || (effect.type === 'bonusDamage' && !attackCard) ? 'other' : piercing ? 'pierce' : 'direct';
     const extra = attackCard && (source === 'direct' || source === 'pierce') ? domainBonus(state, 'attackBasis', amount, 12) : 0;
     const dealt = damageEnemy(state, enemy, amount + extra, piercing, virus, false, source);
     if (directHits && enemy.act2Elite?.reflection && !virus && effect.type !== 'consumeHeat') {
@@ -1022,9 +1071,71 @@ function applyEffect(
       if (active) {
         for (const inner of effect.effects) {
           if (state.status !== 'playing') break;
-          applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard);
+          applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard, ctx);
         }
       }
+      break;
+    }
+    case 'kindPlayedBonus': {
+      if (state.player.protocol !== effect.mode) break;
+      // playCard が先にこのカードを playedThisTurn の最後に入れているので、最後の1枚(自分)は数えない
+      const prior = (state.playedThisTurn ?? []).slice(0, -1)
+        .filter((uid) => state.cards[uid] && getCardKind(state.cards[uid]) === effect.kind).length;
+      const extra = Math.min(effect.cap, prior * effect.per);
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (extra <= 0 || targets.length === 0) break;
+      // 追加分。基本ダメージに乗せた「次の攻撃+N」などはもう乗せない(Phase 1 の二重加算の防止と同じ)
+      for (const enemy of targets) hit(enemy, extra + scaleAttackBonus, Boolean(effect.pierce));
+      attackFrames.push(battleSnapshot(state));
+      break;
+    }
+    case 'bonusDamage': {
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (targets.length === 0) break;
+      for (const enemy of targets) hit(enemy, effect.amount + scaleAttackBonus, Boolean(effect.pierce));
+      attackFrames.push(battleSnapshot(state));
+      break;
+    }
+    case 'ifTrinity': {
+      // このカード自身のモードは、playCard の最後に記録するので数えない
+      const used = state.modesUsedThisTurn ?? [];
+      if (!state.player.protocol || !PROTOCOL_MODES.every((mode) => used.includes(mode))) break;
+      addLog(state, 'トリニティ:3モード達成', 'good', 'player');
+      for (const inner of effect.effects) {
+        if (state.status !== 'playing') break;
+        applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard, ctx);
+      }
+      break;
+    }
+    case 'modeTrigger': {
+      if (!ctx || !state.player.protocol) break;
+      const triggers = state.player.modeTriggers ??= [];
+      // 再帰処理などで同じカードの効果が2回働いても、設置は1枚につき1つ
+      if (triggers.some((trigger) => trigger.uid === ctx.uid)) break;
+      triggers.push({ uid: ctx.uid, name: ctx.name, mode: effect.mode, kind: effect.kind, need: effect.need, effects: effect.effects, count: 0, fired: false });
+      break;
+    }
+    case 'nextInstallDiscount':
+      // 重ねて足さず、大きい方を残す
+      state.modifiers.nextInstallDiscount = Math.max(state.modifiers.nextInstallDiscount ?? 0, effect.amount);
+      break;
+    case 'protocolShift': {
+      const mode = ctx?.startMode;
+      if (!mode) break;
+      // 使ったときのモードの効果だけ。切り替えは効果のあと(切り替え先の効果は働かない)
+      for (const inner of effect[mode]) {
+        if (state.status !== 'playing') break;
+        applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard, ctx);
+      }
+      if (ctx.protocolTarget && ctx.protocolTarget !== state.player.protocol) changeProtocol(state, ctx.protocolTarget);
+      break;
+    }
+    case 'stolenFwStrike': {
+      const extra = Math.min(effect.cap, ctx?.stolenFw ?? 0);
+      const targets = livingEnemies(state);
+      if (targets.length === 0) break;
+      for (const enemy of targets) hit(enemy, effect.amount + extra + scaleAttackBonus);
+      attackFrames.push(battleSnapshot(state));
       break;
     }
     case 'perSwitchFw':
@@ -1286,6 +1397,7 @@ function applyEffect(
         enemy.block = 0;
         if (effect.steal && stolen > 0) {
           gainBlock(state, stolen);
+          if (ctx) ctx.stolenFw += stolen;
         }
       }
       break;
@@ -1378,7 +1490,17 @@ export interface PlayResult {
   reason?: string;
 }
 
-export function playCard(prev: BattleState, uid: string, targetUid?: string): PlayResult {
+export interface PlayOptions {
+  /** 動的プロトコル最適化:効果のあとに切り替えるモード(今のモード以外) */
+  protocolTarget?: ProtocolMode;
+}
+
+/** このカードを使うときに、切り替え先のモードを選ぶ必要があるか(動的プロトコル最適化) */
+export function cardNeedsProtocolChoice(stats: Pick<CardStats, 'effects'>, state: Pick<BattleState, 'player'>): boolean {
+  return Boolean(state.player.protocol) && stats.effects.some((effect) => effect.type === 'protocolShift');
+}
+
+export function playCard(prev: BattleState, uid: string, targetUid?: string, options: PlayOptions = {}): PlayResult {
   if (prev.status !== 'playing') return { state: prev, accepted: false, reason: '戦闘は終わっています。' };
   if (!prev.hand.includes(uid)) return { state: prev, accepted: false, reason: 'そのカードは手札にありません。' };
   const card = prev.cards[uid];
@@ -1388,9 +1510,14 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   const stats = getCardStats(card);
   const cost = getPlayCost(prev, uid);
   if (cost > prev.player.energy) return { state: prev, accepted: false, reason: `帯域が足りません(必要 ${cost} / 残り ${prev.player.energy})。` };
+  const kind = getCardKind(card);
+  const shift = cardNeedsProtocolChoice(stats, prev);
+  if (shift && (!options.protocolTarget || options.protocolTarget === prev.player.protocol || !PROTOCOL_MODES.includes(options.protocolTarget))) {
+    return { state: prev, accepted: false, reason: '切り替え先のモードを選んでください。' };
+  }
 
   let target: EnemyState | undefined;
-  if (cardNeedsTarget(stats)) {
+  if (cardNeedsTarget(stats, prev)) {
     const living = livingEnemies(prev);
     const chosen = targetUid ? living.find((e) => e.uid === targetUid) : living.length === 1 ? living[0] : undefined;
     if (!chosen) return { state: prev, accepted: false, reason: '対象の敵を選んでください。' };
@@ -1405,11 +1532,18 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   if (state.player.conditions) delete state.player.conditions.lockout;
   // 「次のカード−1EN」は、どのカードを使っても1回で消える
   state.modifiers.nextCardDiscount = 0;
+  // 「次の常駐カード−NEN」は常駐カードを使ったときだけ消える
+  if (state.modifiers.nextInstallDiscount && isInstallCard(stats)) state.modifiers.nextInstallDiscount = 0;
   state.hand = state.hand.filter((h) => h !== uid);
   state.usesThisBattle[uid] = (state.usesThisBattle[uid] ?? 0) + 1;
   state.playedThisTurn = [...(state.playedThisTurn ?? []), uid];
 
-  const isAttack = def.kind === 'attack';
+  const isAttack = kind === 'attack';
+  // カードを使い始めたときのモード(モード履歴・常駐の条件はこのモードで数える)
+  const startMode = prev.player.protocol;
+  const ctx: PlayContext = { uid, name: stats.name, startMode, protocolTarget: shift ? options.protocolTarget : undefined, stolenFw: 0 };
+  // このカードを使う前から設置してあった常駐だけを数える(設置したカード自身は数えない)
+  const armedTriggers = new Set((prev.player.modeTriggers ?? []).map((trigger) => trigger.uid));
   // 切り替えカード(標準):効果の前にモードを切り替える。自由な切り替えの回数は減らない
   const setProtocol = stats.effects.find((effect) => effect.type === 'setProtocol');
   if (setProtocol && state.player.protocol) changeProtocol(state, setProtocol.mode);
@@ -1419,7 +1553,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   // 権限昇格(レッド)の上乗せは、このカードで侵入が増える前の段階で決まる
   const bonus = isAttack ? state.modifiers.nextAttackBonus + (strikeChip ? 3 : 0) + genesisBoost + privilegeAttackBonus(state.player.intrusion) +
     protocolAttackBonus(state.player.protocol, state.player.protocolOverride) : 0;
-  const doubleDefense = def.kind === 'defense' && !state.relicActivations?.dual_exec && activateRelic(state, 'dual_exec');
+  const doubleDefense = kind === 'defense' && !state.relicActivations?.dual_exec && activateRelic(state, 'dual_exec');
   const times = 1 + Number(isAttack && state.modifiers.repeatNextAttack) +
     Number(doubleDefense || (card.injection === 'recurse' && firstUse));
   if (isAttack) {
@@ -1446,7 +1580,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
       const adjusted = doubled && tagged.type === 'damage' ? { ...tagged, amount: tagged.amount * 2 } : tagged;
       const curseDamageBefore = metrics.curseDamage ?? 0;
       // 「次の攻撃+N」は1回目の発動で使い切る(2回発動の2回目には乗せない。乗せると+Nが倍になり、連撃と重なって極端に強くなる)
-      applyEffect(state, adjusted, target, t === 0 ? bonus : 0, stats.effects, attackFrames, reflectedHits, isAttack);
+      applyEffect(state, adjusted, target, t === 0 ? bonus : 0, stats.effects, attackFrames, reflectedHits, isAttack, ctx);
       state.player.block -= domainBonus(state, 'fwBasis', Math.max(0, state.player.block - block), 8);
       metrics.fw += Math.max(0, state.player.block - block);
       metrics.healed += Math.max(0, state.player.hp - hp);
@@ -1454,27 +1588,30 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
       notePeaks(state);
     }
   }
-  if (def.kind === 'defense' && (state.player.disruptFw ?? 0) > 0) {
+  if (kind === 'defense' && (state.player.disruptFw ?? 0) > 0) {
     // 攪乱プロトコル:妨害中の敵の数だけ、防御カードの FW が増える
     const disrupted = livingEnemies(state).filter(isDisrupted).length;
     const before = state.player.block;
     gainBlock(state, disruptionFw(state.player.disruptFw ?? 0, disrupted));
     metrics.fw += Math.max(0, state.player.block - before);
   }
-  if (def.kind === 'defense' && state.player.protocol === 'defense' && state.status === 'playing') {
+  // 使ったときにモードを切り替えるカード(動的プロトコル最適化)は、使ったときのモードで判定する
+  const bonusMode = shift ? startMode : state.player.protocol;
+  if (kind === 'defense' && bonusMode === 'defense' && state.status === 'playing') {
     const before = state.player.block;
     gainBlock(state, PROTOCOL_DEFENSE_FW);
     metrics.fw += Math.max(0, state.player.block - before);
   }
-  if (def.kind === 'utility' && state.player.protocol === 'recon' && state.status === 'playing' &&
+  if (kind === 'utility' && bonusMode === 'recon' && state.status === 'playing' &&
     (state.player.protocolDraws ?? 0) < PROTOCOL_RECON_DRAW_CAP) {
     state.player.protocolDraws = (state.player.protocolDraws ?? 0) + 1;
     drawCards(state, 1);
   }
   const { hp: hpAfterEffects, block: blockAfterEffects } = state.player;
+  runModeTriggers(state, kind, startMode, armedTriggers, attackFrames);
   if (isAttack) state.attacksThisTurn = (state.attacksThisTurn ?? 0) + 1;
   if (state.player.intrusion !== undefined) {
-    const gain = privilegeGain(def.kind, stats.effects.some((effect) => effect.type === 'selfDamage')) +
+    const gain = privilegeGain(kind, stats.effects.some((effect) => effect.type === 'selfDamage')) +
       Number(isAttack && state.bruteForceTurn === state.turn);
     const before = privilegeTier(state.player.intrusion);
     state.player.intrusion = addIntrusion(state.player.intrusion, gain);
@@ -1483,8 +1620,8 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   }
   const chainTarget = target?.hp ? target : livingEnemies(state)[0];
   if (isAttack && state.attacksThisTurn === 3 && chainTarget && activateRelic(state, 'chain_cpu')) damageEnemy(state, chainTarget, 4, false, false, false, 'other');
-  if (def.kind === 'defense' && state.playedThisTurn.filter((used) =>
-    CARD_DEFINITIONS[state.cards[used].defId].kind === 'defense').length === 3 && activateRelic(state, 'defense_chip')) {
+  if (kind === 'defense' && state.playedThisTurn.filter((used) =>
+    getCardKind(state.cards[used]) === 'defense').length === 3 && activateRelic(state, 'defense_chip')) {
     gainBlock(state, 6);
   }
   if (card.injection === 'overload' || exhaustsOnPlay(stats)) exhaustCard(state, uid);
@@ -1510,7 +1647,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   )) recordInjection(state, injection);
 
   // 解析コンボ(補助 → 攻撃で1ターンに1回 帯域+1)
-  if (def.kind === 'utility' && state.modifiers.reconCombo === 'none') {
+  if (kind === 'utility' && state.modifiers.reconCombo === 'none') {
     state.modifiers.reconCombo = 'ready';
   } else if (isAttack && state.modifiers.reconCombo === 'ready') {
     state.modifiers.reconCombo = 'done';
@@ -1526,12 +1663,12 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   metrics.fw += Math.max(0, state.player.block - blockAfterEffects);
   for (const enemy of livingEnemies(state)) {
     const elite = enemy.act1Elite;
-    if (elite?.trap !== def.kind) continue;
+    if (elite?.trap !== kind) continue;
     delete elite.trap;
-    if (def.kind === 'attack') enemy.block += TRAPPER_ATTACK_FW;
-    if (def.kind === 'defense') state.player.block = Math.max(0, state.player.block - TRAPPER_FW_LOSS);
-    if (def.kind === 'utility') pollute(state, TRAPPER_NOISE, 'discard');
-    addLog(state, `${enemy.name} // ${TRAP_LABEL[def.kind]} 発動`, 'bad', 'enemy', 'status');
+    if (kind === 'attack') enemy.block += TRAPPER_ATTACK_FW;
+    if (kind === 'defense') state.player.block = Math.max(0, state.player.block - TRAPPER_FW_LOSS);
+    if (kind === 'utility') pollute(state, TRAPPER_NOISE, 'discard');
+    addLog(state, `${enemy.name} // ${TRAP_LABEL[kind]} 発動`, 'bad', 'enemy', 'status');
   }
   for (const [enemy, dealt] of reflectedHits ?? []) {
     if (!enemy.hp || state.status !== 'playing') continue;
@@ -1575,14 +1712,34 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string): Pl
   addLog(state, `${detail}［${stats.name}${times === 2 ? '×2' : ''}］`, 'info', 'player', recovered > 0 ? 'heal' : statusEffect ? 'status' : undefined);
   const overload = state.player.conditions?.overload;
   if (overload && state.playedThisTurn.length === overload.amount) damagePlayerDirect(state, 4, 'statusDamage');
-  if (trackBeastCard(state, def.kind, cost, stats.effects.some((effect) => /burn|heat/i.test(effect.type)))) {
+  if (trackBeastCard(state, kind, cost, stats.effects.some((effect) => /burn|heat/i.test(effect.type)))) {
     inflictStatus(state, 'erosion', 1, 3);
+  }
+  if (startMode) {
+    const modes = state.modesUsedThisTurn ??= [];
+    if (!modes.includes(startMode)) modes.push(startMode);
   }
   updatePhases(state);
   checkVictory(state);
   if (state.status !== 'playing' || !livingEnemies(state).some((enemy) => enemy.defId === 'null_overseer')) delete state.domain;
   notePeaks(state);
   return { state, accepted: true, attackFrames };
+}
+
+/** 「〜モードで〜カードを〜枚使うと」の常駐を数え、そろったら発動する(カードの使用としては数えない) */
+function runModeTriggers(state: BattleState, kind: CardKind, startMode: ProtocolMode | undefined, armed: ReadonlySet<string>, attackFrames: BattleSnapshot[]): void {
+  if (!startMode || state.status !== 'playing') return;
+  for (const trigger of state.player.modeTriggers ?? []) {
+    if (!armed.has(trigger.uid) || trigger.fired || trigger.mode !== startMode || trigger.kind !== kind) continue;
+    trigger.count += 1;
+    if (trigger.count < trigger.need) continue;
+    trigger.fired = true;
+    addLog(state, `[${trigger.name}] ${PROTOCOL_LABEL[trigger.mode]}モードで${trigger.need}枚:発動`, 'good', 'player');
+    for (const effect of trigger.effects) {
+      if (state.status !== 'playing') break;
+      applyEffect(state, effect, undefined, 0, trigger.effects, attackFrames);
+    }
+  }
 }
 
 /** ターン終了:手札を捨て、敵が予告どおりに動き、次のターンを始める */

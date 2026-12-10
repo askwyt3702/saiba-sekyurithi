@@ -9,7 +9,8 @@ import { CURSE_DEFINITIONS } from './curses';
 import { COMMON_CARDS } from './commonCards';
 import { EXPANSION_CARDS } from './expansionCards';
 import { STRATEGY_CARDS } from './strategyCards';
-import type { CardAffiliation, CardDefinition, LoadoutId } from './types';
+import { STANDARD_EXPANSION_CARDS } from './standardExpansion';
+import type { CardAffiliation, CardDefinition, CardInstance, CardKind, LoadoutId } from './types';
 
 export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
   ...CURSE_DEFINITIONS,
@@ -22,8 +23,9 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'uncommon',
     lore: '攻撃の手順をスクリプトにして、速く正確にくり返す。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'nextAttackBonus', amount: 3 }], text: '次の攻撃＋3。' },
-      2: { cost: 1, effects: [{ type: 'nextAttackBonus', amount: 5 }], text: '次の攻撃＋5。' },
+      // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):次の攻撃 +3→+6、+5→+9
+      1: { cost: 1, effects: [{ type: 'nextAttackBonus', amount: 6 }], text: '次の攻撃＋6。' },
+      2: { cost: 1, effects: [{ type: 'nextAttackBonus', amount: 9 }], text: '次の攻撃＋9。' },
     },
     branches: [
       { id: 'auto_parallel', name: '並列実行', cost: 1, effects: [{ type: 'repeatNextAttack' }], text: '次の攻撃カードを2回発動。' },
@@ -359,7 +361,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     },
     branches: [
       { id: 'qd_instant', name: 'ゼロレイテンシ復号', cost: 0, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'draw', amount: 1 }, { type: 'nextCardDiscount', amount: 1 }], text: '0EN・敵全体FW強奪＋脆弱2T＋1ドロー＋次−1EN。' },
-      { id: 'qd_crush', name: '暗号鍵反転砲', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'block', amount: 5 }, { type: 'shieldBash', multiplier: 0.5, target: 'all' }], text: '敵全体FW強奪＋FW5＋現在のFWの半分を敵全体に与える。' },
+      // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):「今のFWの半分を敵全体に」をやめ、「このカードで奪ったFWの合計」を追加ダメージにする
+      { id: 'qd_crush', name: '暗号鍵反転砲', cost: 1, effects: [{ type: 'block', amount: 5 }, { type: 'stripBlock', steal: true, target: 'all' }, { type: 'stolenFwStrike', amount: 8, cap: 30 }], text: 'FW5＋敵全体のFWを奪い取る＋敵全体に8ダメージ(奪ったFWの合計を追加・1体最大+30)。' },
       { id: 'qd_total', name: '全方位プロトコル停止', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'all' }, { type: 'clearEnemyBuff', target: 'all' }, { type: 'vulnerable', amount: 2 }, { type: 'jam', amount: 2 }], text: '全体FW強奪＋敵バフ解除＋脆弱2T＆ジャム2T。' },
     ],
   },
@@ -433,6 +436,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
   ...ARCHETYPE_CARDS,
   ...EXPANSION_CARDS,
   ...STRATEGY_CARDS,
+  ...STANDARD_EXPANSION_CARDS,
 };
 
 /** 標準侵入者の初期デッキ */
@@ -471,6 +475,14 @@ function affiliationMatches(affiliation: CardAffiliation, loadoutId: LoadoutId):
 export function canAcquireCard(defId: string, loadoutId: LoadoutId): boolean {
   const def = CARD_DEFINITIONS[defId];
   return Boolean(def && !def.unplayable && affiliationMatches(def.affiliation, loadoutId));
+}
+
+/** カード1枚の種類。進化先で種類が変わるカード(フルスタック展開→バック特化など)は進化先の種類(カード調整 Phase 2) */
+export function getCardKind(card: Pick<CardInstance, 'defId' | 'level' | 'branchId'>): CardKind {
+  const def = CARD_DEFINITIONS[card.defId];
+  if (!def) throw new Error(`unknown card: ${card.defId}`);
+  if (card.level !== 3) return def.kind;
+  return def.branches.find((b) => b.id === card.branchId)?.kind ?? def.kind;
 }
 
 export function getEvolutionBranches(defId: string, loadoutId: LoadoutId) {

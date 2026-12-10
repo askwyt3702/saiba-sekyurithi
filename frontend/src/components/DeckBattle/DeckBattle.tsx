@@ -9,6 +9,7 @@ import { BattleHealthBar } from './BattleHealthBar';
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { QUESTION_DIFFICULTY_LABEL, type DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
+  cardNeedsProtocolChoice,
   cardNeedsTarget,
   createBattle,
   doesCardHitWeakness,
@@ -30,7 +31,7 @@ import {
   switchProtocol,
 } from '../../game/deckbattle/battle';
 import { getCardTelemetry } from '../../game/deckbattle/attackTelemetry';
-import { CARD_AFFILIATION_LABEL, getEvolutionBranches } from '../../game/deckbattle/cards';
+import { CARD_AFFILIATION_LABEL, getCardKind, getEvolutionBranches } from '../../game/deckbattle/cards';
 import { generateRunMap, getBattleFormations } from '../../game/deckbattle/map';
 import { ADAPT_CAP, ADAPT_REDUCTION, DAMAGE_LABELS, DOMAIN_LABELS, PHOENIX_REVIVE_RATIO, TIMEKEEPER_EXTRA, archiveGuards, type Domain } from '../../game/deckbattle/act3Elites';
 import { CHRONOS_STABILITY, PARASITE_ABSORB, PARASITE_CAP, REFLECTION_CAP, REFLECTION_RATE, REPLICATION_CAP, replicas } from '../../game/deckbattle/act2Elites';
@@ -171,7 +172,11 @@ import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../
 import { INJECTIONS, SHOP_INJECTION_COST, injectionIssue, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
-import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_PHASES, BEAST_STATS, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_ID, BEAST_PHASES, BEAST_STATS, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import {
+  STANDARD_BUILD_IDS, STANDARD_BUILD_STAGES, STANDARD_BUILD_STAGE_LABEL, STANDARD_BUILDS,
+  createStandardBuildDeck, parseStandardBuildPreset, standardBuildPresetValue,
+} from '../../game/deckbattle/standardBuilds';
 import beastIdle from '../../assets/beast-idle.webp';
 import beastAttack from '../../assets/beast-attack.webp';
 import beastGuard from '../../assets/beast-guard.webp';
@@ -197,7 +202,9 @@ import { GameTooltip } from './GameTooltip';
 import { tip } from './tip';
 import { PrivilegePrompt } from './PrivilegePrompt';
 import { ProtocolSwitch } from './ProtocolSwitch';
-import { PROTOCOL_LABEL, type ProtocolMode } from '../../game/deckbattle/protocol';
+import { PROTOCOL_LABEL, PROTOCOL_MODES, type ProtocolMode } from '../../game/deckbattle/protocol';
+import { getProtocolProgress } from '../../game/deckbattle/protocolProgress';
+import { ProtocolChoiceDialog } from './ProtocolChoiceDialog';
 import { DecoyChip, DecoyShields } from './DecoyShields';
 import { outbreakSpread } from '../../game/deckbattle/infection';
 import { isIdentified, TRACE_IDENTIFIED_AT } from '../../game/deckbattle/hunting';
@@ -723,7 +730,7 @@ interface SavedRunView {
 
 interface DeckBattleProps {
   forbiddenPreview?: boolean;
-  elitePreviewAct?: 1 | 2 | 3;
+  elitePreviewAct?: 1 | 2 | 3 | 4;
   tutorialOnly?: boolean;
   startFresh?: boolean;
   onBackToMissions: () => void;
@@ -1219,12 +1226,15 @@ export function DeckBattle({
 }: DeckBattleProps) {
   const previewAct = import.meta.env.DEV ? elitePreviewAct : undefined;
   const isolatedElitePreview = previewAct !== undefined;
-  const previewFormations = useMemo(() => previewAct ? getBattleFormations(previewAct) : [], [previewAct]);
+  // ACT4 は BEAST 戦だけ(カード調整 Phase 2 でテスト用に追加)
+  const previewFormations = useMemo(() => previewAct === 4
+    ? [{ kind: 'boss' as const, enemyIds: [BEAST_ID] }]
+    : previewAct ? getBattleFormations(previewAct) : [], [previewAct]);
   const forbiddenPreview = import.meta.env.DEV && (previewRequested || isolatedElitePreview);
   const [elitePreviewOutcome, setElitePreviewOutcome] = useState<string>();
   const [elitePreview, setElitePreview] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('enemy') ??
-      (previewAct === 3 ? 'adapt' : previewAct === 2 ? 'reflector' : 'overdrive');
+      (previewAct === 4 ? BEAST_ID : previewAct === 3 ? 'adapt' : previewAct === 2 ? 'reflector' : 'overdrive');
     const formation = previewFormations.find(item => item.enemyIds.join('+') === requested || item.enemyIds[0] === requested);
     return { formation: (formation ?? previewFormations[0])?.enemyIds.join('+') ?? '', team: 'balanced' as LoadoutId,
       security: 0, preset: 'starter', hp: '', encounterReady: false };
@@ -1234,8 +1244,15 @@ export function DeckBattle({
   const previewRun = useMemo(() => isolatedElitePreview ? createRun({
     loadoutId: elitePreview.team, securityLevel: elitePreview.security, mapSeed: 601,
   }) : undefined, [isolatedElitePreview, elitePreview.team, elitePreview.security]);
-  const previewDeck = previewRun?.deck.map((card, index): CardInstance => {
+  // 標準侵入者のテスト用デッキ(4構築×序盤・中盤・完成形)。中身は standardBuilds.ts
+  const previewBuild = elitePreview.team === 'balanced' ? parseStandardBuildPreset(elitePreview.preset) : undefined;
+  const previewBaseDeck = previewBuild ? createStandardBuildDeck(previewBuild.buildId, previewBuild.stage) : previewRun?.deck;
+  const previewDefaultRelics = previewBuild
+    ? [...STANDARD_BUILDS[previewBuild.buildId].stages[previewBuild.stage].relics]
+    : previewRun?.relics ?? [];
+  const previewDeck = previewBaseDeck?.map((card, index): CardInstance => {
     if (previewEdits[card.uid]) return { ...card, ...previewEdits[card.uid] };
+    if (previewBuild) return card;
     if (elitePreview.preset === 'late' && index < 8) {
       const branch = getEvolutionBranches(card.defId, elitePreview.team)[0];
       return { ...card, level: branch ? 3 : 2, branchId: branch?.id };
@@ -1335,6 +1352,8 @@ export function DeckBattle({
   }, []);
 
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  /** 切り替え先を選ぶカード(動的プロトコル最適化)を使う途中。選ぶまでは何も消費しない */
+  const [protocolChoice, setProtocolChoice] = useState<{ uid: string; targetUid?: string } | null>(null);
   const [audioOn, setAudioOn] = useState(() => isSoundEnabled() || isBgmEnabled());
   const [notice, setNotice] = useState<string | null>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
@@ -2330,7 +2349,21 @@ export function DeckBattle({
     setFx([]);
     setBanner(null);
     const hp = Math.max(1, Math.min(previewRun.maxHp, Math.floor(Number(elitePreview.hp) || previewRun.maxHp)));
-    const fresh = { ...previewRun, hp, relics: previewRelics ?? previewRun.relics };
+    const fresh = { ...previewRun, hp, relics: previewRelics ?? previewDefaultRelics, deck, nextUid: deck.length + 1 };
+    if (previewAct === 4) {
+      // BEAST 戦は本番と同じく禁断ルートへ入った状態から作る。試用ランなので図鑑・実績・戦績には残らない
+      const root = enterForbiddenRoot({ ...fresh, act: FINAL_ACT, status: 'won', startBonusChoices: [] });
+      const beastRun = { ...root, hp, maxHp: fresh.maxHp, relics: fresh.relics, tutorial: true as const };
+      clearMotion();
+      stopAttackVideo();
+      stopSpriteSeq();
+      actionLocked.current = false;
+      setRunNumber((number) => number + 1);
+      setRun(beastRun);
+      setBattle(createBattleForCurrentNode(beastRun, 601));
+      setPhase('battle');
+      return;
+    }
     const map = previewAct !== 1 ? generateRunMap(fresh.mapSeed, previewAct) : fresh.map;
     const node = map.nodes[fresh.currentNodeId];
     const run = { ...fresh, act: previewAct, tutorial: true as const, deck, currentBattleElite: kind === 'elite', map: {
@@ -2593,9 +2626,22 @@ export function DeckBattle({
     goToMap(run);
   };
 
-  const tryPlay = (uid: string, targetUid?: string) => {
+  const tryPlay = (uid: string, targetUid?: string, protocolTarget?: ProtocolMode) => {
     if (busy || actionLocked.current || isDrawing()) return;
-    const result = playCard(battle, uid, targetUid);
+    const pendingCard = battle.cards[uid];
+    if (!protocolTarget && pendingCard && cardNeedsProtocolChoice(getCardStats(pendingCard), battle)) {
+      // 使えないカード(帯域不足・使用済み)なら選ばせずに理由を出す。確認だけなので結果は捨てる
+      const probe = playCard(battle, uid, targetUid, { protocolTarget: PROTOCOL_MODES.find((mode) => mode !== battle.player.protocol) });
+      if (!probe.accepted) {
+        setNotice(probe.reason ?? 'そのカードは使えません。');
+        playSound('alert');
+        return;
+      }
+      playSound('modalOpen');
+      setProtocolChoice({ uid, targetUid });
+      return;
+    }
+    const result = playCard(battle, uid, targetUid, { protocolTarget });
     if (!result.accepted) {
       setNotice(result.reason ?? 'そのカードは使えません。');
       playSound('alert');
@@ -2607,7 +2653,7 @@ export function DeckBattle({
     if (source) cardPositions.current.set(uid, source);
     const def = getCardDefinition(card.defId);
     const stats = getCardStats(card);
-    const kind = def.kind;
+    const kind = getCardKind(card);
     const isAoe = stats.effects.some((e) => 'target' in e && e.target === 'all');
     const telemetry = getCardTelemetry(card.defId);
     const targetEnemy = targetUid
@@ -2675,7 +2721,7 @@ export function DeckBattle({
     const unplayable = Boolean(def.unplayable);
     const turnLimit = hasReachedCardTurnLimit(battle, card);
     const affordable = !unplayable && !turnLimit && cost <= battle.player.energy;
-    const needsTarget = cardNeedsTarget(stats) && livingEnemies(battle).length > 1;
+    const needsTarget = cardNeedsTarget(stats, battle) && livingEnemies(battle).length > 1;
 
     // タッチ操作時はホバーが無いため、1タップ目で拡大確認＋用語解説を出し、2タップ目（または敵タップ）で使用する
     if (touchMode) {
@@ -2742,7 +2788,7 @@ export function DeckBattle({
     const selCard = battle.cards[selectedUid];
     if (!selCard) return;
     const selStats = getCardStats(selCard);
-    if (!cardNeedsTarget(selStats)) {
+    if (!cardNeedsTarget(selStats, battle)) {
       playSound('uiCancel');
       setSelectedUid(null);
       clearPreview();
@@ -3028,6 +3074,7 @@ export function DeckBattle({
   const playerGuarding = !playerHurt && !playerAttacking && Boolean(shield);
   const playerMotion = playerAttacking ? launch : playerHit ?? shield;
   const { player, modifiers } = shown;
+  const protocolProgress = getProtocolProgress(shown);
   const hpRatio = Math.max(0, player.hp / player.maxHp);
   const currentNode = getCurrentNode(run);
   const isBoss = currentNode.kind === 'boss';
@@ -3330,7 +3377,7 @@ export function DeckBattle({
             url.searchParams.delete('state');
             window.location.assign(url);
           }}>
-            {[1, 2, 3].map(act => <option key={act} value={act}>ACT {act}</option>)}
+            {[1, 2, 3, 4].map(act => <option key={act} value={act}>{act === 4 ? 'ACT 4(BEAST)' : `ACT ${act}`}</option>)}
           </select></label>
           <label>敵・編成<select value={elitePreview.formation} onChange={(e) => setElitePreview({ ...elitePreview, formation: e.target.value })}>
             {(['battle', 'elite', 'boss'] as const).map(kind => <optgroup key={kind} label={{ battle: '通常敵', elite: '強敵', boss: 'ボス' }[kind]}>
@@ -3341,7 +3388,8 @@ export function DeckBattle({
           <label>チーム<select value={elitePreview.team} onChange={(e) => {
             setPreviewEdits({});
             setPreviewRelics(undefined);
-            setElitePreview({ ...elitePreview, team: e.target.value as LoadoutId });
+            const team = e.target.value as LoadoutId;
+            setElitePreview({ ...elitePreview, team, preset: team !== 'balanced' && parseStandardBuildPreset(elitePreview.preset) ? 'starter' : elitePreview.preset });
           }}>
             {ALL_LOADOUT_IDS.map((id) => <option key={id} value={id}>{LOADOUT_DEFINITIONS[id].name}</option>)}
           </select></label>
@@ -3350,9 +3398,20 @@ export function DeckBattle({
           </select></label>
           <label>デッキ<select value={elitePreview.preset} onChange={e => {
             setPreviewEdits({});
+            // テスト用デッキはレリックも構築ごとに決めてあるので、切り替えたら構築の初期値へ戻す
+            if (parseStandardBuildPreset(e.target.value) || previewBuild) setPreviewRelics(undefined);
             setElitePreview({ ...elitePreview, preset: e.target.value });
           }}>
             <option value="starter">初期</option><option value="mid">中盤相当</option><option value="late">終盤相当</option>
+            {elitePreview.team === 'balanced' && STANDARD_BUILD_IDS.map((buildId) => (
+              <optgroup key={buildId} label={`テスト用 ${STANDARD_BUILDS[buildId].name}`}>
+                {STANDARD_BUILD_STAGES.map((stage) => (
+                  <option key={stage} value={standardBuildPresetValue(buildId, stage)}>
+                    {STANDARD_BUILDS[buildId].name}・{STANDARD_BUILD_STAGE_LABEL[stage]}({STANDARD_BUILDS[buildId].stages[stage].cards.length}枚)
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select></label>
           <label>進入HP<input type="number" min={1} max={previewRun?.maxHp} placeholder={String(previewRun?.maxHp ?? '')}
             value={elitePreview.hp} onChange={e => setElitePreview({ ...elitePreview, hp: e.target.value })} /></label>
@@ -3360,7 +3419,7 @@ export function DeckBattle({
             onChange={(e) => setElitePreview({ ...elitePreview, encounterReady: e.target.checked })} />固有行動を確認できるターンから開始</label>}
           <details><summary>レリック設定</summary>
             {(Object.keys(RELIC_DEFINITIONS) as RelicId[]).map(id => {
-              const selected = previewRelics ?? previewRun?.relics ?? [];
+              const selected = previewRelics ?? previewDefaultRelics;
               return <label key={id}><input type="checkbox" checked={selected.includes(id)} onChange={e =>
                 setPreviewRelics(e.target.checked ? [...selected, id] : selected.filter(relic => relic !== id))} />{RELIC_DEFINITIONS[id].name}</label>;
             })}
@@ -3603,7 +3662,7 @@ export function DeckBattle({
               }}
               className={[
                 'db-arena',
-                selectedUid && (!touchMode || (battle.cards[selectedUid] && cardNeedsTarget(getCardStats(battle.cards[selectedUid]))))
+                selectedUid && (!touchMode || (battle.cards[selectedUid] && cardNeedsTarget(getCardStats(battle.cards[selectedUid]), battle)))
                   ? 'db-arena--targeting'
                   : '',
                 banner?.power === 'crit' ? 'db-arena--shake-crit' : banner?.power === 'heavy' ? 'db-arena--shake-heavy' : '',
@@ -4033,6 +4092,18 @@ export function DeckBattle({
                       tipAttrs={tip('次に使う攻撃カードの効果が丸ごと2回起きる。「次の攻撃+N」は1回目にだけ乗る。', '次の攻撃×2', 'buff', 'repeat', { terms: false })} />}
                     {modifiers.nextCardDiscount > 0 && <StatusBadge icon="discount" tone="buff" label="次のカードの帯域" value={`−${modifiers.nextCardDiscount}`}
                       tipAttrs={tip(`次に使うカード1枚(種類は問わない)の帯域コスト−${modifiers.nextCardDiscount}。0未満にはならない。`, `次のカード−${modifiers.nextCardDiscount}EN`, 'buff', 'discount')} />}
+                    {protocolProgress.installDiscount > 0 && <StatusBadge icon="discount" tone="buff" label="次の常駐カードの帯域" value={`−${protocolProgress.installDiscount}`}
+                      tipAttrs={tip(`次に使う常駐カード(戦闘中ずっと効果が続くカード)1枚の帯域コスト−${protocolProgress.installDiscount}。0未満にはならない。このターンの終わりに消える。`, `次の常駐カード−${protocolProgress.installDiscount}EN`, 'buff', 'discount', { terms: false })} />}
+                    {protocolProgress.triggers.map((trigger) => (
+                      <StatusBadge key={`trigger-${trigger.uid}`} icon="daemon" tone="buff" label={trigger.name}
+                        className={trigger.fired ? 'db-badge--trigger-fired' : undefined}
+                        value={trigger.fired ? '済' : `${Math.min(trigger.count, trigger.need)}/${trigger.need}`}
+                        tipAttrs={tip(`${PROTOCOL_LABEL[trigger.mode]}モードで${KIND_LABEL[trigger.kind]}カードを${trigger.need}枚使うと発動する(1ターン1回)。\nこのターン:${trigger.fired ? '発動済み' : `${Math.min(trigger.count, trigger.need)}/${trigger.need}枚`}。ターンの始めに0へ戻る。`, `${trigger.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
+                    ))}
+                    {protocolProgress.trinity && <StatusBadge icon="combo" tone="buff" label="3モード達成"
+                      className={protocolProgress.trinity.achieved ? 'db-badge--trinity-done' : undefined}
+                      value={protocolProgress.trinity.achieved ? '★' : `${protocolProgress.trinity.used.length}/3`}
+                      tipAttrs={tip(`このターンに攻撃・防御・解析の各モードでカードを1枚以上使うと「3モード達成」。\n${PROTOCOL_MODES.map((mode) => `${protocolProgress.trinity?.used.includes(mode) ? '✔' : '・'} ${PROTOCOL_LABEL[mode]}モード`).join('\n')}\nモードを切り替えただけでは数えない。ターンの始めに戻る。`, protocolProgress.trinity.achieved ? '3モード達成!' : `3モード ${protocolProgress.trinity.used.length}/3`, 'buff', 'combo', { terms: false })} />}
                     {player.energyPenalty > 0 && <StatusBadge icon="detect" tone="bad" label="検知" value={`−${player.energyPenalty}`}
                       tipAttrs={tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')} />}
                     {(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
@@ -4424,7 +4495,7 @@ export function DeckBattle({
                         } as CSSProperties}
                         className={[
                           'db-card',
-                          `db-card--${def.kind}`,
+                          `db-card--${getCardKind(card)}`,
                           `db-card--${def.rarity}`,
                           unplayable ? 'db-card--noise' : '',
                           selectedUid === uid ? 'db-card--selected' : '',
@@ -4457,17 +4528,17 @@ export function DeckBattle({
                         {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
                         {touchMode && selectedUid === uid && affordable && (
                           <span className="db-card__touch-cue">
-                            {cardNeedsTarget(stats) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
+                            {cardNeedsTarget(stats, shown) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
                           </span>
                         )}
                         {isCoachCard && turn1Coach?.cardBadge && !(touchMode && selectedUid === uid) && (
                           <span className="db-card__coach-tag">▼ {turn1Coach.cardBadge}</span>
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
-                        <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[def.kind]}
+                        <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[getCardKind(card)]}
                           {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> · ◆ {INJECTIONS[card.injection][0]}</span>}
                         </span>
-                        <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
+                        <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
                         <CardName className="db-card__name" name={stats.name} />
                         <span className="db-card__desc"><EffectText text={stats.text} /></span>
                         {!unplayable && <span className="db-card__level">{xpProg.label}</span>}
@@ -4607,6 +4678,22 @@ export function DeckBattle({
           onBackToTitle();
         }}
       />}
+      {protocolChoice && phase === 'battle' && battle.cards[protocolChoice.uid] && battle.player.protocol && (
+        <ProtocolChoiceDialog
+          cardName={getCardStats(battle.cards[protocolChoice.uid]).name}
+          current={battle.player.protocol}
+          override={battle.player.protocolOverride}
+          onChoose={(mode) => {
+            const { uid, targetUid } = protocolChoice;
+            setProtocolChoice(null);
+            tryPlay(uid, targetUid, mode);
+          }}
+          onCancel={() => {
+            playSound('uiCancel');
+            setProtocolChoice(null);
+          }}
+        />
+      )}
       {gameOverPreviewing && <div className="go-dev" data-gameover-dev>
         <span>敗北演出プレビュー（{gameOverPreview.beast ? 'BEAST戦' : '通常戦闘'}）· セーブ・戦績・作戦記録には反映されません</span>
         <button type="button" onClick={() => replayGameOverPreview(false)}>再生</button>
@@ -4816,8 +4903,8 @@ function OracleCardRevealOverlay({ card, onClose }: { card: CardInstance; onClos
         <div className="db-oracle-reveal__stage">
           <div className={`db-card db-card--${def.kind} db-card--${def.rarity} db-oracle-reveal__card`}>
             <span className="db-card__cost">{stats.cost}</span>
-            <span className="db-card__band">{KIND_LABEL[def.kind]} · {def.rarity.toUpperCase()}</span>
-            <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
+            <span className="db-card__band">{KIND_LABEL[getCardKind(card)]} · {def.rarity.toUpperCase()}</span>
+            <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
             <CardName className="db-card__name" name={stats.name} />
             <span className="db-card__desc"><EffectText text={stats.text} /></span>
           </div>
@@ -5018,12 +5105,12 @@ function CardPreviewPanel({
       <div className="db-card-preview-float__tag">
         {telemetry.tag} // {card.uid}
       </div>
-      <div className={`db-card db-card--${def.kind} db-card--${def.rarity} db-card--preview-large`}>
+      <div className={`db-card db-card--${getCardKind(card)} db-card--${def.rarity} db-card--preview-large`}>
         <span className={`db-card__cost ${cost !== undefined && cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>
           {def.unplayable ? '×' : cost ?? stats.cost}
         </span>
-        <span className="db-card__band">{KIND_LABEL[def.kind]}</span>
-        <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={card.level} branchId={card.branchId} />
+        <span className="db-card__band">{KIND_LABEL[getCardKind(card)]}</span>
+        <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
         <CardName className="db-card__name" name={stats.name} />
         <span className="db-card__desc"><EffectText text={stats.text} /></span>
         <span className="db-card__lore">{def.lore}</span>
@@ -5044,7 +5131,7 @@ function CardPreviewPanel({
             <strong>Lv.3 進化先:</strong>
             {def.branches.map((b) => (
               <span key={b.id} className="db-preview-branch">
-                <CardName inline name={b.name} />({b.cost}EN){b.affiliation && ` · ${CARD_AFFILIATION_LABEL[b.affiliation]}`}:<EffectText text={b.text} />
+                <CardName inline name={b.name} />({b.cost}EN){b.kind && b.kind !== def.kind && ` · ${KIND_LABEL[b.kind]}カード`}{b.affiliation && ` · ${CARD_AFFILIATION_LABEL[b.affiliation]}`}:<EffectText text={b.text} />
               </span>
             ))}
           </span>

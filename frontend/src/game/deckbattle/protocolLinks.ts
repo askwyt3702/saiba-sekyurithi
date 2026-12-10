@@ -16,16 +16,20 @@ export const PROTOCOL_STRATEGY_LABEL: Record<ProtocolStrategy, string> = {
 interface ProtocolLink {
   strategy: ProtocolStrategy;
   part: Part;
+  /** 進化先ごとの例外。null ならその進化先には足さない(カード調整 Phase 2) */
+  branchParts?: Readonly<Record<string, Part | null>>;
 }
 
 export const PROTOCOL_LINKS: Record<string, ProtocolLink> = {
   // 攻撃居座り(手札温存バースト):攻撃モードのまま大技をためて撃つ
   packet_burst: { strategy: 'attack_stay', part: inMode('attack', draw(1)) },
   hybrid_cloud: { strategy: 'attack_stay', part: inMode('attack', nextAtk(3)) },
-  full_stack: { strategy: 'attack_stay', part: inMode('attack', nextAtk(4)) },
+  // バック特化は防御カードに作り直したので、攻撃モードの一文を足さない(カード調整 Phase 2)
+  full_stack: { strategy: 'attack_stay', part: inMode('attack', nextAtk(4)), branchParts: { fullstack_back: null } },
   script_auto: { strategy: 'attack_stay', part: inMode('attack', draw(1)) },
   graceful_shutdown: { strategy: 'attack_stay', part: inMode('attack', nextAtk(3)) },
-  overvolt: { strategy: 'attack_stay', part: inMode('attack', nextAtk(4)) },
+  // カード調整 Phase 2:極限クロック突破は攻撃モードの上乗せ+4→+8、冷却コンデンサ併用は「防御モードなら:FW4」に替える
+  overvolt: { strategy: 'attack_stay', part: inMode('attack', nextAtk(4)), branchParts: { ov_surge: inMode('attack', nextAtk(8)), ov_safe: inMode('defense', fw(4)) } },
   burst_budget: { strategy: 'attack_stay', part: inMode('attack', draw(1)) },
   quantum_decrypt: { strategy: 'attack_stay', part: inMode('attack', nextAtk(5)) },
   // 解析居座り(常駐デーモン):解析モードで引きながら常駐を積む
@@ -62,6 +66,9 @@ export function applyProtocolLinks(definitions: Record<string, CardDefinition>):
     if (def.levels[1].text.endsWith(`${link.part.text}。`)) continue;
     // 定義そのものを書き換える(ほかの表から同じ定義を参照しているため。applyPhase2CardBalance と同じやり方)
     def.levels = { 1: linked(def.levels[1], link.part), 2: linked(def.levels[2], link.part) };
-    def.branches = def.branches.map((branch) => linked(branch, link.part));
+    def.branches = def.branches.map((branch) => {
+      const part = link.branchParts && branch.id in link.branchParts ? link.branchParts[branch.id] : link.part;
+      return part ? linked(branch, part) : branch;
+    });
   }
 }

@@ -165,3 +165,9 @@
   opacity: 0.34;
   pointer-events: none;
 }
+/* カード調整 Phase 2:モード条件の常駐が発動済み(薄く)と、3モード達成(光らせる) */
+.db-badge.db-badge--trigger-fired { opacity: 0.55; }
+.db-badge.db-badge--trinity-done {
+  border-color: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.75);
+}
