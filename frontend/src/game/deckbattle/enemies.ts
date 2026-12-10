@@ -121,6 +121,18 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
       ],
     },
   },
+  scanner_tutorial: {
+    id: 'scanner_tutorial',
+    name: 'スキャナーbot（訓練機）',
+    icon: 'scannerBot',
+    maxHp: 80,
+    weakness: 'pierce',
+    pattern: [
+      { type: 'attack', amount: 9 },
+      { type: 'block', amount: 12 },
+      { type: 'attack', amount: 13 },
+    ],
+  },
   argus_tutorial: {
     id: 'argus_tutorial',
     name: '監視AI ARGUS（訓練機）',

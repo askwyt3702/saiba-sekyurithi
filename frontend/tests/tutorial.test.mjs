@@ -70,109 +70,190 @@ test('初回プレイヤーは自動でチュートリアルへ誘導され、�
   );
 });
 
-test('チュートリアル初期構成はレリック・常備ツール・5種の教材カードをすべて持つ', () => {
+test('チュートリアル初期構成は標準侵入者・固有能力レリック・常備ツール・段階ドロー用デッキを持つ', () => {
   const trial = run.createTutorialTrialRun();
   assert.equal(trial.tutorial, true);
-  assert.ok(trial.relics.includes('encrypted_vpn'), 'チュートリアル用レリックを持つ');
+  assert.equal(trial.loadoutId, 'balanced', '初回チュートリアルのキャラは標準侵入者');
+  assert.ok(trial.relics.includes('tactical_processor'), '固有能力レリック（プロトコル切替）を持つ');
+  assert.ok(trial.relics.includes('encrypted_vpn'), 'チュートリアル用レリック（暗号化VPN）を持つ');
   assert.ok(trial.tools.includes('overclock'), '帯域ブースト常備ツールを持つ');
   assert.ok(trial.tools.includes('hotfix'), '緊急パッチ常備ツールを持つ');
 
   const state = run.createBattleForCurrentNode(trial, tutorial.TUTORIAL_BATTLE_SEED);
-  const openingDefs = new Set(state.hand.map((uid) => state.cards[uid].defId));
-  for (const id of ['port_scan', 'thermal_spike', 'firewall', 'sql_injection', 'ssh_brute']) {
-    assert.ok(openingDefs.has(id), `初手5枚に ${id} が含まれる`);
-  }
+  assert.equal(state.player.protocol, 'attack', '戦闘開始時は攻撃モード');
+  assert.equal(state.enemies[0].defId, 'scanner_tutorial', '1戦目はチュートリアル用訓練機');
+  const openingDefs = state.hand.map((uid) => state.cards[uid].defId);
+  assert.ok(openingDefs.includes('ssh_brute'), '1T手札に攻撃カードが含まれる');
+  assert.ok(openingDefs.includes('firewall'), '1T手札に防御カードが含まれる');
   assert.ok(state.player.block > 0, 'レリック暗号化VPNにより1T開始時点でFWが付与される');
+  assert.ok(
+    tutorial.TUTORIAL_MASTERED_TOPICS.some((t) => t.title.includes('プロトコル切替')),
+    '修了サマリーに固有能力（プロトコル切替）が含まれる',
+  );
 });
 
-test('チュートリアル1戦目1Tは全9ステップへ短文分割され、1トピックずつスポットライト案内する', () => {
+test('チュートリアル1戦目は3ターンに分けて段階ガイドし、固有能力プロトコル切替とカード調整ドローを体験させる', () => {
   const trial = run.createTutorialTrialRun();
   let state = run.createBattleForCurrentNode(trial, tutorial.TUTORIAL_BATTLE_SEED);
   let ackStep = 0;
   const baseOpts = { isTutorialRun: true, isBoss: false, floor: 1, touchMode: false };
   const stepOpts = () => ({ ...baseOpts, ackStep });
 
-  // STEP 1: マナ(帯域) 説明 (次へ)
-  const s1 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s1.mode, 'guided');
-  assert.equal(s1.actionType, 'next');
-  assert.equal(s1.step, 1);
-  assert.equal(s1.totalSteps, 9);
-  assert.ok(s1.spotlights.includes('energy'));
-  assert.ok(s1.detail.length <= 90, '1ステップの本文が短く読みやすい');
+  // ==================== TURN 1 (全5ステップ): 基本・攻撃・レリック・FW防御 ====================
+  const t1s1 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t1s1.mode, 'guided');
+  assert.equal(t1s1.phaseLabel, 'TURN 1/3');
+  assert.equal(t1s1.actionType, 'next');
+  assert.equal(t1s1.step, 1);
+  assert.equal(t1s1.totalSteps, 5);
+  assert.ok(t1s1.spotlights.includes('energy'));
+  assert.ok(t1s1.detail.length <= 90);
   ackStep++;
 
-  // STEP 2: 解析コンボ始動 (port_scan)
-  const s2 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s2.step, 2);
-  assert.equal(s2.actionType, 'card');
-  assert.equal(state.cards[s2.highlightCardUid].defId, 'port_scan');
-  state = battle.playCard(state, s2.highlightCardUid).state;
+  const t1s2 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t1s2.step, 2);
+  assert.equal(t1s2.actionType, 'card');
+  assert.equal(state.cards[t1s2.highlightCardUid].defId, 'ssh_brute');
+  const hpBeforeT1Attack = state.enemies[0].hp;
+  state = battle.playCard(state, t1s2.highlightCardUid, state.enemies[0].uid).state;
+  assert.equal(state.enemies[0].hp, hpBeforeT1Attack - 9, '攻撃モード(+3)込みで9ダメージ');
 
-  // STEP 3: 解析コンボ発動 + 弱点×1.5 (thermal_spike)
-  const s3 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s3.step, 3);
-  assert.equal(s3.actionType, 'card');
-  assert.equal(state.cards[s3.highlightCardUid].defId, 'thermal_spike');
-  assert.ok(s3.spotlights.includes('combo'));
-  assert.ok(s3.spotlights.includes('weakness'));
-  state = battle.playCard(state, s3.highlightCardUid, state.enemies[0].uid).state;
-  assert.ok(state.enemies[0].burn && state.enemies[0].burn.amount > 0, 'ウイルスが付与された');
-
-  // STEP 4: ウイルス 説明 (次へ)
-  const s4 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s4.step, 4);
-  assert.equal(s4.actionType, 'next');
-  assert.ok(s4.spotlights.includes('burn'));
+  const t1s3 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t1s3.step, 3);
+  assert.equal(t1s3.actionType, 'next');
+  assert.ok(t1s3.spotlights.includes('relic'));
+  assert.ok(t1s3.spotlights.includes('playerFw'));
+  assert.ok(t1s3.detail.length <= 90);
   ackStep++;
 
-  // STEP 5: 常備ツール (帯域ブースト / overclock) を0ENで発動
-  const s5 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s5.step, 5);
-  assert.equal(s5.actionType, 'tool');
-  assert.equal(state.tools[s5.highlightToolIndex], 'overclock');
+  const t1s4 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t1s4.step, 4);
+  assert.equal(t1s4.actionType, 'card');
+  assert.equal(state.cards[t1s4.highlightCardUid].defId, 'firewall');
+  assert.equal(t1s4.highlightIntentEnemyUid, state.enemies[0].uid);
+  state = battle.playCard(state, t1s4.highlightCardUid).state;
+
+  const t1s5 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t1s5.step, 5);
+  assert.equal(t1s5.actionType, 'endTurn');
+  assert.equal(t1s5.highlightEndTurn, true);
+  assert.ok(t1s5.spotlights.includes('piles'));
+  state = battle.endTurn(state);
+  assert.equal(state.turn, 2);
+  assert.equal(state.player.hp, state.player.maxHp, '1T目の敵攻撃をレリック+FWで完封');
+
+  // ==================== TURN 2 (全4ステップ): 固有能力プロトコル切替（解析→攻撃）＆解析コンボ ====================
+  const t2HandDefs = state.hand.map((uid) => state.cards[uid].defId);
+  assert.ok(t2HandDefs.includes('scan_protocol'), '2T手札に解析プロトコルを引く');
+  assert.ok(t2HandDefs.includes('strike_protocol'), '2T手札に強襲プロトコルを引く');
+
+  const t2s1 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t2s1.mode, 'guided');
+  assert.equal(t2s1.phaseLabel, 'TURN 2/3');
+  assert.equal(t2s1.step, 1);
+  assert.equal(t2s1.totalSteps, 4);
+  assert.equal(t2s1.actionType, 'next');
+  assert.ok(t2s1.spotlights.includes('protocol'));
+  assert.ok(t2s1.detail.length <= 90);
+  ackStep++;
+
+  const t2s2 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t2s2.step, 2);
+  assert.equal(t2s2.actionType, 'card');
+  assert.equal(state.cards[t2s2.highlightCardUid].defId, 'scan_protocol');
+  const handCountBeforeScan = state.hand.length;
+  state = battle.playCard(state, t2s2.highlightCardUid).state;
+  assert.equal(state.player.protocol, 'recon', '解析プロトコルで解析モードへ切替');
+  assert.equal(state.hand.length, handCountBeforeScan, '解析モード効果で1枚追加ドロー(1枚使用+1枚引いて枚数維持)');
+  assert.equal(state.modifiers.reconCombo, 'ready', '解析コンボ準備完了');
+
+  const t2s3 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t2s3.step, 3);
+  assert.equal(t2s3.actionType, 'card');
+  assert.equal(state.cards[t2s3.highlightCardUid].defId, 'strike_protocol');
+  assert.ok(t2s3.spotlights.includes('combo'));
+  assert.ok(t2s3.spotlights.includes('protocol'));
+  const energyBeforeStrike = state.player.energy;
+  state = battle.playCard(state, t2s3.highlightCardUid, state.enemies[0].uid).state;
+  assert.equal(state.player.protocol, 'attack', '強襲プロトコルで攻撃モードへ切替');
+  assert.equal(state.player.energy, energyBeforeStrike, '1EN消費＋解析コンボEN+1で帯域維持');
+
+  const t2s4 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t2s4.step, 4);
+  assert.equal(t2s4.actionType, 'endTurn');
+  assert.equal(t2s4.highlightEndTurn, true);
+  state = battle.endTurn(state);
+  assert.equal(state.turn, 3);
+  assert.ok(state.enemies[0].block > 0, '2T終了時に敵がFWを張る');
+
+  // ==================== TURN 3 (全6ステップ): FW貫通＆弱点×1.5・手動防御モード切替・常備ツール ====================
+  const t3HandDefs = state.hand.map((uid) => state.cards[uid].defId);
+  assert.equal(t3HandDefs.filter((id) => id === 'sql_injection').length, 2, '3T手札にSQLインジェクションを2枚引く');
+  assert.ok(t3HandDefs.includes('firewall'), '3T手札にファイアウォールを引く');
+
+  const t3s1 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t3s1.mode, 'guided');
+  assert.equal(t3s1.phaseLabel, 'TURN 3/3');
+  assert.equal(t3s1.step, 1);
+  assert.equal(t3s1.totalSteps, 6);
+  assert.equal(t3s1.actionType, 'card');
+  assert.equal(state.cards[t3s1.highlightCardUid].defId, 'sql_injection');
+  assert.ok(t3s1.spotlights.includes('weakness'));
+  const hpBeforePierce1 = state.enemies[0].hp;
+  const enemyFwBeforePierce1 = state.enemies[0].block;
+  state = battle.playCard(state, t3s1.highlightCardUid, state.enemies[0].uid).state;
+  assert.equal(state.enemies[0].block, enemyFwBeforePierce1, 'FW貫通は敵のFWを無視して直接HPを削る');
+  assert.equal(state.enemies[0].hp, hpBeforePierce1 - 12, '攻撃モード(5+3)×弱点1.5倍=12ダメージ');
+
+  const t3s2 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t3s2.step, 2);
+  assert.equal(t3s2.actionType, 'protocol');
+  assert.equal(t3s2.highlightProtocolMode, 'defense');
+  assert.ok(t3s2.spotlights.includes('protocol'));
+  assert.ok(t3s2.detail.length <= 90);
+  const switchRes = battle.switchProtocol(state, t3s2.highlightProtocolMode);
+  assert.equal(switchRes.accepted, true, '無料切替で防御モードへ変更できる');
+  state = switchRes.state;
+  assert.equal(state.player.protocol, 'defense');
+
+  const t3s3 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t3s3.step, 3);
+  assert.equal(t3s3.actionType, 'card');
+  assert.equal(state.cards[t3s3.highlightCardUid].defId, 'firewall');
+  const fwBeforeGuard = state.player.block;
+  state = battle.playCard(state, t3s3.highlightCardUid).state;
+  assert.equal(state.player.block, fwBeforeGuard + 8, '防御モード(+3)込みでFW+8');
+
+  const t3s4 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t3s4.step, 4);
+  assert.equal(t3s4.actionType, 'tool');
+  assert.equal(state.tools[t3s4.highlightToolIndex], 'overclock');
   const energyBeforeTool = state.player.energy;
-  state = battle.activateBattleTool(state, s5.highlightToolIndex).state;
+  state = battle.activateBattleTool(state, t3s4.highlightToolIndex).state;
   assert.ok(state.player.energy > energyBeforeTool, '常備ツールで帯域が増えた');
 
-  // STEP 6: レリック 説明 (次へ)
-  const s6 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s6.step, 6);
-  assert.equal(s6.actionType, 'next');
-  assert.ok(s6.spotlights.includes('relic'));
-  assert.ok(s6.spotlights.includes('playerFw'));
-  ackStep++;
+  const t3s5 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t3s5.step, 5);
+  assert.equal(t3s5.actionType, 'card');
+  assert.equal(state.cards[t3s5.highlightCardUid].defId, 'sql_injection');
+  const hpBeforePierce2 = state.enemies[0].hp;
+  state = battle.playCard(state, t3s5.highlightCardUid, state.enemies[0].uid).state;
+  assert.equal(state.enemies[0].hp, hpBeforePierce2 - 7, '防御モード中の貫通5×弱点1.5倍=7ダメージ');
+  assert.ok(state.enemies[0].hp > 0, '3T完了時点では敵が残り、4T目の自由操作へ繋がる');
 
-  // STEP 7: 敵攻撃予告 + FW防御 (firewall)
-  const s7 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s7.step, 7);
-  assert.equal(s7.actionType, 'card');
-  assert.equal(state.cards[s7.highlightCardUid].defId, 'firewall');
-  assert.equal(s7.highlightIntentEnemyUid, state.enemies[0].uid);
-  state = battle.playCard(state, s7.highlightCardUid).state;
-
-  // STEP 8: ダメージ & FW貫通 (sql_injection)
-  const s8 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s8.step, 8);
-  assert.equal(s8.actionType, 'card');
-  assert.equal(state.cards[s8.highlightCardUid].defId, 'sql_injection');
-  state = battle.playCard(state, s8.highlightCardUid, state.enemies[0].uid).state;
-
-  // STEP 9: ターン終了 + 山札/捨て札 + ウイルス発動
-  const s9 = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(s9.step, 9);
-  assert.equal(s9.actionType, 'endTurn');
-  assert.equal(s9.highlightEndTurn, true);
-  assert.ok(s9.spotlights.includes('piles'));
-  const enemyHpBeforeEnd = state.enemies[0].hp;
+  const t3s6 = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(t3s6.step, 6);
+  assert.equal(t3s6.actionType, 'endTurn');
+  assert.equal(t3s6.highlightEndTurn, true);
   state = battle.endTurn(state);
-  assert.equal(state.player.hp, state.player.maxHp, 'レリック+FWで1T目の敵攻撃を完封');
-  assert.ok(state.enemies[0].hp < enemyHpBeforeEnd, 'ターン終了時にウイルスダメージが入った');
+  assert.equal(state.turn, 4);
+  assert.equal(state.status, 'playing');
+  assert.equal(state.player.hp, state.player.maxHp, '防御モード強化FW11で3T目の強攻撃10を完封');
 
-  // 2ターン目以降は暗転なしの free モードガイドへ切替
-  const turn2Guide = tutorial.computeTutorialCoach(state, stepOpts());
-  assert.equal(turn2Guide.mode, 'free');
-  assert.equal(turn2Guide.highlightCardUid, undefined);
+  // 4ターン目以降は暗転なしの free モードガイドへ切替
+  const turn4Guide = tutorial.computeTutorialCoach(state, stepOpts());
+  assert.equal(turn4Guide.mode, 'free');
+  assert.equal(turn4Guide.highlightCardUid, undefined);
 });
 
 test('全施設・マップのチュートリアル説明は複数ページの短文スライドに分割されている', () => {
