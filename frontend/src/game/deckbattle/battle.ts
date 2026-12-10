@@ -253,6 +253,8 @@ export interface CreateBattleOptions {
   securityLevel?: number;
   /** 今のACT。ACT_ENEMY_SCALE で敵の最大HPと攻撃を強くする(省略時は ACT 1) */
   act?: Act;
+  /** true のとき開始時の山札をデッキ順のまま使う(チュートリアル1戦目の段階ドロー調整用) */
+  preserveDeckOrder?: boolean;
   backupUsed?: boolean;
   genesisBackupUsed?: boolean;
 }
@@ -267,6 +269,7 @@ export function createBattle({
   tools = [],
   securityLevel = 0,
   act,
+  preserveDeckOrder = false,
   backupUsed = false,
   genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
@@ -320,7 +323,9 @@ export function createBattle({
   });
   const cards: Record<string, CardInstance> = {};
   for (const card of deck) cards[card.uid] = { ...card };
-  const { items: drawPile, state: rngState } = shuffled(deck.map((c) => c.uid), seed);
+  const { items: drawPile, state: rngState } = preserveDeckOrder
+    ? { items: deck.map((c) => c.uid), state: (seed >>> 0) || 1 }
+    : shuffled(deck.map((c) => c.uid), seed);
   const discard: string[] = [];
   let nextUid = 1;
   for (let i = 0; i < sec.noise; i++) {

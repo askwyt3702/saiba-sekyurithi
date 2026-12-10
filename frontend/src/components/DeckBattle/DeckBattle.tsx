@@ -208,6 +208,7 @@ import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './Ca
 import { markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
 import {
   TUTORIAL_BATTLE_SEED,
+  TUTORIAL_GUIDED_TURNS,
   TUTORIAL_MASTERED_TOPICS,
   clearSeenTutorialSlides,
   computeTutorialCoach,
@@ -3145,7 +3146,7 @@ export function DeckBattle({
               bossWeakness: livingEnemies(shown)[0] ? WEAKNESS_LABEL[livingEnemies(shown)[0].weakness] : '貫通',
             }),
           }
-        : shown.turn >= 2
+        : shown.turn > TUTORIAL_GUIDED_TURNS
           ? {
               guideKey: `battle_free:${runNumber}:${run.currentNodeId}`,
               deck: getTutorialFacilitySlides('battle_free'),
@@ -3521,7 +3522,13 @@ export function DeckBattle({
               >
                 <div className="db-coach-card__top">
                   <span className="db-coach-bar__step">
-                    {isGuidedCoach ? `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}` : turn1Coach.tone === 'warning' ? 'PHASE CHANGE' : 'TUTORIAL GUIDE'}
+                    {isGuidedCoach
+                      ? (turn1Coach.phaseLabel
+                        ? `${turn1Coach.phaseLabel} · ${turn1Coach.step} / ${turn1Coach.totalSteps}`
+                        : `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}`)
+                      : turn1Coach.tone === 'warning'
+                        ? 'PHASE CHANGE'
+                        : 'TUTORIAL GUIDE'}
                   </span>
                   <span className="db-coach-card__topic">{turn1Coach.topic}</span>
                   {isGuidedCoach && (
@@ -3988,8 +3995,19 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
-                    {player.protocol && <ProtocolSwitch mode={player.protocol} switches={player.protocolSwitches ?? 0}
-                      override={player.protocolOverride} disabled={busy} onSwitch={onSwitchProtocol} />}
+                    {player.protocol && (
+                      <ProtocolSwitch
+                        mode={player.protocol}
+                        switches={player.protocolSwitches ?? 0}
+                        override={player.protocolOverride}
+                        disabled={busy}
+                        spotlight={isGuidedCoach && coachSpotlights.has('protocol')}
+                        highlightMode={isGuidedCoach ? turn1Coach?.highlightProtocolMode : undefined}
+                        badge={isGuidedCoach ? turn1Coach?.protocolBadge : undefined}
+                        locked={isGuidedCoach}
+                        onSwitch={onSwitchProtocol}
+                      />
+                    )}
                     {player.intrusion !== undefined && <PrivilegePrompt intrusion={player.intrusion} detected={shown.privilegeDetectedTurn === shown.turn} />}
                     {(player.decoys !== undefined || (player.turnDecoyHp ?? 0) > 0) && <DecoyChip decoys={player.decoys ?? []} turnDecoyHp={player.turnDecoyHp} />}
                     {/* バフ・デバフはアイコンだけのバッジで1段に並べる(名前と説明はカーソルを長めに合わせると出る) */}
