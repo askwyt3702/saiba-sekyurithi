@@ -13,6 +13,7 @@ const {
   computeUiScale,
   isPortraitBlocked,
   isCompactLandscape,
+  resolveViewportSize,
   MIN_UI_SCALE,
   MAX_UI_SCALE,
 } = module.exports;
@@ -56,4 +57,73 @@ test('Compact landscape detection targets phones in landscape and leaves desktop
   assert.equal(isCompactLandscape(667, 375, computeUiScale(667, 375)), true);
   assert.equal(isCompactLandscape(1280, 720, computeUiScale(1280, 720)), false);
   assert.equal(isCompactLandscape(390, 844, computeUiScale(390, 844)), false);
+});
+
+test('resolveViewportSize recovers from stale or zoomed visualViewport after rotating phone to landscape', () => {
+  // 回転直後に visualViewport だけ縦サイズ(390x844)のまま残った場合でも横画面として解除される
+  const staleVv = resolveViewportSize({
+    innerWidth: 844,
+    innerHeight: 390,
+    clientWidth: 844,
+    clientHeight: 390,
+    visualWidth: 390,
+    visualHeight: 844,
+    visualScale: 1,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...staleVv }, { width: 844, height: 390 });
+  assert.equal(isPortraitBlocked(staleVv.width, staleVv.height), false);
+
+  // 回転時のズーム残り(visualScale != 1)で visualViewport が縦長になった場合もレイアウト寸法を優先
+  const zoomedVv = resolveViewportSize({
+    innerWidth: 844,
+    innerHeight: 390,
+    visualWidth: 420,
+    visualHeight: 520,
+    visualScale: 1.4,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...zoomedVv }, { width: 844, height: 390 });
+  assert.equal(isPortraitBlocked(zoomedVv.width, zoomedVv.height), false);
+
+  // iOS Safari 等で matchMedia(landscape) だけ先に切り替わり innerWidth/Height が未反転の瞬間も横画面扱い
+  const delayedSwap = resolveViewportSize({
+    innerWidth: 390,
+    innerHeight: 844,
+    clientWidth: 390,
+    clientHeight: 844,
+    visualWidth: 390,
+    visualHeight: 844,
+    visualScale: 1,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...delayedSwap }, { width: 844, height: 390 });
+  assert.equal(isPortraitBlocked(delayedSwap.width, delayedSwap.height), false);
+
+  // 正常な横画面でアドレスバーが出ているときは visualViewport の実表示高さを採用する
+  const safariBar = resolveViewportSize({
+    innerWidth: 844,
+    innerHeight: 390,
+    clientWidth: 844,
+    clientHeight: 390,
+    visualWidth: 844,
+    visualHeight: 320,
+    visualScale: 1,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...safariBar }, { width: 844, height: 320 });
+
+  // 通常の縦画面はそのまま縦画面ブロック対象
+  const portrait = resolveViewportSize({
+    innerWidth: 390,
+    innerHeight: 844,
+    clientWidth: 390,
+    clientHeight: 844,
+    visualWidth: 390,
+    visualHeight: 740,
+    visualScale: 1,
+    mediaLandscape: false,
+  });
+  assert.deepEqual({ ...portrait }, { width: 390, height: 740 });
+  assert.equal(isPortraitBlocked(portrait.width, portrait.height), true);
 });

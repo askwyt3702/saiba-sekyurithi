@@ -3,9 +3,17 @@ import { createPortal } from 'react-dom';
 import {
   getCompactLandscape,
   getPortraitBlocked,
+  refreshUiScale,
   UI_SCALE_EVENT,
 } from '../../uiScale';
 import './MobileLandscapeGuard.css';
+
+function isLikelyInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Line\/|Discord|Instagram|FBAN|FBAV|Twitter|BytedanceWebview|TikTok|Snapchat|MicroMessenger/i.test(
+    navigator.userAgent,
+  );
+}
 
 interface OrientationWithLock {
   lock?: (orientation: 'landscape' | 'landscape-primary' | 'landscape-secondary') => Promise<void>;
@@ -136,17 +144,48 @@ export function FullscreenToggleButton({ className = '' }: { className?: string 
 export function MobileLandscapeGuard() {
   const { portraitBlocked } = useViewportFlags();
   const [hint, setHint] = useState<string | null>(null);
+  const [checkedPortrait, setCheckedPortrait] = useState(false);
+  const [manualBypass, setManualBypass] = useState(false);
   const supported = canRequestFullscreen();
+  const inApp = isLikelyInAppBrowser();
 
-  if (!portraitBlocked || typeof document === 'undefined') return null;
+  useEffect(() => {
+    const onScaleChange = () => {
+      if (!getPortraitBlocked()) {
+        setHint(null);
+        setCheckedPortrait(false);
+        setManualBypass(false);
+      }
+    };
+    window.addEventListener(UI_SCALE_EVENT, onScaleChange);
+    return () => window.removeEventListener(UI_SCALE_EVENT, onScaleChange);
+  }, []);
+
+  if (!portraitBlocked || manualBypass || typeof document === 'undefined') return null;
 
   const handleTryLandscape = async () => {
     const result = await toggleLandscapeFullscreen();
+    refreshUiScale();
+    setCheckedPortrait(true);
     setHint(
       result.manualRotateHint
-        ? '端末の画面回転ロックを解除して、スマホを横に倒してください。'
+        ? '端末の画面回転ロックを解除してスマホを横に倒してください。Discord・LINE等のアプリ内ブラウザでは横回転が無効なため、Safari / Chrome で開くと改善します。'
         : null,
     );
+  };
+
+  const handleRecheck = () => {
+    refreshUiScale();
+    setCheckedPortrait(true);
+    if (getPortraitBlocked()) {
+      setHint(
+        inApp
+          ? 'アプリ内ブラウザが画面回転を制限している可能性があります。右上メニューから「Safari / Chrome で開く」を選ぶと横画面で遊べます。'
+          : '横向きを検知できませんでした。端末の回転ロック解除をご確認のうえ、Discord・LINE経由の場合は Safari / Chrome で開き直してください。',
+      );
+    } else {
+      setHint(null);
+    }
   };
 
   return createPortal(
@@ -187,14 +226,39 @@ export function MobileLandscapeGuard() {
 
         <ul className="mlg-tips">
           <li>端末の「画面の向きをロック」がOFFになっているか確認</li>
-          <li>横向きにした瞬間、中断せずそのまま元の画面に復帰します</li>
+          <li>
+            {inApp
+              ? 'アプリ内ブラウザでは横回転が効かない場合があります（Safari / Chrome で開くのがおすすめです）'
+              : 'Discord・LINE等から開いた場合は、メニューから「Safari / Chrome で開く」をお試しください'}
+          </li>
         </ul>
 
-        {supported && (
-          <button type="button" className="mlg-btn" onClick={() => void handleTryLandscape()}>
-            横画面・全画面に切り替える
+        <div className="mlg-actions">
+          {supported && (
+            <button type="button" className="mlg-btn" onClick={() => void handleTryLandscape()}>
+              横画面・全画面に切り替える
+            </button>
+          )}
+          <button
+            type="button"
+            className={supported ? 'mlg-btn mlg-btn--sub' : 'mlg-btn'}
+            onClick={handleRecheck}
+          >
+            横画面にしたのに切り替わらない（再確認）
           </button>
-        )}
+          {(checkedPortrait || inApp) && (
+            <button
+              type="button"
+              className="mlg-btn mlg-btn--ghost"
+              onClick={() => {
+                refreshUiScale();
+                setManualBypass(true);
+              }}
+            >
+              このままゲームを表示する
+            </button>
+          )}
+        </div>
 
         {hint && <p className="mlg-hint" role="status">{hint}</p>}
       </div>
