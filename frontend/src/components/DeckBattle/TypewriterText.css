@@ -1,0 +1,47 @@
+/* 1文字ずつ表示するタイプライター演出（高さ予約・幅0カーソルでズレゼロ） */
+.tw-line__hidden {
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+.tw-cursor {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: -0.14em;
+  pointer-events: none;
+}
+
+.tw-cursor::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0;
+  width: 2px;
+  height: 1em;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: tw-cursor-blink 620ms steps(2, start) infinite;
+}
+
+.tw-clickable {
+  cursor: pointer;
+}
+
+@keyframes tw-cursor-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-cursor {
+    display: none;
+  }
+}
