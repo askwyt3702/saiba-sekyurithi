@@ -189,6 +189,34 @@ export const ifSwitched = (...parts: Part[]): Part =>
 export const switchFw = (per: number, cap: number): Part =>
   part(`このターンに切り替えた回数1回につきFW${per}(最大${cap})`, { type: 'perSwitchFw', per, cap });
 
+// ---------- 標準:カード調整 Phase 2(docs/deckbattle-standard-new-cards.md) ----------
+
+const KIND_WORD = { attack: '攻撃', defense: '防御', utility: '補助' } as const;
+
+/** 「防御モードなら:先に使った防御カード1枚につき+3(最大+12)」。追加ダメージで、使ったときのモードは問わない */
+export const kindBonus = (kind: 'attack' | 'defense', mode: ProtocolMode, per: number, cap: number, opt: { all?: boolean; pierce?: boolean } = {}): Part =>
+  part(`${PROTOCOL_LABEL[mode]}モードなら:先に使った${KIND_WORD[kind]}カード1枚につき${opt.all ? '敵全体に' : ''}${opt.pierce ? '貫通' : ''}+${per}(最大+${cap})`,
+    { type: 'kindPlayedBonus', kind, mode, per, cap, target: opt.all ? 'all' : 'single', pierce: opt.pierce });
+/** 追加ダメージ(弱点の1.5倍・「次の攻撃+N」は乗らない) */
+export const bonusHit = (amount: number, opt: { all?: boolean; pierce?: boolean } = {}): Part =>
+  part(`${opt.all ? '敵全体に' : ''}追加${opt.pierce ? '貫通' : ''}${amount}ダメージ`, { type: 'bonusDamage', amount, target: opt.all ? 'all' : 'single', pierce: opt.pierce });
+/** 「3モード達成なら:〜」(このターンに攻撃・防御・解析の各モードでカードを1枚以上使っていれば。このカード自身は数えない) */
+export const trinity = (...parts: Part[]): Part =>
+  part(`3モード達成なら:${joinText(parts)}`, { type: 'ifTrinity', effects: parts.flatMap((p) => p.effects) });
+/** 常駐:「防御モードで防御カードを3枚使うと(1ターン1回):〜」 */
+export const modeTrigger = (mode: ProtocolMode, kind: 'attack' | 'defense' | 'utility', need: number, ...parts: Part[]): Part =>
+  part(`常駐:${PROTOCOL_LABEL[mode]}モードで${KIND_WORD[kind]}カードを${need}枚使うと${joinText(parts)}(1ターン1回)`,
+    { type: 'modeTrigger', mode, kind, need, effects: parts.flatMap((p) => p.effects) });
+/** 次に使う常駐カード1枚のコスト軽減(重ねず大きい方。ターン終了で消える) */
+export const installDiscount = (amount: number): Part => part(`次の常駐カード−${amount}EN`, { type: 'nextInstallDiscount', amount });
+/** 使ったときのモードの効果を1つ働かせ、そのあと選んだ別のモードへ切り替える */
+export const protocolShift = (by: Record<ProtocolMode, Part>): Part =>
+  part(`攻撃モードなら${by.attack.text}／防御モードなら${by.defense.text}／解析モードなら${by.recon.text}。そのあと選んだ別のモードへ切り替える`,
+    { type: 'protocolShift', attack: by.attack.effects, defense: by.defense.effects, recon: by.recon.effects });
+/** 敵全体に amount ダメージ+このカードで奪った FW の合計(1体 cap まで) */
+export const stolenStrike = (amount: number, cap: number): Part =>
+  part(`敵全体に${amount}ダメージ(奪ったFWの合計を追加・1体最大+${cap})`, { type: 'stolenFwStrike', amount, cap });
+
 // ---------- 状態異常 ----------
 
 /** 脆弱・ジャミング:対象を選ぶカードではその敵、選ばないカードでは敵全体 */

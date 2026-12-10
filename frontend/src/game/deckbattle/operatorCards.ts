@@ -32,6 +32,8 @@ const discardScale = (perCard: number, result: 'damage' | 'block', target: Targe
   ({ type: 'discardScale', perCard, result, target, cap });
 const reflect = (ratio: number, cap: number): CardEffect => ({ type: 'blockToRetaliate', ratio, cap });
 const later = (next: { block?: number; draw?: number }): CardEffect => ({ type: 'nextTurn', ...next });
+/** 退避プロトコル:防御モードなら次のターン開始時に FW5(カード調整 Phase 2) */
+const fallbackGuard: CardEffect = { type: 'ifProtocol', mode: 'defense', effects: [later({ block: 5 })] };
 const repairDecoy = (amount: number): CardEffect => ({ type: 'repairDecoy', amount });
 const jamAll = (amount: number): CardEffect => ({ type: 'jam', amount });
 
@@ -51,13 +53,14 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   buffer_restore: {
     id: 'buffer_restore', affiliation: 'balanced', kind: 'utility', rarity: 'common',
     name: "バッファ復元", lore: "直前に使ったカードを再利用する。",
+    // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):基本FW 0→3、3→6、保護付き復元 7→10(深層復元は変えない。1ターン1回は phase2Cards.ts)
     levels: {
-      1: stats(1, "捨て札の最後の使用可能カード1枚を手札へ戻す。", recover),
-      2: stats(1, "捨て札の最後の使用可能カード1枚を戻し、FW3。", recover, fw(3)),
+      1: stats(1, "捨て札の最後の使用可能カード1枚を戻し、FW3。", recover, fw(3)),
+      2: stats(1, "捨て札の最後の使用可能カード1枚を戻し、FW6。", recover, fw(6)),
     },
     branches: [
       branch('buffer_restore_deep', "深層復元", stats(1, "捨て札の最後の使用可能カード2枚を手札へ戻す。", { type: 'recoverDiscard', amount: 2 })),
-      branch('buffer_restore_secure', "保護付き復元", stats(1, "捨て札の最後の使用可能カード1枚を戻し、FW7。", recover, fw(7))),
+      branch('buffer_restore_secure', "保護付き復元", stats(1, "捨て札の最後の使用可能カード1枚を戻し、FW10。", recover, fw(10))),
     ],
   },
   burst_budget: {
@@ -100,13 +103,14 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
   fallback_protocol: {
     id: 'fallback_protocol', affiliation: 'balanced', kind: 'defense', rarity: 'rare',
     name: "退避プロトコル", lore: "防御を固め、次に使うカードへ帯域を回す。",
+    // カード調整 Phase 2(2026-12-10、docs/deckbattle-standard-adjustment-log.md):FW 11→15、15→19、連続切替 15→22、退避回収 18→25。全段階に「防御モードなら次のターン開始時にFW5」
     levels: {
-      1: stats(2, "FW11＋次のカード−1EN。", fw(11), discount(1)),
-      2: stats(2, "FW15＋次のカード−1EN。", fw(15), discount(1)),
+      1: stats(2, "FW15＋次のカード−1EN。防御モードなら:次のターン開始時にFW5。", fw(15), discount(1), fallbackGuard),
+      2: stats(2, "FW19＋次のカード−1EN。防御モードなら:次のターン開始時にFW5。", fw(19), discount(1), fallbackGuard),
     },
     branches: [
-      branch('fallback_protocol_cascade', "連続切替", stats(2, "FW15＋次のカード−2EN。", fw(15), discount(2))),
-      branch('fallback_protocol_reclaim', "退避回収", stats(2, "FW18＋捨て札の最後の使用可能カード1枚を戻す。", fw(18), recover)),
+      branch('fallback_protocol_cascade', "連続切替", stats(2, "FW22＋次のカード−2EN。防御モードなら:次のターン開始時にFW5。", fw(22), discount(2), fallbackGuard)),
+      branch('fallback_protocol_reclaim', "退避回収", stats(2, "FW25＋捨て札の最後の使用可能カード1枚を戻す。防御モードなら:次のターン開始時にFW5。", fw(25), recover, fallbackGuard)),
     ],
   },
   rapid_entry: {

@@ -149,10 +149,13 @@ test('次の攻撃+N は重ねて足され、防御カードでは消えない',
   s = play(s, 'c1');
   s = play(s, 'c2');
   s = play(s, 'c3');
-  assert.equal(s.modifiers.nextAttackBonus, 6);
+  // 数値はカード定義から(スクリプト自動化はカード調整 Phase 2 で +3→+6 になった)
+  const scriptBonus = battle.getCardDefinition('script_auto').levels[1].effects.find((e) => e.type === 'nextAttackBonus').amount;
+  const sshDamage = battle.getCardDefinition('ssh_brute').levels[1].effects.find((e) => e.type === 'damage').amount;
+  assert.equal(s.modifiers.nextAttackBonus, scriptBonus * 2);
   s.player.energy = 1;
   s = play(s, 'c4');
-  assert.equal(s.enemies[0].hp, hp('argus') - 12);
+  assert.equal(s.enemies[0].hp, hp('argus') - (sshDamage + scriptBonus * 2));
 });
 
 test('全体攻撃では「次の攻撃+N」は1体目にだけ乗る', () => {
@@ -2576,6 +2579,29 @@ test('Lv.5 ending keeps the final memory and dedicated title separate from ordin
   assert.equal(custom.skipRepeat, false);
 });
 
+test('ACT 04 boss defeat always advances to the ending story across all modes and repeat settings', () => {
+  const ending = load(new URL('../src/game/deckbattle/ending.ts', import.meta.url));
+  const modes = ['first', 'new-level', 'repeat', 'first-max'];
+  for (const level of [0, 1, 2, 3, 4, 5]) {
+    const expectedStory = level === 5 ? 'epilogue' : 'story';
+    assert.equal(ending.endingStoryStage(level), expectedStory);
+    assert.equal(ending.stageAfterCoreDeleted(level), expectedStory);
+    for (const mode of modes) {
+      for (const skipRepeat of [true, false]) {
+        const initial = ending.initialEndingStage(mode, level, skipRepeat);
+        if (mode === 'repeat' && skipRepeat) {
+          assert.equal(initial, expectedStory);
+        } else {
+          assert.equal(initial, 'core');
+          assert.equal(ending.stageAfterCoreDeleted(level), expectedStory);
+        }
+      }
+    }
+  }
+  assert.equal(ending.endingStoryStage(5, true), 'story');
+  assert.equal(ending.stageAfterCoreDeleted(5, true), 'story');
+});
+
 test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
   const { state } = forbiddenChallenge();
   let next = state;
@@ -4068,10 +4094,16 @@ test('今ある標準のカードは3つの戦略に振り分けられ、全レ�
     assert.equal(def.affiliation, 'balanced', `${id} は標準のカード`);
     counts[link.strategy] = (counts[link.strategy] ?? 0) + 1;
     for (const stats of [def.levels[1], def.levels[2], ...def.branches]) {
+      // 進化先ごとの例外(branchParts。null なら一文を足さない。カード調整 Phase 2)
+      const part = 'id' in stats && link.branchParts && stats.id in link.branchParts ? link.branchParts[stats.id] : link.part;
+      if (!part) {
+        assert.ok(!stats.text.includes(link.part.text), `${id} / ${stats.id} には一文を足さない`);
+        continue;
+      }
       // キーワード「消去」は一文のあとに付く(cardKeywords.ts)
-      assert.ok(stats.text.replace(/消去。$/, '').endsWith(`${link.part.text}。`), `${id} の説明文`);
-      assert.equal(stats.text.split(link.part.text).length, 2, `${id} に一文が1回だけ付く`);
-      assert.deepEqual(JSON.stringify(stats.effects.slice(-link.part.effects.length)), JSON.stringify(link.part.effects));
+      assert.ok(stats.text.replace(/消去。$/, '').endsWith(`${part.text}。`), `${id} の説明文`);
+      assert.equal(stats.text.split(part.text).length, 2, `${id} に一文が1回だけ付く`);
+      assert.deepEqual(JSON.stringify(stats.effects.slice(-part.effects.length)), JSON.stringify(part.effects));
     }
   }
   assert.deepEqual(Object.keys(counts).sort(), Object.keys(links.PROTOCOL_STRATEGY_LABEL).sort(), '3つの戦略すべてにカードがある');
@@ -5211,4 +5243,447 @@ test('Phase1:二重スワップ+解析と再接続+ログ改ざん消去の5枚�
   const { plays, s: end } = phase1Loop(s, ['log_tamper', 'scan_protocol'], { switches: true });
   assert.ok(plays < 20, `${plays}枚で止まるはず`);
   assert.ok(end.player.hotSwapDraws <= protocol.HOT_SWAP_DRAW_CAP);
+});
+
+// ---------- カード調整 Phase 2:標準侵入者の新カード10枚・既存8枚の調整 ----------
+const p2Cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+const p2Expansion = load(new URL('../src/game/deckbattle/standardExpansion.ts', import.meta.url));
+const p2Builds = load(new URL('../src/game/deckbattle/standardBuilds.ts', import.meta.url));
+const p2Progress = load(new URL('../src/game/deckbattle/protocolProgress.ts', import.meta.url));
+const p2Defs = p2Cards.CARD_DEFINITIONS;
+const P2_IDS = p2Expansion.STANDARD_EXPANSION_LIST.map((def) => def.id);
+/** カード1段階の効果(level 1/2、または進化先ID) */
+const p2Inst = (defId, stage = 1) => ({ uid: 'x', defId, xp: 0, ...(typeof stage === 'string' ? { level: 3, branchId: stage } : { level: stage }) });
+const p2Stats = (defId, stage = 1) => battle.getCardStats(p2Inst(defId, stage));
+const p2Eff = (defId, type, stage = 1) => {
+  const found = [];
+  const walk = (effects) => effects.forEach((e) => {
+    if (e.type === type) found.push(e);
+    if (e.effects) walk(e.effects);
+    if (e.type === 'protocolShift') { walk(e.attack); walk(e.defense); walk(e.recon); }
+  });
+  walk(p2Stats(defId, stage).effects);
+  return found[0];
+};
+const p2Stages = (defId) => [1, 2, ...p2Defs[defId].branches.map((b) => b.id)];
+/** プロトコルありの戦闘(敵は倒れない・弱点なし) */
+function p2Battle(cards, { hand, discard = [], enemies = ['watcher'], energy = 9, mode = 'attack' } = {}) {
+  const s = phase1Battle(cards, { hand, discard, enemies, energy });
+  s.player.protocol = mode; s.player.protocolSwitches = protocol.PROTOCOL_FREE_SWITCHES; s.player.protocolSwitched = 0;
+  s.player.protocolDraws = 0;
+  return s;
+}
+const p2Play = (s, uid, options) => {
+  const r = battle.playCard(s, uid, s.enemies.find((e) => e.hp > 0)?.uid, options);
+  assert.equal(r.accepted, true, r.reason);
+  return r.state;
+};
+const p2Switch = (s, mode) => {
+  const r = battle.switchProtocol(s, mode);
+  assert.equal(r.accepted, true, r.reason);
+  return r.state;
+};
+const lost = (before, after, i = 0) => before.enemies[i].hp - after.enemies[i].hp;
+const p2Fillers = (n, defId = 'ssh_brute') => Array.from({ length: n }, () => ({ defId }));
+/** 読み込んだモジュールは別の実行環境で動くので、JSON にしてから比べる */
+const p2Same = (actual, expected, message) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, message);
+
+test('Phase2:新カード10枚(コモン2・アンコモン4・レア4)が標準侵入者だけに追加され、IDと進化先IDが重複しない', () => {
+  assert.equal(P2_IDS.length, 10);
+  const byRarity = (r) => p2Expansion.STANDARD_EXPANSION_LIST.filter((def) => def.rarity === r).length;
+  p2Same([byRarity('common'), byRarity('uncommon'), byRarity('rare')], [2, 4, 4]);
+  for (const def of p2Expansion.STANDARD_EXPANSION_LIST) {
+    assert.equal(p2Defs[def.id].name, def.name, `${def.id} がカード一覧にある`);
+    assert.equal(def.affiliation, 'balanced');
+    assert.equal(def.branches.length, def.rarity === 'rare' ? 3 : 2, `${def.id} の進化先の数`);
+    assert.ok(p2Cards.REWARD_CARD_IDS.includes(def.id), `${def.id} は報酬に出る`);
+    assert.equal(p2Cards.canAcquireCard(def.id, 'balanced'), true);
+    for (const other of ['red_team', 'blue_team', 'thermal_ops']) assert.equal(p2Cards.canAcquireCard(def.id, other), false, `${def.id} は ${other} の報酬に出ない`);
+  }
+  const allIds = Object.keys(p2Defs);
+  const branchIds = Object.values(p2Defs).flatMap((def) => def.branches.map((b) => b.id));
+  assert.equal(new Set(branchIds).size, branchIds.length, '進化先IDは全カードで重複しない');
+  assert.equal(branchIds.filter((id) => allIds.includes(id)).length, 0, '進化先IDはカードIDと重ならない');
+});
+
+test('Phase2:新カードの全段階で、説明文に効果の数値が出て、進化で効果が変わる', () => {
+  const NUMBER_TYPES = { damage: (e) => `${e.amount}`, block: (e) => `FW${e.amount}`, draw: (e) => `${e.amount}枚引く`, nextAttackBonus: (e) => `次の攻撃+${e.amount}` };
+  for (const id of P2_IDS) {
+    const seen = new Set();
+    for (const stage of p2Stages(id)) {
+      const st = p2Stats(id, stage);
+      assert.ok(st.text.length > 0 && Number.isInteger(st.cost) && st.cost >= 0, `${id}/${stage}`);
+      for (const e of st.effects) if (NUMBER_TYPES[e.type]) assert.ok(st.text.includes(NUMBER_TYPES[e.type](e)), `${id}/${stage}:${st.text} に ${NUMBER_TYPES[e.type](e)}`);
+      seen.add(JSON.stringify([st.cost, st.effects]));
+    }
+    assert.equal(seen.size, p2Stages(id).length, `${id} は段階ごとに性能が違う`);
+  }
+});
+
+test('Phase2:防御特化コンボ(10-2)。適応型Lv1設置・防御モード・帯域3で FW22・ジャミング1T・21ダメージ・次のターン帯域+1', () => {
+  let s = p2Battle([{ defId: 'adaptive_security' }, { defId: 'log_tamper' }, { defId: 'multilayer_inspect' }, { defId: 'emergency_reserve' }, { defId: 'defense_reverse' }, ...p2Fillers(6)],
+    { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], mode: 'defense' });
+  s = p2Play(s, 'c1');
+  // 前のターンに設置済みの状態にする(設置した補助カードの「解析コンボ」の帯域+1は含めない)
+  s.player.block = 0; s.player.energy = 3; s.playedThisTurn = []; s.modesUsedThisTurn = []; s.modifiers.reconCombo = 'none';
+  const before = s;
+  for (const uid of ['c2', 'c3', 'c4', 'c5']) s = p2Play(s, uid);
+  const fwOf = (id) => p2Eff(id, 'block').amount + protocol.PROTOCOL_DEFENSE_FW;
+  const reverse = p2Eff('defense_reverse', 'kindPlayedBonus');
+  const expectedFw = fwOf('log_tamper') + fwOf('multilayer_inspect') + fwOf('emergency_reserve');
+  const expectedDamage = p2Eff('defense_reverse', 'damage').amount + Math.min(reverse.cap, 3 * reverse.per) + p2Eff('adaptive_security', 'nextAttackBonus').amount;
+  assert.equal(s.player.block, expectedFw);
+  assert.equal(expectedFw, 22, '企画の想定どおり');
+  assert.equal(s.enemies[0].jammed, p2Eff('multilayer_inspect', 'targetJam').amount);
+  assert.equal(lost(before, s), expectedDamage);
+  assert.equal(expectedDamage, 21, '企画の想定どおり');
+  assert.equal(s.injectedEnergyNextTurn, p2Eff('emergency_reserve', 'nextTurn').energy);
+  assert.equal(s.player.energy, 0, '帯域3をちょうど使い切る');
+  assert.equal(s.player.modeTriggers[0].fired, true);
+  assert.equal(s.modifiers.nextAttackBonus, 0, '次の攻撃+6は防衛データ逆解析で使い切る');
+});
+
+test('Phase2:防御モードでないときは、多層パケット検査・緊急リソース確保・防衛データ逆解析・適応型の追加効果が出ない', () => {
+  let s = p2Battle([{ defId: 'adaptive_security' }, { defId: 'firewall' }, { defId: 'multilayer_inspect' }, { defId: 'emergency_reserve' }, { defId: 'defense_reverse' }, ...p2Fillers(6)],
+    { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], mode: 'recon' });
+  for (const uid of ['c1', 'c2', 'c3', 'c4']) s = p2Play(s, uid);
+  assert.equal(s.enemies[0].jammed ?? 0, 0);
+  assert.equal(s.injectedEnergyNextTurn ?? 0, 0);
+  assert.equal(s.player.modeTriggers[0].count, 0, '解析モードの防御カードは数えない');
+  const before = s;
+  s = p2Play(s, 'c5');
+  assert.equal(lost(before, s), p2Eff('defense_reverse', 'damage').amount);
+  // 攻撃モードなら攻撃カードの上乗せだけ
+  let a = p2Battle([{ defId: 'firewall' }, { defId: 'defense_reverse' }, ...p2Fillers(4)], { hand: ['c1', 'c2'], mode: 'attack' });
+  a = p2Play(a, 'c1');
+  const b = a; a = p2Play(a, 'c2');
+  assert.equal(lost(b, a), p2Eff('defense_reverse', 'damage').amount + protocol.PROTOCOL_ATTACK_BONUS);
+});
+
+test('Phase2:適応型の常駐は1ターン1回で、ターンの始めに数え直す。進化先の必要枚数・効果も反映される', () => {
+  let s = p2Battle([{ defId: 'adaptive_security', level: 3, branchId: 'adaptive_auto' }, ...p2Fillers(6, 'firewall'), ...p2Fillers(10)],
+    { hand: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'], mode: 'defense' });
+  const trig = p2Eff('adaptive_security', 'modeTrigger', 'adaptive_auto');
+  s = p2Play(s, 'c1');
+  const energyBefore = s.player.energy;
+  for (let i = 0; i < trig.need; i++) s = p2Play(s, `c${i + 2}`);
+  assert.equal(s.modifiers.nextAttackBonus, p2Eff('adaptive_security', 'nextAttackBonus', 'adaptive_auto').amount);
+  assert.equal(s.player.energy, energyBefore - trig.need * p2Stats('firewall').cost + p2Eff('adaptive_security', 'energy', 'adaptive_auto').amount);
+  s = p2Play(s, `c${trig.need + 2}`);
+  assert.equal(s.modifiers.nextAttackBonus, p2Eff('adaptive_security', 'nextAttackBonus', 'adaptive_auto').amount, '2回目は発動しない');
+  s = battle.endTurn(s);
+  p2Same(s.player.modeTriggers.map((t) => [t.count, t.fired]), [[0, false]]);
+});
+
+test('Phase2:カーネル・オーバーロードは先に使った攻撃カードだけを数え(自身は数えない)、上限・攻撃モード・2回発動を守る', () => {
+  const k = p2Eff('kernel_overload', 'kindPlayedBonus');
+  const base = p2Eff('kernel_overload', 'damage').amount;
+  let s = p2Battle([{ defId: 'ssh_brute' }, { defId: 'ssh_brute' }, { defId: 'kernel_overload' }, ...p2Fillers(4, 'firewall')], { hand: ['c1', 'c2', 'c3'] });
+  s = p2Play(s, 'c1'); s = p2Play(s, 'c2');
+  let before = s; s = p2Play(s, 'c3');
+  assert.equal(lost(before, s), base + protocol.PROTOCOL_ATTACK_BONUS + 2 * k.per);
+  // 上限
+  const many = Math.ceil(k.cap / k.per) + 2;
+  let m = p2Battle([...p2Fillers(many), { defId: 'kernel_overload' }, ...p2Fillers(3, 'firewall')], { hand: Array.from({ length: many + 1 }, (_, i) => `c${i + 1}`), energy: 99 });
+  for (let i = 1; i <= many; i++) m = p2Play(m, `c${i}`);
+  before = m; m = p2Play(m, `c${many + 1}`);
+  assert.equal(lost(before, m), base + protocol.PROTOCOL_ATTACK_BONUS + k.cap);
+  // 攻撃モードでなければ追加なし
+  let r = p2Battle([{ defId: 'ssh_brute' }, { defId: 'kernel_overload' }, ...p2Fillers(3, 'firewall')], { hand: ['c1', 'c2'], mode: 'recon' });
+  r = p2Play(r, 'c1'); before = r; r = p2Play(r, 'c2');
+  assert.equal(lost(before, r), base);
+  // 2回発動:同じ枚数で2回(自身は増えない)。モードの上乗せは既存どおり1回目だけ
+  const single = p2Battle([{ defId: 'ssh_brute' }, { defId: 'kernel_overload' }, ...p2Fillers(3, 'firewall')], { hand: ['c1', 'c2'] });
+  let one = p2Play(single, 'c1'); const oneBefore = one; one = p2Play(one, 'c2');
+  let two = p2Play(JSON.parse(JSON.stringify(single)), 'c1'); two.modifiers.repeatNextAttack = true; const twoBefore = two; two = p2Play(two, 'c2');
+  assert.equal(lost(oneBefore, one), base + protocol.PROTOCOL_ATTACK_BONUS + k.per);
+  assert.equal(lost(twoBefore, two), 2 * (base + k.per) + protocol.PROTOCOL_ATTACK_BONUS);
+  // 3EN・1ターン1回
+  assert.equal(p2Stats('kernel_overload').cost, 3);
+  assert.match(p2Stats('kernel_overload').text, /1ターン1回|1ターンに1回/);
+});
+
+test('Phase2:カーネル完全崩壊の追加ダメージも貫通し、広域崩壊は敵全体に乗る', () => {
+  let s = p2Battle([{ defId: 'ssh_brute' }, { defId: 'kernel_overload', level: 3, branchId: 'overload_collapse' }, ...p2Fillers(3, 'firewall')], { hand: ['c1', 'c2'] });
+  s = p2Play(s, 'c1'); s.enemies[0].block = 50;
+  let before = s; s = p2Play(s, 'c2');
+  const c = p2Eff('kernel_overload', 'kindPlayedBonus', 'overload_collapse');
+  assert.equal(lost(before, s), p2Eff('kernel_overload', 'damage', 'overload_collapse').amount + protocol.PROTOCOL_ATTACK_BONUS + c.per);
+  let w = p2Battle([{ defId: 'ssh_brute' }, { defId: 'kernel_overload', level: 3, branchId: 'overload_wide' }, ...p2Fillers(3, 'firewall')], { hand: ['c1', 'c2'], enemies: ['watcher', 'watcher'] });
+  w = p2Play(w, 'c1'); before = w; w = p2Play(w, 'c2');
+  const per = p2Eff('kernel_overload', 'kindPlayedBonus', 'overload_wide').per;
+  assert.ok(lost(before, w, 1) >= p2Eff('kernel_overload', 'damage', 'overload_wide').amount + per, '2体目にも追加が乗る');
+});
+
+test('Phase2:ゼロデイ一斉侵攻は攻撃モードでダメージのあとに敵全体へ脆弱を付ける(このカード自身には乗らない)', () => {
+  let s = p2Battle([{ defId: 'zeroday_offensive' }, ...p2Fillers(3, 'firewall')], { hand: ['c1'], enemies: ['watcher', 'watcher'] });
+  const before = s; s = p2Play(s, 'c1');
+  const dmgAmount = p2Eff('zeroday_offensive', 'damage').amount;
+  assert.equal(lost(before, s, 0), dmgAmount + protocol.PROTOCOL_ATTACK_BONUS);
+  assert.equal(lost(before, s, 1), dmgAmount, '全体攻撃のモード上乗せは既存どおり1体目だけ。脆弱は攻撃のあと');
+  for (const e of s.enemies) assert.equal(e.vulnerable, p2Eff('zeroday_offensive', 'vulnerable').amount);
+  let d = p2Battle([{ defId: 'zeroday_offensive' }, ...p2Fillers(3, 'firewall')], { hand: ['c1'], mode: 'defense' });
+  d = p2Play(d, 'c1');
+  assert.equal(d.enemies[0].vulnerable ?? 0, 0);
+});
+
+test('Phase2:常駐専用のコスト軽減は解析モードだけ。重ねず大きい方、常駐カードにだけ使われ、ターンの終わりに消える', () => {
+  const cards = [{ defId: 'process_preanalysis' }, { defId: 'process_preanalysis', level: 3, branchId: 'preanalysis_parallel' }, { defId: 'ssh_brute' },
+    { defId: 'adaptive_security' }, { defId: 'adaptive_security', level: 3, branchId: 'adaptive_tactical' }, ...p2Fillers(10, 'firewall')];
+  let s = p2Battle(cards, { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], mode: 'recon' });
+  s = p2Play(s, 'c1');
+  const small = p2Eff('process_preanalysis', 'nextInstallDiscount').amount;
+  const big = p2Eff('process_preanalysis', 'nextInstallDiscount', 'preanalysis_parallel').amount;
+  assert.equal(s.modifiers.nextInstallDiscount, small);
+  s = p2Play(s, 'c2');
+  assert.equal(s.modifiers.nextInstallDiscount, Math.max(small, big), '足さずに大きい方');
+  assert.equal(battle.getPlayCost(s, 'c3'), p2Stats('ssh_brute').cost, '常駐でないカードは安くならない');
+  s = p2Play(s, 'c3');
+  assert.equal(s.modifiers.nextInstallDiscount, Math.max(small, big), '常駐でないカードでは消費しない');
+  const cost = battle.getPlayCost(s, 'c4');
+  assert.equal(cost, Math.max(0, p2Stats('adaptive_security').cost - Math.max(small, big)));
+  const energyBefore = s.player.energy;
+  s = p2Play(s, 'c4');
+  assert.equal(s.player.energy, energyBefore - cost, '表示と同じだけ帯域を使う');
+  assert.equal(s.modifiers.nextInstallDiscount ?? 0, 0, '常駐カード1枚で消費');
+  assert.equal(battle.getPlayCost(s, 'c5'), p2Stats('adaptive_security', 'adaptive_tactical').cost, '2枚目には効かない');
+  // 0未満にならない・ターンの終わりに消える・解析モード以外では付かない
+  let z = p2Battle(cards, { hand: ['c2', 'c5'], mode: 'recon' });
+  z = p2Play(z, 'c2');
+  assert.equal(battle.getPlayCost(z, 'c5'), 0);
+  z = battle.endTurn(z);
+  assert.equal(z.modifiers.nextInstallDiscount ?? 0, 0);
+  let a = p2Battle(cards, { hand: ['c1'], mode: 'attack' });
+  a = p2Play(a, 'c1');
+  assert.equal(a.modifiers.nextInstallDiscount ?? 0, 0);
+});
+
+test('Phase2:分散演算ネットワークは解析モードの補助カード枚数で1ターン1回発動し、2枚置けば両方動く。デーモン統括で2倍にならない', () => {
+  const trig = p2Eff('distributed_compute', 'modeTrigger');
+  const amount = p2Eff('distributed_compute', 'bonusDamage').amount;
+  const utilities = Array.from({ length: trig.need + 1 }, () => ({ defId: 'overvolt' }));
+  const cards = [{ defId: 'distributed_compute' }, { defId: 'distributed_compute' }, { defId: 'daemon_overseer' }, ...utilities, ...p2Fillers(12, 'firewall')];
+  const utilUids = utilities.map((_, i) => `c${i + 4}`);
+  let s = p2Battle(cards, { hand: ['c1', 'c3', ...utilUids], mode: 'recon', enemies: ['watcher', 'watcher'] });
+  s = p2Play(s, 'c1'); s = p2Play(s, 'c3');
+  assert.equal(s.player.modeTriggers[0].count, 1, '設置したあとに使った補助カード(デーモン統括)から数える');
+  let before = s;
+  for (const uid of utilUids.slice(0, trig.need - 1)) s = p2Play(s, uid);
+  assert.equal(lost(before, s, 0), amount);
+  assert.equal(lost(before, s, 1), amount, '敵全体');
+  before = s; s = p2Play(s, utilUids[trig.need - 1]);
+  assert.equal(lost(before, s, 0), 0, '1ターン1回');
+  s = battle.endTurn(s);
+  p2Same(s.player.modeTriggers.map((t) => [t.count, t.fired]), [[0, false]], '次のターンに数え直す');
+  // 2枚置くと両方
+  let two = p2Battle(cards, { hand: ['c1', 'c2', ...utilUids], mode: 'recon' });
+  two = p2Play(two, 'c1'); two = p2Play(two, 'c2');
+  assert.equal(two.player.modeTriggers[0].count, 1, '2枚目の設置は1枚目の補助カードとして数える');
+  before = two;
+  for (const uid of utilUids.slice(0, trig.need)) two = p2Play(two, uid);
+  assert.equal(lost(before, two), 2 * amount);
+  // とどめを刺したら戦闘が終わる
+  let k = p2Battle(cards, { hand: ['c1', ...utilUids], mode: 'recon' });
+  k = p2Play(k, 'c1');
+  k.enemies[0].hp = amount;
+  for (const uid of utilUids.slice(0, trig.need)) k = p2Play(k, uid);
+  assert.equal(k.status, 'won');
+});
+
+test('Phase2:動的プロトコル最適化は使ったときのモードの効果を出してから選んだモードへ切り替える。選ばなければ使えない', () => {
+  const cards = [{ defId: 'dynamic_protocol' }, ...p2Fillers(12, 'firewall')];
+  const shift = p2Eff('dynamic_protocol', 'protocolShift');
+  // 攻撃モード → 防御
+  let s = p2Battle(cards, { hand: ['c1'], mode: 'attack' });
+  assert.equal(battle.cardNeedsProtocolChoice(p2Stats('dynamic_protocol'), s), true);
+  const rejected = battle.playCard(s, 'c1');
+  assert.equal(rejected.accepted, false, '切り替え先が無いと使えない');
+  assert.equal(battle.playCard(s, 'c1', undefined, { protocolTarget: 'attack' }).accepted, false, '今と同じモードは選べない');
+  const energyBefore = s.player.energy;
+  s = p2Play(s, 'c1', { protocolTarget: 'defense' });
+  assert.equal(s.modifiers.nextAttackBonus, shift.attack[0].amount);
+  assert.equal(s.player.protocol, 'defense');
+  assert.equal(s.player.protocolSwitches, protocol.PROTOCOL_FREE_SWITCHES, '自由な切り替えは減らない');
+  assert.equal(s.player.protocolSwitched, 1);
+  assert.equal(s.player.energy, energyBefore - p2Stats('dynamic_protocol').cost);
+  p2Same(s.modesUsedThisTurn, ['attack'], 'モード履歴は使い始めのモード');
+  // 防御モード → 解析
+  let d = p2Battle(cards, { hand: ['c1'], mode: 'defense' });
+  d = p2Play(d, 'c1', { protocolTarget: 'recon' });
+  assert.equal(d.player.block, shift.defense[0].amount);
+  // 解析モード → 攻撃(解析モードの補助カードのドローは使い始めのモードで決まる)
+  let r = p2Battle(cards, { hand: ['c1'], mode: 'recon' });
+  const handBefore = r.hand.length;
+  r = p2Play(r, 'c1', { protocolTarget: 'attack' });
+  assert.equal(r.hand.length - handBefore, shift.recon[0].amount + 1 - 1);
+  assert.equal(r.player.protocol, 'attack');
+});
+
+test('Phase2:動的プロトコル最適化の切り替えでもホットスワップの1ターン上限を守る', () => {
+  const cap = protocol.HOT_SWAP_DRAW_CAP;
+  let s = p2Battle([{ defId: 'dynamic_protocol' }, ...p2Fillers(20, 'firewall')], { hand: ['c1'], mode: 'defense' });
+  s.player.hotSwap = 1; s.player.hotSwapDraws = cap;
+  const handBefore = s.hand.length;
+  s = p2Play(s, 'c1', { protocolTarget: 'attack' });
+  assert.equal(s.hand.length - handBefore, -1, '上限に達していれば引かない');
+  assert.equal(s.player.hotSwapDraws, cap);
+});
+
+test('Phase2:3モード達成は各モードでカードを使ったときだけ。切り替えだけ・自身の使用では満たさず、次のターンに戻る', () => {
+  const cards = [{ defId: 'ssh_brute' }, { defId: 'firewall' }, { defId: 'overvolt' }, { defId: 'trinity_protocol' }, { defId: 'trinity_protocol' }, ...p2Fillers(12, 'firewall')];
+  const base = p2Eff('trinity_protocol', 'damage').amount;
+  const bonus = p2Eff('trinity_protocol', 'bonusDamage').amount;
+  // 切り替えだけでは達成しない
+  let sw = p2Battle(cards, { hand: ['c4'], mode: 'attack' });
+  sw.player.protocolSwitches = 5;
+  sw = p2Switch(sw, 'defense'); sw = p2Switch(sw, 'recon'); sw = p2Switch(sw, 'attack');
+  let before = sw; sw = p2Play(sw, 'c4');
+  assert.equal(lost(before, sw), base + protocol.PROTOCOL_ATTACK_BONUS);
+  // 攻撃・防御で使い、解析モードでトリニティ自身を使っても未達成(自身は数えない)
+  let s = p2Battle(cards, { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], mode: 'attack' });
+  s.player.protocolSwitches = 5;
+  s = p2Play(s, 'c1'); s = p2Switch(s, 'defense'); s = p2Play(s, 'c2'); s = p2Switch(s, 'recon');
+  before = s; s = p2Play(s, 'c4');
+  assert.equal(lost(before, s), base, '2モードだけでは追加なし');
+  assert.equal(p2Progress.getProtocolProgress(s).trinity.achieved, true, 'トリニティを使ったことで解析モードも記録される');
+  // 3モード達成後の2枚目は追加効果が出る
+  const blockBefore = s.player.block; before = s; s = p2Play(s, 'c5');
+  assert.equal(lost(before, s), base + bonus);
+  assert.equal(s.player.block - blockBefore, p2Eff('trinity_protocol', 'block').amount);
+  s = battle.endTurn(s);
+  p2Same(s.modesUsedThisTurn ?? [], [], 'ターンの始めに戻る');
+  assert.equal(p2Progress.getProtocolProgress(s).trinity.used.length, 0);
+});
+
+test('Phase2:3モードそろえてからトリニティを使うと追加ダメージ・FW・ドロー。追加ダメージに「次の攻撃+N」は乗らない', () => {
+  const cards = [{ defId: 'ssh_brute' }, { defId: 'firewall' }, { defId: 'overvolt' }, { defId: 'trinity_protocol' }, ...p2Fillers(12, 'firewall')];
+  let s = p2Battle(cards, { hand: ['c1', 'c2', 'c3', 'c4'], mode: 'attack' });
+  s.player.protocolSwitches = 5;
+  s = p2Play(s, 'c1'); s = p2Switch(s, 'defense'); s = p2Play(s, 'c2'); s = p2Switch(s, 'recon'); s = p2Play(s, 'c3'); s = p2Switch(s, 'attack');
+  s.modifiers.nextAttackBonus = 4;
+  const before = s; s = p2Play(s, 'c4');
+  assert.equal(lost(before, s), p2Eff('trinity_protocol', 'damage').amount + protocol.PROTOCOL_ATTACK_BONUS + 4 + p2Eff('trinity_protocol', 'bonusDamage').amount);
+  assert.equal(s.hand.length - before.hand.length, p2Eff('trinity_protocol', 'draw').amount - 1);
+});
+
+test('Phase2:暗号鍵反転砲は奪ったFWの合計を全体ダメージに足す(1体ぶんの上限あり)。次の攻撃+Nは使わない', () => {
+  const strike = p2Eff('quantum_decrypt', 'stolenFwStrike', 'qd_crush');
+  const card = [{ defId: 'quantum_decrypt', level: 3, branchId: 'qd_crush' }, ...p2Fillers(3, 'firewall')];
+  // 攻撃モードだと量子ショアのモード効果(次の攻撃+N)が付くので、防御モードで確かめる
+  let s = p2Battle(card, { hand: ['c1'], enemies: ['watcher', 'watcher'], mode: 'defense' });
+  s.modifiers.nextAttackBonus = 5;
+  let before = s; s = p2Play(s, 'c1');
+  assert.equal(lost(before, s, 0), strike.amount, '奪うFWが無ければ基本ダメージだけ');
+  assert.equal(s.modifiers.nextAttackBonus, 5);
+  let t = p2Battle(card, { hand: ['c1'], enemies: ['watcher', 'watcher'] });
+  t.enemies[0].block = 4; t.enemies[1].block = 3;
+  before = t; t = p2Play(t, 'c1');
+  assert.equal(lost(before, t, 1), strike.amount + 7);
+  assert.equal(t.player.block, p2Eff('quantum_decrypt', 'block', 'qd_crush').amount + 7);
+  let c = p2Battle(card, { hand: ['c1'] });
+  c.enemies[0].block = strike.cap + 20;
+  before = c; c = p2Play(c, 'c1');
+  assert.equal(lost(before, c), strike.amount + strike.cap);
+});
+
+test('Phase2:フルスタック展開→バック特化は防御カードとして扱う(種別・防御モードのFW・次の攻撃を使わない)', () => {
+  const back = p2Inst('full_stack', 'fullstack_back');
+  assert.equal(battle.getCardKind(back), 'defense');
+  assert.equal(battle.getCardKind(p2Inst('full_stack', 'fullstack_front')), p2Defs.full_stack.kind);
+  let s = p2Battle([{ defId: 'full_stack', level: 3, branchId: 'fullstack_back' }, ...p2Fillers(4, 'firewall')], { hand: ['c1'], mode: 'defense' });
+  s.modifiers.nextAttackBonus = 6; s.modifiers.repeatNextAttack = true;
+  s = p2Play(s, 'c1');
+  assert.equal(s.player.block, p2Eff('full_stack', 'block', 'fullstack_back').amount + protocol.PROTOCOL_DEFENSE_FW);
+  assert.equal(s.modifiers.nextAttackBonus, 6);
+  assert.equal(s.modifiers.repeatNextAttack, true);
+  assert.equal(s.injectedEnergyNextTurn, 1);
+  assert.doesNotMatch(p2Stats('full_stack', 'fullstack_back').text, /攻撃モードなら/);
+});
+
+test('Phase2:既存8枚の調整が定義に入っている(バッファ復元・退避・デーモン統括・オーバーボルテージ・マイクロサービス・量子ショア)', () => {
+  assert.ok(p2Eff('buffer_restore', 'block', 1), 'バッファ復元Lv1にFW');
+  for (const stage of p2Stages('fallback_protocol')) {
+    const guard = p2Stats('fallback_protocol', stage).effects.find((e) => e.type === 'ifProtocol' && e.mode === 'defense');
+    assert.ok(guard?.effects.some((e) => e.type === 'nextTurn' && e.block > 0), `退避プロトコル ${stage}`);
+  }
+  for (const stage of p2Stages('daemon_overseer')) {
+    const fwAmount = p2Eff('daemon_overseer', 'block', stage)?.amount;
+    assert.ok(fwAmount > 0, `デーモン統括 ${stage} に即時FW`);
+    let s = p2Battle([(({ uid: _uid, ...rest }) => rest)(p2Inst('daemon_overseer', stage)), ...p2Fillers(3, 'firewall')], { hand: ['c1'], mode: 'attack' });
+    s = p2Play(s, 'c1');
+    assert.equal(s.player.block, fwAmount);
+  }
+  assert.ok(p2Eff('microservice', 'block', 'ms_scale'));
+  assert.match(p2Stats('overvolt', 'ov_surge').text, /攻撃モードなら:次の攻撃\+/);
+  assert.match(p2Stats('overvolt', 'ov_safe').text, /防御モードなら:FW/);
+  assert.ok(p2Eff('quantum_decrypt', 'stolenFwStrike', 'qd_crush'));
+});
+
+test('Phase2:新カードを加えても無限循環しない(深層復元・パッチ緊急・ホットスワップ・解析と再接続・0EN・コスト軽減・常駐の複数設置)', () => {
+  const cards = [
+    { defId: 'buffer_restore', level: 3, branchId: 'buffer_restore_deep' }, { defId: 'buffer_restore', level: 3, branchId: 'buffer_restore_deep' },
+    { defId: 'security_patch', level: 3, branchId: 'security_patch_fast' }, { defId: 'dynamic_protocol', level: 3, branchId: 'dynamic_instant' },
+    { defId: 'process_preanalysis', level: 3, branchId: 'preanalysis_fast' }, { defId: 'scan_protocol', level: 3, branchId: 'scan_protocol_relink' },
+    { defId: 'log_tamper' }, { defId: 'microservice', level: 3, branchId: 'ms_scale' },
+    { defId: 'distributed_compute', level: 3, branchId: 'distributed_hyper' }, { defId: 'adaptive_security', level: 3, branchId: 'adaptive_tactical' },
+    { defId: 'trinity_protocol', level: 3, branchId: 'trinity_omega' },
+  ];
+  let s = p2Battle(cards, { hand: cards.map((_, i) => `c${i + 1}`), energy: 3, mode: 'recon' });
+  s.player.hotSwap = 2; s.player.protocolSwitches = 1;
+  for (const e of s.enemies) { e.hp = e.maxHp = 9999; }
+  let plays = 0;
+  while (plays < 300 && s.status === 'playing') {
+    const uid = s.hand.find((u) => !battle.hasReachedCardTurnLimit(s, s.cards[u]) && battle.getPlayCost(s, u) <= s.player.energy && !p2Defs[s.cards[u].defId].unplayable);
+    if (!uid) break;
+    const options = battle.cardNeedsProtocolChoice(battle.getCardStats(s.cards[uid]), s)
+      ? { protocolTarget: protocol.PROTOCOL_MODES.find((m) => m !== s.player.protocol) } : undefined;
+    const r = battle.playCard(s, uid, s.enemies[0].uid, options);
+    if (!r.accepted) break;
+    s = r.state; plays++;
+  }
+  assert.ok(plays < 60, `${plays}枚で止まるはず`);
+  assert.ok((s.player.hotSwapDraws ?? 0) <= protocol.HOT_SWAP_DRAW_CAP);
+});
+
+test('Phase2:古いセーブの戦闘(新しい項目なし)でも新カードが使え、ターンの始めに初期化される', () => {
+  let s = p2Battle([{ defId: 'trinity_protocol' }, { defId: 'kernel_overload' }, { defId: 'adaptive_security' }, ...p2Fillers(8, 'firewall')], { hand: ['c1', 'c2', 'c3'] });
+  delete s.modesUsedThisTurn; delete s.player.modeTriggers; delete s.modifiers.nextInstallDiscount;
+  s = p2Play(s, 'c1'); s = p2Play(s, 'c2'); s.player.energy = 9; s = p2Play(s, 'c3');
+  s = battle.endTurn(s);
+  p2Same(s.modesUsedThisTurn, []);
+  assert.equal(s.modifiers.nextInstallDiscount ?? 0, 0);
+  assert.equal(s.player.modeTriggers.length, 1);
+});
+
+test('Phase2:進み具合の表示(3モード)はトリニティのカードがあり、プロトコルを使うキャラのときだけ出る', () => {
+  const plain = p2Battle(p2Fillers(4, 'firewall'), { hand: ['c1'] });
+  assert.equal(p2Progress.getProtocolProgress(plain).trinity, undefined);
+  const withTrinity = p2Battle([{ defId: 'trinity_protocol' }, ...p2Fillers(4, 'firewall')], { hand: ['c1'] });
+  p2Same(p2Progress.getProtocolProgress(withTrinity).trinity, { used: [], achieved: false });
+  const noProtocol = JSON.parse(JSON.stringify(withTrinity)); delete noProtocol.player.protocol;
+  assert.equal(p2Progress.getProtocolProgress(noProtocol).trinity, undefined, 'プロトコルの無いキャラには出さない');
+});
+
+test('Phase2:テスト用デッキ4構築×3段階は、標準侵入者が持てるカードと実在する進化先だけで組まれ、枚数が段階に合う', () => {
+  const size = { early: [10, 12], mid: [15, 15], complete: [20, 20] };
+  for (const id of p2Builds.STANDARD_BUILD_IDS) {
+    const build = p2Builds.STANDARD_BUILDS[id];
+    for (const stage of p2Builds.STANDARD_BUILD_STAGES) {
+      const deck = p2Builds.createStandardBuildDeck(id, stage);
+      assert.ok(deck.length >= size[stage][0] && deck.length <= size[stage][1], `${id}/${stage}:${deck.length}枚`);
+      assert.equal(new Set(deck.map((c) => c.uid)).size, deck.length);
+      for (const card of deck) {
+        assert.ok(p2Cards.canAcquireCard(card.defId, 'balanced'), `${id}/${stage}:${card.defId}`);
+        battle.getCardStats(card);
+      }
+      if (stage === 'early') assert.ok(deck.every((c) => c.level === 1));
+      if (stage === 'complete') assert.ok(deck.some((c) => c.level === 3));
+      const state = battle.createBattle({ deck, playerHp: 65, playerMaxHp: 65, enemyIds: ['watcher'], seed: 1, relics: [...build.stages[stage].relics] });
+      assert.equal(state.status, 'playing');
+    }
+    const complete = p2Builds.createStandardBuildDeck(id, 'complete').map((c) => c.defId);
+    for (const core of build.core) assert.ok(complete.includes(core), `${id} の完成形に ${core}`);
+  }
+  p2Same(p2Builds.parseStandardBuildPreset('build:trinity:mid'), { buildId: 'trinity', stage: 'mid' });
+  assert.equal(p2Builds.parseStandardBuildPreset('late'), undefined);
 });

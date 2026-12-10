@@ -139,7 +139,10 @@ export function reduceStability(enemy: EnemyState, amount: number): boolean {
 
 export function usedCardKinds(state: Pick<BattleState, 'playedThisTurn' | 'cards'>, definitions: Record<string, CardDefinition>) {
   return (state.playedThisTurn ?? []).flatMap((uid) => {
-    const card = definitions[state.cards[uid]?.defId];
-    return card && card.kind !== 'curse' ? [card.kind] : [];
+    const instance = state.cards[uid];
+    const card = definitions[instance?.defId];
+    // 進化先で種類が変わるカード(フルスタック展開→バック特化)は進化先の種類
+    const kind = card && instance.level === 3 ? card.branches.find((b) => b.id === instance.branchId)?.kind ?? card.kind : card?.kind;
+    return kind && kind !== 'curse' ? [kind] : [];
   });
 }
