@@ -5,7 +5,7 @@
 // カードを選ぶと右側に詳細(効果・経験値・進化ルート)を出す。右上の「戻る」か Esc で閉じる。
 import { useState } from 'react';
 import { getCardDefinition, getCardStats } from '../../game/deckbattle/battle';
-import { getEvolutionBranches } from '../../game/deckbattle/cards';
+import { getCardKind, getEvolutionBranches } from '../../game/deckbattle/cards';
 import { isCurse } from '../../game/deckbattle/curses';
 import { INJECTIONS } from '../../game/deckbattle/injections';
 import { filterAndSortCards, type DeckSort, type PileViewKind } from '../../game/deckbattle/pileView';
@@ -46,7 +46,7 @@ function CardDetail({ card, loadoutId }: { card: CardInstance; loadoutId: Loadou
         <CardTile card={card} className="pile-detail__card" />
         <div className="pile-detail__info">
           <CardName as="h3" name={stats.name} />
-          <p>{isCurse(card.defId) ? '呪い' : KIND_LABEL[def.kind]} · {RARITY_LABEL[def.rarity]}</p>
+          <p>{isCurse(card.defId) ? '呪い' : KIND_LABEL[getCardKind(card)]} · {RARITY_LABEL[def.rarity]}</p>
           <p>{def.unplayable ? '使用できないカード' : `${stats.cost} EN · ${getXpProgress(card).label}`}</p>
           {card.injection && <p className="pile-detail__tag">◆ {INJECTIONS[card.injection][0]} · {INJECTIONS[card.injection][1]}</p>}
           {def.oncePerTurn && <p className="pile-detail__tag">1ターンに1回使えます。</p>}

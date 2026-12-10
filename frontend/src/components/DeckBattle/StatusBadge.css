@@ -109,7 +109,7 @@
   min-width: 0;
 }
 
-/* 常備ツール(戦闘中だけ)。押して使えると分かるよう、ステータスのアイコンと違って差し込み口の枠の中にアイコンを置く */
+/* 常備ツール(戦闘中だけ)。レリックと同じく枠を外してアイコンをすっきり並べる */
 .db-top-tools {
   display: flex;
   align-items: center;
@@ -121,25 +121,25 @@
 .db-top-tool {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid rgba(110, 231, 183, 0.55);
-  border-radius: 3px;
-  background: radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.28), rgba(4, 20, 18, 0.9) 70%);
+  border: 0;
+  border-radius: 4px;
+  background: none;
   color: #a7f3d0;
   cursor: pointer;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
 }
 .db-top-tool .game-icon {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 .db-top-tool:hover:not(:disabled),
 .db-top-tool:focus-visible:not(:disabled) {
   outline: none;
-  border-color: #6ee7b7;
   color: #ecfdf5;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 6px rgba(110, 231, 183, 0.9));
 }
 .db-top-tool:active:not(:disabled) {
   transform: scale(0.94);
@@ -164,4 +164,10 @@
 .db-top-tool--coach-locked {
   opacity: 0.34;
   pointer-events: none;
+}
+/* カード調整 Phase 2:モード条件の常駐が発動済み(薄く)と、3モード達成(光らせる) */
+.db-badge.db-badge--trigger-fired { opacity: 0.55; }
+.db-badge.db-badge--trinity-done {
+  border-color: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.75);
 }

@@ -1,4 +1,4 @@
-import { CARD_DEFINITIONS } from './cards';
+import { CARD_DEFINITIONS, getCardKind } from './cards';
 import { nextRandom } from './rng';
 import type { CardInstance, RunState } from './types';
 
@@ -25,7 +25,7 @@ export function injectionIssue(card: CardInstance, id: InjectionId): string | un
   if (card.injection) return '改造済み';
   if (!def || def.unplayable) return '改造できないカード';
   const variants = [...Object.values(def.levels), ...def.branches];
-  if ((id === 'amplify' || id === 'expose') && def.kind !== 'attack') return '攻撃カード専用';
+  if ((id === 'amplify' || id === 'expose') && getCardKind(card) !== 'attack') return '攻撃カード専用';
   if (id === 'amplify' && !variants.some((stats) => stats.effects.some((effect) => effect.type === 'damage'))) {
     return '直接ダメージ効果が必要';
   }

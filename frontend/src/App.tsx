@@ -130,7 +130,7 @@ function App() {
   if (import.meta.env.DEV && preview === 'achievements' && AchievementPreview) {
     return <Suspense fallback={null}><AchievementPreview /></Suspense>;
   }
-  if (import.meta.env.DEV && (preview === 'act4' || preview === 'act1-elites' || preview === 'act2-elites' || preview === 'act3-elites')) {
+  if (import.meta.env.DEV && (preview === 'act4' || preview === 'act1-elites' || preview === 'act2-elites' || preview === 'act3-elites' || preview === 'act4-elites')) {
     const exitPreview = () => {
       const url = new URL(window.location.href);
       url.searchParams.delete('dev');
@@ -138,7 +138,7 @@ function App() {
     };
     return (
       <>
-        <DeckBattle forbiddenPreview={preview === 'act4'} elitePreviewAct={preview === 'act3-elites' ? 3 : preview === 'act2-elites' ? 2 : preview === 'act1-elites' ? 1 : undefined} onBackToMissions={exitPreview} />
+        <DeckBattle forbiddenPreview={preview === 'act4'} elitePreviewAct={preview === 'act4-elites' ? 4 : preview === 'act3-elites' ? 3 : preview === 'act2-elites' ? 2 : preview === 'act1-elites' ? 1 : undefined} onBackToMissions={exitPreview} />
         <MobileLandscapeGuard />
       </>
     );

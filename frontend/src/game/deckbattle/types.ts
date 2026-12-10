@@ -165,7 +165,22 @@ export type CardEffect =
   /** 次の自分のターンの始めに、FW を得る・カードを引く・帯域を得る(FW は次のターンまで持ち越せる) */
   | { type: 'nextTurn'; block?: number; draw?: number; energy?: number }
   /** 敵の HP が最大 HP の半分以下なら追加ダメージ */
-  | { type: 'executeDamage'; amount: number; target: 'single' | 'all'; pierce?: boolean };
+  | { type: 'executeDamage'; amount: number; target: 'single' | 'all'; pierce?: boolean }
+  // ---------- 標準侵入者の拡張(カード調整 Phase 2。docs/deckbattle-standard-new-cards.md) ----------
+  /** 今のモードが mode のときだけ、このターンに先に使った kind のカード1枚につき per の追加ダメージ(最大 cap)。使ったときのモードは問わない */
+  | { type: 'kindPlayedBonus'; kind: 'attack' | 'defense'; mode: ProtocolMode; per: number; cap: number; target: 'single' | 'all'; pierce?: boolean }
+  /** 追加ダメージ(弱点の1.5倍と「次の攻撃+N」は乗らない。脆弱は乗る) */
+  | { type: 'bonusDamage'; amount: number; target: 'single' | 'all'; pierce?: boolean }
+  /** このターンに攻撃・防御・解析の3つのモードすべてでカードを使っていれば、中の効果が働く(このカード自身は数えない) */
+  | { type: 'ifTrinity'; effects: CardEffect[] }
+  /** 常駐:mode のモード中に kind のカードを need 枚使うと、中の効果が働く(設置したカード1枚につき1ターン1回。設置した後の使用から数える) */
+  | { type: 'modeTrigger'; mode: ProtocolMode; kind: 'attack' | 'defense' | 'utility'; need: number; effects: CardEffect[] }
+  /** 次に使う常駐カード1枚のコスト−amount(重ねず大きい方を残す。常駐以外のカードでは消えない。ターン終了で消える) */
+  | { type: 'nextInstallDiscount'; amount: number }
+  /** 使ったときのモードの効果を1つだけ働かせ、そのあと選んだ別のモードへ切り替える(自由な切り替えの回数は減らない) */
+  | { type: 'protocolShift'; attack: CardEffect[]; defense: CardEffect[]; recon: CardEffect[] }
+  /** 敵全体に amount ダメージ。さらに、このカードで奪った敵の FW の合計を各敵への追加ダメージにする(1体 cap まで) */
+  | { type: 'stolenFwStrike'; amount: number; cap: number };
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
@@ -191,6 +206,8 @@ export interface CardBranch extends CardStats {
   id: string;
   name: string;
   affiliation?: CardAffiliation;
+  /** この進化先だけ種類が変わるとき(例:フルスタック展開→バック特化は防御)。無ければカードの種類 */
+  kind?: CardKind;
 }
 
 export interface CardDefinition {
@@ -419,6 +436,23 @@ export interface PlayerState {
   hotSwapDraws?: number;
   /** このターンにモードを切り替えた回数(切り替えカードの分も数える) */
   protocolSwitched?: number;
+  /** 設置した「〜モードで〜カードを〜枚使うと」の常駐(アダプティブ・セキュリティ・分散演算ネットワーク)。設置したカード1枚ごと */
+  modeTriggers?: ModeTriggerState[];
+}
+
+/** 「〜モードで〜カードを〜枚使うと」の常駐1つ分。count・fired はターン開始時に0に戻る */
+export interface ModeTriggerState {
+  /** 設置したカード */
+  uid: string;
+  name: string;
+  mode: ProtocolMode;
+  kind: 'attack' | 'defense' | 'utility';
+  need: number;
+  effects: CardEffect[];
+  /** このターンに数えた枚数 */
+  count: number;
+  /** このターンに発動したか */
+  fired: boolean;
 }
 
 /** 次の攻撃・次のカードへの修正(7章) */
@@ -430,6 +464,8 @@ export interface Modifiers {
   reconCombo: 'none' | 'ready' | 'done';
   /** 次の攻撃カードの基本ダメージ2倍(カーネル権限奪取) */
   doubleNextAttack?: boolean;
+  /** 次の常駐カード1枚のコスト軽減(プロセス事前解析)。ターン開始時に0 */
+  nextInstallDiscount?: number;
 }
 
 export type BattleLogActor = 'player' | 'enemy' | 'system';
@@ -480,6 +516,8 @@ export interface BattleState {
   status: 'playing' | 'won' | 'lost';
   turn: number;
   playedThisTurn?: string[];
+  /** 標準:このターンにカードを使ったモード(使い始めたときのモード。重複なし)。トリニティ・プロトコルの条件に使う */
+  modesUsedThisTurn?: ProtocolMode[];
   /** 権限昇格で検知されて段階が下がったターン(画面の DETECTED 表示に使う) */
   privilegeDetectedTurn?: number;
   /** ブルートフォースを使ったターン(このターンは攻撃カードで侵入がさらに+1) */

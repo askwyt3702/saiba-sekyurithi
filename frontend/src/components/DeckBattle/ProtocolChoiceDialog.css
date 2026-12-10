@@ -1,0 +1,69 @@
+/* 切り替え先のモードを選ぶ画面(ProtocolChoiceDialog.tsx)。大きさは 1280×720 の画面で見たときの px。
+   ボタンの色はプロトコル切替(ProtocolSwitch.css)の --mode をそのまま使う。 */
+.db-protocol-choice-backdrop { z-index: 40; }
+.db-protocol-choice {
+  width: 460px;
+  padding: 20px 24px 16px;
+  border: 1.5px solid rgba(159, 179, 200, 0.6);
+  border-radius: 6px;
+  background: #07111d;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+  color: #dbe7f3;
+  text-align: center;
+}
+.db-protocol-choice__kicker {
+  color: #ffd166;
+  font-family: var(--mono, inherit);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+}
+.db-protocol-choice__title { margin: 4px 0 6px; font-size: 18px; }
+.db-protocol-choice__sub { margin: 0 0 14px; font-size: 13px; line-height: 1.6; }
+.db-protocol-choice__now--attack { color: #ff6b6b; }
+.db-protocol-choice__now--defense { color: #5fb8ff; }
+.db-protocol-choice__now--recon { color: #5fe0a0; }
+.db-protocol.db-protocol-choice__modes {
+  display: flex;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  white-space: normal;
+}
+.db-protocol__mode.db-protocol-choice__mode {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 10px 10px 9px;
+  border-width: 1.5px;
+  color: var(--mode);
+  text-align: left;
+}
+.db-protocol__mode.db-protocol-choice__mode:hover,
+.db-protocol__mode.db-protocol-choice__mode:focus-visible {
+  background: rgba(var(--mode-rgb), 0.18);
+  box-shadow: 0 0 8px rgba(var(--mode-rgb), 0.5);
+  outline: none;
+}
+.db-protocol-choice__mode-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.db-protocol-choice__mode-head svg { width: 16px; height: 16px; }
+.db-protocol-choice__mode-body { color: #c6d4e2; font-size: 12px; line-height: 1.5; }
+.db-protocol-choice__cancel {
+  margin-top: 14px;
+  padding: 5px 18px;
+  border: 1px solid rgba(159, 179, 200, 0.5);
+  border-radius: 3px;
+  background: transparent;
+  color: #9fb3c8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.db-protocol-choice__cancel:hover { color: #fff; border-color: #fff; }
