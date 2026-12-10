@@ -4175,11 +4175,11 @@ export function DeckBattle({
                               src={crimson
                                 ? (attacking ? beastCrimsonAttack : guarding ? beastCrimsonGuard : beastHurtNow ? beastCrimsonHurt : beastCrimsonIdle)
                                 : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
-                          </> : hasEnemyArtwork(enemy.defId) ? (
-                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
+                          </> : hasEnemyArtwork(enemy.defId, run?.loadoutId, run?.securityLevel) ? (
+                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
                           ) : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
-                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
+                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
                           } />}
                         </span>
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}
