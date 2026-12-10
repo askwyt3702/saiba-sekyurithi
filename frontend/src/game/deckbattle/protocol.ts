@@ -15,6 +15,8 @@ export const PROTOCOL_ATTACK_BONUS = 3;
 export const PROTOCOL_OVERRIDE_ATTACK_BONUS = 6;
 /** 防御モード:防御カードを使うたびに FW+3 */
 export const PROTOCOL_DEFENSE_FW = 3;
+/** ホットスワップ系(ホットスワップ・軽量スワップ・二重スワップ)のドロー:何枚置いても合計で1ターンにこの枚数まで(暫定値。カード調整 Phase 1) */
+export const HOT_SWAP_DRAW_CAP = 6;
 /** 解析モード:補助カードを使うたびに1枚引く(1ターンにこの枚数まで) */
 export const PROTOCOL_RECON_DRAW_CAP = 2;
 

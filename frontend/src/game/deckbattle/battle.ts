@@ -15,7 +15,7 @@ import { decoyTrapDamage, deployDecoy, hitDecoy, HONEYPOT_KIT_DECOY_HP, repairDe
 import { addVirus, disruptionFw, isDisrupted, outbreakSpread } from './infection';
 import { detonateAllBombs, isWormCopy, plantBomb, tickBombs, WORM_COPY_CAP, WORM_COPY_PREFIX, WORM_ENGINE_DRAW_CAP, wormScaleValue } from './malware';
 import { addTrace, banDamage, isIdentified, TRACE_PER_DECOY_HIT } from './hunting';
-import { PROTOCOL_DEFENSE_FW, PROTOCOL_FREE_SWITCHES, PROTOCOL_LABEL, PROTOCOL_RECON_DRAW_CAP, PROTOCOL_START_MODE, protocolAttackBonus, type ProtocolMode } from './protocol';
+import { HOT_SWAP_DRAW_CAP, PROTOCOL_DEFENSE_FW, PROTOCOL_FREE_SWITCHES, PROTOCOL_LABEL, PROTOCOL_RECON_DRAW_CAP, PROTOCOL_START_MODE, protocolAttackBonus, type ProtocolMode } from './protocol';
 import { ADAPTIVE_FILTER_FW, AUTO_SCRAPER_ATTACK_BONUS, ECHO_OVERCLOCK_HP, RELIC_DEFINITIONS, THERMAL_CORE_BURN, THORN_DAEMON_RETALIATE } from './relics';
 import {
   BEAST_ID, BEAST_STATS, beastAction, beastAdaptScale, beastEnrage, beastFwKeep, beastMaxHp, beastRegen, beastState, learnBeast,
@@ -253,6 +253,8 @@ export interface CreateBattleOptions {
   securityLevel?: number;
   /** 今のACT。ACT_ENEMY_SCALE で敵の最大HPと攻撃を強くする(省略時は ACT 1) */
   act?: Act;
+  /** true のとき開始時の山札をデッキ順のまま使う(チュートリアル1戦目の段階ドロー調整用) */
+  preserveDeckOrder?: boolean;
   backupUsed?: boolean;
   genesisBackupUsed?: boolean;
 }
@@ -267,6 +269,7 @@ export function createBattle({
   tools = [],
   securityLevel = 0,
   act,
+  preserveDeckOrder = false,
   backupUsed = false,
   genesisBackupUsed = false,
 }: CreateBattleOptions): BattleState {
@@ -320,7 +323,9 @@ export function createBattle({
   });
   const cards: Record<string, CardInstance> = {};
   for (const card of deck) cards[card.uid] = { ...card };
-  const { items: drawPile, state: rngState } = shuffled(deck.map((c) => c.uid), seed);
+  const { items: drawPile, state: rngState } = preserveDeckOrder
+    ? { items: deck.map((c) => c.uid), state: (seed >>> 0) || 1 }
+    : shuffled(deck.map((c) => c.uid), seed);
   const discard: string[] = [];
   let nextUid = 1;
   for (let i = 0; i < sec.noise; i++) {
@@ -557,6 +562,7 @@ function startPlayerTurn(state: BattleState): void {
   // 完全防御態勢(ブルー):ターンが変わっても FW の一部が残る
   state.player.block = Math.floor(state.player.block * Math.min(1, state.player.fwRetain ?? 0));
   if (state.player.wormEngineDraws) state.player.wormEngineDraws = 0;
+  if (state.player.hotSwapDraws) state.player.hotSwapDraws = 0;
   if (state.player.protocol) {
     state.player.protocolSwitches = PROTOCOL_FREE_SWITCHES;
     state.player.protocolDraws = 0;
@@ -864,7 +870,8 @@ function applyEffect(
     case 'bonusAfterAttacks': {
       if ((state.attacksThisTurn ?? 0) < effect.attacks) break;
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
-      for (const enemy of targets) hit(enemy, effect.amount + attackBonus);
+      // 追加分。基本ダメージに乗せた「次の攻撃+N」などはもう乗せない(二重加算の防止)
+      for (const enemy of targets) hit(enemy, effect.amount + scaleAttackBonus);
       if (targets.length > 0) attackFrames.push(battleSnapshot(state));
       break;
     }
@@ -1291,7 +1298,8 @@ function applyEffect(
     case 'bonusIfDebuffed': {
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       const debuffed = targets.filter((enemy) => enemy.burn || (enemy.vulnerable && enemy.vulnerable > 0) || (enemy.jammed && enemy.jammed > 0));
-      for (const enemy of debuffed) hit(enemy, effect.amount + attackBonus);
+      // 追加分。基本ダメージに乗せた「次の攻撃+N」などはもう乗せない(敵ごと・二重の加算を防ぐ)
+      for (const enemy of debuffed) hit(enemy, effect.amount + scaleAttackBonus);
       if (debuffed.length > 0) attackFrames.push(battleSnapshot(state));
       break;
     }
@@ -1320,7 +1328,8 @@ function applyEffect(
       break;
     }
     case 'handScaleDamage': {
-      const dmg = state.hand.length * effect.perCard + attackBonus;
+      // 手札枚数の分。基本ダメージに乗せた「次の攻撃+N」などはもう乗せない(二重加算の防止)
+      const dmg = state.hand.length * effect.perCard + scaleAttackBonus;
       const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
       if (dmg > 0 && targets.length > 0) {
         for (const enemy of targets) hit(enemy, dmg);
@@ -2248,10 +2257,12 @@ function changeProtocol(state: BattleState, mode: ProtocolMode): boolean {
   state.player.protocol = mode;
   state.player.protocolSwitched = (state.player.protocolSwitched ?? 0) + 1;
   addLog(state, `プロトコル切替:${PROTOCOL_LABEL[mode]}モード`, 'info', 'player');
-  const hotSwap = state.player.hotSwap ?? 0;
+  // ホットスワップ系(何枚置いても合計で)のドローは1ターン HOT_SWAP_DRAW_CAP 枚まで。切り替え自体は制限しない
+  const hotSwap = Math.min(state.player.hotSwap ?? 0, HOT_SWAP_DRAW_CAP - (state.player.hotSwapDraws ?? 0));
   if (hotSwap > 0) {
+    state.player.hotSwapDraws = (state.player.hotSwapDraws ?? 0) + hotSwap;
     drawCards(state, hotSwap);
-    addLog(state, `[ホットスワップ] ${hotSwap}枚引いた`, 'good', 'player');
+    addLog(state, `[ホットスワップ] ${hotSwap}枚引いた${state.player.hotSwapDraws >= HOT_SWAP_DRAW_CAP ? `(このターンの上限${HOT_SWAP_DRAW_CAP}枚)` : ''}`, 'good', 'player');
   }
   return true;
 }

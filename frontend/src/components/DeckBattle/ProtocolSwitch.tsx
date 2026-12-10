@@ -13,14 +13,42 @@ interface Props {
   switches: number;
   override?: boolean;
   disabled?: boolean;
+  spotlight?: boolean;
+  highlightMode?: ProtocolMode;
+  badge?: string;
+  locked?: boolean;
   onSwitch: (mode: ProtocolMode) => void;
 }
 
-export function ProtocolSwitch({ mode, switches, override, disabled, onSwitch }: Props) {
+export function ProtocolSwitch({
+  mode,
+  switches,
+  override,
+  disabled,
+  spotlight = false,
+  highlightMode,
+  badge,
+  locked = false,
+  onSwitch,
+}: Props) {
+  const isSpotlight = spotlight || Boolean(highlightMode);
+  const isExplainOnly = spotlight && !highlightMode;
   return (
-    <span className="db-protocol" role="group" aria-label={`プロトコル切替(今は${PROTOCOL_LABEL[mode]}モード)`}>
+    <span
+      className={[
+        'db-protocol',
+        isSpotlight ? 'db-protocol--coach-spotlight' : '',
+        isExplainOnly ? 'db-protocol--coach-explain' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      role="group"
+      aria-label={`プロトコル切替(今は${PROTOCOL_LABEL[mode]}モード)`}
+    >
       {PROTOCOL_MODES.map((m) => {
         const active = m === mode;
+        const isCoachTarget = highlightMode === m;
+        const isCoachLocked = locked && !isCoachTarget;
         const body = [
           protocolEffectText(m, override) + '。',
           active ? '今のモード。ターンをまたいで残る。' : switches > 0 ? `押すと${PROTOCOL_LABEL[m]}モードへ切り替える(帯域なし)。` : 'このターンはもう切り替えられない。',
@@ -30,12 +58,21 @@ export function ProtocolSwitch({ mode, switches, override, disabled, onSwitch }:
           <button
             key={m}
             type="button"
-            className={`db-protocol__mode db-protocol__mode--${m}${active ? ' is-active' : ''}`}
+            className={[
+              'db-protocol__mode',
+              `db-protocol__mode--${m}`,
+              active ? 'is-active' : '',
+              isCoachTarget ? 'db-protocol__mode--coach' : '',
+              isCoachLocked ? 'db-protocol__mode--coach-locked' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             aria-pressed={active}
-            disabled={disabled || (!active && switches <= 0)}
+            disabled={disabled || isCoachLocked || (!active && switches <= 0)}
             onClick={() => { if (!active) onSwitch(m); }}
             {...tip(body, `${PROTOCOL_LABEL[m]}モード`, active ? 'buff' : 'info', CARD_KIND_ICON[PROTOCOL_CARD_KIND[m]], { terms: false })}
           >
+            {isCoachTarget && badge && <span className="db-protocol__coach-tag">▼ {badge}</span>}
             <GameIcon name={CARD_KIND_ICON[PROTOCOL_CARD_KIND[m]]} />
             <span>{PROTOCOL_LABEL[m]}</span>
           </button>

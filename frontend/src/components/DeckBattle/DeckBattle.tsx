@@ -185,7 +185,7 @@ import { BEAST_MOTION_TIMING, beastMotionKind, type BeastMotionFrame } from './b
 import { BeastDefeatSequence } from './BeastDefeatSequence';
 import { GameOverSequence } from './GameOverSequence';
 import { isGameOverIntro, showsGameOver, type GameOverStage } from './gameOver';
-import { EnemyArtwork } from './EnemyArtwork';
+import { EnemyArtwork, getEnemyVisualTier, hasEnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
@@ -208,6 +208,7 @@ import { EvolutionOverlay, LevelUpOverlay, type LevelUpPresentation } from './Ca
 import { markHowToPlaySeen } from '../../game/deckbattle/howToPlay';
 import {
   TUTORIAL_BATTLE_SEED,
+  TUTORIAL_GUIDED_TURNS,
   TUTORIAL_MASTERED_TOPICS,
   clearSeenTutorialSlides,
   computeTutorialCoach,
@@ -3153,7 +3154,7 @@ export function DeckBattle({
               bossWeakness: livingEnemies(shown)[0] ? WEAKNESS_LABEL[livingEnemies(shown)[0].weakness] : '貫通',
             }),
           }
-        : shown.turn >= 2
+        : shown.turn > TUTORIAL_GUIDED_TURNS
           ? {
               guideKey: `battle_free:${runNumber}:${run.currentNodeId}`,
               deck: getTutorialFacilitySlides('battle_free'),
@@ -3529,7 +3530,13 @@ export function DeckBattle({
               >
                 <div className="db-coach-card__top">
                   <span className="db-coach-bar__step">
-                    {isGuidedCoach ? `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}` : turn1Coach.tone === 'warning' ? 'PHASE CHANGE' : 'TUTORIAL GUIDE'}
+                    {isGuidedCoach
+                      ? (turn1Coach.phaseLabel
+                        ? `${turn1Coach.phaseLabel} · ${turn1Coach.step} / ${turn1Coach.totalSteps}`
+                        : `TUTORIAL ${turn1Coach.step} / ${turn1Coach.totalSteps}`)
+                      : turn1Coach.tone === 'warning'
+                        ? 'PHASE CHANGE'
+                        : 'TUTORIAL GUIDE'}
                   </span>
                   <span className="db-coach-card__topic">{turn1Coach.topic}</span>
                   {isGuidedCoach && (
@@ -3996,8 +4003,19 @@ export function DeckBattle({
                     <BattleHealthBar player hp={player.hp} maxHp={player.maxHp} block={player.block}
                       delayedDamage={delayedDamage.player} delayedHit={activeEnemyAction?.kind === 'erosion'}
                       blockHit={activeEnemyAction?.kind === 'attack' && activeEnemyAction.blocked > 0} />
-                    {player.protocol && <ProtocolSwitch mode={player.protocol} switches={player.protocolSwitches ?? 0}
-                      override={player.protocolOverride} disabled={busy} onSwitch={onSwitchProtocol} />}
+                    {player.protocol && (
+                      <ProtocolSwitch
+                        mode={player.protocol}
+                        switches={player.protocolSwitches ?? 0}
+                        override={player.protocolOverride}
+                        disabled={busy}
+                        spotlight={isGuidedCoach && coachSpotlights.has('protocol')}
+                        highlightMode={isGuidedCoach ? turn1Coach?.highlightProtocolMode : undefined}
+                        badge={isGuidedCoach ? turn1Coach?.protocolBadge : undefined}
+                        locked={isGuidedCoach}
+                        onSwitch={onSwitchProtocol}
+                      />
+                    )}
                     {player.intrusion !== undefined && <PrivilegePrompt intrusion={player.intrusion} detected={shown.privilegeDetectedTurn === shown.turn} />}
                     {(player.decoys !== undefined || (player.turnDecoyHp ?? 0) > 0) && <DecoyChip decoys={player.decoys ?? []} turnDecoyHp={player.turnDecoyHp} />}
                     {/* バフ・デバフはアイコンだけのバッジで1段に並べる(名前と説明はカーソルを長めに合わせると出る) */}
@@ -4120,6 +4138,7 @@ export function DeckBattle({
                       data-elite-model={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
                       data-elite-action={(enemy.act1Elite || elite) && actingUid === enemy.uid ? activeEnemyAction?.kind : undefined}
                       data-act2-action={actingUid === enemy.uid && activeEnemyAction?.kind === 'elite' ? activeEnemyAction.action : undefined}
+                      data-enemy-tier={enemy.beast ? undefined : getEnemyVisualTier(enemy.defId)}
                       data-act2-mode={elite?.offensive ? 'offense' : undefined}
                       data-act3-state={act3?.revived ? 'rebuilt' : act3?.resistance ? 'adapted' : (act3?.energy ?? 0) >= 40 && enemy.defId === 'judgement' ? 'charged' : undefined}
                       data-act3-strike={act3 && activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid ? activeEnemyAction.label : undefined}
@@ -4176,9 +4195,11 @@ export function DeckBattle({
                               src={crimson
                                 ? (attacking ? beastCrimsonAttack : guarding ? beastCrimsonGuard : beastHurtNow ? beastCrimsonHurt : beastCrimsonIdle)
                                 : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
-                          </> : <BossCore id={enemy.defId} fallback={
+                          </> : hasEnemyArtwork(enemy.defId, run?.loadoutId, run?.securityLevel) ? (
+                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
+                          ) : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
-                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
+                              <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
                           } />}
                         </span>
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}

@@ -1,6 +1,6 @@
 // 短文ページ送り＋常時スキップ対応のストーリー演出モーダル。
 // オープニング、BEAST紅蓮化セリフ、アーカイブ再再生のすべてを共通コンポーネントで担う。
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   STORY_SPEAKERS,
   getStoryChapter,
@@ -9,6 +9,7 @@ import {
 } from '../../game/deckbattle/story';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { TypewriterLine, useTypewriter } from './TypewriterText';
 import './StoryOverlay.css';
 
 interface StoryOverlayProps {
@@ -34,6 +35,12 @@ export function StoryOverlay({
   const beat = chapter.beats[safeIndex];
   const speaker = STORY_SPEAKERS[beat.speaker];
   const isLast = safeIndex >= total - 1;
+  const beatLines = useMemo(() => [beat.text], [beat.text]);
+  const typing = useTypewriter(beatLines, {
+    startDelayMs: 90,
+    charMs: 24,
+    resetKey: `${chapterId}-${safeIndex}`,
+  });
 
   const finish = useCallback(
     (skipped: boolean) => {
@@ -67,7 +74,9 @@ export function StoryOverlay({
       } else if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         event.stopPropagation();
-        if (isLast) {
+        if (!typing.done) {
+          typing.revealAll();
+        } else if (isLast) {
           finish(false);
         } else {
           playSound('aiSpeak', 0.08);
@@ -88,7 +97,7 @@ export function StoryOverlay({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [chapterId, finish, isLast, safeIndex, total]);
+  }, [chapterId, finish, isLast, safeIndex, total, typing]);
 
   const go = (next: number) => {
     const clamped = Math.max(0, Math.min(total - 1, next));
@@ -145,8 +154,19 @@ export function StoryOverlay({
           )}
         </div>
 
-        <div className="story-body" key={`${chapterId}-${safeIndex}`}>
-          <p className="story-text">{beat.text}</p>
+        <div
+          className={`story-body${!typing.done ? ' tw-clickable' : ''}`}
+          key={`${chapterId}-${safeIndex}`}
+          onClick={() => {
+            if (!typing.done) typing.revealAll();
+          }}
+        >
+          <TypewriterLine
+            text={beat.text}
+            shownCount={typing.counts[0] ?? 0}
+            active={typing.activeLine === 0}
+            className="story-text"
+          />
           {beat.sub && <p className="story-sub">{beat.sub}</p>}
         </div>
 
