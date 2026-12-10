@@ -466,6 +466,44 @@
   background: rgba(25, 52, 86, 0.92);
 }
 
+/* 上のバーの「マップ」「HP」「解析コイン」「デッキ」は枠・背景を消してすっきり見せる */
+.db-shell .db-topbar .db-chip--hp,
+.db-shell .db-topbar .db-chip--coin {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-inline: 4px;
+}
+
+.db-shell .db-topbar .db-map-btn,
+.db-shell .db-topbar .db-deck-btn {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.db-shell .db-topbar .db-map-btn {
+  min-width: 34px;
+  padding: 6px 8px;
+  justify-content: center;
+}
+
+.db-shell .db-topbar .db-map-btn .game-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.db-shell .db-topbar .db-map-btn:hover,
+.db-shell .db-topbar .db-map-btn:focus-visible,
+.db-shell .db-topbar .db-deck-btn:hover,
+.db-shell .db-topbar .db-deck-btn:focus-visible {
+  background: rgba(0, 255, 100, 0.1);
+  border-color: transparent;
+  box-shadow: none;
+  color: #5ef5c2;
+  text-shadow: 0 0 8px rgba(0, 255, 100, 0.45);
+}
+
 /* マスの印:種類ごとの色は残し、地を明るめのブルーネイビーに。今いるマスは光らせる */
 .db-shell .db-route-node {
   background: rgba(25, 52, 86, 0.92);
