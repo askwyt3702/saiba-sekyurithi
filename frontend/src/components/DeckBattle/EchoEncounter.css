@@ -31,8 +31,7 @@
 .echo-core i:nth-of-type(3) { animation-delay: -4s; }
 .echo-scene h1 { margin: 0; color: #e8d8ff; font-size: 34px; }
 .echo-scene h1 small { font-size: 16px; color: #a9eaff; }
-.echo-dialogue p { margin: 0 0 3px; font-size: 15px; animation: echo-type 520ms steps(18) var(--echo-line-delay) both; }
-.echo-scene--ready .echo-dialogue p { animation: none; }
+.echo-dialogue p { margin: 0 0 3px; font-size: 15px; }
 .echo-recovery { position: relative; display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 12px; color: #89ffdf; font-size: 13px; }
 .echo-scene:not(.echo-scene--accepted) .echo-recovery::before {
   content: ''; position: absolute; inset: -20px; pointer-events: none;

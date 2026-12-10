@@ -264,7 +264,6 @@
   font-size: 15px;
   line-height: 1.5;
   text-shadow: 0 1px 8px rgba(2, 6, 23, 0.9);
-  animation: oracle-type 960ms 480ms steps(24, end) both;
 }
 
 .oracle-accepted {

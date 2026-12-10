@@ -185,7 +185,7 @@ import { BEAST_MOTION_TIMING, beastMotionKind, type BeastMotionFrame } from './b
 import { BeastDefeatSequence } from './BeastDefeatSequence';
 import { GameOverSequence } from './GameOverSequence';
 import { isGameOverIntro, showsGameOver, type GameOverStage } from './gameOver';
-import { EnemyArtwork } from './EnemyArtwork';
+import { EnemyArtwork, getEnemyVisualTier, hasEnemyArtwork } from './EnemyArtwork';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
@@ -3065,6 +3065,12 @@ export function DeckBattle({
     achievementNotifier.setHold('deckbattle-cinematic', holdAchievementToasts);
   }, [holdAchievementToasts]);
   useEffect(() => () => achievementNotifier.setHold('deckbattle-cinematic', false), []);
+  // 全実績コンプリートの演出は、戦闘・イベント・演出の途中には出さず、マップ・出撃準備・結果画面のときだけ出す
+  const blockAchievementComplete = phase !== 'map' && phase !== 'setup' && phase !== 'run_result';
+  useEffect(() => {
+    achievementNotifier.setCompletionBlock('deckbattle-scene', blockAchievementComplete);
+  }, [blockAchievementComplete]);
+  useEffect(() => () => achievementNotifier.setCompletionBlock('deckbattle-scene', false), []);
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
@@ -4130,6 +4136,7 @@ export function DeckBattle({
                       data-elite-model={enemy.act1Elite || elite || act3 ? enemy.defId : undefined}
                       data-elite-action={(enemy.act1Elite || elite) && actingUid === enemy.uid ? activeEnemyAction?.kind : undefined}
                       data-act2-action={actingUid === enemy.uid && activeEnemyAction?.kind === 'elite' ? activeEnemyAction.action : undefined}
+                      data-enemy-tier={enemy.beast ? undefined : getEnemyVisualTier(enemy.defId)}
                       data-act2-mode={elite?.offensive ? 'offense' : undefined}
                       data-act3-state={act3?.revived ? 'rebuilt' : act3?.resistance ? 'adapted' : (act3?.energy ?? 0) >= 40 && enemy.defId === 'judgement' ? 'charged' : undefined}
                       data-act3-strike={act3 && activeEnemyAction?.kind === 'attack' && actingUid === enemy.uid ? activeEnemyAction.label : undefined}
@@ -4186,7 +4193,9 @@ export function DeckBattle({
                               src={crimson
                                 ? (attacking ? beastCrimsonAttack : guarding ? beastCrimsonGuard : beastHurtNow ? beastCrimsonHurt : beastCrimsonIdle)
                                 : (attacking ? beastAttack : guarding ? beastGuard : beastHurtNow ? beastHurt : beastIdle)} />
-                          </> : <BossCore id={enemy.defId} fallback={
+                          </> : hasEnemyArtwork(enemy.defId) ? (
+                            <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
+                          ) : <BossCore id={enemy.defId} fallback={
                             enemy.defId === 'nexus' ? <span className="db-nexus-core"><GameIcon name="argus" /></span> :
                               <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} />
                           } />}

@@ -18,6 +18,8 @@ import {
 } from '../../game/deckbattle/achievements';
 import type { DeckProfile } from '../../game/deckbattle/profile';
 import { playSound } from '../../game/sound/soundEffects';
+import { GameIcon } from '../GameIcon/GameIcon';
+import { CompletionCrest } from './AchievementComplete';
 import { AchievementEmblem, RarityBadge } from './AchievementEmblem';
 import './Achievements.css';
 
@@ -50,13 +52,17 @@ export function AchievementPanel({ profile, defs = ACHIEVEMENTS, initialQuery }:
     setQuery((q) => ({ ...q, ...next }));
   };
 
+  const complete = summary.total > 0 && summary.unlocked === summary.total;
   return (
     <div className="ach-panel">
-      <section className="ach-summary" aria-label="達成状況">
+      {/* 達成状況と絞り込みは固定し、その下の一覧だけをスクロールする */}
+      <div className="ach-panel__head">
+      <section className={`ach-summary${complete ? ' ach-summary--complete' : ''}`} aria-label="達成状況">
         <div className="ach-summary__rate">
           <div className="ach-summary__numbers">
+            {complete && <CompletionCrest className="ach-summary__crest" />}
             <strong>{summary.percent}%</strong>
-            <span>{summary.unlocked} / {summary.total} 解除</span>
+            <span>{complete ? <b className="ach-summary__complete">100% COMPLETE</b> : null}{summary.unlocked} / {summary.total} 解除</span>
           </div>
           <div className="ach-progress" role="progressbar" aria-valuemin={0} aria-valuemax={summary.total} aria-valuenow={summary.unlocked} aria-label="全体達成率">
             <span style={{ width: `${summary.percent}%` }} />
@@ -105,28 +111,38 @@ export function AchievementPanel({ profile, defs = ACHIEVEMENTS, initialQuery }:
         </label>
         <span className="ach-filters__label" style={{ marginLeft: 'auto' }}>{views.length} 件表示</span>
       </div>
+      </div>
 
-      {views.length === 0 ? (
-        <div className="ach-empty">条件に合う実績はありません</div>
-      ) : (
-        <div className="ach-grid">
-          {views.map((view) => <AchievementCard key={view.id} view={view} />)}
-        </div>
-      )}
+      <div className="ach-panel__list">
+        {views.length === 0 ? (
+          <div className="ach-empty">条件に合う実績はありません</div>
+        ) : (
+          <div className="ach-grid">
+            {views.map((view) => <AchievementCard key={view.id} view={view} />)}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 function AchievementCard({ view }: { view: AchievementView }) {
   const rarityClass = view.unlocked && view.rarity ? ` ach-card--${view.rarity}` : ' ach-card--locked';
+  const lockedRarity = !view.unlocked && view.rarity ? ` ach-card--was-${view.rarity}` : '';
   const accentClass = view.accent ? ` ach-accent--${view.accent}` : '';
+  const sparks = view.unlocked && view.rarity === 'legendary';
   return (
-    <article className={`ach-card${rarityClass}${accentClass}`} aria-label={`${view.title} ${view.unlocked ? '解除済み' : '未解除'}`}>
-      <AchievementEmblem rarity={view.rarity} icon={view.icon} accent={view.accent} locked={!view.unlocked} concealed={view.concealed} size={46} />
+    <article className={`ach-card${rarityClass}${lockedRarity}${accentClass}${view.concealed ? ' ach-card--concealed' : ''}`}
+      aria-label={`${view.title} ${view.unlocked ? '解除済み' : '未解除'}`}>
+      {sparks && <span className="ach-card__sparks" aria-hidden="true"><i /><i /><i /><i /></span>}
+      <AchievementEmblem rarity={view.rarity} icon={view.icon} mark={view.mark} badge={view.badge} crest={view.crest}
+        accent={view.accent} locked={!view.unlocked} concealed={view.concealed} size={56} />
       <div className="ach-card__body">
         <div className="ach-card__head">
           <span className="ach-card__title">{view.title}</span>
-          <span className={`ach-card__state ach-card__state--${view.unlocked ? 'done' : 'locked'}`}>{view.unlocked ? '解除済み' : '未解除'}</span>
+          <span className={`ach-card__state ach-card__state--${view.unlocked ? 'done' : 'locked'}`}>
+            <GameIcon name={view.unlocked ? 'check' : 'lock'} />{view.unlocked ? '解除済み' : '未解除'}
+          </span>
         </div>
         <div className="ach-card__desc">{view.description}</div>
         <div className="ach-card__meta">

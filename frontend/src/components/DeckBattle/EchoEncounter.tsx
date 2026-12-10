@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RELIC_DEFINITIONS } from '../../game/deckbattle/relics';
 import { genesisCardCandidates, genesisCardMode, genesisCardPreview } from '../../game/deckbattle/upgradePicker';
 import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
@@ -7,6 +7,7 @@ import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
 import { CardUpgradePicker } from './CardUpgradePicker';
+import { TypewriterLine, useTypewriter } from './TypewriterText';
 import './EchoEncounter.css';
 
 const LINES = getChapterLines('act2_echo');
@@ -28,6 +29,17 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
   const scene = useRef<HTMLElement>(null);
   const covered = picking && !listHidden;
   const [ready, setReady] = useState(() => reduced() || accepted);
+  const quotedLines = useMemo(
+    () => (genesis ? GENESIS_LINES : LINES).map((line) => `「${line}」`),
+    [genesis],
+  );
+  const typing = useTypewriter(quotedLines, {
+    startDelayMs: 220,
+    charMs: 24,
+    linePauseMs: 180,
+    skip: accepted,
+    resetKey: genesis ? 'genesis' : 'echo',
+  });
   const locked = useRef(false);
   const continueRef = useRef(onContinue);
   const appearPlayed = useRef(false);
@@ -84,14 +96,29 @@ export function EchoEncounter({ run, onChoose, onContinue, onSelectCard }: {
       <button type="button" className="db-btn db-btn--ghost echo-skip" onClick={() => {
         playSound('uiCancel');
         if (accepted) onContinue();
-        else setReady(true);
+        else {
+          setReady(true);
+          typing.revealAll();
+        }
       }}
-        hidden={ready && (!accepted || genesis)}>演出をスキップ</button>
+        hidden={ready && typing.done && (!accepted || genesis)}>演出をスキップ</button>
       <div ref={stage} className="echo-stage">
         <div className="echo-core" aria-hidden="true"><span /><span /><strong /><i /><i /><i /></div>
         <h1 id="echo-label">{genesis ? 'GENESIS' : 'ECHO'} <small>// {genesis ? '原初の管理AI' : '記憶を失ったAI'}</small></h1>
-        <div className="echo-dialogue">
-          {(genesis ? GENESIS_LINES : LINES).map((line, index) => <p key={line} style={{ '--echo-line-delay': `${index * 370}ms` } as CSSProperties}>「{line}」</p>)}
+        <div
+          className={`echo-dialogue${!typing.done ? ' tw-clickable' : ''}`}
+          onClick={() => {
+            if (!typing.done) typing.revealAll();
+          }}
+        >
+          {quotedLines.map((line, index) => (
+            <TypewriterLine
+              key={line}
+              text={line}
+              shownCount={typing.counts[index] ?? 0}
+              active={typing.activeLine === index}
+            />
+          ))}
         </div>
         <div className="echo-recovery">
           <strong>SYSTEM RESTORED</strong><span>HP FULL RECOVERY</span>

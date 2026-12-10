@@ -7,6 +7,89 @@ import { ACT1_ELITE_DEFINITIONS, type Act1EliteState } from '../../game/deckbatt
 import { GameIcon } from '../GameIcon/GameIcon';
 import { ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
 
+const ENEMY_IMAGE_MODULES = import.meta.glob<string>(
+  '../../assets/enemies/*.{webp,png,jpg}',
+  { eager: true, import: 'default' },
+);
+
+const ENEMY_IMAGE_BY_ID: Record<string, string> = {};
+for (const [path, url] of Object.entries(ENEMY_IMAGE_MODULES)) {
+  const match = path.match(/\/([^/]+)\.(?:webp|png|jpg)$/i);
+  if (match) {
+    ENEMY_IMAGE_BY_ID[match[1]] = url;
+  }
+}
+
+function resolveEnemyImage(defId: string, phase: 1 | 2): string | undefined {
+  const baseId = defId === 'argus_tutorial' ? 'argus' : defId;
+  if (phase === 2 && ENEMY_IMAGE_BY_ID[`${baseId}_phase2`]) {
+    return ENEMY_IMAGE_BY_ID[`${baseId}_phase2`];
+  }
+  return ENEMY_IMAGE_BY_ID[baseId];
+}
+
+export function hasEnemyArtwork(defId: string): boolean {
+  const baseId = defId === 'argus_tutorial' ? 'argus' : defId;
+  return Boolean(ENEMY_IMAGE_BY_ID[baseId]);
+}
+
+export type EnemyVisualTier = 'minion' | 'normal' | 'elite' | 'boss';
+
+const MINION_ENEMY_IDS = new Set([
+  'hive_drone',
+  'replicator_clone',
+  'repair_node',
+  'null_swarm',
+  'restore_daemon',
+  'cerberus_guard',
+  'cerberus_relay',
+]);
+
+const BOSS_ENEMY_IDS = new Set([
+  'argus',
+  'argus_tutorial',
+  'aegis_omega',
+  'hydra_net',
+  'cerberus',
+  'phantom',
+  'leviathan',
+  'mirage',
+  'nexus',
+  'omega',
+  'abyss',
+  'paradox_alpha',
+  'paradox_beta',
+]);
+
+const ELITE_ENEMY_IDS = new Set([
+  'zero_trust_gate',
+  'overdrive',
+  'breaker',
+  'trapper',
+  'hive',
+  'reflector',
+  'parasite',
+  'chronos',
+  'replicator',
+  'guardian_proxy',
+  'mirror_daemon',
+  'timekeeper',
+  'adapt',
+  'judgement',
+  'null_overseer',
+  'phoenix',
+  'archive_guardian',
+  'pandemic',
+]);
+
+export function getEnemyVisualTier(defId: string): EnemyVisualTier {
+  if (MINION_ENEMY_IDS.has(defId)) return 'minion';
+  if (BOSS_ENEMY_IDS.has(defId)) return 'boss';
+  if (ELITE_ENEMY_IDS.has(defId)) return 'elite';
+  if (ENEMY_DEFINITIONS[defId]?.phase2) return 'boss';
+  return 'normal';
+}
+
 interface EnemyArtworkProps {
   defId: string;
   phase?: 1 | 2;
@@ -407,6 +490,42 @@ function renderHydraNet(gradId: string, phase: 1 | 2): ReactNode {
 }
 
 export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead = false, compact = false, eliteState, act2Elite }: EnemyArtworkProps) {
+  const imageUrl = resolveEnemyImage(defId, phase);
+  const isBoss = Boolean(ENEMY_DEFINITIONS[defId]?.phase2);
+  const enraged = isBoss && phase === 2 && !dead;
+
+  if (imageUrl) {
+    const powered = eliteState?.gauge === 6 || Boolean(eliteState?.trap) || act2Elite?.reflection !== undefined || Boolean(act2Elite?.countdown);
+    return (
+      <span
+        className={[
+          'db-enemy-art',
+          'db-enemy-art--sprite',
+          compact ? 'db-enemy-art--compact' : 'db-enemy-art--float',
+          isBoss ? 'db-enemy-art--boss' : '',
+          enraged ? 'db-enemy-art--enraged' : '',
+          dead ? 'db-enemy-art--dead' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        data-powered={powered || undefined}
+        data-armor-broken={(defId === 'breaker' && eliteState?.armor === 0) || undefined}
+      >
+        <img
+          src={imageUrl}
+          alt=""
+          draggable={false}
+          className="db-enemy-art__img"
+        />
+        {dead && (
+          <span className="db-enemy-art__offline" aria-hidden="true">
+            OFFLINE
+          </span>
+        )}
+      </span>
+    );
+  }
+
   if (ACT1_ELITE_DEFINITIONS[defId] || ACT2_ELITE_DEFINITIONS[defId] || ACT3_ELITE_DEFINITIONS[defId]) {
     return <span className={`db-enemy-art db-enemy-art--elite${compact ? ' db-enemy-art--compact' : ''}${dead ? ' db-enemy-art--dead' : ''}`} aria-hidden="true">
       <span className="db-elite-placeholder" data-elite={defId}
@@ -417,9 +536,6 @@ export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead 
     </span>;
   }
   const gradId = `ea-${defId}-${phase}-${compact ? 'sm' : 'lg'}`;
-  // 第2形態を持つ敵をボスとして扱う(ボスを足しても、ここを書き足さなくてよいように)
-  const isBoss = Boolean(ENEMY_DEFINITIONS[defId]?.phase2);
-  const enraged = isBoss && phase === 2 && !dead;
 
   const renderBody = () => {
     switch (defId) {

@@ -85,6 +85,7 @@ const LAB_SAMPLE_FILES = [
   'otologic-cyber01-1.mp3', // サイバー01-1 (OtoLogic)
   'sounddictionary-melt-with-acidic-foam-1.mp3', // 酸性の泡で溶かす (効果音辞典)
   'otologic-cyber10-1.mp3', // サイバー10-1 (OtoLogic)
+  'elevenlabs-virus-infection-4.mp3', // ウイルス感染 #4 (ElevenLabs)
   // https://soundeffect-lab.info/sound/button/
   'decision33.mp3',      // 決定ボタンを押す33 (フォーン)
   'decision6.mp3',       // 決定ボタンを押す6 (控えめの電子音)
@@ -192,6 +193,7 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
   void prefetchRawBytes('otologic-cyber01-1.mp3');
   void prefetchRawBytes('sounddictionary-melt-with-acidic-foam-1.mp3');
   void prefetchRawBytes('otologic-cyber10-1.mp3');
+  void prefetchRawBytes('elevenlabs-virus-infection-4.mp3');
   void prefetchRawBytes('decision33.mp3');
   void prefetchRawBytes('decision6.mp3');
   void prefetchRawBytes('sword-slash3.mp3');
@@ -1016,9 +1018,9 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
     }
 
     case 'burn': {
-      // ウイルスを含めた攻撃・ウイルス侵食ダメージ用：効果音辞典『酸性の泡で溶かす』(sounddictionary-melt-with-acidic-foam-1.mp3)
+      // ウイルスを含めた攻撃・ウイルス侵食ダメージ用：ElevenLabs『#4 (ウイルス感染)』(elevenlabs-virus-infection-4.mp3)
       const played1 = playLabSample(ctx, {
-        file: 'sounddictionary-melt-with-acidic-foam-1.mp3',
+        file: 'elevenlabs-virus-infection-4.mp3',
         gain: 0.9,
         rate: 1.0,
         delay: delaySec,
@@ -1035,9 +1037,9 @@ function dispatchTones(ctx: AudioContext, effect: SoundEffectType, delaySec = 0)
     }
 
     case 'burnThermal': {
-      // ウイルス工作員（thermal_ops）のウイルス攻撃用：効果音辞典『酸性の泡で溶かす』(sounddictionary-melt-with-acidic-foam-1.mp3)
+      // ウイルス工作員（thermal_ops）のウイルス攻撃用：ElevenLabs『#4 (ウイルス感染)』(elevenlabs-virus-infection-4.mp3)
       const played1 = playLabSample(ctx, {
-        file: 'sounddictionary-melt-with-acidic-foam-1.mp3',
+        file: 'elevenlabs-virus-infection-4.mp3',
         gain: 0.9,
         rate: 1.0,
         delay: delaySec,
@@ -1781,8 +1783,8 @@ const POST_ATTACK_DELAY_SEC: Partial<Record<SoundEffectType, number>> = {
   strikeThermal: 0.72,
   pierce: 0.8,
   strikeBalanced: 0.85,
-  burn: 1.15,
-  burnThermal: 1.15,
+  burn: 0.78,
+  burnThermal: 0.78,
   jamAttack: 1.1,
 };
 

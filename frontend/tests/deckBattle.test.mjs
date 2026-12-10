@@ -4978,3 +4978,237 @@ test('実績:遡及解除は正式と確かめられた過去のランからだ�
   delete legacy.recordStatus;
   assert.equal(runRecord.isVerifiedOfficialRun(legacy), false);
 });
+
+
+// ---------- 実績システム(Phase 3:固有アイコン・コンプリート) ----------
+const achComplete = load(new URL('../src/game/deckbattle/achievementCompletion.ts', import.meta.url));
+const ALL_IDS = () => achMod.ACHIEVEMENTS.map((d) => d.id);
+
+test('実績の固有アイコン:60件で組み合わせが重ならず、LEGENDARY 4件だけが別々の専用紋章を持つ', () => {
+  const defs = achMod.ACHIEVEMENTS;
+  assert.equal(new Set(defs.map(achMod.glyphKey)).size, defs.length);
+  const crests = defs.filter((d) => d.crest);
+  assert.deepEqual(crests.map((d) => d.id).sort(), defs.filter((d) => d.rarity === 'legendary').map((d) => d.id).sort());
+  assert.equal(new Set(crests.map((d) => d.crest)).size, crests.length);
+  // 同じカテゴリの中でも見分けられる(中心の絵+文字+小さな絵の組み合わせが重ならない)
+  for (const category of achMod.ACHIEVEMENT_CATEGORIES) {
+    const inCategory = defs.filter((d) => d.category === category);
+    assert.equal(new Set(inCategory.map(achMod.glyphKey)).size, inCategory.length, category);
+  }
+});
+
+test('実績の固有アイコン:未解除の隠し実績は、文字・小さな絵・紋章も伏せる', () => {
+  const empty = achProfile.createEmptyProfile();
+  for (const def of achMod.ACHIEVEMENTS.filter((d) => d.hidden)) {
+    const view = achMod.viewAchievement(def, empty);
+    assert.deepEqual([view.icon, view.mark, view.badge, view.crest], [null, null, null, null], def.id);
+    const unlocked = achMod.viewAchievement(def, { ...empty, achievements: [def.id] });
+    assert.equal(unlocked.icon, def.icon);
+    assert.equal(unlocked.crest, def.crest ?? null);
+  }
+  // ふつうの未解除の実績は固有アイコンを出す(暗くして錠前を添えるのは画面の役目)
+  const normal = achMod.viewAchievement(achDef('turn_damage_50'), empty);
+  assert.equal(normal.mark, achDef('turn_damage_50').mark);
+});
+
+test('全実績コンプリート:正式な60件すべてのときだけ。初回だけ自動再生し、見たあとは再読み込みしても出さない', () => {
+  const all = ALL_IDS();
+  assert.equal(achComplete.isAchievementComplete(all), true);
+  assert.equal(achComplete.isAchievementComplete(all.slice(1)), false);
+  assert.equal(achComplete.isAchievementComplete([...all.slice(1), 'unknown_extra']), false, '定義に無いIDでは数を埋めない');
+  const storage = memoryStorage();
+  assert.equal(achComplete.shouldAutoPlayCompletion(all.slice(1), storage), false);
+  assert.equal(achComplete.shouldAutoPlayCompletion(all, storage), true);
+  achComplete.markCompletionSeen(storage);
+  assert.equal(achComplete.shouldAutoPlayCompletion(all, storage), false);
+  // 読み込み直したカード基地(同じ解除の一覧)でも出さない。解除の記録は変えない
+  const reloaded = memoryStorage(Object.fromEntries(storage.mem));
+  assert.equal(achComplete.shouldAutoPlayCompletion([...all], reloaded), false);
+  assert.equal(achComplete.hasSeenCompletion(null), false);
+});
+
+test('全実績コンプリートの演出:通知を出し終え、止める理由も場面の理由もなくなってから1回だけ出る', () => {
+  const notifier = achNotify.createAchievementNotifier((id) => achMod.ACHIEVEMENTS.find((d) => d.id === id));
+  notifier.setCompletionBlock('battle', true);
+  notifier.enqueue(['first_battle', 'elite_slayer']);
+  notifier.requestCompletion();
+  notifier.requestCompletion();
+  assert.equal(notifier.getSnapshot().current.id, 'first_battle');
+  assert.equal(notifier.getSnapshot().completion, null);
+  notifier.dismiss();
+  notifier.dismiss();
+  assert.equal(notifier.getSnapshot().current, null);
+  assert.equal(notifier.getSnapshot().completion, null, '戦闘中は出さない');
+  notifier.setHold('beast', true);
+  notifier.setCompletionBlock('battle', false);
+  assert.equal(notifier.getSnapshot().completion, null, 'BEAST の演出中は出さない');
+  notifier.setHold('beast', false);
+  const shown = notifier.getSnapshot().completion;
+  assert.ok(shown && shown.preview === false);
+  // 演出中に解除された実績は、演出が終わってから出す
+  notifier.enqueue(['act1_clear']);
+  assert.equal(notifier.getSnapshot().current, null);
+  notifier.finishCompletion();
+  assert.equal(notifier.getSnapshot().current.id, 'act1_clear');
+  notifier.dismiss();
+  assert.equal(notifier.getSnapshot().completion, null, '予約は1回分だけ');
+  // 開発用プレビューは何度でも出せる
+  notifier.requestCompletion({ preview: true });
+  assert.equal(notifier.getSnapshot().completion.preview, true);
+  notifier.finishCompletion();
+  notifier.requestCompletion({ preview: true });
+  assert.ok(notifier.getSnapshot().completion.serial > shown.serial);
+  notifier.clear();
+  assert.equal(notifier.getSnapshot().completion, null);
+});
+
+// ===== カード調整 Phase 1:不具合と無限循環の修正(docs/deckbattle-card-expansion-phase1-report.md) =====
+const phase1Defs = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url)).CARD_DEFINITIONS;
+/** カードの段階の効果を1つ取り出す(数値は定義から読む) */
+const phase1Effect = (id, level, type, branchId) => {
+  const def = phase1Defs[id];
+  const stats = branchId ? def.branches.find((b) => b.id === branchId) : def.levels[level];
+  return stats.effects.find((e) => e.type === type);
+};
+/** 敵を倒れないようにして、決めた手札・捨て札・帯域で戦闘を作る */
+function phase1Battle(cards, { hand, discard = [], enemies = ['watcher'], energy = 3 } = {}) {
+  const s = setup(cards, enemies, hand);
+  s.discard = discard; s.drawPile = s.drawPile.filter((u) => !discard.includes(u));
+  s.player.energy = energy; s.player.block = 0; s.modifiers.nextAttackBonus = 0;
+  for (const e of s.enemies) { e.hp = 999; e.maxHp = 999; e.block = 0; }
+  return s;
+}
+/** 使えるカードを order の順に使い続け、使えた枚数を返す(無限循環の確認用) */
+function phase1Loop(s, order, { limit = 300, switches = false } = {}) {
+  let plays = 0;
+  while (plays < limit && s.status === 'playing') {
+    const uid = order.map((id) => s.hand.find((u) => s.cards[u].defId === id && !battle.hasReachedCardTurnLimit(s, s.cards[u]) && battle.getPlayCost(s, u) <= s.player.energy)).find(Boolean);
+    if (uid) { s = play(s, uid, s.enemies[0].uid); plays++; continue; }
+    if (switches && s.player.protocolSwitches > 0) {
+      const r = battle.switchProtocol(s, s.player.protocol === 'attack' ? 'recon' : 'attack');
+      if (r.accepted) { s = r.state; continue; }
+    }
+    break;
+  }
+  return { s, plays };
+}
+const dealtTotal = (before, after) => before.enemies.reduce((t, e, i) => t + (e.hp - after.enemies[i].hp), 0);
+
+test('Phase1:状態異常の敵への追加ダメージに「次の攻撃+N」は1回だけ乗る(OSコマンド注入)', () => {
+  const s = phase1Battle([{ defId: 'cmd_inject' }], { hand: ['c1'] });
+  s.enemies[0].jammed = 2; s.modifiers.nextAttackBonus = 5;
+  const after = play(s, 'c1', s.enemies[0].uid);
+  const base = phase1Effect('cmd_inject', 1, 'damage').amount; const extra = phase1Effect('cmd_inject', 1, 'bonusIfDebuffed').amount;
+  assert.equal(dealtTotal(s, after), base + extra + 5);
+});
+
+test('Phase1:手札枚数のダメージに「次の攻撃+N」は1回だけ乗る(手札同期バースト)', () => {
+  const s = phase1Battle([{ defId: 'packet_burst' }, { defId: 'firewall' }, { defId: 'firewall' }, { defId: 'firewall' }], { hand: ['c1', 'c2', 'c3', 'c4'] });
+  s.modifiers.nextAttackBonus = 5;
+  const after = play(s, 'c1', s.enemies[0].uid);
+  const base = phase1Effect('packet_burst', 1, 'damage').amount; const per = phase1Effect('packet_burst', 1, 'handScaleDamage').perCard;
+  assert.equal(dealtTotal(s, after), base + 3 * per + 5);
+});
+
+test('Phase1:攻撃後の追加ダメージに「次の攻撃+N」は1回だけ乗る(即時追撃)', () => {
+  let s = phase1Battle([{ defId: 'ssh_brute' }, { defId: 'chain_finisher', level: 3, branchId: 'chain_finisher_quick' }], { hand: ['c1', 'c2'] });
+  s = play(s, 'c1', s.enemies[0].uid); s.modifiers.nextAttackBonus = 5;
+  const after = play(s, 'c2', s.enemies[0].uid);
+  const base = phase1Effect('chain_finisher', 3, 'damage', 'chain_finisher_quick').amount;
+  const extra = phase1Effect('chain_finisher', 3, 'bonusAfterAttacks', 'chain_finisher_quick').amount;
+  assert.equal(dealtTotal(s, after), base + extra + 5);
+});
+
+test('Phase1:全体の追加ダメージでも「次の攻撃+N」は1体目の1ヒット目だけ(交差射撃)', () => {
+  const s = phase1Battle([{ defId: 'crossfire' }], { hand: ['c1'], enemies: ['watcher', 'watcher', 'watcher'] });
+  for (const e of s.enemies) e.jammed = 2;
+  s.modifiers.nextAttackBonus = 4;
+  const after = play(s, 'c1', s.enemies[0].uid);
+  const dmg = phase1Effect('crossfire', 1, 'damage'); const extra = phase1Effect('crossfire', 1, 'bonusIfDebuffed').amount;
+  assert.equal(dealtTotal(s, after), 3 * (dmg.amount * dmg.hits + extra) + 4);
+});
+
+test('Phase1:単独のダメージ効果(FWの半分のダメージ)には「次の攻撃+N」が1回乗る(弱くしていない)', () => {
+  const s = phase1Battle([{ defId: 'shield_lance' }], { hand: ['c1'] });
+  s.player.block = 10; s.modifiers.nextAttackBonus = 3;
+  const bash = phase1Effect('shield_lance', 1, 'shieldBash');
+  const after = play(s, 'c1', s.enemies[0].uid);
+  assert.equal(dealtTotal(s, after), Math.min(Math.floor(10 * bash.multiplier), bash.cap) + 3);
+});
+
+test('Phase1:深層復元は同じ1枚につき1ターン1回。回収でも戻らず、次のターンには使える', () => {
+  const cards = [{ defId: 'buffer_restore', level: 3, branchId: 'buffer_restore_deep' }, { defId: 'buffer_restore', level: 3, branchId: 'buffer_restore_deep' },
+    ...Array.from({ length: 6 }, () => ({ defId: 'firewall' }))];
+  let s = phase1Battle(cards, { hand: ['c1', 'c2'] });
+  s.player.protocol = 'attack';
+  assert.match(battle.getCardStats(s.cards.c1).text, /1ターンに1回/);
+  s = play(s, 'c1', s.enemies[0].uid);
+  assert.equal(battle.hasReachedCardTurnLimit(s, s.cards.c1), true);
+  assert.equal(battle.hasReachedCardTurnLimit(s, s.cards.c2), false, '制限はカード1枚ずつ');
+  s = play(s, 'c2', s.enemies[0].uid);
+  assert.equal(s.hand.includes('c1'), false, '使用済みの深層復元は回収されない');
+  s.discard = s.discard.filter((u) => u !== 'c1'); s.hand.push('c1'); s.player.energy = 3;
+  assert.equal(battle.playCard(s, 'c1', s.enemies[0].uid).accepted, false, '手札に戻っても同じターンは使えない');
+  s.hand = s.hand.filter((u) => u !== 'c1'); s.drawPile.unshift('c1');
+  s = battle.endTurn(s);
+  assert.equal(battle.playCard(s, 'c1', s.enemies[0].uid).accepted, true);
+});
+
+test('Phase1:深層復元2枚+セキュリティパッチ・緊急は帯域0で使い続けられない(無限循環の停止)', () => {
+  const cards = [{ defId: 'security_patch', level: 3, branchId: 'security_patch_fast' },
+    { defId: 'buffer_restore', level: 3, branchId: 'buffer_restore_deep' }, { defId: 'buffer_restore', level: 3, branchId: 'buffer_restore_deep' }];
+  const s = phase1Battle(cards, { hand: ['c1', 'c2', 'c3'], energy: 0 });
+  s.player.protocol = 'recon';
+  const { plays } = phase1Loop(s, ['security_patch', 'buffer_restore']);
+  assert.ok(plays <= 6, `${plays}枚で止まるはず`);
+});
+
+test('Phase1:ウォーダイヤリング Lv1/Lv2・標的発信は1枚につき1ターン1回。開門との極小デッキで循環しない', () => {
+  for (const variant of [{ level: 1 }, { level: 2 }, { level: 3, branchId: 'dial_target' }]) {
+    const dial = { defId: 'war_dialing', ...variant };
+    const s = phase1Battle([{ defId: 'port_knock', level: 3, branchId: 'knock_open' }, dial,
+      { defId: 'port_knock', level: 3, branchId: 'knock_open' }, dial], { hand: ['c1', 'c2'], discard: ['c3', 'c4'], energy: 0 });
+    assert.match(battle.getCardStats(s.cards.c2).text, /1ターンに1回/);
+    const { plays } = phase1Loop(s, ['port_knock', 'war_dialing']);
+    assert.ok(plays <= 10, `${variant.branchId ?? `Lv${variant.level}`}:${plays}枚で止まるはず`);
+  }
+  // 標的発信2枚+開門1枚(修正前は183回)
+  const t = { defId: 'war_dialing', level: 3, branchId: 'dial_target' };
+  const s3 = phase1Battle([{ defId: 'port_knock', level: 3, branchId: 'knock_open' }, t, t], { hand: ['c1', 'c2'], discard: ['c3'], energy: 3 });
+  assert.ok(phase1Loop(s3, ['port_knock', 'war_dialing']).plays <= 10);
+  // 2枚あれば、それぞれ1回ずつ使える(通常のドロー性能は残る)
+  let s = phase1Battle([{ defId: 'war_dialing' }, { defId: 'war_dialing' }, ...Array.from({ length: 10 }, () => ({ defId: 'ssh_brute' }))], { hand: ['c1', 'c2'] });
+  s = play(s, 'c1', s.enemies[0].uid); s = play(s, 'c2', s.enemies[0].uid);
+  assert.equal(battle.playCard(s, 'c1', s.enemies[0].uid).accepted, false);
+});
+
+test('Phase1:ホットスワップ系のドローは何枚置いても合計で1ターン上限まで。切り替え自体は止めず、次のターンに戻る', () => {
+  const cap = protocol.HOT_SWAP_DRAW_CAP;
+  const cards = Array.from({ length: 30 }, () => ({ defId: 'firewall' }));
+  let s = phase1Battle(cards, { hand: ['c1'] });
+  s.player.protocol = 'attack'; s.player.hotSwap = 3; // 二重スワップ+軽量スワップを置いた状態
+  s.player.protocolSwitches = 10;
+  const handBefore = s.hand.length;
+  for (let i = 0; i < 5; i++) s = battle.switchProtocol(s, s.player.protocol === 'attack' ? 'recon' : 'attack').state;
+  assert.equal(s.player.protocolSwitched, 5, '切り替えは5回とも行える');
+  assert.equal(s.hand.length - handBefore, cap);
+  assert.equal(s.player.hotSwapDraws, cap);
+  s = battle.endTurn(s);
+  assert.equal(s.player.hotSwapDraws ?? 0, 0);
+  const before = s.hand.length;
+  s = battle.switchProtocol(s, s.player.protocol === 'attack' ? 'recon' : 'attack').state;
+  assert.equal(s.hand.length - before, 3);
+  for (const id of [undefined, 'hot_swap_light', 'hot_swap_dual']) {
+    assert.match(battle.getCardStats({ uid: 'x', defId: 'hot_swap', level: id ? 3 : 1, xp: 0, ...(id ? { branchId: id } : {}) }).text, new RegExp(`1ターン${cap}枚まで`));
+  }
+});
+
+test('Phase1:二重スワップ+解析と再接続+ログ改ざん消去の5枚デッキで循環しない', () => {
+  const cards = [{ defId: 'scan_protocol', level: 3, branchId: 'scan_protocol_relink' }, { defId: 'scan_protocol', level: 3, branchId: 'scan_protocol_relink' },
+    { defId: 'log_tamper' }, { defId: 'log_tamper' }, { defId: 'log_tamper' }];
+  const s = phase1Battle(cards, { hand: ['c1'], discard: ['c2', 'c3', 'c4', 'c5'], energy: 0 });
+  s.player.protocol = 'attack'; s.player.hotSwap = 2; s.player.protocolSwitches = 1;
+  const { plays, s: end } = phase1Loop(s, ['log_tamper', 'scan_protocol'], { switches: true });
+  assert.ok(plays < 20, `${plays}枚で止まるはず`);
+  assert.ok(end.player.hotSwapDraws <= protocol.HOT_SWAP_DRAW_CAP);
+});

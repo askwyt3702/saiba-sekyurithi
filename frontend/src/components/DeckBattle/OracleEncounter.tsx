@@ -6,9 +6,11 @@ import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import { playSound } from '../../game/sound/soundEffects';
 import type { StartBonusId } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
+import { TypewriterLine, useTypewriter } from './TypewriterText';
 import './OracleEncounter.css';
 
 const ORACLE_LINES = getChapterLines('act1_oracle');
+const ORACLE_QUOTED_LINES = ORACLE_LINES.map((line) => `「${line}」`);
 
 const BONUS_ICONS: Record<StartBonusId, GameIconName> = {
   relic: 'scanner',
@@ -28,6 +30,12 @@ interface OracleEncounterProps {
 export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
   const [selection, setSelection] = useState<{ id: StartBonusId; deadline: number } | null>(null);
   const [skipIntro, setSkipIntro] = useState(false);
+  const typing = useTypewriter(ORACLE_QUOTED_LINES, {
+    startDelayMs: 360,
+    charMs: 26,
+    linePauseMs: 220,
+    skip: skipIntro || selection !== null,
+  });
   const chosen = useRef<StartBonusId | null>(null);
   const sent = useRef(false);
   const skipButton = useRef<HTMLButtonElement>(null);
@@ -69,6 +77,7 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
       onComplete(chosen.current);
     } else {
       setSkipIntro(true);
+      typing.revealAll();
       firstChoice.current?.focus({ preventScroll: true });
     }
   };
@@ -119,9 +128,20 @@ export function OracleEncounter({ choices, onComplete }: OracleEncounterProps) {
           </div>
           <h1 id="oracle-title"><span>観測支援AI</span> ORACLE</h1>
           <div className="oracle-dialogue__rule" aria-hidden="true" />
-          <div className="oracle-lines">
-            {ORACLE_LINES.map((line) => (
-              <p key={line} className="oracle-line">「{line}」</p>
+          <div
+            className={`oracle-lines${!typing.done ? ' tw-clickable' : ''}`}
+            onClick={() => {
+              if (!typing.done) typing.revealAll();
+            }}
+          >
+            {ORACLE_QUOTED_LINES.map((line, idx) => (
+              <TypewriterLine
+                key={line}
+                text={line}
+                shownCount={typing.counts[idx] ?? 0}
+                active={typing.activeLine === idx}
+                className="oracle-line"
+              />
             ))}
           </div>
           {selection && <p className="oracle-accepted" role="status">✦ PROTOCOL ACCEPTED ✦</p>}
