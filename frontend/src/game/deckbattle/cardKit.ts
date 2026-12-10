@@ -2,7 +2,7 @@
 // 例:stats(1, dmg(6), draw(1)) → { cost: 1, effects: [...], text: '6ダメージ＋1枚引く。' }
 import type { CardAffiliation, CardBranch, CardDefinition, CardEffect, CardKind, CardRarity, CardStats } from './types';
 export { withKeywords } from './keywords';
-import { PROTOCOL_ATTACK_BONUS, PROTOCOL_LABEL, PROTOCOL_OVERRIDE_ATTACK_BONUS, type ProtocolMode } from './protocol';
+import { HOT_SWAP_DRAW_CAP, PROTOCOL_ATTACK_BONUS, PROTOCOL_LABEL, PROTOCOL_OVERRIDE_ATTACK_BONUS, type ProtocolMode } from './protocol';
 
 /** 説明文の一部と、それに対応する効果 */
 export interface Part {
@@ -180,7 +180,7 @@ export const protocolOverride = (): Part =>
 export const daemonOverseer = (): Part =>
   part('常駐:解析モードのままターンを迎えると、「毎ターン〜」のFW・攻撃・ウイルス・ドローがもう1回働く', { type: 'daemonOverseer' });
 export const hotSwap = (amount: number): Part =>
-  part(`常駐:モードを切り替えるたびに${amount}枚引く`, { type: 'hotSwap', amount });
+  part(`常駐:モードを切り替えるたびに${amount}枚引く(ホットスワップ系の合計で1ターン${HOT_SWAP_DRAW_CAP}枚まで)`, { type: 'hotSwap', amount });
 /** 「攻撃モードなら:〜」。中の部品は対象を選ばない効果にする(FW・ドロー・次の攻撃など) */
 export const inMode = (mode: ProtocolMode, ...parts: Part[]): Part =>
   part(`${PROTOCOL_LABEL[mode]}モードなら:${joinText(parts)}`, { type: 'ifProtocol', mode, effects: parts.flatMap((p) => p.effects) });

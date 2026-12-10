@@ -415,6 +415,8 @@ export interface PlayerState {
   daemonOverseer?: boolean;
   /** ホットスワップ:切り替えるたびに引く枚数 */
   hotSwap?: number;
+  /** このターンにホットスワップ系で引いた枚数(HOT_SWAP_DRAW_CAP まで。ターン開始時に0) */
+  hotSwapDraws?: number;
   /** このターンにモードを切り替えた回数(切り替えカードの分も数える) */
   protocolSwitched?: number;
 }

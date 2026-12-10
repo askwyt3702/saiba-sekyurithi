@@ -27,6 +27,13 @@ export const PHASE3_REPEAT_LIMITS: typeof PHASE2_REPEAT_LIMITS = {
   version_control: ['vc_branch'],
 };
 
+// カード調整 Phase 1:回収・ドローと「次のカード−1EN」を組み合わせた無限循環を止める(docs/deckbattle-card-expansion-phase1-report.md)
+// 深層復元:セキュリティパッチ・緊急と2枚で循環する。ウォーダイヤリング Lv1/Lv2・標的発信:開門と極小デッキで循環する(自動発信は PHASE2 で制限済み)
+export const CARD_PHASE1_REPEAT_LIMITS: typeof PHASE2_REPEAT_LIMITS = {
+  buffer_restore: ['buffer_restore_deep'],
+  war_dialing: [1, 2, 'dial_target'],
+};
+
 function limited<T extends CardStats>(stats: T): T {
   return { ...stats, oncePerTurn: true, text: stats.text + ' 同じカードは1ターンに1回。' };
 }
@@ -34,6 +41,7 @@ function limited<T extends CardStats>(stats: T): T {
 export function applyPhase2CardBalance(definitions: Record<string, CardDefinition>): void {
   applyRepeatLimits(definitions, PHASE2_REPEAT_LIMITS);
   applyRepeatLimits(definitions, PHASE3_REPEAT_LIMITS);
+  applyRepeatLimits(definitions, CARD_PHASE1_REPEAT_LIMITS);
 }
 
 function applyRepeatLimits(definitions: Record<string, CardDefinition>, limits: typeof PHASE2_REPEAT_LIMITS): void {
