@@ -1,0 +1,1196 @@
+/* ==========================================================================
+   PixelDock.css
+   戦闘画面ボトムドック 4 部品の 16-bit サイバーパンク・ドット化（Pixel-Art）スタイル
+   - 左端: .db-energy（帯域：ピクセル・エナジーコア）
+   - 左中: .db-pile--draw（山札：ピクセル ROM カートリッジ）
+   - 右中: .db-pile--discard（捨て札：ピクセル USED カートリッジ）
+   - 右端: .db-end-turn（ターン終了：ピクセル・コマンドスイッチ）
+   すべて CSS のみで実現し、JSX 構造・サイズ・チュートリアル導線・省モーション対応を保持。
+   ========================================================================== */
+
+/* ---------- 0. 角丸ゼロ＆ドットフォント統一（DeckBattle.css の !important を上書き） ---------- */
+.db-shell .db-energy,
+.db-shell .db-energy__halo,
+.db-shell .db-energy__arc,
+.db-shell .db-energy__ring,
+.db-shell .db-energy__core,
+.db-shell .db-energy__core::before,
+.db-shell .db-energy__core::after,
+.db-shell .db-end-turn,
+.db-shell .db-end-turn__halo,
+.db-shell .db-end-turn__arc,
+.db-shell .db-end-turn__ring,
+.db-shell .db-end-turn__core,
+.db-shell .db-end-turn__core::before,
+.db-shell .db-end-turn__core::after,
+.db-shell .db-end-turn__pip,
+.db-shell .db-pile,
+.db-shell .db-pile__layer,
+.db-shell .db-pile__layer::before,
+.db-shell .db-pile__layer::after,
+.db-shell .db-pile__card,
+.db-shell .db-pile__card::before,
+.db-shell .db-pile__card::after {
+  border-radius: 0 !important;
+}
+
+/* 帯域・ターン終了が共有する 4px 階段ピクセル八角形ジオメトリ */
+.db-shell .db-energy,
+.db-shell .db-end-turn {
+  --px-oct-outer: polygon(
+    20px 0, calc(100% - 20px) 0,
+    calc(100% - 20px) 4px, calc(100% - 12px) 4px,
+    calc(100% - 12px) 8px, calc(100% - 8px) 8px,
+    calc(100% - 8px) 12px, calc(100% - 4px) 12px,
+    calc(100% - 4px) 20px, 100% 20px,
+    100% calc(100% - 20px), calc(100% - 4px) calc(100% - 20px),
+    calc(100% - 4px) calc(100% - 12px), calc(100% - 8px) calc(100% - 12px),
+    calc(100% - 8px) calc(100% - 8px), calc(100% - 12px) calc(100% - 8px),
+    calc(100% - 12px) calc(100% - 4px), calc(100% - 20px) calc(100% - 4px),
+    calc(100% - 20px) 100%, 20px 100%,
+    20px calc(100% - 4px), 12px calc(100% - 4px),
+    12px calc(100% - 8px), 8px calc(100% - 8px),
+    8px calc(100% - 12px), 4px calc(100% - 12px),
+    4px calc(100% - 20px), 0 calc(100% - 20px),
+    0 20px, 4px 20px,
+    4px 12px, 8px 12px,
+    8px 8px, 12px 8px,
+    12px 4px, 20px 4px
+  );
+  --px-oct-mid: polygon(
+    12px 0, calc(100% - 12px) 0,
+    calc(100% - 12px) 4px, calc(100% - 8px) 4px,
+    calc(100% - 8px) 8px, calc(100% - 4px) 8px,
+    calc(100% - 4px) 16px, 100% 16px,
+    100% calc(100% - 16px), calc(100% - 4px) calc(100% - 16px),
+    calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px),
+    calc(100% - 12px) 100%, 12px 100%,
+    12px calc(100% - 4px), 8px calc(100% - 4px),
+    8px calc(100% - 8px), 4px calc(100% - 8px),
+    4px calc(100% - 16px), 0 calc(100% - 16px),
+    0 16px, 4px 16px,
+    4px 8px, 8px 8px,
+    8px 4px, 12px 4px
+  );
+  --px-oct-core: polygon(
+    8px 0, calc(100% - 8px) 0,
+    calc(100% - 8px) 4px, calc(100% - 4px) 4px,
+    calc(100% - 4px) 12px, 100% 12px,
+    100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px),
+    calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px),
+    calc(100% - 8px) 100%, 8px 100%,
+    8px calc(100% - 4px), 4px calc(100% - 4px),
+    4px calc(100% - 12px), 0 calc(100% - 12px),
+    0 12px, 4px 12px,
+    4px 4px, 8px 4px
+  );
+  font-family: 'DotGothic16', var(--mono), monospace;
+  image-rendering: pixelated;
+}
+
+/* ==========================================================================
+   1. 左端：帯域リアクター（.db-energy） - 16-bit ピクセル・エナジーコア
+   ========================================================================== */
+.db-shell .db-energy {
+  filter:
+    drop-shadow(0 4px 0 #020814)
+    drop-shadow(0 0 6px rgba(56, 189, 248, 0.42));
+  transition: filter 120ms steps(2), opacity 120ms steps(2);
+}
+
+.db-shell .db-energy--restored {
+  animation: none;
+}
+
+.db-shell .db-energy__halo {
+  inset: 0;
+  border: none;
+  background: rgba(56, 189, 248, 0.42);
+  clip-path: var(--px-oct-outer);
+  opacity: 0;
+}
+
+.db-shell .db-energy__arc {
+  inset: 4px;
+  border: none;
+  box-shadow: none;
+  clip-path: var(--px-oct-outer);
+  animation: none;
+  background: linear-gradient(
+    135deg,
+    #e0f2fe 0% 24%,
+    #7dd3fc 24% 48%,
+    #0284c7 48% 76%,
+    #082f49 76% 100%
+  );
+  transition: background 140ms steps(2);
+}
+
+.db-shell .db-energy__ring {
+  inset: 8px;
+  border: none;
+  clip-path: var(--px-oct-mid);
+  animation: none;
+  /* 上下左右の 4px ドット固定リベット（ドット盤面感） */
+  background:
+    linear-gradient(#7dd3fc, #7dd3fc) center 0 / 4px 4px no-repeat,
+    linear-gradient(#38bdf8, #38bdf8) center 100% / 4px 4px no-repeat,
+    linear-gradient(#38bdf8, #38bdf8) 0 center / 4px 4px no-repeat,
+    linear-gradient(#0284c7, #0284c7) 100% center / 4px 4px no-repeat,
+    #040c18;
+}
+
+.db-shell .db-energy__core {
+  inset: 12px;
+  border: none;
+  box-shadow: none;
+  clip-path: var(--px-oct-core);
+  /* CRT 走査線 + 4px ピクセルディザ + ハード 3 階調シアンコア */
+  background:
+    linear-gradient(rgba(224, 242, 254, 0.55), rgba(224, 242, 254, 0.55)) 12px 6px / 8px 4px no-repeat,
+    linear-gradient(rgba(224, 242, 254, 0.45), rgba(224, 242, 254, 0.45)) 8px 10px / 4px 4px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 10, 24, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    repeating-conic-gradient(
+      rgba(255, 255, 255, 0.04) 0% 25%,
+      transparent 0% 50%
+    ) 0 0 / 4px 4px,
+    linear-gradient(
+      180deg,
+      #38bdf8 0% 28%,
+      #0284c7 28% 66%,
+      #073152 66% 100%
+    );
+  animation: db-px-energy-pulse 1.6s steps(2, end) infinite;
+}
+
+.db-shell .db-energy__sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #bae6fd;
+  opacity: 1;
+  text-shadow: 1px 1px 0 #020b18;
+}
+
+.db-shell .db-energy__value {
+  margin-top: 1px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #021024;
+}
+
+.db-shell .db-energy__value small {
+  font-size: 12px;
+  color: #bae6fd;
+  opacity: 0.92;
+}
+
+.db-shell .db-energy__label {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e0f2fe;
+  text-shadow: 1px 1px 0 #021024;
+}
+
+/* 残り1EN：アンバー×シアンのピクセル警告トーン */
+.db-shell .db-energy--low .db-energy__arc {
+  background: linear-gradient(
+    135deg,
+    #7dd3fc 0% 42%,
+    #0284c7 42% 62%,
+    #fbbf24 62% 84%,
+    #92400e 84% 100%
+  );
+  animation: none;
+}
+
+.db-shell .db-energy--low .db-energy__ring {
+  background:
+    linear-gradient(#7dd3fc, #7dd3fc) center 0 / 4px 4px no-repeat,
+    linear-gradient(#fbbf24, #fbbf24) center 100% / 4px 4px no-repeat,
+    linear-gradient(#38bdf8, #38bdf8) 0 center / 4px 4px no-repeat,
+    linear-gradient(#fbbf24, #fbbf24) 100% center / 4px 4px no-repeat,
+    #040c18;
+}
+
+.db-shell .db-energy--low .db-energy__core {
+  border: none;
+  box-shadow: none;
+  background:
+    linear-gradient(rgba(224, 242, 254, 0.35), rgba(224, 242, 254, 0.35)) 12px 6px / 8px 4px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 10, 24, 0.3) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(
+      180deg,
+      #0ea5e9 0% 28%,
+      #075985 28% 68%,
+      #091d34 68% 100%
+    );
+}
+
+/* オーバーチャージ：ゴールド×エメラルドの過負荷ドット点滅 */
+.db-shell .db-energy--over .db-energy__arc {
+  background: linear-gradient(
+    135deg,
+    #fef08a 0% 34%,
+    #34f5a8 34% 68%,
+    #059669 68% 100%
+  );
+  animation: none;
+}
+
+.db-shell .db-energy--over .db-energy__ring {
+  background:
+    linear-gradient(#fef08a, #fef08a) center 0 / 4px 4px no-repeat,
+    linear-gradient(#34f5a8, #34f5a8) center 100% / 4px 4px no-repeat,
+    linear-gradient(#fde047, #fde047) 0 center / 4px 4px no-repeat,
+    linear-gradient(#34f5a8, #34f5a8) 100% center / 4px 4px no-repeat,
+    #04131c;
+}
+
+.db-shell .db-energy--over .db-energy__core {
+  border: none;
+  box-shadow: none;
+  background:
+    linear-gradient(rgba(254, 249, 195, 0.65), rgba(254, 249, 195, 0.65)) 12px 6px / 8px 4px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 18, 22, 0.25) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(
+      180deg,
+      #34f5a8 0% 26%,
+      #0d9488 26% 64%,
+      #064e3b 64% 100%
+    );
+  animation: db-px-energy-over 0.9s steps(2, end) infinite;
+}
+
+.db-shell .db-energy--over .db-energy__sub {
+  color: #fef08a;
+}
+
+/* 帯域0：消灯休眠スレートドット */
+.db-shell .db-energy--empty {
+  filter: drop-shadow(0 3px 0 #02060e);
+}
+
+.db-shell .db-energy--empty .db-energy__arc {
+  background: linear-gradient(
+    135deg,
+    #475569 0% 44%,
+    #334155 44% 72%,
+    #1e293b 72% 100%
+  );
+  animation: none;
+}
+
+.db-shell .db-energy--empty .db-energy__ring {
+  background: #060b14;
+}
+
+.db-shell .db-energy--empty .db-energy__core {
+  border: none;
+  box-shadow: none;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(180deg, #172336 0% 45%, #0b1322 45% 100%);
+  animation: none;
+}
+
+.db-shell .db-energy--empty .db-energy__sub,
+.db-shell .db-energy--empty .db-energy__label {
+  color: #64748b;
+  text-shadow: 1px 1px 0 #02060e;
+}
+
+.db-shell .db-energy--empty .db-energy__value,
+.db-shell .db-energy--empty .db-energy__value small {
+  color: #94a3b8;
+  text-shadow: 2px 2px 0 #02060e;
+}
+
+/* ターン開始回復：離散ステップのピクセル波紋＆フラッシュ */
+.db-shell .db-energy--restored .db-energy__halo {
+  animation: db-px-halo 480ms steps(4, end) 1;
+}
+
+.db-shell .db-energy--restored .db-energy__core {
+  animation:
+    db-px-flash 360ms steps(2, end) 1,
+    db-px-energy-pulse 1.6s steps(2, end) 360ms infinite;
+}
+
+/* チュートリアル・スポットライト */
+.db-left--tutorial .db-energy--coach-spotlight {
+  border: none;
+  box-shadow: none;
+  filter:
+    drop-shadow(0 4px 0 #020814)
+    drop-shadow(0 0 12px rgba(250, 204, 21, 0.92));
+}
+
+.db-left--tutorial .db-energy--coach-spotlight .db-energy__arc {
+  background: linear-gradient(
+    135deg,
+    #fef08a 0% 44%,
+    #fde047 44% 70%,
+    #d97706 70% 100%
+  );
+}
+
+.db-left--tutorial .db-energy--coach-spotlight .db-energy__ring {
+  background:
+    linear-gradient(#fef08a, #fef08a) center 0 / 4px 4px no-repeat,
+    linear-gradient(#fde047, #fde047) center 100% / 4px 4px no-repeat,
+    linear-gradient(#fde047, #fde047) 0 center / 4px 4px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) 100% center / 4px 4px no-repeat,
+    #081422;
+}
+
+/* ==========================================================================
+   2. 右端：ターン終了ボタン（.db-end-turn） - 16-bit ピクセル・イグニッションスイッチ
+   ========================================================================== */
+.db-shell .db-end-turn {
+  filter:
+    drop-shadow(0 4px 0 #020814)
+    drop-shadow(0 0 6px rgba(56, 189, 248, 0.34));
+  transition: transform 80ms steps(2, end), filter 120ms steps(2, end), opacity 120ms steps(2, end);
+}
+
+.db-shell .db-end-turn__halo {
+  inset: 0;
+  border: none;
+  background: rgba(52, 245, 168, 0.45);
+  clip-path: var(--px-oct-outer);
+  opacity: 0;
+}
+
+.db-shell .db-end-turn__arc {
+  inset: 4px;
+  border: none;
+  box-shadow: none;
+  clip-path: var(--px-oct-outer);
+  animation: none;
+  background: linear-gradient(
+    135deg,
+    #a5f3fc 0% 24%,
+    #38bdf8 24% 52%,
+    #0369a1 52% 78%,
+    #06233a 78% 100%
+  );
+  transition: background 120ms steps(2, end), inset 80ms steps(2, end);
+}
+
+.db-shell .db-end-turn__ring {
+  inset: 8px;
+  border: none;
+  clip-path: var(--px-oct-mid);
+  animation: none;
+  background:
+    linear-gradient(#67e8f9, #67e8f9) center 0 / 4px 4px no-repeat,
+    linear-gradient(#34f5a8, #34f5a8) center 100% / 4px 4px no-repeat,
+    linear-gradient(#38bdf8, #38bdf8) 0 center / 4px 4px no-repeat,
+    linear-gradient(#0ea5e9, #0ea5e9) 100% center / 4px 4px no-repeat,
+    #040c18;
+}
+
+.db-shell .db-end-turn__core {
+  inset: 12px;
+  border: none;
+  box-shadow: none;
+  clip-path: var(--px-oct-core);
+  background:
+    linear-gradient(rgba(165, 243, 252, 0.38), rgba(165, 243, 252, 0.38)) 12px 6px / 8px 4px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 10, 24, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    repeating-conic-gradient(
+      rgba(255, 255, 255, 0.04) 0% 25%,
+      transparent 0% 50%
+    ) 0 0 / 4px 4px,
+    linear-gradient(
+      180deg,
+      #143b5c 0% 28%,
+      #0a2038 28% 70%,
+      #05101e 70% 100%
+    );
+  transition: background 120ms steps(2, end);
+}
+
+.db-shell .db-end-turn__core::before {
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 24, 20, 0.16) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(
+      180deg,
+      #a7f3d0 0% 24%,
+      #34f5a8 24% 66%,
+      #059669 66% 100%
+    );
+  transform: scale(0.01);
+  opacity: 0;
+  transition: transform 140ms steps(3, end), opacity 100ms steps(2, end);
+}
+
+.db-shell .db-end-turn__core::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0 38%,
+    rgba(255, 255, 255, 0.32) 38% 62%,
+    transparent 62% 100%
+  );
+}
+
+.db-shell .db-end-turn__sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #7dd3fc;
+  text-shadow: 1px 1px 0 #020b18;
+}
+
+.db-shell .db-end-turn__label {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.08em;
+  color: #f0f9ff;
+  text-shadow: 2px 2px 0 #020b18;
+}
+
+/* 四角いピクセル LED インジケーター */
+.db-shell .db-end-turn__pip {
+  width: 6px;
+  height: 6px;
+  margin-top: 3px;
+  background: #38bdf8;
+  box-shadow: 0 0 0 1px #020b18, 0 0 6px #38bdf8;
+}
+
+/* 使用可能カード0枚（READY）：エメラルド・ピクセル通電＆離散パルス */
+.db-shell .db-end-turn--ready:not(:disabled) {
+  filter:
+    drop-shadow(0 4px 0 #020814)
+    drop-shadow(0 0 10px rgba(52, 245, 168, 0.65));
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__halo {
+  opacity: 0.7;
+  animation: db-px-halo 1.4s steps(4, end) infinite;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__arc {
+  background: linear-gradient(
+    135deg,
+    #d1fae5 0% 24%,
+    #34f5a8 24% 58%,
+    #059669 58% 82%,
+    #064e3b 82% 100%
+  );
+  animation: none;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__ring {
+  background:
+    linear-gradient(#a7f3d0, #a7f3d0) center 0 / 4px 4px no-repeat,
+    linear-gradient(#34f5a8, #34f5a8) center 100% / 4px 4px no-repeat,
+    linear-gradient(#6ee7b7, #6ee7b7) 0 center / 4px 4px no-repeat,
+    linear-gradient(#10b981, #10b981) 100% center / 4px 4px no-repeat,
+    #031817;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__core {
+  border: none;
+  box-shadow: none;
+  background:
+    linear-gradient(rgba(209, 250, 229, 0.55), rgba(209, 250, 229, 0.55)) 12px 6px / 8px 4px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 22, 18, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(
+      180deg,
+      #10b981 0% 26%,
+      #0f766e 26% 66%,
+      #042f2e 66% 100%
+    );
+  animation: db-px-ready-pulse 1.1s steps(2, end) infinite;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__core::after {
+  opacity: 0.65;
+  animation: db-submit-sweep 1.8s steps(6, end) infinite;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__sub {
+  color: #a7f3d0;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__label {
+  color: #ecfdf5;
+  text-shadow: 2px 2px 0 #022019;
+}
+
+.db-shell .db-end-turn--ready:not(:disabled) .db-end-turn__pip {
+  background: #6ee7b7;
+  box-shadow: 0 0 0 1px #022019, 0 0 8px #34f5a8;
+  animation: db-px-led-blink 0.8s steps(2, end) infinite;
+}
+
+/* ホバー・フォーカス：ドットスイッチ浮上＋全面エメラルド点灯 */
+.db-shell .db-end-turn:hover:not(:disabled),
+.db-shell .db-end-turn:focus-visible:not(:disabled) {
+  outline: none;
+  transform: translateY(-2px);
+  filter:
+    drop-shadow(0 6px 0 #020814)
+    drop-shadow(0 0 12px rgba(52, 245, 168, 0.88));
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__arc,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__arc {
+  inset: 4px;
+  border: none;
+  box-shadow: none;
+  background: linear-gradient(
+    135deg,
+    #ffffff 0% 26%,
+    #6ee7b7 26% 60%,
+    #10b981 60% 100%
+  );
+  animation: none;
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__ring,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__ring {
+  background:
+    linear-gradient(#ffffff, #ffffff) center 0 / 4px 4px no-repeat,
+    linear-gradient(#a7f3d0, #a7f3d0) center 100% / 4px 4px no-repeat,
+    linear-gradient(#a7f3d0, #a7f3d0) 0 center / 4px 4px no-repeat,
+    linear-gradient(#6ee7b7, #6ee7b7) 100% center / 4px 4px no-repeat,
+    #031817;
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__core,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__core {
+  border: none;
+  box-shadow: none;
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__core::before,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__core::before {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__core::after,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__core::after {
+  opacity: 0.9;
+  animation: db-submit-sweep 0.95s steps(6, end) infinite;
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__sub,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__sub {
+  color: #05332d;
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__label,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__label {
+  color: #021e1a;
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.db-shell .db-end-turn:hover:not(:disabled) .db-end-turn__pip,
+.db-shell .db-end-turn:focus-visible:not(:disabled) .db-end-turn__pip {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #05332d;
+  animation: none;
+}
+
+/* クリック押下：カチッと押し込むピクセルボタン感触 */
+.db-shell .db-end-turn:active:not(:disabled) {
+  transform: translateY(2px);
+  filter:
+    drop-shadow(0 2px 0 #020814)
+    drop-shadow(0 0 10px rgba(52, 245, 168, 0.85));
+}
+
+/* 無効状態：停止したスレート・ドットキー */
+.db-shell .db-end-turn:disabled {
+  opacity: 0.58;
+  filter: drop-shadow(0 2px 0 #02060e);
+}
+
+.db-shell .db-end-turn:disabled .db-end-turn__arc {
+  background: linear-gradient(
+    135deg,
+    #475569 0% 44%,
+    #334155 44% 72%,
+    #1e293b 72% 100%
+  );
+  animation: none;
+}
+
+.db-shell .db-end-turn:disabled .db-end-turn__ring {
+  background: #060b14;
+  animation: none;
+}
+
+.db-shell .db-end-turn:disabled .db-end-turn__core {
+  border: none;
+  box-shadow: none;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(180deg, #172336 0% 45%, #0b1322 45% 100%);
+  animation: none;
+}
+
+.db-shell .db-end-turn:disabled .db-end-turn__sub {
+  color: #64748b;
+  text-shadow: 1px 1px 0 #02060e;
+}
+
+.db-shell .db-end-turn:disabled .db-end-turn__label {
+  color: #94a3b8;
+  text-shadow: 1px 1px 0 #02060e;
+}
+
+.db-shell .db-end-turn:disabled .db-end-turn__pip {
+  background: #334155;
+  box-shadow: 0 0 0 1px #02060e;
+  animation: none;
+}
+
+/* チュートリアル案内ハイライト */
+.db-shell .db-end-turn.db-btn--coach-pulse,
+.db-left--tutorial .db-table .db-end-turn.db-btn--coach-pulse {
+  box-shadow: none;
+  filter:
+    drop-shadow(0 4px 0 #020814)
+    drop-shadow(0 0 14px rgba(250, 204, 21, 0.92));
+}
+
+.db-shell .db-end-turn.db-btn--coach-pulse .db-end-turn__arc {
+  background: linear-gradient(
+    135deg,
+    #fef08a 0% 42%,
+    #fde047 42% 72%,
+    #d97706 72% 100%
+  );
+}
+
+.db-shell .db-end-turn.db-btn--coach-pulse .db-end-turn__ring {
+  background:
+    linear-gradient(#fef08a, #fef08a) center 0 / 4px 4px no-repeat,
+    linear-gradient(#fde047, #fde047) center 100% / 4px 4px no-repeat,
+    linear-gradient(#fde047, #fde047) 0 center / 4px 4px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) 100% center / 4px 4px no-repeat,
+    #141205;
+}
+
+.db-shell .db-end-turn.db-btn--coach-pulse .db-end-turn__core {
+  border: none;
+  box-shadow: none;
+}
+
+.db-shell .db-end-turn.db-btn--coach-pulse .db-end-turn__sub {
+  color: #fde047;
+}
+
+.db-shell .db-end-turn.db-btn--coach-pulse .db-end-turn__pip {
+  background: #fde047;
+  box-shadow: 0 0 0 1px #020b18, 0 0 8px #fde047;
+}
+
+/* ==========================================================================
+   3. 山札（.db-pile--draw）＆ 捨て札（.db-pile--discard） - 16-bit ピクセル ROM カートリッジ
+   ========================================================================== */
+.db-shell .db-pile {
+  --px-cart-bg-top: #103254;
+  --px-cart-bg-mid: #0a2038;
+  --px-cart-bg-bot: #051120;
+  --cart-clip: polygon(
+    0 0, calc(100% - 12px) 0,
+    calc(100% - 12px) 4px, calc(100% - 8px) 4px,
+    calc(100% - 8px) 8px, calc(100% - 4px) 8px,
+    calc(100% - 4px) 12px, 100% 12px,
+    100% 100%, 0 100%
+  );
+  font-family: 'DotGothic16', var(--mono), monospace;
+  image-rendering: pixelated;
+}
+
+.db-shell .db-pile--draw {
+  --pile-accent: #38bdf8;
+  --pile-highlight: #e0f2fe;
+  --pile-shade: #075985;
+  --px-cart-bg-top: #123659;
+  --px-cart-bg-mid: #0b223a;
+  --px-cart-bg-bot: #051222;
+  --pile-tag: #7dd3fc;
+  --pile-glow: rgba(56, 189, 248, 0.62);
+  --cart-clip: polygon(
+    12px 0, 100% 0,
+    100% 100%, 0 100%,
+    0 12px, 4px 12px,
+    4px 8px, 8px 8px,
+    8px 4px, 12px 4px
+  );
+}
+
+.db-shell .db-pile--discard {
+  --pile-accent: #a78bfa;
+  --pile-highlight: #ede9fe;
+  --pile-shade: #5b21b6;
+  --px-cart-bg-top: #2b2050;
+  --px-cart-bg-mid: #1a1434;
+  --px-cart-bg-bot: #0b091c;
+  --pile-tag: #c4b5fd;
+  --pile-glow: rgba(167, 139, 250, 0.62);
+  --cart-clip: polygon(
+    0 0, calc(100% - 12px) 0,
+    calc(100% - 12px) 4px, calc(100% - 8px) 4px,
+    calc(100% - 8px) 8px, calc(100% - 4px) 8px,
+    calc(100% - 4px) 12px, 100% 12px,
+    100% 100%, 0 100%
+  );
+}
+
+/* ピクセル・ドライブドック台座（4px セグメントLEDスリット付き） */
+.db-shell .db-pile__layer--back {
+  left: -4px;
+  right: -4px;
+  bottom: -4px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--pile-accent) 62%, #1e293b);
+  border-bottom: 4px solid var(--pile-accent);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      var(--pile-accent) 0 4px,
+      transparent 4px 8px
+    ) 8px calc(100% - 3px) / calc(100% - 16px) 3px no-repeat,
+    linear-gradient(180deg, #0d1a2e 0% 50%, #050b14 50% 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.12),
+    0 4px 0 #02060e,
+    0 0 8px color-mix(in srgb, var(--pile-glow) 55%, transparent);
+  transition: box-shadow 100ms steps(2, end), border-color 100ms steps(2, end);
+}
+
+/* 外周の均一 2px ドットベゼル（階段角を含む全周をくっきり囲む） */
+.db-shell .db-pile__layer--mid {
+  inset: 0 0 4px 0;
+  clip-path: var(--cart-clip);
+  background: linear-gradient(
+    135deg,
+    var(--pile-highlight) 0% 18%,
+    var(--pile-accent) 18% 68%,
+    var(--pile-shade) 68% 100%
+  );
+  filter: drop-shadow(0 3px 0 #02060e);
+  transition: transform 90ms steps(3, end), background 100ms steps(2, end), opacity 100ms steps(2, end);
+}
+
+/* 内側のピクセル ROM カートリッジ本体 */
+.db-shell .db-pile__card {
+  gap: 1px;
+  width: calc(100% - 4px);
+  height: calc(100% - 8px);
+  margin: 2px auto 0;
+  padding: 10px 4px 4px;
+  clip-path: var(--cart-clip);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 10, 22, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    repeating-conic-gradient(
+      rgba(255, 255, 255, 0.035) 0% 25%,
+      transparent 0% 50%
+    ) 0 0 / 4px 4px,
+    linear-gradient(
+      180deg,
+      var(--px-cart-bg-top) 0% 28%,
+      var(--px-cart-bg-mid) 28% 68%,
+      var(--px-cart-bg-bot) 68% 100%
+    );
+  transition: transform 90ms steps(3, end), background 100ms steps(2, end), opacity 100ms steps(2, end);
+}
+
+/* 上端の 4×4px ドット接続端子ピン */
+.db-shell .db-pile__card::before {
+  top: 4px;
+  left: 16px;
+  right: 6px;
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--pile-accent) 0 4px,
+    transparent 4px 8px
+  );
+  opacity: 0.92;
+}
+
+.db-shell .db-pile--discard .db-pile__card::before {
+  left: 6px;
+  right: 16px;
+}
+
+.db-shell .db-pile__card::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0 36%,
+    rgba(255, 255, 255, 0.34) 36% 64%,
+    transparent 64% 100%
+  );
+}
+
+.db-shell .db-pile__tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--pile-tag);
+  text-shadow: 1px 1px 0 #020814;
+}
+
+.db-shell .db-pile__count {
+  margin-top: 1px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #020814;
+}
+
+.db-shell .db-pile__label {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+  text-shadow: 1px 1px 0 #020814;
+}
+
+/* 残り少ないとき（1〜2枚）：深く差し込まれた低残量表示 */
+.db-shell .db-pile--thin:not(.db-pile--empty) .db-pile__layer--mid,
+.db-shell .db-pile--thin:not(.db-pile--empty) .db-pile__card {
+  transform: translateY(2px);
+}
+
+.db-shell .db-pile--thin:not(.db-pile--empty) .db-pile__card::before {
+  background: repeating-linear-gradient(
+    90deg,
+    #fbbf24 0 4px,
+    transparent 4px 8px
+  );
+}
+
+/* 0枚：カートリッジ未挿入の空ドットスロット */
+.db-shell .db-pile--empty .db-pile__layer--back {
+  border-color: #334155;
+  border-bottom-color: #1e293b;
+  background: linear-gradient(180deg, #09111d 0% 50%, #04080f 50% 100%);
+  box-shadow: 0 3px 0 #02050a;
+}
+
+.db-shell .db-pile--empty .db-pile__layer--mid {
+  opacity: 0.55;
+  background: linear-gradient(135deg, #475569 0% 45%, #1e293b 45% 100%);
+  filter: drop-shadow(0 2px 0 #02050a);
+}
+
+.db-shell .db-pile--empty .db-pile__card {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.28) 0 2px,
+      transparent 2px 4px
+    ),
+    #070f1d;
+}
+
+.db-shell .db-pile--empty .db-pile__card::before {
+  opacity: 0.25;
+}
+
+.db-shell .db-pile--empty .db-pile__count,
+.db-shell .db-pile--empty .db-pile__label,
+.db-shell .db-pile--empty .db-pile__tag {
+  color: #64748b;
+  text-shadow: 1px 1px 0 #02060e;
+}
+
+/* ホバー・フォーカス：カートリッジが3ステップでカシャッと浮上 */
+.db-shell .db-pile:hover .db-pile__layer--back,
+.db-shell .db-pile:focus-visible .db-pile__layer--back {
+  border-color: var(--pile-accent);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.2),
+    0 4px 0 #02060e,
+    0 0 12px var(--pile-glow);
+}
+
+.db-shell .db-pile:hover .db-pile__layer--mid,
+.db-shell .db-pile:focus-visible .db-pile__layer--mid {
+  transform: translateY(-6px);
+  background: linear-gradient(
+    135deg,
+    #ffffff 0% 24%,
+    var(--pile-accent) 24% 78%,
+    var(--pile-shade) 78% 100%
+  );
+  filter:
+    drop-shadow(0 6px 0 #02060e)
+    drop-shadow(0 0 10px var(--pile-glow));
+}
+
+.db-shell .db-pile:hover .db-pile__card,
+.db-shell .db-pile:focus-visible .db-pile__card {
+  transform: translateY(-6px);
+}
+
+.db-shell .db-pile:hover .db-pile__card::after,
+.db-shell .db-pile:focus-visible .db-pile__card::after {
+  opacity: 0.85;
+  animation: db-submit-sweep 1.05s steps(6, end) infinite;
+}
+
+.db-shell .db-pile:hover .db-pile__label,
+.db-shell .db-pile:focus-visible .db-pile__label {
+  color: #ffffff;
+}
+
+.db-shell .db-pile:active .db-pile__layer--mid,
+.db-shell .db-pile:active .db-pile__card {
+  transform: translateY(2px);
+}
+
+/* チュートリアル・スポットライト */
+.db-left--tutorial .db-pile--coach-spotlight {
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.92));
+}
+
+.db-left--tutorial .db-pile--coach-spotlight .db-pile__layer--mid {
+  background: linear-gradient(135deg, #fef08a 0% 45%, #fde047 45% 75%, #d97706 75% 100%);
+}
+
+.db-left--tutorial .db-pile--coach-spotlight .db-pile__layer--back {
+  border-color: #fde047;
+  border-bottom-color: #f59e0b;
+}
+
+/* ==========================================================================
+   4. 横長コンパクト画面（compact-landscape）＆省モーション対応
+   ========================================================================== */
+html[data-compact-landscape="true"] .db-shell .db-energy,
+html[data-compact-landscape="true"] .db-shell .db-end-turn {
+  --px-oct-outer: polygon(
+    15px 0, calc(100% - 15px) 0,
+    calc(100% - 15px) 3px, calc(100% - 9px) 3px,
+    calc(100% - 9px) 6px, calc(100% - 6px) 6px,
+    calc(100% - 6px) 9px, calc(100% - 3px) 9px,
+    calc(100% - 3px) 15px, 100% 15px,
+    100% calc(100% - 15px), calc(100% - 3px) calc(100% - 15px),
+    calc(100% - 3px) calc(100% - 9px), calc(100% - 6px) calc(100% - 9px),
+    calc(100% - 6px) calc(100% - 6px), calc(100% - 9px) calc(100% - 6px),
+    calc(100% - 9px) calc(100% - 3px), calc(100% - 15px) calc(100% - 3px),
+    calc(100% - 15px) 100%, 15px 100%,
+    15px calc(100% - 3px), 9px calc(100% - 3px),
+    9px calc(100% - 6px), 6px calc(100% - 6px),
+    6px calc(100% - 9px), 3px calc(100% - 9px),
+    3px calc(100% - 15px), 0 calc(100% - 15px),
+    0 15px, 3px 15px,
+    3px 9px, 6px 9px,
+    6px 6px, 9px 6px,
+    9px 3px, 15px 3px
+  );
+  --px-oct-mid: polygon(
+    9px 0, calc(100% - 9px) 0,
+    calc(100% - 9px) 3px, calc(100% - 6px) 3px,
+    calc(100% - 6px) 6px, calc(100% - 3px) 6px,
+    calc(100% - 3px) 12px, 100% 12px,
+    100% calc(100% - 12px), calc(100% - 3px) calc(100% - 12px),
+    calc(100% - 3px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 3px), calc(100% - 9px) calc(100% - 3px),
+    calc(100% - 9px) 100%, 9px 100%,
+    9px calc(100% - 3px), 6px calc(100% - 3px),
+    6px calc(100% - 6px), 3px calc(100% - 6px),
+    3px calc(100% - 12px), 0 calc(100% - 12px),
+    0 12px, 3px 12px,
+    3px 6px, 6px 6px,
+    6px 3px, 9px 3px
+  );
+  --px-oct-core: polygon(
+    6px 0, calc(100% - 6px) 0,
+    calc(100% - 6px) 3px, calc(100% - 3px) 3px,
+    calc(100% - 3px) 9px, 100% 9px,
+    100% calc(100% - 9px), calc(100% - 3px) calc(100% - 9px),
+    calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px),
+    calc(100% - 6px) 100%, 6px 100%,
+    6px calc(100% - 3px), 3px calc(100% - 3px),
+    3px calc(100% - 9px), 0 calc(100% - 9px),
+    0 9px, 3px 9px,
+    3px 3px, 6px 3px
+  );
+}
+
+html[data-compact-landscape="true"] .db-shell .db-energy__arc,
+html[data-compact-landscape="true"] .db-shell .db-end-turn__arc {
+  inset: 3px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-energy__ring,
+html[data-compact-landscape="true"] .db-shell .db-end-turn__ring {
+  inset: 6px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-energy__core,
+html[data-compact-landscape="true"] .db-shell .db-end-turn__core {
+  inset: 9px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-energy__sub,
+html[data-compact-landscape="true"] .db-shell .db-end-turn__sub {
+  font-size: 8.5px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-energy__value {
+  font-size: 20px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-energy__label {
+  font-size: 9.5px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-end-turn__label {
+  font-size: 13px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-end-turn__pip {
+  width: 5px;
+  height: 5px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-pile__tag {
+  font-size: 8.5px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-pile__count {
+  font-size: 19px;
+}
+
+html[data-compact-landscape="true"] .db-shell .db-pile__label {
+  font-size: 10px;
+}
+
+/* ==========================================================================
+   5. ピクセル・ステップアニメーション定義
+   ========================================================================== */
+@keyframes db-px-energy-pulse {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.08);
+  }
+}
+
+@keyframes db-px-energy-over {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.16);
+  }
+}
+
+@keyframes db-px-ready-pulse {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.14);
+  }
+}
+
+@keyframes db-px-led-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes db-px-halo {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes db-px-flash {
+  0% {
+    filter: brightness(1.6);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-shell .db-energy,
+  .db-shell .db-energy__halo,
+  .db-shell .db-energy__core,
+  .db-shell .db-end-turn,
+  .db-shell .db-end-turn__halo,
+  .db-shell .db-end-turn__core,
+  .db-shell .db-end-turn__core::before,
+  .db-shell .db-end-turn__core::after,
+  .db-shell .db-end-turn__pip,
+  .db-shell .db-pile__layer--mid,
+  .db-shell .db-pile__card,
+  .db-shell .db-pile__card::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
