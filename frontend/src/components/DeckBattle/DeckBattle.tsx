@@ -543,6 +543,8 @@ import './TerminalTheme.css';
 import { CARD_DISCARD_MS, CARD_TRAVEL_MS, reduceBattleMotion, useBattleMotion } from './useBattleMotion';
 import './BattleMotion.css';
 import './ForbiddenRoot.css';
+import './CyberCard.css';
+import './PixelDock.css';
 import { CardName } from './CardName';
 
 const TURN_CUE_MS = 750;
