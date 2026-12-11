@@ -929,6 +929,144 @@ html[data-compact-landscape="true"] .db-hand .db-card__desc {
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
 }
 
+/* ---------- 11. カード選択一覧（闇市の購入・削除・変換 / 報酬・クイズ・休憩の削除 / コード改造） ---------- */
+.db-card-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 16px 12px;
+  align-items: stretch;
+  padding: 10px 6px 12px;
+}
+
+.db-card-pick-grid--compact {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 14px 10px;
+  padding: 8px 4px 10px;
+}
+
+.db-shell .db-card--pick,
+.db-overlay .db-card--pick,
+.db-ux-dialog .db-card--pick,
+.db-card--pick {
+  width: 100%;
+  min-height: 232px;
+  height: 100%;
+  padding: 0 0 8px;
+  align-self: stretch;
+}
+
+.db-card--pick-single {
+  width: min(220px, 100%);
+  height: auto;
+}
+
+.db-card--pick .db-art-box {
+  flex: 0 0 auto;
+  width: calc(100% - 14px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 98px;
+}
+
+.db-card--pick .db-card__desc {
+  flex: 1 0 auto;
+  font-size: 11.5px;
+}
+
+.db-card--pick:hover:not(:disabled),
+.db-card--pick:focus-visible:not(:disabled) {
+  transform: translateY(-4px);
+  z-index: 2;
+}
+
+.db-card--pick:disabled {
+  opacity: 0.48;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+
+.db-shell .db-card--pick-danger:hover:not(:disabled),
+.db-overlay .db-card--pick-danger:hover:not(:disabled),
+.db-shell .db-card--pick-danger:focus-visible:not(:disabled),
+.db-overlay .db-card--pick-danger:focus-visible:not(:disabled) {
+  border-color: #fb7185 !important;
+  box-shadow:
+    inset 0 0 0 3px #050b14,
+    0 0 0 2px #fb7185,
+    0 0 20px rgba(244, 63, 94, 0.55) !important;
+}
+
+.db-shell .db-card--pick-selected,
+.db-overlay .db-card--pick-selected,
+.db-ux-dialog .db-card--pick-selected,
+.db-card--pick-selected {
+  border-color: #8cf6ff !important;
+  box-shadow:
+    inset 0 0 0 3px #050b14,
+    0 0 0 3px #8cf6ff,
+    0 0 20px rgba(140, 246, 255, 0.6) !important;
+  z-index: 2;
+}
+
+.db-card__action-tag {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin: 6px auto 0;
+  padding: 4px 6px;
+  border: 1px solid rgba(140, 246, 255, 0.58);
+  background: rgba(10, 34, 54, 0.94);
+  color: #e6fbff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.db-card__action-tag--buy {
+  border-color: rgba(251, 191, 36, 0.78);
+  background: rgba(68, 42, 8, 0.92);
+  color: #fde68a;
+}
+
+.db-card__action-tag--danger {
+  border-color: rgba(251, 113, 133, 0.78);
+  background: rgba(64, 14, 28, 0.92);
+  color: #fecdd3;
+}
+
+.db-card__action-tag--muted {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.88);
+  color: #94a3b8;
+}
+
+.db-card__action-note {
+  position: relative;
+  z-index: 4;
+  display: block;
+  width: calc(100% - 12px);
+  margin: 3px auto 0;
+  color: #fde68a;
+  font-size: 10px;
+  text-align: center;
+}
+
+html[data-compact-landscape="true"] .db-card-pick-grid {
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 14px 10px;
+}
+
+html[data-compact-landscape="true"] .db-card--pick {
+  min-height: 218px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .db-shell .db-card,
   .db-shell .db-card::after,

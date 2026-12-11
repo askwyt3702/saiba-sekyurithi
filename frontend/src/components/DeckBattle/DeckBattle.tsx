@@ -158,6 +158,8 @@ import {
   type SoundEffectType,
 } from '../../game/sound/soundEffects';
 import { CardArtwork } from './CardArtwork';
+import { CardFace } from './CardFace';
+import { cardTileClass } from './cardTile';
 import { RunMapView } from './RunMapView';
 import { OracleEncounter } from './OracleEncounter';
 import { EchoEncounter } from './EchoEncounter';
@@ -5320,27 +5322,24 @@ function RewardOverlay({
         ) : (
           <>
             <p className="db-result__sub">デッキから削除するカードを1枚選んでください。</p>
-            <div className="db-deck-grid" style={{ margin: '12px 0 18px' }}>
-              {run.deck.map((card) => {
-                const stats = getCardStats(card);
-                return (
-                  <button
-                    key={card.uid}
-                    type="button"
-                    className="db-deck-pill db-deck-pill--danger"
-                    onClick={() => {
-                      clearPreview();
-                      onRemove(card.uid);
-                    }}
-                    {...hoverProps(card)}
-                  >
-                    <span>
-                      <GameIcon name="trash" /> <CardName inline name={stats.name} /> ({card.uid}) · {stats.cost}EN
-                    </span>
-                    <span className="db-muted">{getXpProgress(card).label} / <EffectText text={stats.text} /></span>
-                  </button>
-                );
-              })}
+            <div className="db-card-pick-grid" style={{ margin: '10px 0 16px' }}>
+              {run.deck.map((card) => (
+                <button
+                  key={card.uid}
+                  type="button"
+                  className={`${cardTileClass(card)} db-card--pick db-card--pick-danger`}
+                  onClick={() => {
+                    clearPreview();
+                    onRemove(card.uid);
+                  }}
+                  {...hoverProps(card)}
+                >
+                  <CardFace card={card} />
+                  <span className="db-card__action-tag db-card__action-tag--danger">
+                    <GameIcon name="trash" /> 削除して圧縮
+                  </span>
+                </button>
+              ))}
             </div>
             <div className="db-event-submit-wrap db-event-submit-wrap--ready">
               <button type="button" className="db-event-submit db-event-submit--ghost" onClick={() => { playSound('uiCancel'); setCompressMode(false); }}>
@@ -5622,27 +5621,24 @@ function EventScreen({
                 <div className="db-muted" style={{ marginBottom: 6 }}>
                   または不要なカードを1枚削除する:
                 </div>
-                <div className="db-deck-grid">
-                  {run.deck.map((card) => {
-                    const stats = getCardStats(card);
-                    return (
-                      <button
-                        key={card.uid}
-                        type="button"
-                        className="db-deck-pill db-deck-pill--danger"
-                        onClick={() => {
-                          clearPreview();
-                          onStep2Reward({ type: 'remove', cardUid: card.uid });
-                        }}
-                        {...hoverProps(card)}
-                      >
-                        <span>
-                          <GameIcon name="trash" /> <CardName inline name={stats.name} /> ({card.uid}) · Lv.{card.level}
-                        </span>
-                        <span className="db-muted">{stats.cost}EN / <EffectText text={stats.text} /></span>
-                      </button>
-                    );
-                  })}
+                <div className="db-card-pick-grid">
+                  {run.deck.map((card) => (
+                    <button
+                      key={card.uid}
+                      type="button"
+                      className={`${cardTileClass(card)} db-card--pick db-card--pick-danger`}
+                      onClick={() => {
+                        clearPreview();
+                        onStep2Reward({ type: 'remove', cardUid: card.uid });
+                      }}
+                      {...hoverProps(card)}
+                    >
+                      <CardFace card={card} />
+                      <span className="db-card__action-tag db-card__action-tag--danger">
+                        <GameIcon name="trash" /> このカードを削除
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </>
             )}
@@ -5840,17 +5836,23 @@ function CoinShopScreen({
 
         <h3 className="db-hub__sub">カード購入・変換 · どちらか1回 · 解析コイン{SHOP_CARD_COST}枚</h3>
         {cardServiceUsed ? <p className="db-muted">この闇市ではカード購入・変換を利用済みです。</p> : (
-          <div className="db-deck-grid">
+          <div className="db-card-pick-grid">
             {shopCards.map((defId) => {
               const def = getCardDefinition(defId);
+              const shopCard: CardInstance = { uid: `shop-${defId}`, defId, level: 1, xp: 0 };
               return (
-                <button key={defId} type="button" className="db-deck-pill" disabled={!canUseCardService}
+                <button
+                  key={defId}
+                  type="button"
+                  className={`${cardTileClass(shopCard)} db-card--pick`}
+                  disabled={!canUseCardService}
                   onClick={() => setConfirmation({ action: { type: 'card', defId }, name: def.name, price: SHOP_CARD_COST, effect: def.levels[1].text })}
-                  {...hoverProps({ uid: `shop-${defId}`, defId, level: 1, xp: 0 })}>
-                  <CardArtwork defId={defId} kind={def.kind} rarity={def.rarity} />
-                  <CardName as="strong" name={def.name} />
-                  <span>{canUseCardService ? `${SHOP_CARD_COST}枚で購入` : 'コイン不足'}</span>
-                  <span className="db-muted">{def.levels[1].cost}EN · <EffectText text={def.levels[1].text} /></span>
+                  {...hoverProps(shopCard)}
+                >
+                  <CardFace card={shopCard} />
+                  <span className={`db-card__action-tag ${canUseCardService ? 'db-card__action-tag--buy' : 'db-card__action-tag--muted'}`}>
+                    <GameIcon name="coin" /> {canUseCardService ? `${SHOP_CARD_COST}枚で購入` : 'コイン不足'}
+                  </span>
                 </button>
               );
             })}
@@ -5870,16 +5872,17 @@ function CoinShopScreen({
             </button>
           )}
         </div>
-        <div className="db-deck-grid">
+        <div className="db-card-pick-grid">
           {run.deck.map((card) => {
             const stats = getCardStats(card);
             const transforming = transformMode && !cardServiceUsed;
+            const disabled = transforming ? !canUseCardService || isCurse(card.defId) : run.reconCoins < 2 || !canRemoveCard(run, card.uid);
             return (
               <button
                 key={card.uid}
                 type="button"
-                className={transforming ? 'db-deck-pill' : 'db-deck-pill db-deck-pill--danger'}
-                disabled={transforming ? !canUseCardService || isCurse(card.defId) : run.reconCoins < 2 || !canRemoveCard(run, card.uid)}
+                className={`${cardTileClass(card)} db-card--pick${transforming ? '' : ' db-card--pick-danger'}`}
+                disabled={disabled}
                 onClick={() => {
                   clearPreview();
                   setConfirmation({ action: { type: transforming ? 'transform' : 'remove', cardUid: card.uid }, name: stats.name,
@@ -5887,10 +5890,16 @@ function CoinShopScreen({
                 }}
                 {...hoverProps(card)}
               >
-                <span>
-                  <GameIcon name={isCurse(card.defId) ? 'detect' : transforming ? 'evolve' : 'trash'} /> <CardName inline name={stats.name} /> ({card.uid}) · {isCurse(card.defId) ? '呪い' : `Lv.${card.level}`}
+                <CardFace card={card} />
+                <span className={`db-card__action-tag ${disabled ? 'db-card__action-tag--muted' : transforming ? 'db-card__action-tag--buy' : 'db-card__action-tag--danger'}`}>
+                  <GameIcon name={isCurse(card.defId) ? 'detect' : transforming ? 'evolve' : 'trash'} />
+                  {transforming
+                    ? (isCurse(card.defId) ? '呪いは変換不可' : `${SHOP_CARD_COST}枚で変換`)
+                    : '2枚で削除'}
                 </span>
-                <span className="db-muted"><GameIcon name="coin" /> {transforming ? `${SHOP_CARD_COST}枚で変換` : '2枚で削除'} / {stats.cost}EN · <EffectText text={stats.text} />{transforming && card.injection && ' · 変換で改造は失われます'}</span>
+                {transforming && card.injection && (
+                  <span className="db-card__action-note">※改造は失われます</span>
+                )}
               </button>
             );
           })}
@@ -6410,27 +6419,24 @@ function RestScreen({
                   ← 戻る
                 </button>
               </div>
-              <div className="db-deck-grid">
-                {run.deck.map((card) => {
-                  const stats = getCardStats(card);
-                  return (
-                    <button
-                      key={card.uid}
-                      type="button"
-                      className="db-deck-pill db-deck-pill--danger"
-                      onClick={() => {
-                        clearPreview();
-                        onAction({ type: 'remove', cardUid: card.uid });
-                      }}
-                      {...hoverProps(card)}
-                    >
-                      <span>
-                        <GameIcon name="trash" /> {stats.name} ({card.uid}) · Lv.{card.level}
-                      </span>
-                      <span className="db-muted">{`${stats.cost}EN / ${stats.text}`}</span>
-                    </button>
-                  );
-                })}
+              <div className="db-card-pick-grid">
+                {run.deck.map((card) => (
+                  <button
+                    key={card.uid}
+                    type="button"
+                    className={`${cardTileClass(card)} db-card--pick db-card--pick-danger`}
+                    onClick={() => {
+                      clearPreview();
+                      onAction({ type: 'remove', cardUid: card.uid });
+                    }}
+                    {...hoverProps(card)}
+                  >
+                    <CardFace card={card} />
+                    <span className="db-card__action-tag db-card__action-tag--danger">
+                      <GameIcon name="trash" /> このカードを削除
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
