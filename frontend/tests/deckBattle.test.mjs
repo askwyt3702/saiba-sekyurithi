@@ -65,6 +65,379 @@ function atNode(r, match) {
 const isScannerBattle = (n) => n.kind === 'battle' && n.enemyIds[0] === 'scanner_bot' && n.enemyIds.length === 1;
 const isKind = (kind) => (n) => n.kind === kind;
 
+function variant(defId, branchId, injection) {
+  return { defId, level: 3, branchId, ...(injection ? { injection } : {}) };
+}
+
+test('Phase4.1: 全9段階の状態異常比例攻撃は既存3種類で上限を計算する', () => {
+  for (const id of ['sanction_packet', 'absolute_isolation_protocol']) {
+    const def = blueCards.find((card) => card.id === id);
+    const stages = [{ defId: id }, { defId: id, level: 2 }, ...def.branches.map((branch) => variant(id, branch.id))];
+    for (const card of stages) {
+      const s = blueScenario([card]);
+      const enemy = s.enemies[0];
+      enemy.vulnerable = enemy.jammed = 1;
+      enemy.burn = { amount: 1, turns: 1 };
+      enemy.trace = 20;
+      const effect = blueEffect(s.cards.c1, 'statusBurst');
+      const after = play(s, 'c1');
+      const actual = Math.floor((effect.base + Math.min(effect.cap, effect.perType * 3)) * 1.5);
+      assert.equal(after.metrics.damage, actual, battle.getCardStats(s.cards.c1).name);
+      assert.ok(effect.perType * 3 < effect.cap);
+    }
+  }
+});
+
+test('Phase4.1: 5枚以下の固定構成で同一ターンの循環を有界探索する', (t) => {
+  const reuse = variant('defense_bandwidth_reuse', 'defense_resource_rebuild', 'retrieve');
+  const efficient = variant('defense_bandwidth_reuse', 'efficient_bandwidth_conversion', 'fast');
+  const log = variant('defense_log_analysis', 'fast_defense_log', 'recurse');
+  const reactor = variant('firewall_cycle_reactor', 'perpetual_firewall_cycle');
+  const furnace = variant('firewall_cycle_reactor', 'supercritical_reactor');
+  const cannon = 'compressed_firewall_cannon';
+  const patch = variant('security_patch', 'security_patch_fast');
+  const snapshot = variant('root_hypervisor', 'hv_mirror');
+  const version = variant('version_control', 'vc_branch');
+  const retained = variant('phalanx_wall', 'phalanx_rotate');
+  const cases = [
+    ['別個体・回収・再帰', [reactor, reuse, { ...reuse }, log, efficient]],
+    ['炉2設置・通常砲', [reactor, furnace, cannon, { defId: cannon, level: 2 }, efficient]],
+    ['貫通・全体砲・FW蓄積', [reactor, furnace, variant(cannon, 'hypercompressed_piercer', 'recurse'),
+      variant(cannon, 'wide_firewall_blast', 'amplify'), retained]],
+    ['鉄壁とFW倍化', [variant('full_defense', 'fd_iron'), variant('fortress_double', 'fort_free'),
+      'aegis_core', efficient, retained]],
+    ['共通軽減・回収', [patch, reuse, variant('buffer_restore', 'buffer_restore_deep'), log, efficient]],
+    ['標準専用・回収と次の攻撃2回', [snapshot, version, patch, cannon, reuse]],
+    ['別個体の生成・改造', [{ defId: 'worm_seed', injection: 'recurse' }, log, reuse, efficient]],
+  ];
+  // 次のターンには進めない。各分岐の上限はテストの探索だけに適用する。
+  const limit = 16;
+  for (const [name, entries] of cases) {
+    const s = blueScenario(entries, 2);
+    s.player.energy = battle.ENERGY_PER_TURN;
+    s.player.block = s.enemies[0].maxHp;
+    const active = new Set();
+    const checked = new Set();
+    let longest = 0;
+    const visit = (state, path) => {
+      const key = JSON.stringify([
+        state.player, state.modifiers, state.hand, state.drawPile, state.discard, state.exhausted,
+        state.cards, state.enemies, state.rngState, state.nextUid, state.nextTurnBlock, state.nextTurnDraw,
+        state.playedThisTurn?.filter((uid) => battle.hasReachedCardTurnLimit(state, state.cards[uid])),
+      ]);
+      assert.ok(!active.has(key), `${name}: 同一状態に復帰 ${path.join(' → ')}`);
+      if (checked.has(key)) return;
+      assert.ok(path.length < limit, `${name}: 探索深さ${limit}に到達`);
+      assert.ok(checked.size + active.size < 12000, `${name}: 状態数上限に到達`);
+      active.add(key);
+      longest = Math.max(longest, path.length);
+      for (const uid of state.hand) {
+        const targets = battle.cardNeedsTarget(battle.getCardStats(state.cards[uid]), state)
+          ? state.enemies.filter((enemy) => enemy.hp > 0).map((enemy) => enemy.uid) : [undefined];
+        for (const target of targets) {
+          const result = battle.playCard(state, uid, target);
+          if (result.accepted) visit(result.state, [...path, uid]);
+        }
+      }
+      active.delete(key);
+      checked.add(key);
+    };
+    visit(s, []);
+    t.diagnostic(`${name}: ${checked.size}状態、最長${longest}手`);
+  }
+});
+
+test('Phase4.1: 2基の炉、FWの余剰、同一カード使用済みをセーブから引き継ぐ', () => {
+  let s = blueScenario([
+    variant('firewall_cycle_reactor', 'perpetual_firewall_cycle'),
+    variant('firewall_cycle_reactor', 'supercritical_reactor'),
+    variant('compressed_firewall_cannon', 'hypercompressed_piercer', 'recurse'),
+    variant('defense_bandwidth_reuse', 'defense_resource_rebuild'),
+    variant('phalanx_wall', 'phalanx_rotate'),
+  ]);
+  s = play(play(s, 'c1'), 'c2');
+  s.player.block = s.enemies[0].maxHp;
+  s = play(s, 'c3');
+  const checkpoint = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  let saved;
+  const storage = { setItem: (_key, value) => { saved = value; }, getItem: () => saved };
+  const fresh = run.createRun({ loadoutId: 'blue_team' });
+  checkpoint.saveRunCheckpoint({ run: { ...fresh, deck: Object.values(s.cards) }, battle: s, view: { phase: 'battle' } }, storage);
+  const restored = checkpoint.readRunCheckpoint(storage).battle;
+  assert.equal(JSON.stringify(restored.player.blueTriggers), JSON.stringify(s.player.blueTriggers));
+  assert.ok(restored.player.blueTriggers.every((trigger) => trigger.fired === 2));
+  const recovered = { ...restored, hand: [...restored.hand, 'c3'] };
+  assert.equal(battle.playCard(recovered, 'c3').accepted, false);
+  const next = battle.endTurn(recovered);
+  assert.ok(next.player.blueTriggers.every((trigger) => trigger.progress === 0 && trigger.fired === 0));
+});
+
+test('Phase4.1: 実在する通常敵編成で復旧防壁の全4段階の長期回復を測る', (t) => {
+  const versions = [
+    { defId: 'recovery_wall', level: 1 }, { defId: 'recovery_wall', level: 2 },
+    variant('recovery_wall', 'recovery_wall_triage'), variant('recovery_wall', 'recovery_wall_brace'),
+  ];
+  const team = rogue.LOADOUT_DEFINITIONS.blue_team;
+  for (const enemyIds of [['scanner_bot'], ['ids_sensor', 'ids_sensor'], ['firewall_ai']]) {
+    for (const recovery of versions) {
+      const entries = [variant('full_defense', 'fd_iron'), recovery, variant('isolation_field', 'isolation_field_wired'),
+        variant('buffer_restore', 'buffer_restore_deep'), variant('security_patch', 'security_patch_fast'),
+        { defId: 'shield_lance', level: 2 }];
+      const deck = entries.map((card, index) => ({ uid: `c${index + 1}`, xp: 0, ...card }));
+      let s = battle.createBattle({ deck, enemyIds, seed: 601, playerHp: Math.ceil(team.maxHp / 2),
+        playerMaxHp: team.maxHp, relics: team.relics });
+      const rounds = [];
+      for (let round = 1; round <= 12 && s.status === 'playing'; round++) {
+        const hpAtStart = s.player.hp;
+        const healedBefore = s.metrics.healed;
+        const damageBefore = s.metrics.received;
+        for (const uid of ['c1', 'c5', 'c2', 'c3', 'c4']) {
+          const result = battle.playCard(s, uid, uid === 'c3' ? s.enemies[0].uid : undefined);
+          if (result.accepted) s = result.state;
+        }
+        const healed = s.metrics.healed - healedBefore;
+        const atFullBeforeEnemy = s.player.hp === s.player.maxHp;
+        s = battle.endTurn(s);
+        rounds.push({ healed, damage: s.metrics.received - damageBefore, hp: s.player.hp, net: s.player.hp - hpAtStart });
+        if (atFullBeforeEnemy && s.player.hp === s.player.maxHp) break;
+      }
+      t.diagnostic(`${enemyIds.join('+')} / ${recovery.branchId ?? recovery.level}: ${JSON.stringify(rounds)}`);
+      assert.equal(s.status, 'playing');
+      if (enemyIds[0] === 'scanner_bot') assert.equal(s.player.hp, s.player.maxHp);
+      if (s.player.hp !== s.player.maxHp) continue;
+      for (let round = 0; round < 24 && s.status === 'playing'; round++) {
+        for (const uid of ['c5', 'c2', 'c6', 'c3', 'c4', 'c6']) {
+          const result = battle.playCard(s, uid, ['c3', 'c6'].includes(uid) ? s.enemies.find((enemy) => enemy.hp > 0)?.uid : undefined);
+          if (result.accepted) s = result.state;
+        }
+        s = battle.endTurn(s);
+      }
+      assert.equal(s.status, 'won', enemyIds.join('+'));
+    }
+  }
+});
+
+const blueCards = load(new URL('../src/game/deckbattle/blueExpansion.ts', import.meta.url)).BLUE_EXPANSION_LIST;
+const blueEffect = (card, type) => battle.getCardStats(card).effects.find((effect) => effect.type === type);
+
+function blueScenario(entries, numEnemies = 1, handSize = entries.length) {
+  const cards = entries.map((entry) => typeof entry === 'string' ? { defId: entry } : entry);
+  const state = setup(cards, Array(numEnemies).fill('scanner_bot'), cards.slice(0, handSize).map((_, i) => `c${i + 1}`));
+  state.player.energy = battle.ENERGY_PER_TURN * 4;
+  delete state.player.protocol;
+  state.modifiers.reconCombo = 'done';
+  for (const enemy of state.enemies) {
+    enemy.hp = enemy.maxHp = hp(enemy.defId) * 20;
+    enemy.block = 0;
+  }
+  return state;
+}
+
+test('Phase4: ブルー10枚・24分岐・44性能が報酬プールと図鑑に入り、試戦15構成が組める', () => {
+  const cards = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
+  const builds = load(new URL('../src/game/deckbattle/standardBuilds.ts', import.meta.url));
+  assert.equal(blueCards.length, 10);
+  assert.equal(blueCards.flatMap((card) => card.branches).length, 24);
+  const total = Object.values(cards.CARD_DEFINITIONS);
+  assert.equal(total.filter((card) => card.affiliation === 'blue').length, 43);
+  assert.equal(total.length, 218);
+  assert.equal(new Set(blueCards.flatMap((card) => card.branches.map((branch) => branch.id))).size, 24);
+  for (const card of blueCards) {
+    assert.ok(cards.REWARD_CARD_IDS.includes(card.id));
+    assert.equal(cards.CARD_DEFINITIONS[card.id].affiliation, 'blue');
+    for (const branch of card.branches) assert.ok(battle.getCardStats({ defId: card.id, level: 3, branchId: branch.id }).effects.length);
+  }
+  const ids = builds.buildIdsForTeam('blue_team');
+  assert.equal(ids.length, 5);
+  for (const id of ids) {
+    for (const [stage, size] of [['early', 12], ['mid', 15], ['complete', 20]]) {
+      const deck = builds.createStandardBuildDeck(id, stage);
+      assert.equal(deck.length, size);
+      assert.ok(deck.every((card) => cards.CARD_DEFINITIONS[card.defId].affiliation === 'blue'));
+      assert.ok(builds.STANDARD_BUILDS[id].core.every((core) => deck.some((card) => card.defId === core)));
+    }
+  }
+});
+
+test('Phase4: 必要FW未満は状態不変。支払い後に利益を得て回収した同一個体は再使用不可', () => {
+  const s = blueScenario(['defense_bandwidth_reuse']);
+  const spend = blueEffect(s.cards.c1, 'spendFw').amount;
+  s.player.block = spend - 1;
+  const rejected = battle.playCard(s, 'c1');
+  assert.equal(rejected.accepted, false);
+  assert.equal(rejected.state, s);
+  s.player.block = spend;
+  const after = play(s, 'c1');
+  assert.equal(after.player.block, 0);
+  assert.equal(after.player.energy, s.player.energy + blueEffect(s.cards.c1, 'energy').amount);
+  const recovered = { ...after, hand: ['c1'], player: { ...after.player, block: spend } };
+  assert.equal(battle.playCard(recovered, 'c1').accepted, false);
+});
+
+test('Phase4: 防衛ログ解析はFW補助を数えず、有効な防御カードの使用履歴を数える', () => {
+  for (const count of [0, 1, 2]) {
+    const s = blueScenario(['defense_log_analysis', 'firewall', 'firewall', 'firewall_cycle_reactor', ...Array(6).fill('ssh_brute')], 1, 1);
+    s.playedThisTurn = ['c4', ...['c2', 'c3'].slice(0, count)];
+    const after = play(s, 'c1');
+    const extra = blueEffect(s.cards.c1, 'afterDefenses');
+    assert.equal(after.hand.length, blueEffect(s.cards.c1, 'draw').amount + (count >= extra.count ? extra.draw : 0));
+  }
+});
+
+test('Phase4: 炉は別個体の砲2発に反応し、全体砲は1回だけ支払う', () => {
+  const reactorId = 'firewall_cycle_reactor';
+  const cannon = 'compressed_firewall_cannon';
+  let s = blueScenario([reactorId, cannon, cannon, { defId: cannon, level: 3, branchId: 'wide_firewall_blast' }], 3);
+  s = play(s, 'c1');
+  const reactor = blueEffect(s.cards.c1, 'blueInstall');
+  const shot = blueEffect(s.cards.c2, 'fwBurst');
+  s.player.block = shot.max * 2;
+  s.player.energy = battle.getPlayCost(s, 'c2') * 2;
+  const startEnergy = s.player.energy;
+  const enemy = s.enemies[0];
+  s = play(play(s, 'c2', enemy.uid), 'c3', enemy.uid);
+  assert.equal(s.metrics.damage, (shot.base + shot.max * shot.multiplier) * 2);
+  assert.equal(s.player.blueTriggers[0].fired, Math.min(2, Math.floor(shot.max * 2 / reactor.threshold)));
+  assert.equal(s.player.block, 0);
+  assert.equal(s.player.energy, reactor.reward.energy * 2);
+  assert.equal(startEnergy, s.player.energy);
+  const wide = blueEffect(s.cards.c4, 'fwBurst');
+  s.player.block = wide.max;
+  s = play(s, 'c4');
+  assert.equal(s.player.block, 0);
+  assert.equal(s.player.blueTriggers[0].progress, wide.max);
+  assert.equal(s.metrics.damage, (shot.base + shot.max * shot.multiplier) * 2 + s.enemies.length * (wide.base + wide.max * wide.multiplier));
+});
+
+test('Phase4: 再生したFWは圧縮砲の威力に入らず、既存の全消費は上限を超えたFWも計上', () => {
+  let s = blueScenario([
+    { defId: 'firewall_cycle_reactor', level: 3, branchId: 'perpetual_firewall_cycle' },
+    { defId: 'compressed_firewall_cannon', level: 3, branchId: 'hypercompressed_piercer' },
+    { defId: 'shield_slam', level: 3, branchId: 'slam_overdrive' },
+  ]);
+  s = play(s, 'c1');
+  const shot = blueEffect(s.cards.c2, 'fwBurst');
+  const reactor = blueEffect(s.cards.c1, 'blueInstall');
+  s.player.block = shot.max + reactor.reward.fw;
+  const fwBefore = s.player.block;
+  s = play(s, 'c2');
+  assert.equal(s.metrics.damage, shot.base + shot.max * shot.multiplier);
+  assert.equal(s.player.block, fwBefore - shot.max + reactor.reward.fw);
+  assert.equal(s.player.blueTriggers[0].progress, shot.max - reactor.threshold);
+  const legacy = blueEffect(s.cards.c3, 'shieldBash');
+  s.player.block = legacy.cap * 2;
+  const before = s.player.blueTriggers[0].progress + s.player.block + blueEffect(s.cards.c3, 'block').amount;
+  s = play(s, 'c3');
+  assert.equal(s.player.blueTriggers[0].fired, 2);
+  assert.equal(s.player.blueTriggers[0].progress, before - reactor.threshold);
+  assert.equal(s.player.block, reactor.reward.fw);
+});
+
+test('Phase4: 被攻撃時に強い迎撃待機と自律迎撃の報酬を予約する', () => {
+  let s = blueScenario([
+    { defId: 'autonomous_interception', level: 3, branchId: 'intercept_energy_reactor' },
+    { defId: 'intercept_stance', level: 3, branchId: 'intercept_resource_recovery' },
+    'intercept_stance', ...Array(6).fill('ssh_brute'),
+  ], 1, 3);
+  s = play(play(play(s, 'c1'), 'c2'), 'c3');
+  const standby = blueEffect(s.cards.c2, 'counterStance').reward;
+  const system = blueEffect(s.cards.c1, 'blueInstall').reward;
+  s.player.block = s.enemies[0].maxHp;
+  const control = JSON.parse(JSON.stringify(s));
+  delete control.player.blueTriggers;
+  delete control.player.counterStance;
+  const plain = battle.endTurn(control);
+  const after = battle.endTurn(s);
+  assert.equal(after.player.energy - plain.player.energy, standby.energy + system.energy);
+  assert.equal(after.player.block - plain.player.block, system.fw);
+  assert.equal(after.player.counterStance, undefined);
+  assert.equal(after.player.blueNextTurn, undefined);
+  assert.equal(after.lastEnemyActions.filter((action) => action.kind === 'retaliate').length, 1);
+});
+
+test('Phase4: SOCは設置前・BAN後の再特定を数えず、同型別個体とラウンド上限を区別する', () => {
+  const { TRACE_IDENTIFIED_AT } = load(new URL('../src/game/deckbattle/hunting.ts', import.meta.url));
+  let s = blueScenario([
+    { defId: 'integrated_soc', level: 3, branchId: 'wide_threat_center' },
+    { defId: 'camouflage_mirror_node', level: 3, branchId: 'backtrace_mirror_node' }, 'account_ban',
+    { defId: 'camouflage_mirror_node', level: 3, branchId: 'backtrace_mirror_node' },
+  ], 4);
+  s.enemies[0].trace = TRACE_IDENTIFIED_AT;
+  const mark = blueEffect(s.cards.c1, 'trace').amount;
+  for (const enemy of s.enemies.slice(1)) enemy.trace = TRACE_IDENTIFIED_AT - mark;
+  s = play(s, 'c1');
+  assert.equal(s.player.blueTriggers[0].fired, 2);
+  assert.equal(new Set(s.player.identifiedEnemyUids).size, s.enemies.length);
+  const reidentified = s.enemies.at(-1).uid;
+  s = play(s, 'c3', reidentified);
+  s.player.blueTriggers[0].fired = 0;
+  s.enemies.at(-1).trace = TRACE_IDENTIFIED_AT - blueEffect(s.cards.c2, 'trace').amount;
+  const restored = JSON.parse(JSON.stringify(s));
+  const after = play(restored, 'c2');
+  assert.equal(after.player.blueTriggers[0].fired, 0);
+  assert.equal(new Set(after.player.identifiedEnemyUids).size, after.enemies.length);
+});
+
+test('Phase4: 隔離プロトコルは付与後の状態を各敵で数え、特定と脆弱は重複しない', () => {
+  const { TRACE_IDENTIFIED_AT } = load(new URL('../src/game/deckbattle/hunting.ts', import.meta.url));
+  const s = blueScenario(['absolute_isolation_protocol'], 2);
+  s.enemies[0].trace = TRACE_IDENTIFIED_AT;
+  s.enemies[0].burn = { amount: 1, turns: 1 };
+  const effect = blueEffect(s.cards.c1, 'statusBurst');
+  s.modifiers.nextAttackBonus = 2;
+  const after = play(s, 'c1');
+  assert.equal(s.enemies[0].hp - after.enemies[0].hp, Math.floor((effect.base + effect.perType * 3 + s.modifiers.nextAttackBonus) * 1.5));
+  assert.equal(s.enemies[1].hp - after.enemies[1].hp, Math.floor((effect.base + effect.perType * 2) * 1.5));
+});
+
+test('Phase4: デコイへの攻撃で特定した報酬は、通常リセット後のプレイヤーターンへ引き継ぐ', () => {
+  const hunting = load(new URL('../src/game/deckbattle/hunting.ts', import.meta.url));
+  let s = blueScenario(['integrated_soc', ...Array(8).fill('firewall')], 1, 1);
+  s = play(s, 'c1');
+  s.enemies[0].trace = hunting.TRACE_IDENTIFIED_AT - hunting.TRACE_PER_DECOY_HIT;
+  const control = JSON.parse(JSON.stringify(s));
+  delete control.player.blueTriggers;
+  const after = battle.endTurn(s);
+  const plain = battle.endTurn(control);
+  const reward = blueEffect(s.cards.c1, 'blueInstall').reward;
+  assert.equal(after.player.energy - plain.player.energy, reward.energy);
+  assert.equal(after.player.block - plain.player.block, reward.fw);
+  assert.equal(after.hand.length - plain.hand.length, reward.draw);
+  assert.equal(after.player.blueNextTurn, undefined);
+  assert.equal(after.player.blueTriggers[0].fired, 0);
+});
+
+test('Phase4 回帰: カーネル権限奪取・クリティカル注入・RCE特化型の固定火力', () => {
+  const privilege = load(new URL('../src/game/deckbattle/privilege.ts', import.meta.url));
+  const s = blueScenario([
+    { defId: 'kernel_takeover' }, { defId: 'crit_injection' },
+    { defId: 'zero_day', level: 3, branchId: 'zd_rce' },
+  ]);
+  s.player.intrusion = privilege.PRIVILEGE_ROOT_AT;
+  const ready = play(play(s, 'c1'), 'c2');
+  const after = play(ready, 'c3');
+  const base = blueEffect(s.cards.c3, 'damage').amount;
+  assert.equal(after.metrics.damage - ready.metrics.damage, base * 2 * 2 + privilege.PRIVILEGE_ATTACK_BONUS.root);
+});
+
+test('Phase4: 5枚デッキで炉と0EN回収を回しても同じ個体は再使用できず、復旧防壁の回復量は変わらない', () => {
+  const s = blueScenario([
+    { defId: 'firewall_cycle_reactor', level: 3, branchId: 'perpetual_firewall_cycle' },
+    { defId: 'defense_bandwidth_reuse', level: 3, branchId: 'defense_resource_rebuild' },
+    { defId: 'defense_bandwidth_reuse', level: 3, branchId: 'efficient_bandwidth_conversion' },
+    { defId: 'recovery_wall', level: 3, branchId: 'recovery_wall_triage' },
+    { defId: 'defense_log_analysis', level: 3, branchId: 'fast_defense_log' },
+  ]);
+  const healing = blueEffect(s.cards.c4, 'heal').amount;
+  s.player.hp = s.player.maxHp - healing - 1;
+  const after = ['c1', 'c4', 'c2', 'c3', 'c5'].reduce((state, uid) => play(state, uid), s);
+  assert.equal(after.player.hp, s.player.hp + healing);
+  assert.equal(after.player.blueTriggers[0].fired, 1);
+  const recycled = after.hand.filter((uid) => ['c2', 'c3', 'c5'].includes(uid));
+  assert.ok(recycled.length > 0);
+  assert.ok(recycled.every((uid) => !battle.playCard(after, uid).accepted));
+});
+
 test('戦闘開始:手札・帯域・山札は定数どおり、敵は定義どおりのHP', () => {
   const r = atNode(run.createRun(), isScannerBattle);
   assert.equal(r.deck.length, rogue.LOADOUT_DEFINITIONS.balanced.deckIds.length);
@@ -2823,6 +3196,7 @@ test('全カードは全Lv・全進化先で戦闘で使え、「敵全体に」
       for (const enemy of s.enemies) enemy.burn = { amount: 5, turns: 2 };
       s.enemies[1].hp = Math.floor(s.enemies[1].maxHp / 2);
       const stats = battle.getCardStats(s.cards.c1);
+      s.player.block = Math.max(s.player.block, battle.requiredCardFw(stats));
       const result = battle.playCard(s, 'c1', s.enemies[0].uid);
       assert.equal(result.accepted, true, `${stats.name}: ${result.reason}`);
       if (battle.cardNeedsTarget(stats) && stats.effects.some((effect) => effect.type === 'jam' || effect.type === 'vulnerable')) {

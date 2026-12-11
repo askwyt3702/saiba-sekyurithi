@@ -260,8 +260,8 @@ const BLUE: CardDefinition[] = [
     l2: stats(2, fw(14), bash({ multiplier: 1.5, all: true, cap: 40, consume: true })),
     branches: [
       branch('phalanx_hold', '陣形維持', stats(2, fw(10), bash({ multiplier: 0.5, all: true }))),
-      branch('phalanx_charge', '突撃陣形', stats(2, fw(8), bash({ multiplier: 2, cap: 40, consume: true }))),
-      branch('phalanx_rotate', '交代陣形', stats(1, fw(6), bash({ multiplier: 1, all: true, cap: 20, consume: true }), later({ block: 6 }))),
+      branch('phalanx_charge', '突撃陣形', stats(2, fw(8), bash({ multiplier: 2, cap: 80, consume: true }))),
+      branch('phalanx_rotate', '交代陣形', stats(1, fw(6), bash({ multiplier: 1, all: true, cap: 35, consume: true }), later({ block: 6 }))),
     ],
   }),
   card({

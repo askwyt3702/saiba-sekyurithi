@@ -207,36 +207,36 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'shield_lance', affiliation: 'blue', kind: 'attack', rarity: 'common',
     name: "防壁ランス", lore: "防御を積んだ後に撃つと有効。",
     levels: {
-      1: stats(0, "現在のFWの半分をダメージに加える（最大4）。", bash(.5, 'single', 4)),
-      2: stats(0, "現在のFWの半分をダメージに加える（最大6）。", bash(.5, 'single', 6)),
+      1: stats(0, "現在のFWの半分のダメージ（最大8）。", bash(.5, 'single', 8)),
+      2: stats(0, "現在のFWの半分のダメージ（最大12）。", bash(.5, 'single', 12)),
     },
     branches: [
       branch('shield_lance_sharp', "尖鋭防壁", stats(1, "現在のFWの1.2倍のダメージ。", bash(1.2))),
-      branch('shield_lance_sweep', "防壁掃射", stats(0, "敵全体に現在のFWの半分のダメージ（各敵最大5）。", bash(.5, 'all', 5))),
+      branch('shield_lance_sweep', "防壁掃射", stats(0, "敵全体に現在のFWの半分のダメージ（各敵最大10）。", bash(.5, 'all', 10))),
     ],
   },
   isolation_field: {
     id: 'isolation_field', affiliation: 'blue', kind: 'defense', rarity: 'uncommon',
     name: "隔離フィールド", lore: "敵1体の攻撃を弱め、残る攻撃にFWで備える。",
     levels: {
-      1: stats(1, "敵1体にジャミング1T＋FW5。", jam(1), fw(5)),
-      2: stats(1, "敵1体にジャミング1T＋FW8。", jam(1), fw(8)),
+      1: stats(1, "敵1体にジャミング1T＋FW8。", jam(1), fw(8)),
+      2: stats(1, "敵1体にジャミング1T＋FW11。", jam(1), fw(11)),
     },
     branches: [
-      branch('isolation_field_wired', "長期隔離", stats(1, "敵1体にジャミング2T＋FW8。", jam(2), fw(8))),
-      branch('isolation_field_shield', "多層隔離", stats(1, "敵1体にジャミング1T＋FW12。", jam(1), fw(12))),
+      branch('isolation_field_wired', "長期隔離", stats(1, "敵1体にジャミング2T＋FW12。", jam(2), fw(12))),
+      branch('isolation_field_shield', "多層隔離", stats(1, "敵1体にジャミング1T＋FW16。", jam(1), fw(16))),
     ],
   },
   recovery_wall: {
     id: 'recovery_wall', affiliation: 'blue', kind: 'defense', rarity: 'common',
     name: "復旧防壁", lore: "攻撃を受けた後に回線を立て直す。",
     levels: {
-      1: stats(2, "FW8＋HP4回復。", fw(8), heal(4)),
-      2: stats(2, "FW11＋HP5回復。", fw(11), heal(5)),
+      1: stats(2, "FW14＋HP4回復。", fw(14), heal(4)),
+      2: stats(2, "FW18＋HP5回復。", fw(18), heal(5)),
     },
     branches: [
-      branch('recovery_wall_triage', "応急防壁", stats(2, "FW10＋HP8回復。", fw(10), heal(8))),
-      branch('recovery_wall_brace', "固着防壁", stats(2, "FW17＋HP4回復。", fw(17), heal(4))),
+      branch('recovery_wall_triage', "応急防壁", stats(2, "FW16＋HP8回復。", fw(16), heal(8))),
+      branch('recovery_wall_brace', "固着防壁", stats(2, "FW25＋HP4回復。", fw(25), heal(4))),
     ],
   },
   counter_signal: {

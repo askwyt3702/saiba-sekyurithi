@@ -180,8 +180,8 @@ const HUNTING: CardDefinition[] = [
   card({
     id: 'threat_intel', name: '脅威インテリジェンス', kind: 'utility', rarity: 'rare', affiliation: 'blue',
     lore: 'デコイに残った攻撃の痕跡を集めて照合し、攻撃者を特定する仕組みを動かす。',
-    l1: install(1, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT)),
-    l2: install(0, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT)),
+    l1: install(1, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), decoy(5)),
+    l2: install(0, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), decoy(5)),
     branches: [
       branch('intel_sweep', '初動調査', install(0, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), trace(2, true))),
       branch('intel_lure', '囮監視', install(1, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), decoy(8))),

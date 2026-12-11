@@ -25,12 +25,13 @@ export function injectionIssue(card: CardInstance, id: InjectionId): string | un
   if (card.injection) return '改造済み';
   if (!def || def.unplayable) return '改造できないカード';
   const variants = [...Object.values(def.levels), ...def.branches];
+  const dealsBaseDamage = (type: string) => type === 'damage' || type === 'fwBurst' || type === 'statusBurst';
   if ((id === 'amplify' || id === 'expose') && getCardKind(card) !== 'attack') return '攻撃カード専用';
-  if (id === 'amplify' && !variants.some((stats) => stats.effects.some((effect) => effect.type === 'damage'))) {
+  if (id === 'amplify' && !variants.some((stats) => stats.effects.some((effect) => dealsBaseDamage(effect.type)))) {
     return '直接ダメージ効果が必要';
   }
   if (id === 'overload' && !variants.some((stats) => stats.effects.some((effect) =>
-    effect.type === 'damage' || effect.type === 'block' || effect.type === 'heal'))) return '直接攻撃・FW・回復のいずれかが必要';
+    dealsBaseDamage(effect.type) || effect.type === 'block' || effect.type === 'heal'))) return '直接攻撃・FW・回復のいずれかが必要';
 }
 
 export function pickInjection(run: RunState, seed: number): InjectionId | undefined {

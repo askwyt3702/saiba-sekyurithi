@@ -8,7 +8,8 @@ import type { CardInstance, LoadoutId, RelicId } from './types';
 
 export type StandardBuildId =
   | 'assault' | 'tactical' | 'autonomous' | 'trinity'
-  | 'red_privilege' | 'red_combo' | 'red_berserk' | 'red_execute';
+  | 'red_privilege' | 'red_combo' | 'red_berserk' | 'red_execute'
+  | 'blue_fortress' | 'blue_counter' | 'blue_reactor' | 'blue_hunting' | 'blue_control';
 export type StandardBuildStage = 'early' | 'mid' | 'complete';
 
 export interface StandardBuildStageDefinition {
@@ -34,7 +35,54 @@ export const STANDARD_BUILD_STAGE_LABEL: Record<StandardBuildStage, string> = {
 
 export const STANDARD_BUILD_STAGES: readonly StandardBuildStage[] = ['early', 'mid', 'complete'];
 
+function blueBuild(id: StandardBuildId, name: string, core: readonly string[], complete: readonly string[],
+  support: RelicId): StandardBuildDefinition {
+  const base = complete.map((entry) => entry.split(/[>@]/)[0]);
+  // Keep the defining cards first so they appear at every growth stage.
+  return { id, team: 'blue_team', name, core, stages: {
+    early: { cards: base.slice(0, 12), relics: ['honeypot_kit'] },
+    mid: { cards: base.slice(0, 15).map((entry, index) => index % 3 === 0 ? `${entry}@2` : entry), relics: ['honeypot_kit'] },
+    complete: { cards: complete, relics: ['honeypot_kit', support] },
+  } };
+}
+
 export const STANDARD_BUILDS: Record<StandardBuildId, StandardBuildDefinition> = {
+  blue_fortress: blueBuild('blue_fortress', 'A 鉄壁・FW蓄積型', ['full_defense', 'shield_slam', 'fortress_double'], [
+    'full_defense>fd_iron', 'shield_slam>slam_quake', 'shield_lance>shield_lance_sharp', 'aegis_core>aegis_daemon',
+    'fortress_double@2', 'defense_log_analysis>fast_defense_log', 'defense_bandwidth_reuse>defense_resource_rebuild',
+    'rate_limit@2', 'syn_ack_shield@2', 'phalanx_wall>phalanx_hold', 'air_gap@2', 'fortress_double',
+    'shield_slam>slam_quake', 'defense_log_analysis@2', 'defense_bandwidth_reuse', 'fortress_double@2',
+    'shield_lance>shield_lance_sharp', 'air_gap', 'rate_limit', 'syn_ack_shield',
+  ], 'defense_chip'),
+  blue_counter: blueBuild('blue_counter', 'B カウンター型', ['autonomous_interception', 'intercept_stance', 'counter_discharge'], [
+    'autonomous_interception>intercept_energy_reactor', 'intercept_stance>intercept_resource_recovery', 'active_honeypot>ah_needle',
+    'counter_signal@2', 'counter_discharge>cd_nova', 'siege_plate@2', 'mirror_wall>mirror_wall_spike', 'xss_reflect@2',
+    'defense_log_analysis>fast_defense_log', 'counter_intel@2', 'defense_bandwidth_reuse', 'intercept_stance>high_output_intercept',
+    'counter_signal', 'counter_discharge@2', 'siege_plate', 'mirror_wall>mirror_wall_spike', 'xss_reflect',
+    'defense_log_analysis@2', 'counter_intel', 'intercept_stance@2',
+  ], 'thorn_daemon'),
+  blue_reactor: blueBuild('blue_reactor', 'C 防壁消費型', ['firewall_cycle_reactor', 'compressed_firewall_cannon', 'defense_bandwidth_reuse'], [
+    'firewall_cycle_reactor>perpetual_firewall_cycle', 'compressed_firewall_cannon>hypercompressed_piercer',
+    'defense_bandwidth_reuse>defense_resource_rebuild', 'defense_log_analysis>integrated_defense_analysis',
+    'aegis_core@2', 'fortress_double@2', 'shield_slam>slam_overdrive', 'phalanx_wall@2', 'recovery_wall>recovery_wall_triage',
+    'isolation_field>isolation_field_shield', 'compressed_firewall_cannon>wide_firewall_blast', 'fortress_double',
+    'defense_bandwidth_reuse>efficient_bandwidth_conversion', 'defense_log_analysis@2', 'aegis_core', 'fortress_double@2',
+    'shield_slam>slam_overdrive', 'phalanx_wall', 'isolation_field@2', 'compressed_firewall_cannon@2',
+  ], 'defense_chip'),
+  blue_hunting: blueBuild('blue_hunting', 'D 脅威ハンティング型', ['integrated_soc', 'camouflage_mirror_node', 'account_ban'], [
+    'integrated_soc>wide_threat_center', 'threat_intel@2', 'camouflage_mirror_node>backtrace_mirror_node',
+    'active_honeypot>ah_fortress', 'account_ban@2', 'packet_capture@2', 'log_correlation@2', 'ioc_share@2',
+    'tracking_beacon@2', 'threat_lookup@2', 'defense_bandwidth_reuse', 'camouflage_mirror_node>multi_camouflage_server',
+    'packet_capture', 'account_ban>ban_permanent', 'log_correlation', 'ioc_share', 'tracking_beacon',
+    'threat_lookup', 'camouflage_mirror_node@2', 'packet_capture@2',
+  ], 'weak_scanner'),
+  blue_control: blueBuild('blue_control', 'E 制圧・弱体化型', ['absolute_isolation_protocol', 'sanction_packet', 'zero_trust_audit'], [
+    'absolute_isolation_protocol>complete_suppression_judgment', 'sanction_packet>privileged_sanction', 'zero_trust_audit@2',
+    'sentinel_protocol@2', 'ransom_lock@2', 'rate_limit@2', 'isolation_field>isolation_field_wired', 'quarantine_zone@2',
+    'defense_bandwidth_reuse>defense_resource_rebuild', 'defense_log_analysis>fast_defense_log', 'sanction_packet>wide_sanction_packet',
+    'zero_trust_audit>zta_lockdown', 'sentinel_protocol', 'ransom_lock', 'rate_limit', 'isolation_field@2',
+    'quarantine_zone', 'defense_bandwidth_reuse', 'defense_log_analysis@2', 'sanction_packet@2',
+  ], 'weak_scanner'),
   assault: {
     id: 'assault',
     team: 'balanced',

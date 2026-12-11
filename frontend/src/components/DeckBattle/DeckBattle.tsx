@@ -26,6 +26,7 @@ import {
   type ConditionalPrediction,
   getPlayCost,
   hasReachedCardTurnLimit,
+  requiredCardFw,
   livingEnemies,
   playCard,
   activateBattleTool,
@@ -2719,7 +2720,8 @@ export function DeckBattle({
     const cost = getPlayCost(battle, uid);
     const unplayable = Boolean(def.unplayable);
     const turnLimit = hasReachedCardTurnLimit(battle, card);
-    const affordable = !unplayable && !turnLimit && cost <= battle.player.energy;
+    const requiredFw = requiredCardFw(stats);
+    const affordable = !unplayable && !turnLimit && cost <= battle.player.energy && requiredFw <= battle.player.block;
     const needsTarget = cardNeedsTarget(stats, battle) && livingEnemies(battle).length > 1;
 
     // タッチ操作時はホバーが無いため、1タップ目で拡大確認＋用語解説を出し、2タップ目（または敵タップ）で使用する
@@ -2733,7 +2735,9 @@ export function DeckBattle({
             ? `${stats.name} は使用できません。`
             : turnLimit
               ? `${stats.name} はこのターン使用済みです。`
-              : `帯域が足りません(必要 ${cost} / 残り ${battle.player.energy})。`,
+              : requiredFw > battle.player.block
+                ? `FWが足りません(必要 ${requiredFw} / 残り ${battle.player.block})。`
+                : `帯域が足りません(必要 ${cost} / 残り ${battle.player.energy})。`,
         );
         return;
       }
@@ -4141,6 +4145,21 @@ export function DeckBattle({
                           tipAttrs={tip(`${trigger.counter === 'hits' ? '攻撃' : 'カードで払ったHP'}が${trigger.per}${unit}たまるごとに発動する(1ターン${trigger.max}回)。\n次の発動まで:${Math.min(trigger.progress, trigger.per)}/${trigger.per}${unit}\nこのターンの発動:${trigger.fired}/${trigger.max}回。ターンの始めに0へ戻る。`, `${trigger.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
                       );
                     })}
+                    {player.blueTriggers?.map((trigger) => (
+                      <StatusBadge key={`blue-${trigger.uid}`} icon="daemon" tone="buff" label={trigger.name} className="db-badge--blue-progress"
+                        value={trigger.threshold ? `FW ${trigger.progress}/${trigger.threshold} · ${trigger.fired}/2` : `${trigger.fired}/2`}
+                        tipAttrs={tip(
+                          trigger.trigger === 'fw' ? 'カードで消費したFWと今ターンの発動回数。' :
+                            trigger.trigger === 'identify' ? 'このラウンドの敵の初特定による発動回数。' : 'このラウンドの反撃による発動回数。',
+                          trigger.name, 'buff', 'persistent',
+                        )} />
+                    ))}
+                    {player.counterStance && <StatusBadge icon="statusGuard" tone="buff" label="迎撃待機" className="db-badge--blue-progress"
+                      value={`次EN+${player.counterStance.energy ?? 0}・ドロー${player.counterStance.draw ?? 0}`}
+                      tipAttrs={tip('反撃すると次のプレイヤーターンの報酬を予約。敵ターン終了時に失効。', '迎撃待機', 'buff', 'shield')} />}
+                    {player.blueNextTurn && <StatusBadge icon="daemon" tone="buff" label="次ターン予約" className="db-badge--blue-progress"
+                      value={`FW${player.blueNextTurn.fw ?? 0}・EN+${player.blueNextTurn.energy ?? 0}・ドロー${player.blueNextTurn.draw ?? 0}・反撃${player.blueNextTurn.retaliate ?? 0}`}
+                      tipAttrs={tip('次のプレイヤーターンに獲得する報酬。', '次ターン予約', 'buff', 'persistent')} />}
                     {redProgress.chains.map((chain) => {
                       const low = chain.lowStrike;
                       const used = low ? chain.lowFired : chain.killFired;
@@ -4523,7 +4542,9 @@ export function DeckBattle({
                     const cost = getPlayCost(shown, uid);
                     const unplayable = !!def.unplayable;
                     const turnLimit = hasReachedCardTurnLimit(shown, card);
-                    const affordable = !unplayable && !turnLimit && cost <= player.energy;
+                    const requiredFw = requiredCardFw(stats);
+                    const missingFw = requiredFw > player.block;
+                    const affordable = !unplayable && !turnLimit && !missingFw && cost <= player.energy;
                     const xpProg = getXpProgress(card);
                     const isCoachCard = isGuidedCoach && turn1Coach?.highlightCardUid === uid;
                     const lockedByCoach = isGuidedCoach && !isCoachCard;
@@ -4568,12 +4589,14 @@ export function DeckBattle({
                             : !affordable
                               ? unplayable
                                 ? 'このカードは使えない。'
-                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。' : '帯域が足りない。'
+                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。'
+                                  : missingFw ? `FW不足（必要 ${requiredFw} / 残り ${player.block}）。` : '帯域が足りない。'
                               : undefined,
                           lockedByCoach ? undefined : '使用できない', 'bad',
                         )}
                       >
                         {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
+                        {!turnLimit && missingFw && <span className="db-card__turn-limit">FW不足</span>}
                         {touchMode && selectedUid === uid && affordable && (
                           <span className="db-card__touch-cue">
                             {cardNeedsTarget(stats, shown) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
@@ -4626,7 +4649,8 @@ export function DeckBattle({
                 const hasPlayableCard = shown.hand.some((uid) => {
                   const card = shown.cards[uid];
                   const def = getCardDefinition(card.defId);
-                  return !def.unplayable && !hasReachedCardTurnLimit(shown, card) && getPlayCost(shown, uid) <= player.energy;
+                  return !def.unplayable && !hasReachedCardTurnLimit(shown, card) && getPlayCost(shown, uid) <= player.energy &&
+                    requiredCardFw(getCardStats(card)) <= player.block;
                 });
                 const endTurnDisabled = busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn);
                 const endTurnReady = !endTurnDisabled && !isGuidedCoach && !hasPlayableCard;

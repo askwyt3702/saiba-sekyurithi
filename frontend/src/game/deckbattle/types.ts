@@ -145,6 +145,12 @@ export type CardEffect =
   | { type: 'multiplyBurn'; multiplier: number; target: 'single' | 'all'; cap?: number }
   /** 敵が受けている状態異常の種類数(ウイルス・脆弱・ジャミング)に応じた追加ダメージ */
   | { type: 'debuffScaleDamage'; perType: number; target: 'single' | 'all'; pierce?: boolean }
+  | { type: 'spendFw'; amount: number }
+  | { type: 'fwBurst'; base: number; max: number; multiplier: number; target: 'single' | 'all'; pierce?: boolean }
+  | { type: 'statusBurst'; base: number; perType: number; cap: number; target: 'single' | 'all'; pierce?: boolean }
+  | { type: 'afterDefenses'; count: number; draw: number; fw: number }
+  | { type: 'counterStance'; reward: BlueReward }
+  | { type: 'blueInstall'; trigger: 'counter' | 'fw' | 'identify'; reward: BlueReward; threshold?: number; turnTrace?: number }
   /** 現在の反撃値×multiplierのダメージを能動発動する */
   | { type: 'retaliateBurst'; multiplier?: number; consume?: boolean; target: 'single' | 'all' }
   /** 失っているHP×perMissingHpの追加ダメージ(上限 cap) */
@@ -400,6 +406,10 @@ export interface Decoy {
 }
 
 export interface PlayerState {
+  blueTriggers?: BlueTriggerState[];
+  counterStance?: BlueReward;
+  blueNextTurn?: BlueReward;
+  identifiedEnemyUids?: string[];
   conditions?: import('./statuses').PlayerStatuses;
   statusGuard?: number;
   hp: number;
@@ -465,6 +475,20 @@ export interface PlayerState {
 }
 
 /** 「ヒット数・払った HP が〜たまるごとに」の常駐1つ分。progress・fired はターン開始時に0に戻る */
+export interface BlueReward {
+  fw?: number;
+  draw?: number;
+  energy?: number;
+  retaliate?: number;
+}
+
+export type BlueTriggerState = Extract<CardEffect, { type: 'blueInstall' }> & {
+  uid: string;
+  name: string;
+  progress: number;
+  fired: number;
+};
+
 export interface CounterTriggerState {
   uid: string;
   name: string;
