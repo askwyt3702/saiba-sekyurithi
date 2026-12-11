@@ -10,6 +10,7 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { QUESTION_DIFFICULTY_LABEL, type DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsProtocolChoice,
+  DEATH_CHAIN_KILL_CAP,
   cardNeedsTarget,
   createBattle,
   doesCardHitWeakness,
@@ -174,7 +175,7 @@ import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '.
 import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
 import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_ID, BEAST_PHASES, BEAST_STATS, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
 import {
-  STANDARD_BUILD_IDS, STANDARD_BUILD_STAGES, STANDARD_BUILD_STAGE_LABEL, STANDARD_BUILDS,
+  STANDARD_BUILD_STAGES, STANDARD_BUILD_STAGE_LABEL, STANDARD_BUILDS, buildIdsForTeam,
   createStandardBuildDeck, parseStandardBuildPreset, standardBuildPresetValue,
 } from '../../game/deckbattle/standardBuilds';
 import beastIdle from '../../assets/beast-idle.webp';
@@ -203,7 +204,7 @@ import { tip } from './tip';
 import { PrivilegePrompt } from './PrivilegePrompt';
 import { ProtocolSwitch } from './ProtocolSwitch';
 import { PROTOCOL_LABEL, PROTOCOL_MODES, type ProtocolMode } from '../../game/deckbattle/protocol';
-import { getProtocolProgress } from '../../game/deckbattle/protocolProgress';
+import { getProtocolProgress, getRedProgress } from '../../game/deckbattle/protocolProgress';
 import { ProtocolChoiceDialog } from './ProtocolChoiceDialog';
 import { DecoyChip, DecoyShields } from './DecoyShields';
 import { outbreakSpread } from '../../game/deckbattle/infection';
@@ -1247,8 +1248,9 @@ export function DeckBattle({
   const previewRun = useMemo(() => isolatedElitePreview ? createRun({
     loadoutId: elitePreview.team, securityLevel: elitePreview.security, mapSeed: 601,
   }) : undefined, [isolatedElitePreview, elitePreview.team, elitePreview.security]);
-  // 標準侵入者のテスト用デッキ(4構築×序盤・中盤・完成形)。中身は standardBuilds.ts
-  const previewBuild = elitePreview.team === 'balanced' ? parseStandardBuildPreset(elitePreview.preset) : undefined;
+  // 標準侵入者・レッドのテスト用デッキ(各4構築×序盤・中盤・完成形)。中身は standardBuilds.ts
+  const parsedBuild = parseStandardBuildPreset(elitePreview.preset);
+  const previewBuild = parsedBuild && STANDARD_BUILDS[parsedBuild.buildId].team === elitePreview.team ? parsedBuild : undefined;
   const previewBaseDeck = previewBuild ? createStandardBuildDeck(previewBuild.buildId, previewBuild.stage) : previewRun?.deck;
   const previewDefaultRelics = previewBuild
     ? [...STANDARD_BUILDS[previewBuild.buildId].stages[previewBuild.stage].relics]
@@ -3072,6 +3074,7 @@ export function DeckBattle({
   const playerMotion = playerAttacking ? launch : playerHit ?? shield;
   const { player, modifiers } = shown;
   const protocolProgress = getProtocolProgress(shown);
+  const redProgress = getRedProgress(shown);
   const hpRatio = Math.max(0, player.hp / player.maxHp);
   const currentNode = getCurrentNode(run);
   const isBoss = currentNode.kind === 'boss';
@@ -3391,7 +3394,8 @@ export function DeckBattle({
             setPreviewEdits({});
             setPreviewRelics(undefined);
             const team = e.target.value as LoadoutId;
-            setElitePreview({ ...elitePreview, team, preset: team !== 'balanced' && parseStandardBuildPreset(elitePreview.preset) ? 'starter' : elitePreview.preset });
+            const build = parseStandardBuildPreset(elitePreview.preset);
+            setElitePreview({ ...elitePreview, team, preset: build && STANDARD_BUILDS[build.buildId].team !== team ? 'starter' : elitePreview.preset });
           }}>
             {ALL_LOADOUT_IDS.map((id) => <option key={id} value={id}>{LOADOUT_DEFINITIONS[id].name}</option>)}
           </select></label>
@@ -3405,7 +3409,7 @@ export function DeckBattle({
             setElitePreview({ ...elitePreview, preset: e.target.value });
           }}>
             <option value="starter">初期</option><option value="mid">中盤相当</option><option value="late">終盤相当</option>
-            {elitePreview.team === 'balanced' && STANDARD_BUILD_IDS.map((buildId) => (
+            {buildIdsForTeam(elitePreview.team).map((buildId) => (
               <optgroup key={buildId} label={`テスト用 ${STANDARD_BUILDS[buildId].name}`}>
                 {STANDARD_BUILD_STAGES.map((stage) => (
                   <option key={stage} value={standardBuildPresetValue(buildId, stage)}>
@@ -4123,6 +4127,31 @@ export function DeckBattle({
                       className={protocolProgress.trinity.achieved ? 'db-badge--trinity-done' : undefined}
                       value={protocolProgress.trinity.achieved ? '★' : `${protocolProgress.trinity.used.length}/3`}
                       tipAttrs={tip(`このターンに攻撃・防御・解析の各モードでカードを1枚以上使うと「3モード達成」。\n${PROTOCOL_MODES.map((mode) => `${protocolProgress.trinity?.used.includes(mode) ? '✔' : '・'} ${PROTOCOL_LABEL[mode]}モード`).join('\n')}\nモードを切り替えただけでは数えない。ターンの始めに戻る。`, protocolProgress.trinity.achieved ? '3モード達成!' : `3モード ${protocolProgress.trinity.used.length}/3`, 'buff', 'combo', { terms: false })} />}
+                    {redProgress.hits !== undefined && <StatusBadge icon="repeat" tone="buff" label="攻撃ヒット数" value={redProgress.hits}
+                      tipAttrs={tip(`このターンの攻撃ヒット数:${redProgress.hits}。\n攻撃カードが敵1体に1回当たるごとに1(3連撃は3、敵3体への全体攻撃は3)。FW に防がれても数える。常駐の自動攻撃・ウイルス・反撃は数えない。ターンの始めに0へ戻る。`, `ヒット ${redProgress.hits}`, 'buff', 'repeat', { terms: false })} />}
+                    {redProgress.hpPaid !== undefined && <StatusBadge icon="erosion" tone="buff" label="払ったHP" value={redProgress.hpPaid}
+                      tipAttrs={tip(`このターンにカードで払ったHP:${redProgress.hpPaid}。\n実際に減った分だけ数える。回復しても減らない。敵の攻撃や状態異常で減った分は数えない。ターンの始めに0へ戻る。`, `払ったHP ${redProgress.hpPaid}`, 'buff', 'heal', { terms: false })} />}
+                    {redProgress.counters.map((trigger) => {
+                      const done = trigger.fired >= trigger.max;
+                      const unit = trigger.counter === 'hits' ? 'ヒット' : 'HP';
+                      return (
+                        <StatusBadge key={`counter-${trigger.uid}`} icon="daemon" tone="buff" label={trigger.name}
+                          className={done ? 'db-badge--trigger-fired' : undefined}
+                          value={done ? '済' : `${Math.min(trigger.progress, trigger.per)}/${trigger.per}`}
+                          tipAttrs={tip(`${trigger.counter === 'hits' ? '攻撃' : 'カードで払ったHP'}が${trigger.per}${unit}たまるごとに発動する(1ターン${trigger.max}回)。\n次の発動まで:${Math.min(trigger.progress, trigger.per)}/${trigger.per}${unit}\nこのターンの発動:${trigger.fired}/${trigger.max}回。ターンの始めに0へ戻る。`, `${trigger.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
+                      );
+                    })}
+                    {redProgress.chains.map((chain) => {
+                      const low = chain.lowStrike;
+                      const used = low ? chain.lowFired : chain.killFired;
+                      const cap = low ? low.max : DEATH_CHAIN_KILL_CAP;
+                      return (
+                        <StatusBadge key={`chain-${chain.uid}`} icon="daemon" tone="buff" label={chain.name}
+                          className={used >= cap ? 'db-badge--trigger-fired' : undefined}
+                          value={used >= cap ? '済' : `${used}/${cap}`}
+                          tipAttrs={tip(`${low ? `HP50%以下の敵への追加貫通:このターン ${chain.lowFired}/${low.max}回` : `撃破時の効果:このターン ${chain.killFired}/${DEATH_CHAIN_KILL_CAP}回`}\nHPを50%以下にした敵:${chain.reached.length}体(各敵に戦闘中1回)。\n撃破・HP半分は攻撃カードのダメージだけで数える。`, `${chain.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
+                      );
+                    })}
                     {player.energyPenalty > 0 && <StatusBadge icon="detect" tone="bad" label="検知" value={`−${player.energyPenalty}`}
                       tipAttrs={tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')} />}
                     {(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {

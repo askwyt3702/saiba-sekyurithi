@@ -2922,12 +2922,13 @@ test('キーワードの表どおりに今あるカードへキーワードが�
   const { CARD_DEFINITIONS } = load(new URL('../src/game/deckbattle/cards.ts', import.meta.url));
   const { CARD_KEYWORD_ASSIGNMENTS } = load(new URL('../src/game/deckbattle/cardKeywords.ts', import.meta.url));
   const { CARD_KEYWORD_LABEL } = load(new URL('../src/game/deckbattle/keywords.ts', import.meta.url));
-  for (const [id, { keyword, from }] of Object.entries(CARD_KEYWORD_ASSIGNMENTS)) {
+  for (const [id, { keyword, from, except = [] }] of Object.entries(CARD_KEYWORD_ASSIGNMENTS)) {
     const def = CARD_DEFINITIONS[id];
     const has = (stats) => Boolean(stats.keywords?.includes(keyword)) && stats.text.includes(CARD_KEYWORD_LABEL[keyword]);
     assert.equal(has(def.levels[1]), from === 'all', `${id} Lv.1`);
     assert.ok(has(def.levels[2]), `${id} Lv.2`);
-    for (const branch of def.branches) assert.ok(has(branch), `${id} ${branch.id}`);
+    // except の進化先には付かない(カード調整 Phase 3:先制突破は揮発なし)
+    for (const branch of def.branches) assert.equal(has(branch), !except.includes(branch.id), `${id} ${branch.id}`);
   }
 });
 
@@ -5663,4 +5664,439 @@ test('Phase2:テスト用デッキ4構築×3段階は、標準侵入者が持て
   }
   p2Same(p2Builds.parseStandardBuildPreset('build:trinity:mid'), { buildId: 'trinity', stage: 'mid' });
   assert.equal(p2Builds.parseStandardBuildPreset('late'), undefined);
+});
+
+// ---------- カード調整 Phase 3:レッドの新カード10枚・既存10枚の調整 ----------
+const p3Red = load(new URL('../src/game/deckbattle/redExpansion.ts', import.meta.url));
+const P3_IDS = p3Red.RED_EXPANSION_LIST.map((def) => def.id);
+/** レッドの戦闘(プロトコルなし・権限なし・敵は倒れない・弱点なし) */
+const p3Battle = (cards, opt = {}) => {
+  const s = phase1Battle(cards, { energy: 3, ...opt });
+  s.modifiers.reconCombo = 'done'; // 解析コンボの帯域+1 が数値の確認に混ざらないように
+  return s;
+};
+const p3Play = (s, uid, target) => {
+  const r = battle.playCard(s, uid, target ?? s.enemies.find((e) => e.hp > 0)?.uid);
+  assert.equal(r.accepted, true, r.reason);
+  return r.state;
+};
+const p3Amount = (defId, type, stage = 1) => p2Eff(defId, type, stage).amount;
+/** 常駐を設置した状態にする(設置したターンの帯域・解析コンボは戻す) */
+function p3Install(s, uid, energy) {
+  const next = p3Play(s, uid);
+  next.player.energy = energy;
+  next.modifiers.reconCombo = 'done';
+  return next;
+}
+
+test('Phase3:新カード10枚(コモン3・アンコモン4・レア3)がレッドだけに追加され、IDと進化先IDが重複しない', () => {
+  assert.equal(P3_IDS.length, 10);
+  const byRarity = (r) => p3Red.RED_EXPANSION_LIST.filter((def) => def.rarity === r).length;
+  p2Same([byRarity('common'), byRarity('uncommon'), byRarity('rare')], [3, 4, 3]);
+  const byKind = (k) => p3Red.RED_EXPANSION_LIST.filter((def) => def.kind === k).length;
+  p2Same([byKind('attack'), byKind('defense'), byKind('utility')], [4, 2, 4]);
+  for (const def of p3Red.RED_EXPANSION_LIST) {
+    assert.equal(p2Defs[def.id].name, def.name);
+    assert.equal(def.affiliation, 'red');
+    assert.equal(def.branches.length, def.rarity === 'rare' ? 3 : 2, `${def.id} の進化先の数`);
+    assert.ok(p2Cards.REWARD_CARD_IDS.includes(def.id), `${def.id} は報酬に出る`);
+    assert.equal(p2Cards.canAcquireCard(def.id, 'red_team'), true);
+    for (const other of ['balanced', 'blue_team', 'thermal_ops']) assert.equal(p2Cards.canAcquireCard(def.id, other), false, `${def.id} は ${other} に出ない`);
+    assert.equal(def.levels[1].keywords, undefined, `${def.id} に指定していないキーワードは付かない`);
+  }
+  const ids = [...Object.keys(p2Defs), ...Object.values(p2Defs).flatMap((def) => def.branches.map((b) => b.id))];
+  assert.equal(new Set(ids).size, ids.length, 'カードIDと進化先IDは全体で重複しない');
+});
+
+test('Phase3:新カード全43段階の説明文に数値が出て、段階ごとに性能が違い、使用回数制限と常駐の設定が正しい', () => {
+  const NUMBER_TYPES = { damage: (e) => `${e.amount}`, block: (e) => `FW${e.amount}`, draw: (e) => `${e.amount}枚引く`, nextAttackBonus: (e) => `次の攻撃+${e.amount}`, selfDamage: (e) => `HP−${e.amount}` };
+  let stages = 0;
+  for (const id of P3_IDS) {
+    const seen = new Set();
+    for (const stage of p2Stages(id)) {
+      stages++;
+      const st = p2Stats(id, stage);
+      for (const e of st.effects) if (NUMBER_TYPES[e.type]) assert.ok(st.text.includes(NUMBER_TYPES[e.type](e)), `${id}/${stage}:${st.text}`);
+      seen.add(JSON.stringify([st.cost, st.effects]));
+    }
+    assert.equal(seen.size, p2Stages(id).length, `${id} は段階ごとに性能が違う`);
+  }
+  assert.equal(stages, 43);
+  const once = (id, stage) => Boolean(p2Defs[id].oncePerTurn || p2Stats(id, stage).oncePerTurn);
+  for (const id of ['chain_buffer', 'blood_barrier', 'process_kill']) for (const stage of p2Stages(id)) assert.ok(once(id, stage), `${id}/${stage} は1ターン1回`);
+  for (const [id, onlyBranch] of [['offensive_wall', 'wall_reverse'], ['terminal_mark', 'mark_instant']]) {
+    for (const stage of p2Stages(id)) assert.equal(once(id, stage), stage === onlyBranch, `${id}/${stage}`);
+  }
+  for (const id of ['hyper_combo', 'crimson_reactor', 'death_chain']) {
+    for (const stage of p2Stages(id)) assert.ok(battle.isInstallCard(p2Stats(id, stage)), `${id}/${stage} は常駐(戦闘中1回)`);
+  }
+});
+
+test('Phase3:連撃型の固定テスト(11-2):7ヒットで常駐が1回発動し、攻勢防壁はFW18、帯域0、進み具合は1/6', () => {
+  const cards = [{ defId: 'hyper_combo' }, { defId: 'rapid_entry' }, { defId: 'fuzz_probe' }, { defId: 'overclock_strike' }, { defId: 'offensive_wall' }, ...p2Fillers(6)];
+  let s = p3Battle(cards, { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], energy: 9 });
+  s = p3Install(s, 'c1', 3);
+  const before = s;
+  s = p3Play(s, 'c2'); s = p3Play(s, 'c3'); s = p3Play(s, 'c4');
+  const hits = ['rapid_entry', 'fuzz_probe', 'overclock_strike'].reduce((t, id) => t + p2Eff(id, 'damage').hits, 0);
+  assert.equal(hits, 7);
+  assert.equal(s.hitsThisTurn, hits);
+  const trigger = s.player.counterTriggers[0];
+  const per = p2Eff('hyper_combo', 'counterTrigger').per;
+  assert.equal(trigger.fired, 1);
+  assert.equal(trigger.progress, hits - per);
+  const cardDamage = ['rapid_entry', 'fuzz_probe', 'overclock_strike'].reduce((t, id) => t + p2Eff(id, 'damage').amount * p2Eff(id, 'damage').hits, 0);
+  const auto = p2Eff('hyper_combo', 'bonusDamage').amount;
+  assert.equal(auto, 8);
+  assert.equal(lost(before, s), cardDamage + auto, '常駐の追加全体ダメージ');
+  assert.equal(s.hitsThisTurn, hits, '常駐のダメージはヒット数に入らない');
+  const fwBefore = s.player.block;
+  s = p3Play(s, 'c5');
+  const wall = p3Amount('offensive_wall', 'block') + Math.min(p2Eff('offensive_wall', 'hitsBlock').cap, hits * p2Eff('offensive_wall', 'hitsBlock').per);
+  assert.equal(wall, 18);
+  assert.equal(s.player.block - fwBefore, wall);
+  assert.equal(s.player.energy, 0);
+  assert.equal(s.player.counterTriggers[0].progress, 1);
+  assert.equal(s.hitsThisTurn, hits, 'FW を得てもヒット数は増えない');
+});
+
+test('Phase3:全体連撃(11-3):敵3体への自律ボットネット斉射は9ヒット、ハイパーコンボの各進化先の発動回数、倒れた敵は数えない', () => {
+  const expected = { 1: 1, combo_rapid: 2, combo_saturate: 1, combo_adaptive: 1 };
+  for (const [stage, fires] of Object.entries(expected)) {
+    let s = p3Battle([{ defId: 'hyper_combo', ...(stage === '1' ? {} : { level: 3, branchId: stage }) }, { defId: 'botnet_swarm' }, ...p2Fillers(6)],
+      { hand: ['c1', 'c2'], energy: 9, enemies: ['watcher', 'watcher', 'watcher'] });
+    s = p3Install(s, 'c1', 3);
+    s = p3Play(s, 'c2');
+    assert.equal(s.hitsThisTurn, 9, stage);
+    assert.equal(s.player.counterTriggers[0].fired, fires, `${stage} の発動回数`);
+  }
+  let s = p3Battle([{ defId: 'botnet_swarm' }, ...p2Fillers(4)], { hand: ['c1'], enemies: ['watcher', 'watcher', 'watcher'] });
+  s.enemies[0].hp = 3; // 1ヒット目で倒れる
+  s = p3Play(s, 'c1');
+  assert.equal(s.enemies[0].hp, 0);
+  assert.equal(s.hitsThisTurn, 1 + 3 + 3, '倒れたあとの攻撃は数えない');
+});
+
+test('Phase3:自傷型(11-4):紅蓮永久機関はHP8でFW16・帯域+2・2ドロー、限界損傷解放は44、臨界焼却があれば68', () => {
+  const cards = [{ defId: 'crimson_reactor', level: 3, branchId: 'reactor_eternal' }, { defId: 'blood_barrier', level: 3, branchId: 'blood_armor' },
+    { defId: 'blood_barrier', level: 3, branchId: 'blood_armor' }, { defId: 'blood_barrier' }, { defId: 'damage_limiter', level: 3, branchId: 'limiter_release' }, ...p2Fillers(8)];
+  let s = p3Battle(cards, { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], energy: 9 });
+  s = p3Install(s, 'c1', 1);
+  const before = s;
+  s = p3Play(s, 'c2'); s = p3Play(s, 'c3'); s = p3Play(s, 'c4');
+  assert.equal(s.hpPaidThisTurn, 8);
+  assert.equal(before.player.hp - s.player.hp, 8);
+  assert.equal(s.player.counterTriggers[0].fired, 2);
+  const barrierFw = 2 * p3Amount('blood_barrier', 'block', 'blood_armor') + p3Amount('blood_barrier', 'block');
+  assert.equal(s.player.block - before.player.block - barrierFw, 2 * p3Amount('crimson_reactor', 'block', 'reactor_eternal'));
+  assert.equal(s.player.block - before.player.block - barrierFw, 16);
+  assert.equal(s.player.energy - before.player.energy, 2);
+  assert.equal(s.hand.length - before.hand.length, 2 - 3, '3枚使って2枚引いた');
+  const beforeHit = s;
+  s = p3Play(s, 'c5');
+  const limiter = p3Amount('damage_limiter', 'damage', 'limiter_release') + Math.min(p2Eff('damage_limiter', 'hpPaidBonus', 'limiter_release').cap, 8 * p2Eff('damage_limiter', 'hpPaidBonus', 'limiter_release').per);
+  assert.equal(limiter, 44);
+  assert.equal(lost(beforeHit, s), limiter);
+  assert.equal(s.hpPaidThisTurn, 8, '使っても払った HP は減らない');
+
+  // 臨界焼却(払った HP×3 を次の攻撃に)。攻撃カードで消費していなければ 44+24=68
+  let t = p3Battle([{ defId: 'line_burnout', level: 3, branchId: 'burnout_max' }, ...cards.slice(1), ...p2Fillers(2)], { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], energy: 9 });
+  t = p3Install(t, 'c1', 1);
+  t = p3Play(t, 'c2'); t = p3Play(t, 'c3'); t = p3Play(t, 'c4');
+  assert.equal(t.modifiers.nextAttackBonus, 8 * p2Eff('line_burnout', 'burnout', 'burnout_max').ratio);
+  const tb = t;
+  t = p3Play(t, 'c5');
+  assert.equal(lost(tb, t), 68);
+});
+
+test('Phase3:払ったHPの数え方:上限・回復・敵の攻撃・HP1・設置前・ターンをまたぐと数え直し', () => {
+  let s = p3Battle([{ defId: 'blood_barrier', level: 3, branchId: 'blood_armor' }, { defId: 'blood_barrier', level: 3, branchId: 'blood_armor' },
+    { defId: 'stim_script' }, { defId: 'damage_limiter' }, { defId: 'crimson_reactor' }, ...p2Fillers(8)], { hand: ['c1', 'c2', 'c3', 'c4', 'c5'], energy: 9 });
+  s = p3Play(s, 'c1');
+  s = p3Install(s, 'c5', 9); // 設置する前に払った HP3 はさかのぼって数えない
+  assert.equal(s.player.counterTriggers[0].progress, 0);
+  s = p3Play(s, 'c2');
+  assert.equal(s.player.counterTriggers[0].progress, 3);
+  s = p3Play(s, 'c3'); // 回復しても払った HP は減らない
+  assert.equal(s.hpPaidThisTurn, 6);
+  const b = s;
+  s = p3Play(s, 'c4');
+  const lim = p2Eff('damage_limiter', 'hpPaidBonus');
+  // 緊急修復スクリプトの「次の攻撃+N」も乗る(追加分には乗らない)
+  assert.equal(lost(b, s), p3Amount('damage_limiter', 'damage') + p3Amount('stim_script', 'nextAttackBonus') + Math.min(lim.cap, 6 * lim.per), '上限で止まる');
+  s = battle.endTurn(s); // 敵の攻撃で減った HP は数えず、ターンの始めに0
+  assert.equal(s.hpPaidThisTurn ?? 0, 0);
+  assert.equal(s.player.counterTriggers[0].progress, 0);
+  assert.equal(s.player.counterTriggers[0].fired, 0);
+  // HP1 では払えない(自傷では倒れない既存の仕様)ので数えない
+  let low = p3Battle([{ defId: 'blood_barrier' }, ...p2Fillers(4)], { hand: ['c1'] });
+  low.player.hp = 1;
+  low = p3Play(low, 'c1');
+  assert.equal(low.player.hp, 1);
+  assert.equal(low.hpPaidThisTurn ?? 0, 0);
+  assert.equal(low.status, 'playing');
+});
+
+test('Phase3:処刑型(11-5):プロセス強制終了は倒したときだけ報酬、2回発動でも1回', () => {
+  const reward = p2Eff('process_kill', 'onKill').effects;
+  const energyGain = reward.find((e) => e.type === 'energy').amount;
+  const drawGain = reward.find((e) => e.type === 'draw').amount;
+  let s = p3Battle([{ defId: 'process_kill' }, ...p2Fillers(6)], { hand: ['c1'], enemies: ['watcher', 'watcher'] });
+  s.enemies[0].hp = 5;
+  s = p3Play(s, 'c1');
+  assert.equal(s.enemies[0].hp, 0);
+  assert.equal(s.player.energy, 3 - p2Stats('process_kill').cost + energyGain);
+  assert.equal(s.hand.length, drawGain);
+  let miss = p3Battle([{ defId: 'process_kill' }, ...p2Fillers(6)], { hand: ['c1'], enemies: ['watcher', 'watcher'] });
+  miss = p3Play(miss, 'c1');
+  assert.equal(miss.player.energy, 3 - p2Stats('process_kill').cost);
+  assert.equal(miss.hand.length, 0);
+  let twice = p3Battle([{ defId: 'process_kill' }, ...p2Fillers(6)], { hand: ['c1'], enemies: ['watcher', 'watcher'] });
+  twice.enemies[0].hp = 5;
+  twice.modifiers.repeatNextAttack = true;
+  twice = p3Play(twice, 'c1');
+  assert.equal(twice.player.energy, 3 - p2Stats('process_kill').cost + energyGain, '2回発動でも撃破報酬は1回');
+  assert.equal(twice.hand.length, drawGain);
+  // 致命プロセス破壊:攻撃前に HP が半分以下なら追加貫通と1ドロー
+  let fatal = p3Battle([{ defId: 'process_kill', level: 3, branchId: 'kill_fatal' }, ...p2Fillers(6)], { hand: ['c1'] });
+  fatal.enemies[0].hp = 400;
+  const fb = fatal;
+  fatal = p3Play(fatal, 'c1');
+  assert.equal(lost(fb, fatal), p3Amount('process_kill', 'damage', 'kill_fatal') + p3Amount('process_kill', 'bonusDamage', 'kill_fatal'));
+  assert.equal(fatal.hand.length, 1);
+});
+
+test('Phase3:デス・チェインプロトコル:HP半分は各敵に1回、回復・復活・BEASTの形態移行で戻らない、撃破と同時なら両方', () => {
+  const cards = [{ defId: 'death_chain' }, ...Array.from({ length: 6 }, () => ({ defId: 'port_knock' })), ...p2Fillers(8)];
+  let s = p3Battle(cards, { hand: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'], energy: 9, enemies: ['watcher', 'watcher'] });
+  for (const e of s.enemies) { e.maxHp = 100; e.hp = 100; }
+  s.enemies[0].hp = 51;
+  s = p3Install(s, 'c1', 9);
+  const halfDraw = p2Eff('death_chain', 'deathChain').half.find((e) => e.type === 'draw').amount;
+  let hand = s.hand.length;
+  s = p3Play(s, 'c2', s.enemies[0].uid); // 51% → 49%
+  assert.equal(s.hand.length, hand - 1 + halfDraw, 'HP51%→50%以下で1回');
+  hand = s.hand.length;
+  s = p3Play(s, 'c3', s.enemies[0].uid); // 49% → 46%
+  assert.equal(s.hand.length, hand - 1, '半分以下のままなら出ない');
+  s.enemies[0].hp = 70; // 回復・同じ個体の復活
+  hand = s.hand.length;
+  s = p3Play(s, 'c4', s.enemies[0].uid);
+  s.enemies[0].hp = 40;
+  s = p3Play(s, 'c5', s.enemies[0].uid);
+  assert.equal(s.hand.length, hand - 2, '回復してまた半分以下にしても出ない');
+  // 同じ種類の別の個体は別に数える。HP60%→0%なら HP半分と撃破の両方
+  s.enemies[1].hp = 60;
+  s.modifiers.nextAttackBonus = 100;
+  hand = s.hand.length;
+  const fw = s.player.block;
+  s = p3Play(s, 'c6', s.enemies[1].uid);
+  assert.equal(s.enemies[1].hp, 0);
+  const kill = p2Eff('death_chain', 'deathChain').kill;
+  assert.equal(s.hand.length, hand - 1 + halfDraw);
+  assert.equal(s.player.block - fw, kill.find((e) => e.type === 'block').amount);
+  assert.equal(s.modifiers.nextAttackBonus, p3Amount('port_knock', 'nextAttackBonus') + kill.find((e) => e.type === 'nextAttackBonus').amount,
+    '撃破の「次の攻撃+N」は、撃破した攻撃自身には乗らない');
+  // 設置する前に半分以下だった敵からはさかのぼらない
+  let pre = p3Battle(cards, { hand: ['c1', 'c2'], energy: 9 });
+  pre.enemies[0].maxHp = 100; pre.enemies[0].hp = 30;
+  pre = p3Install(pre, 'c1', 9);
+  assert.ok(pre.player.deathChains[0].reached.includes(pre.enemies[0].uid));
+  // BEAST:形態が変わっても同じ個体なので、到達済みは戻らない
+  let beast = p3Battle(cards, { hand: ['c1', 'c2', 'c3'], energy: 9 });
+  beast.enemies[0].maxHp = 100; beast.enemies[0].hp = 52;
+  beast = p3Install(beast, 'c1', 9);
+  beast = p3Play(beast, 'c2');
+  beast.enemies[0].phase = 2; beast.enemies[0].hp = 80;
+  const bh = beast.hand.length;
+  beast.enemies[0].hp = 51;
+  beast = p3Play(beast, 'c3');
+  assert.equal(beast.hand.length, bh - 1);
+  assert.equal(beast.player.deathChains[0].reached.filter((uid) => uid === beast.enemies[0].uid).length, 1);
+});
+
+test('Phase3:デス・チェインの進化先:連鎖殲滅命令は自動攻撃で連鎖しない、終末処刑は1ターン4回、リソース捕食は1ターン2回、最後の敵でも解決', () => {
+  // 連鎖殲滅命令
+  let s = p3Battle([{ defId: 'death_chain', level: 3, branchId: 'chain_annihilate' }, ...p2Fillers(8)], { hand: ['c1', 'c2'], energy: 9, enemies: ['watcher', 'watcher', 'watcher'] });
+  s = p3Install(s, 'c1', 9);
+  s.enemies[0].hp = 5; s.enemies[1].hp = 10;
+  const before = s;
+  s = p3Play(s, 'c2', s.enemies[0].uid);
+  const rest = p2Eff('death_chain', 'deathChain', 'chain_annihilate').kill.find((e) => e.type === 'bonusDamage').amount;
+  assert.equal(s.enemies[1].hp, 0, '残りの敵全体へのダメージで倒れる');
+  assert.equal(lost(before, s, 2), rest);
+  assert.equal(s.player.deathChains[0].killFired, 1, '自動攻撃での撃破は数えない(再帰しない)');
+  // 終末処刑プロトコル:攻撃前に HP 半分以下の敵へ、カード1枚につき1回・1ターン4回まで
+  const low = p2Eff('death_chain', 'deathChain', 'chain_doom').lowStrike;
+  let d = p3Battle([{ defId: 'death_chain', level: 3, branchId: 'chain_doom' }, ...p2Fillers(8)], { hand: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'], energy: 9 });
+  d.enemies[0].maxHp = 1000; d.enemies[0].hp = 400;
+  d = p3Install(d, 'c1', 9);
+  const db = d;
+  for (const uid of ['c2', 'c3', 'c4', 'c5', 'c6']) d = p3Play(d, uid);
+  assert.equal(d.player.deathChains[0].lowFired, low.max);
+  assert.equal(lost(db, d), 5 * p3Amount('ssh_brute', 'damage') + low.max * low.amount);
+  // 全体攻撃では、攻撃前に半分以下だった敵だけに追加。回数はカード1枚で1回
+  let all = p3Battle([{ defId: 'death_chain', level: 3, branchId: 'chain_doom' }, { defId: 'botnet_swarm' }, ...p2Fillers(4)], { hand: ['c1', 'c2'], energy: 9, enemies: ['watcher', 'watcher'] });
+  for (const e of all.enemies) e.maxHp = 1000;
+  all.enemies[0].hp = 400; all.enemies[1].hp = 900;
+  all = p3Install(all, 'c1', 9);
+  const ab = all;
+  all = p3Play(all, 'c2');
+  const swarm = p2Eff('botnet_swarm', 'damage');
+  assert.equal(lost(ab, all, 0), swarm.amount * swarm.hits + low.amount);
+  assert.equal(lost(ab, all, 1), swarm.amount * swarm.hits);
+  assert.equal(all.player.deathChains[0].lowFired, 1);
+  // リソース捕食機構:撃破の回復は1ターン2回まで。最後の敵を倒しても回復する
+  const heal = p2Eff('death_chain', 'deathChain', 'chain_devour').kill.find((e) => e.type === 'heal').amount;
+  let r = p3Battle([{ defId: 'death_chain', level: 3, branchId: 'chain_devour' }, ...p2Fillers(8)], { hand: ['c1', 'c2', 'c3', 'c4'], energy: 9, enemies: ['watcher', 'watcher', 'watcher', 'watcher'] });
+  r.player.hp = 20;
+  r = p3Install(r, 'c1', 9);
+  for (const e of r.enemies) e.hp = 1;
+  for (const uid of ['c2', 'c3', 'c4']) r = p3Play(r, uid);
+  assert.equal(r.player.hp, 20 + 2 * heal, '3体倒しても回復は2回');
+  let last = p3Battle([{ defId: 'death_chain', level: 3, branchId: 'chain_devour' }, ...p2Fillers(4)], { hand: ['c1', 'c2'], energy: 9 });
+  last.player.hp = 20;
+  last = p3Install(last, 'c1', 9);
+  last.enemies[0].hp = 1;
+  last = p3Play(last, 'c2');
+  assert.equal(last.status, 'won');
+  assert.equal(last.player.hp, 20 + heal, '最後の敵を倒したときも回復を取りこぼさない');
+});
+
+test('Phase3:権限型(11-6):特権侵攻命令は使い始めの権限で判定し、admin と root を区別する', () => {
+  const { PRIVILEGE_ADMIN_AT: admin, PRIVILEGE_ROOT_AT: root } = privilege;
+  const fwOf = (stage, intrusion) => {
+    let s = p3Battle([{ defId: 'privilege_assault', ...(typeof stage === 'string' ? { level: 3, branchId: stage } : { level: stage }) }, ...p2Fillers(4)], { hand: ['c1'] });
+    s.player.intrusion = intrusion;
+    const b = s.player.block;
+    s = p3Play(s, 'c1');
+    return s.player.block - b;
+  };
+  const rootFw = p2Eff('privilege_assault', 'ifPrivilege').effects[0].amount;
+  assert.equal(fwOf(1, 0), 0, 'user$ では FW なし');
+  assert.equal(fwOf(1, admin), 0, 'Lv1 は admin# では FW なし');
+  assert.equal(fwOf(1, root), rootFw);
+  assert.equal(fwOf(1, root - 1), 0, 'このカードで root# に上がっても、あとから条件は成立しない');
+  assert.equal(fwOf('privilege_defense', admin), p2Eff('privilege_assault', 'ifPrivilege', 'privilege_defense').effects[0].amount);
+  assert.equal(fwOf('privilege_defense', admin - 1), 0);
+  let s = p3Battle([{ defId: 'privilege_assault' }, ...p2Fillers(4)], { hand: ['c1'] });
+  s.player.intrusion = root;
+  const b = s;
+  s = p3Play(s, 'c1');
+  assert.equal(lost(b, s), p3Amount('privilege_assault', 'damage') + privilege.privilegeAttackBonus(root), '権限の攻撃+は今までどおり');
+});
+
+test('Phase3:終端マーキング・連鎖バッファ解放・攻勢防壁の条件と制限', () => {
+  // 終端マーキング:攻撃前の HP で判定。このカードで半分以下になっても今回は出ない。脆弱と次の攻撃+は攻撃のあと
+  let m = p3Battle([{ defId: 'terminal_mark' }, { defId: 'terminal_mark' }, ...p2Fillers(4)], { hand: ['c1', 'c2'] });
+  m.enemies[0].maxHp = 100; m.enemies[0].hp = 53;
+  m = p3Play(m, 'c1');
+  assert.equal(m.modifiers.nextAttackBonus, 0);
+  assert.equal(m.hand.length, 1);
+  m = p3Play(m, 'c2');
+  assert.equal(m.modifiers.nextAttackBonus, p3Amount('terminal_mark', 'nextAttackBonus'));
+  assert.equal(m.hand.length, 1);
+  let lethal = p3Battle([{ defId: 'terminal_mark', level: 3, branchId: 'mark_lethal' }, ...p2Fillers(4)], { hand: ['c1'] });
+  lethal.enemies[0].maxHp = 100; lethal.enemies[0].hp = 70;
+  const lb = lethal;
+  lethal = p3Play(lethal, 'c1');
+  assert.equal(lost(lb, lethal), p3Amount('terminal_mark', 'damage', 'mark_lethal'), '自分で付けた脆弱は自分のダメージに乗らない');
+  assert.equal(lethal.enemies[0].vulnerable, p3Amount('terminal_mark', 'vulnerable', 'mark_lethal'));
+  // 連鎖バッファ解放:ヒット数で追加ドロー。ヒット数は減らない。1ターン1回
+  let c = p3Battle([{ defId: 'chain_buffer' }, { defId: 'fuzz_probe' }, { defId: 'fuzz_probe' }, ...p2Fillers(8)], { hand: ['c1', 'c2', 'c3'] });
+  c = p3Play(c, 'c2'); c = p3Play(c, 'c3');
+  const hits = c.hitsThisTurn;
+  const hand = c.hand.length;
+  c = p3Play(c, 'c1');
+  const min = p2Eff('chain_buffer', 'ifHits').min;
+  assert.ok(hits >= min);
+  assert.equal(c.hand.length, hand - 1 + p3Amount('chain_buffer', 'draw') + p2Eff('chain_buffer', 'ifHits').effects[0].amount);
+  assert.equal(c.hitsThisTurn, hits);
+  c.hand.push('c1'); c.discard = c.discard.filter((u) => u !== 'c1');
+  assert.equal(battle.playCard(c, 'c1').accepted, false, '回収しても同じターンにもう一度は使えない');
+  // 攻勢防壁:ヒット数0でも基本の FW
+  let w = p3Battle([{ defId: 'offensive_wall' }, ...p2Fillers(4)], { hand: ['c1'] });
+  w = p3Play(w, 'c1');
+  assert.equal(w.player.block, p3Amount('offensive_wall', 'block'));
+  assert.equal(w.hitsThisTurn ?? 0, 0);
+});
+
+test('Phase3:既存10枚の調整が定義に入っている', () => {
+  assert.equal(p3Amount('expose_route', 'targetVulnerable', 1), 2);
+  assert.equal(p3Amount('expose_route', 'targetVulnerable', 2), 2);
+  assert.equal(p3Amount('expose_route', 'damage', 'expose_route_persist'), 7);
+  assert.equal(p3Amount('expose_route', 'targetVulnerable', 'expose_route_persist'), 3);
+  assert.equal(p3Amount('expose_route', 'damage', 'expose_route_instant'), 5);
+  p2Same(['stim_script', 1, 2, 'stim_overclock', 'stim_combat'].slice(1).map((st) => p3Amount('stim_script', 'heal', st)), [5, 6, 4, 7]);
+  assert.equal(p2Stats('rapid_entry', 'rapid_entry_breach').keywords?.includes('ethereal') ?? false, false, '先制突破は揮発なし');
+  assert.ok(p2Stats('rapid_entry', 'rapid_entry_triple').keywords.includes('ethereal'), 'ほかの先制連射は揮発のまま');
+  assert.equal(p2Stats('rapid_entry', 'rapid_entry_breach').cost, 1);
+  assert.equal(p2Stats('crossfire', 'crossfire_pierce').cost, 1);
+  assert.equal(p2Stats('brute_force', 1).cost, 0);
+  assert.equal(p2Stats('kernel_takeover', 'kt_strike').cost, 1);
+  assert.equal(p3Amount('target_queue', 'nextAttackBonus', 'target_queue_precise'), 8);
+  assert.equal(p3Amount('target_queue', 'block', 'target_queue_precise'), 4);
+  p2Same([p3Amount('payload_drop', 'damage', 'payload_stage'), p2Eff('payload_drop', 'damage', 'payload_stage').hits], [5, 3]);
+  p2Same([p3Amount('overclock_strike', 'damage', 'oc_triple'), p2Eff('overclock_strike', 'damage', 'oc_triple').hits, p3Amount('overclock_strike', 'selfDamage', 'oc_triple')], [5, 3, 2]);
+  p2Same([p3Amount('breach_window', 'damage', 1), p3Amount('breach_window', 'damage', 2), p2Stats('breach_window', 1).cost], [18, 22, 2]);
+  // 多段ペイロードは3ヒットとして数える
+  let s = p3Battle([{ defId: 'payload_drop', level: 3, branchId: 'payload_stage' }, ...p2Fillers(4)], { hand: ['c1'] });
+  s = p3Play(s, 'c1');
+  assert.equal(s.hitsThisTurn, 3);
+});
+
+test('Phase3:無限循環しない(0ENカード・回収・常駐の複数設置・極小デッキ)', () => {
+  const decks = [
+    ['buffer_cycle', 'mark_instant', 'knock_open', 'dial_auto', 'reactor_eternal'],
+    ['wall_reverse', 'blood_cycle', 'chain_devour', 'stim_overclock', 'knock_open'],
+    ['combo_rapid', 'combo_rapid', 'knock_sequence', 'rapid_entry_triple', 'buffer_cycle'],
+    ['reactor_eternal', 'reactor_critical', 'bc_berserk', 'blood_armor', 'crit_double'],
+    ['ai_zero', 'knock_open', 'mark_instant', 'buffer_cycle'],
+  ];
+  const byBranch = Object.fromEntries(Object.values(p2Defs).flatMap((def) => def.branches.map((b) => [b.id, def.id])));
+  for (const deck of decks) {
+    const cards = deck.map((id) => ({ defId: byBranch[id], level: 3, branchId: id }));
+    let s = p3Battle(cards, { hand: cards.map((_, i) => `c${i + 1}`), energy: 3 });
+    for (const e of s.enemies) { e.hp = 100000; e.maxHp = 100000; }
+    const order = [...new Set(cards.map((c) => c.defId))];
+    const { s: end, plays } = phase1Loop(s, order, { limit: 200 });
+    assert.ok(plays < 60, `${deck.join('+')}:${plays}枚で止まる`);
+    assert.equal(end.status, 'playing');
+    for (const trigger of end.player.counterTriggers ?? []) assert.ok(trigger.fired <= trigger.max);
+  }
+});
+
+test('Phase3:古いセーブ(新しい項目が無い戦闘)でも使え、ターン開始で数え直す。進み具合の表示はカードがあるときだけ', () => {
+  let s = p3Battle([{ defId: 'offensive_wall' }, { defId: 'damage_limiter' }, { defId: 'fuzz_probe' }, ...p2Fillers(6)], { hand: ['c1', 'c2', 'c3'] });
+  delete s.hitsThisTurn; delete s.hpPaidThisTurn; delete s.player.counterTriggers; delete s.player.deathChains;
+  s = p3Play(s, 'c3'); s = p3Play(s, 'c1'); s = p3Play(s, 'c2');
+  assert.equal(s.status, 'playing');
+  s = battle.endTurn(s);
+  assert.equal(s.hitsThisTurn ?? 0, 0);
+  const progress = p2Progress.getRedProgress(s);
+  assert.equal(progress.hits, 0);
+  assert.equal(progress.hpPaid, 0);
+  const plain = p2Progress.getRedProgress(p3Battle(p2Fillers(5), { hand: ['c1'] }));
+  assert.equal(plain.hits, undefined);
+  assert.equal(plain.hpPaid, undefined);
+});
+
+test('Phase3:レッドのテスト用デッキ4構築×3段階は、枚数・レッドが持てるカード・中核カードがそろい、標準侵入者の12種類は残る', () => {
+  assert.equal(p2Builds.RED_BUILD_IDS.length, 4);
+  assert.equal(p2Builds.STANDARD_BUILD_IDS.length, 4);
+  p2Same(p2Builds.buildIdsForTeam('red_team'), JSON.parse(JSON.stringify(p2Builds.RED_BUILD_IDS)));
+  for (const id of p2Builds.RED_BUILD_IDS) {
+    for (const stage of p2Builds.STANDARD_BUILD_STAGES) {
+      const deck = p2Builds.createStandardBuildDeck(id, stage);
+      const size = deck.length;
+      assert.ok(stage === 'early' ? size >= 10 && size <= 12 : stage === 'mid' ? size === 15 : size === 20, `${id}/${stage} ${size}枚`);
+      for (const card of deck) assert.ok(p2Cards.canAcquireCard(card.defId, 'red_team'), `${id}/${stage} ${card.defId}`);
+      const s = battle.createBattle({ deck, playerHp: 60, playerMaxHp: 60, enemyIds: ['watcher'], seed: 1, relics: [...p2Builds.STANDARD_BUILDS[id].stages[stage].relics] });
+      assert.equal(s.status, 'playing');
+    }
+    const complete = p2Builds.createStandardBuildDeck(id, 'complete').map((c) => c.defId);
+    for (const core of p2Builds.STANDARD_BUILDS[id].core) assert.ok(complete.includes(core), `${id} の完成形に ${core}`);
+    assert.ok(p2Builds.createStandardBuildDeck(id, 'complete').some((c) => c.level === 3), `${id} の完成形に進化先`);
+  }
+  p2Same(p2Builds.parseStandardBuildPreset('build:red_combo:mid'), { buildId: 'red_combo', stage: 'mid' });
 });

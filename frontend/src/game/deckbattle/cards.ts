@@ -10,6 +10,7 @@ import { COMMON_CARDS } from './commonCards';
 import { EXPANSION_CARDS } from './expansionCards';
 import { STRATEGY_CARDS } from './strategyCards';
 import { STANDARD_EXPANSION_CARDS } from './standardExpansion';
+import { RED_EXPANSION_CARDS } from './redExpansion';
 import type { CardAffiliation, CardDefinition, CardInstance, CardKind, LoadoutId } from './types';
 
 export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
@@ -437,6 +438,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
   ...EXPANSION_CARDS,
   ...STRATEGY_CARDS,
   ...STANDARD_EXPANSION_CARDS,
+  ...RED_EXPANSION_CARDS,
 };
 
 /** 標準侵入者の初期デッキ */

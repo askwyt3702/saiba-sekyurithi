@@ -91,8 +91,11 @@ export { getCardKind };
 /** 戦闘中ずっと効く常駐の効果(「次の常駐カード−1EN」の対象を、カード名ではなく効果で決めるため) */
 const INSTALL_EFFECT_TYPES: ReadonlySet<CardEffect['type']> = new Set<CardEffect['type']>([
   'persistent', 'daemonOverseer', 'hotSwap', 'protocolOverride', 'wormEngine', 'chainBombs', 'startHunting', 'retainFw', 'burnout',
-  'disruptionFw', 'modeTrigger',
+  'disruptionFw', 'modeTrigger', 'counterTrigger', 'deathChain',
 ]);
+
+/** デス・チェインプロトコル:撃破時の効果は、設置したカード1枚につき1ターンにこの回数まで */
+export const DEATH_CHAIN_KILL_CAP = 2;
 
 /** 常駐カードか(使うと戦闘中ずっと効き、捨て札に戻らない「戦闘中1回」のカード) */
 export function isInstallCard(stats: Pick<CardStats, 'effects' | 'exhaust'>): boolean {
@@ -594,6 +597,17 @@ function startPlayerTurn(state: BattleState): void {
     trigger.count = 0;
     trigger.fired = false;
   }
+  // レッド(カード調整 Phase 3):ヒット数・払った HP・常駐の進み具合はターンごと。HP 半分の到達済みは戦闘中ずっと残す
+  if (state.hitsThisTurn) state.hitsThisTurn = 0;
+  if (state.hpPaidThisTurn) state.hpPaidThisTurn = 0;
+  for (const trigger of state.player.counterTriggers ?? []) {
+    trigger.progress = 0;
+    trigger.fired = 0;
+  }
+  for (const chain of state.player.deathChains ?? []) {
+    chain.killFired = 0;
+    chain.lowFired = 0;
+  }
   // 完全防御態勢(ブルー):ターンが変わっても FW の一部が残る
   state.player.block = Math.floor(state.player.block * Math.min(1, state.player.fwRetain ?? 0));
   if (state.player.wormEngineDraws) state.player.wormEngineDraws = 0;
@@ -868,6 +882,24 @@ interface PlayContext {
   protocolTarget?: ProtocolMode;
   /** このカードで奪った敵の FW の合計(暗号鍵反転砲) */
   stolenFw: number;
+  /** 使い始めたときの侵入(権限の条件はこの値で判定する。このカードで上がった権限では成立しない) */
+  startIntrusion?: number;
+  /** 使う前の対象の HP(終端マーキングなどの「攻撃前の敵HP」) */
+  targetBefore?: { hp: number; maxHp: number };
+  /** 使う前に HP が半分以下だった敵(終末処刑プロトコル) */
+  lowBefore: Set<string>;
+  /** この攻撃カードがヒットさせた敵 */
+  hitEnemies: Set<string>;
+  /** この攻撃カードのダメージで HP が半分を超える状態から半分以下になった敵 */
+  halved: Set<string>;
+  /** この攻撃カードのダメージで倒れた敵(復活した敵は最後に除く) */
+  kills: Set<string>;
+}
+
+/** 攻撃ヒット数に数える効果か。基本ダメージの効果と、基本ダメージを持たないカードの単独のダメージ効果(条件付きの追加分は数えない) */
+function countsAsHit(effect: CardEffect, cardEffects: readonly CardEffect[]): boolean {
+  return effect.type === 'damage' || effect.type === 'drainDamage' ||
+    !cardEffects.some((e) => e.type === 'damage' || e.type === 'drainDamage');
 }
 
 function applyEffect(
@@ -887,7 +919,17 @@ function applyEffect(
     // 常駐が自動で与える追加ダメージ(分散演算ネットワーク)はカードの攻撃ではない
     const source = isVirus ? 'virus' : effect.type === 'purgeNoise' || (effect.type === 'bonusDamage' && !attackCard) ? 'other' : piercing ? 'pierce' : 'direct';
     const extra = attackCard && (source === 'direct' || source === 'pierce') ? domainBonus(state, 'attackBasis', amount, 12) : 0;
+    const hpBefore = enemy.hp;
     const dealt = damageEnemy(state, enemy, amount + extra, piercing, virus, false, source);
+    // 攻撃カード自身のダメージだけを数える(常駐の自動攻撃・ウイルス・反撃は数えない)。FW に吸収されてもヒットは1回
+    if (ctx && attackCard && hpBefore > 0 && (source === 'direct' || source === 'pierce')) {
+      if (countsAsHit(effect, cardEffects)) {
+        state.hitsThisTurn = (state.hitsThisTurn ?? 0) + 1;
+        ctx.hitEnemies.add(enemy.uid);
+      }
+      if (hpBefore * 2 > enemy.maxHp && enemy.hp * 2 <= enemy.maxHp) ctx.halved.add(enemy.uid);
+      if (enemy.hp <= 0) ctx.kills.add(enemy.uid);
+    }
     if (directHits && enemy.act2Elite?.reflection && !virus && effect.type !== 'consumeHeat') {
       directHits.set(enemy, (directHits.get(enemy) ?? 0) + dealt);
     }
@@ -1141,6 +1183,64 @@ function applyEffect(
       if (targets.length === 0) break;
       for (const enemy of targets) hit(enemy, effect.amount + extra + scaleAttackBonus);
       attackFrames.push(battleSnapshot(state));
+      break;
+    }
+    case 'ifPrivilege':
+      // 使い始めたときの権限で判定する(このカードで上がった権限では成立しない)
+      if (!hasPrivilege(ctx?.startIntrusion ?? state.player.intrusion, effect.tier)) break;
+      for (const inner of effect.effects) {
+        if (state.status !== 'playing') break;
+        applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard, ctx);
+      }
+      break;
+    case 'ifHits':
+      if ((state.hitsThisTurn ?? 0) < effect.min) break;
+      for (const inner of effect.effects) {
+        if (state.status !== 'playing') break;
+        applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard, ctx);
+      }
+      break;
+    case 'hitsBlock':
+      gainBlock(state, Math.min(effect.cap, (state.hitsThisTurn ?? 0) * effect.per));
+      break;
+    case 'hpPaidBlock':
+      gainBlock(state, Math.min(effect.cap, (state.hpPaidThisTurn ?? 0) * effect.per));
+      break;
+    case 'hpPaidBonus': {
+      const extra = Math.min(effect.cap, (state.hpPaidThisTurn ?? 0) * effect.per);
+      const targets = effect.target === 'all' ? livingEnemies(state) : target && target.hp > 0 ? [target] : [];
+      if (extra <= 0 || targets.length === 0) break;
+      // 追加分。基本ダメージに乗せた「次の攻撃+N」などはもう乗せない(Phase 1 の二重加算の防止と同じ)
+      for (const enemy of targets) hit(enemy, extra + scaleAttackBonus, Boolean(effect.pierce));
+      attackFrames.push(battleSnapshot(state));
+      break;
+    }
+    case 'ifTargetLow': {
+      const before = ctx?.targetBefore;
+      if (!before || before.hp <= 0 || before.hp > before.maxHp * effect.ratio) break;
+      for (const inner of effect.effects) {
+        if (state.status !== 'playing') break;
+        applyEffect(state, inner, target, 0, cardEffects, attackFrames, directHits, attackCard, ctx);
+      }
+      break;
+    }
+    case 'onKill':
+      // カード1枚につき1回だけ働くので、playCard の最後(runRedTriggers)で扱う
+      break;
+    case 'counterTrigger': {
+      if (!ctx) break;
+      const triggers = state.player.counterTriggers ??= [];
+      if (triggers.some((trigger) => trigger.uid === ctx.uid)) break;
+      triggers.push({ uid: ctx.uid, name: ctx.name, counter: effect.counter, per: effect.per, max: effect.max, effects: effect.effects, progress: 0, fired: 0 });
+      break;
+    }
+    case 'deathChain': {
+      if (!ctx) break;
+      const chains = state.player.deathChains ??= [];
+      if (chains.some((chain) => chain.uid === ctx.uid)) break;
+      // 設置する前に HP が半分以下だった敵からは、さかのぼって効果を出さない
+      const reached = livingEnemies(state).filter((enemy) => enemy.hp * 2 <= enemy.maxHp).map((enemy) => enemy.uid);
+      chains.push({ uid: ctx.uid, name: ctx.name, kill: effect.kill, half: effect.half, ...(effect.lowStrike ? { lowStrike: effect.lowStrike } : {}), killFired: 0, lowFired: 0, reached });
       break;
     }
     case 'perSwitchFw':
@@ -1435,6 +1535,8 @@ function applyEffect(
       const before = state.player.hp;
       state.player.hp = Math.max(1, state.player.hp - effect.amount);
       noteHpLoss(state, before - state.player.hp);
+      // レッド(カード調整 Phase 3):実際に減った分だけを「このターンに払った HP」に足す
+      if (before > state.player.hp) state.hpPaidThisTurn = (state.hpPaidThisTurn ?? 0) + before - state.player.hp;
       // 回線焼却(レッド):払った HP の何倍かを次の攻撃に上乗せ
       if (state.player.burnout) state.modifiers.nextAttackBonus += (before - state.player.hp) * state.player.burnout;
       break;
@@ -1546,7 +1648,18 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string, opt
   const isAttack = kind === 'attack';
   // カードを使い始めたときのモード(モード履歴・常駐の条件はこのモードで数える)
   const startMode = prev.player.protocol;
-  const ctx: PlayContext = { uid, name: stats.name, startMode, protocolTarget: shift ? options.protocolTarget : undefined, stolenFw: 0 };
+  const ctx: PlayContext = {
+    uid, name: stats.name, startMode, protocolTarget: shift ? options.protocolTarget : undefined, stolenFw: 0,
+    startIntrusion: state.player.intrusion,
+    targetBefore: target ? { hp: target.hp, maxHp: target.maxHp } : undefined,
+    lowBefore: new Set(livingEnemies(state).filter((enemy) => enemy.hp * 2 <= enemy.maxHp).map((enemy) => enemy.uid)),
+    hitEnemies: new Set(), halved: new Set(), kills: new Set(),
+  };
+  const hitsBefore = state.hitsThisTurn ?? 0;
+  const paidBefore = state.hpPaidThisTurn ?? 0;
+  // ヒット数・払った HP・撃破の常駐も、このカードを使う前から設置してあったものだけが反応する
+  const armedCounters = new Set((prev.player.counterTriggers ?? []).map((trigger) => trigger.uid));
+  const armedChains = new Set((prev.player.deathChains ?? []).map((chain) => chain.uid));
   // このカードを使う前から設置してあった常駐だけを数える(設置したカード自身は数えない)
   const armedTriggers = new Set((prev.player.modeTriggers ?? []).map((trigger) => trigger.uid));
   // 切り替えカード(標準):効果の前にモードを切り替える。自由な切り替えの回数は減らない
@@ -1614,6 +1727,10 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string, opt
   }
   const { hp: hpAfterEffects, block: blockAfterEffects } = state.player;
   runModeTriggers(state, kind, startMode, armedTriggers, attackFrames);
+  runRedTriggers(state, ctx, {
+    isAttack, target, cardEffects: stats.effects, armedCounters, armedChains,
+    hits: (state.hitsThisTurn ?? 0) - hitsBefore, paid: (state.hpPaidThisTurn ?? 0) - paidBefore,
+  }, attackFrames);
   if (isAttack) state.attacksThisTurn = (state.attacksThisTurn ?? 0) + 1;
   if (state.player.intrusion !== undefined) {
     const gain = privilegeGain(kind, stats.effects.some((effect) => effect.type === 'selfDamage')) +
@@ -1743,6 +1860,79 @@ function runModeTriggers(state: BattleState, kind: CardKind, startMode: Protocol
     for (const effect of trigger.effects) {
       if (state.status !== 'playing') break;
       applyEffect(state, effect, undefined, 0, trigger.effects, attackFrames);
+    }
+  }
+}
+
+/** 常駐などの効果をまとめて働かせる(常駐の自動攻撃はカードの攻撃ではないので、ヒット・撃破には数えない) */
+function applyTriggered(state: BattleState, effects: CardEffect[], attackFrames: BattleSnapshot[]): void {
+  for (const effect of effects) {
+    if (state.status !== 'playing') break;
+    applyEffect(state, effect, undefined, 0, effects, attackFrames);
+  }
+}
+
+interface RedPlay {
+  isAttack: boolean;
+  target?: EnemyState;
+  cardEffects: CardEffect[];
+  armedCounters: ReadonlySet<string>;
+  armedChains: ReadonlySet<string>;
+  /** このカードで増えた攻撃ヒット数・払った HP */
+  hits: number;
+  paid: number;
+}
+
+/**
+ * レッド(カード調整 Phase 3):カードの効果をすべて解決したあとで、撃破時の効果・デス・チェイン・ヒット数と払った HP の常駐を働かせる。
+ * 連撃の途中に割り込まない。ここで起きたダメージや撃破は、ヒット数・撃破・HP 半分の到達に数えない(無限連鎖の防止)
+ */
+function runRedTriggers(state: BattleState, ctx: PlayContext, play: RedPlay, attackFrames: BattleSnapshot[]): void {
+  if (state.status !== 'playing') return;
+  // 倒れたあとに復活した敵(フェニックスの再構築など)は撃破に数えない
+  const kills = [...ctx.kills].filter((uid) => state.enemies.some((enemy) => enemy.uid === uid && enemy.hp <= 0));
+  // このカード自身の撃破時の効果(プロセス強制終了):対象を倒したときだけ。2回発動でも1回
+  if (play.target && kills.includes(play.target.uid)) {
+    for (const effect of play.cardEffects) if (effect.type === 'onKill') applyTriggered(state, effect.effects, attackFrames);
+  }
+  if (play.isAttack) {
+    for (const chain of state.player.deathChains ?? []) {
+      if (!play.armedChains.has(chain.uid) || state.status !== 'playing') continue;
+      for (const uid of ctx.halved) {
+        if (chain.reached.includes(uid)) continue;
+        chain.reached.push(uid);
+        if (!chain.half.length) continue;
+        addLog(state, `[${chain.name}] 敵のHPを半分以下にした`, 'good', 'player');
+        applyTriggered(state, chain.half, attackFrames);
+      }
+      for (let n = 0; n < kills.length; n++) {
+        if (chain.killFired >= DEATH_CHAIN_KILL_CAP || !chain.kill.length) break;
+        chain.killFired += 1;
+        addLog(state, `[${chain.name}] 撃破:発動`, 'good', 'player');
+        applyTriggered(state, chain.kill, attackFrames);
+      }
+      const low = chain.lowStrike;
+      if (low && chain.lowFired < low.max && state.status === 'playing') {
+        const targets = livingEnemies(state).filter((enemy) => ctx.hitEnemies.has(enemy.uid) && ctx.lowBefore.has(enemy.uid));
+        if (targets.length > 0) {
+          chain.lowFired += 1;
+          for (const enemy of targets) damageEnemy(state, enemy, low.amount, true, false, false, 'other');
+          addLog(state, `[${chain.name}] 弱った敵に追加貫通${low.amount}`, 'good', 'player');
+          attackFrames.push(battleSnapshot(state));
+        }
+      }
+    }
+  }
+  for (const trigger of state.player.counterTriggers ?? []) {
+    if (!play.armedCounters.has(trigger.uid)) continue;
+    const gained = trigger.counter === 'hits' ? play.hits : play.paid;
+    if (gained <= 0) continue;
+    trigger.progress += gained;
+    while (trigger.progress >= trigger.per && trigger.fired < trigger.max && state.status === 'playing') {
+      trigger.progress -= trigger.per;
+      trigger.fired += 1;
+      addLog(state, `[${trigger.name}] ${trigger.counter === 'hits' ? `${trigger.per}ヒット` : `HP${trigger.per}`}:発動`, 'good', 'player');
+      applyTriggered(state, trigger.effects, attackFrames);
     }
   }
 }
