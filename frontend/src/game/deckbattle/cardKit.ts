@@ -145,7 +145,7 @@ export const burnout = (ratio: number): Part => part(`常駐:HPを払うたび�
 export const privilegeShield = (): Part => part('このターンは検知されても権限が下がらない', { type: 'privilegeShield' });
 /** 権限がその段階以上のときだけ働く効果 */
 export const ifPrivilege = (tier: 'admin' | 'root', ...parts: Part[]): Part =>
-  part(`${tier}#以上なら:${joinText(parts)}`, { type: 'ifPrivilege', tier, effects: parts.flatMap((p) => p.effects) });
+  part(`${tier === 'root' ? 'root#なら' : 'admin#以上なら'}:${joinText(parts)}`, { type: 'ifPrivilege', tier, effects: parts.flatMap((p) => p.effects) });
 /** ためた侵入をダメージに変える(全権掌握) */
 export const consumeIntrusion = (perIntrusion: number, opt: { all?: boolean; keep?: boolean } = {}): Part =>
   part(`今の侵入1につき${opt.all ? '敵全体に' : ''}FW貫通${perIntrusion}ダメージ${opt.keep ? '(侵入は減らない)' : '(侵入はすべて使う)'}`,
@@ -213,6 +213,54 @@ export const installDiscount = (amount: number): Part => part(`次の常駐カ�
 export const protocolShift = (by: Record<ProtocolMode, Part>): Part =>
   part(`攻撃モードなら${by.attack.text}／防御モードなら${by.defense.text}／解析モードなら${by.recon.text}。そのあと選んだ別のモードへ切り替える`,
     { type: 'protocolShift', attack: by.attack.effects, defense: by.defense.effects, recon: by.recon.effects });
+// ---------- レッドの拡張(カード調整 Phase 3) ----------
+
+/** 「このターン N ヒット以上なら:〜」(攻撃ヒット数は減らない) */
+export const ifHits = (min: number, ...parts: Part[]): Part =>
+  part(`このターン${min}ヒット以上なら:${joinText(parts)}`, { type: 'ifHits', min, effects: parts.flatMap((p) => p.effects) });
+/** このターンの攻撃ヒット数×per の FW(最大 cap) */
+export const hitsFw = (per: number, cap: number): Part =>
+  part(`このターンのヒット数×${per}のFW(最大${cap})`, { type: 'hitsBlock', per, cap });
+/** 常駐:攻撃ヒット数・カードで払った HP が per たまるごとに(1ターン max 回) */
+export const counterTrigger = (counter: 'hits' | 'hpPaid', per: number, max: number, ...parts: Part[]): Part =>
+  part(`常駐:${counter === 'hits' ? `攻撃が${per}ヒットするごとに` : `カードでHPを${per}払うごとに`}${joinText(parts)}(1ターン${max}回)`,
+    { type: 'counterTrigger', counter, per, max, effects: parts.flatMap((p) => p.effects) });
+/** 常駐の自動攻撃(敵全体。カードの攻撃ではないので、弱点・「次の攻撃+N」は乗らず、ヒット数にも数えない) */
+export const autoStrike = (amount: number, pierce = false): Part =>
+  part(`敵全体に${pierce ? '貫通' : ''}${amount}ダメージ`, { type: 'bonusDamage', amount, target: 'all', pierce });
+/** このターンにカードで払った HP×per の追加ダメージ(最大 cap) */
+export const hpPaidBonus = (per: number, cap: number, opt: { pierce?: boolean } = {}): Part =>
+  part(`このターンに払ったHP1につき${opt.pierce ? '貫通' : ''}+${per}(最大+${cap})`, { type: 'hpPaidBonus', per, cap, target: 'single', pierce: opt.pierce });
+/** このターンにカードで払った HP×per の FW(最大 cap) */
+export const hpPaidFw = (per: number, cap: number): Part =>
+  part(`払ったHP1につきFW${per}(最大${cap})`, { type: 'hpPaidBlock', per, cap });
+/** 「攻撃前の敵HPが N% 以下なら:〜」 */
+export const ifLow = (ratio: number, ...parts: Part[]): Part =>
+  part(`攻撃前の敵HPが${Math.round(ratio * 100)}%以下なら:${joinText(parts)}`, { type: 'ifTargetLow', ratio, effects: parts.flatMap((p) => p.effects) });
+/** 「この攻撃で倒したら:〜」(カード1枚につき1回) */
+export const onKill = (...parts: Part[]): Part =>
+  part(`この攻撃で倒したら:${joinText(parts)}`, { type: 'onKill', effects: parts.flatMap((p) => p.effects) });
+/** 常駐:撃破・HP 半分の到達・弱った敵への攻撃に反応する(デス・チェインプロトコル) */
+export const deathChain = (opt: { kill?: Part[]; half: Part[]; lowStrike?: { amount: number; max: number }; healCap?: number }): Part => {
+  const texts = [
+    opt.lowStrike ? `HP50%以下の敵に攻撃カードを使うたびその敵に追加貫通${opt.lowStrike.amount}(1ターン${opt.lowStrike.max}回)` : '',
+    opt.kill?.length ? `攻撃カードで敵を倒すたび${joinText(opt.kill)}(1ターン2回${opt.healCap ? `。回復は1戦闘合計${opt.healCap}まで` : ''})` : '',
+    `敵のHPを初めて50%以下にするたび${joinText(opt.half)}`,
+  ].filter(Boolean);
+  return part(`常駐:${texts.join('、')}`, {
+    type: 'deathChain', kill: (opt.kill ?? []).flatMap((p) => p.effects), half: opt.half.flatMap((p) => p.effects),
+    ...(opt.lowStrike ? { lowStrike: opt.lowStrike } : {}),
+    ...(opt.healCap ? { healCap: opt.healCap } : {}),
+  });
+};
+/** 撃破時の「残りの敵全体に N ダメージ」(常駐の自動攻撃) */
+export const restStrike = (amount: number): Part =>
+  part(`残りの敵全体に${amount}ダメージ`, { type: 'bonusDamage', amount, target: 'all' });
+/** この進化先だけ1ターン1回(説明文の最後に「1ターン1回。」を付ける) */
+export function oncePerTurn<T extends CardStats>(data: T): T {
+  return { ...data, oncePerTurn: true, text: `${data.text}1ターン1回。` };
+}
+
 /** 敵全体に amount ダメージ+このカードで奪った FW の合計(1体 cap まで) */
 export const stolenStrike = (amount: number, cap: number): Part =>
   part(`敵全体に${amount}ダメージ(奪ったFWの合計を追加・1体最大+${cap})`, { type: 'stolenFwStrike', amount, cap });
@@ -265,6 +313,14 @@ function joinText(parts: Part[]): string {
 }
 
 /** あるレベル(または進化先)の性能 */
+/** 部品の効果はそのままに、説明文だけ言い換える(読みやすさのために文を分けるとき) */
+export const retext = (p: Part, text: string): Part => ({ text, effects: p.effects });
+/** 効果を持たない説明文だけの部品 */
+export const note = (text: string): Part => ({ text, effects: [] });
+/** stats と同じだが、部品ごとに文を区切る(「A。B。C。」)(カード調整 Phase 3.1) */
+export function sentences(cost: number, ...parts: Part[]): CardStats {
+  return { cost, effects: parts.flatMap((p) => p.effects), text: `${parts.map((p) => p.text).join('。')}。` };
+}
 export function stats(cost: number, ...parts: Part[]): CardStats {
   return { cost, effects: parts.flatMap((p) => p.effects), text: `${joinText(parts)}。` };
 }
@@ -292,7 +348,8 @@ export interface CardSpec {
 }
 
 export function card(spec: CardSpec): CardDefinition {
-  const once = <T extends CardStats>(s: T): T => (spec.oncePerTurn ? { ...s, text: `${s.text}1ターン1回。` } : s);
+  // 説明文がすでに「〜1ターン1回。」で終わる段階(言い回しを変えた進化先)には重ねて付けない
+  const once = <T extends CardStats>(s: T): T => (spec.oncePerTurn && !s.text.endsWith('1ターン1回。') ? { ...s, text: `${s.text}1ターン1回。` } : s);
   return {
     id: spec.id,
     name: spec.name,

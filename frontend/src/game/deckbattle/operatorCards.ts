@@ -123,6 +123,7 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('rapid_entry_triple', "三連先制", stats(0, "3ダメージを3回。", hit(3, 3))),
+      // 先制突破だけは揮発を付けない(2026-12-10、カード調整 Phase 3。cardKeywords.ts の except)
       branch('rapid_entry_breach', "先制突破", stats(1, "FW貫通6ダメージを2回。", hit(6, 2, 'single', true))),
     ],
   },
@@ -130,12 +131,13 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'expose_route', affiliation: 'red', kind: 'attack', rarity: 'common',
     name: "弱点照準", lore: "先に敵の装甲の弱点を狙い、後続の攻撃に備える。",
     levels: {
-      1: stats(1, "脆弱1Tを付け、3ダメージ。", vuln(1), hit(3)),
-      2: stats(1, "脆弱1Tを付け、5ダメージ。", vuln(1), hit(5)),
+      // 2026-12-10(カード調整 Phase 3):脆弱 1T→2T、照準保持 5→7・脆弱3T、即応照準 3→5
+      1: stats(1, "脆弱2Tを付け、3ダメージ。", vuln(2), hit(3)),
+      2: stats(1, "脆弱2Tを付け、5ダメージ。", vuln(2), hit(5)),
     },
     branches: [
-      branch('expose_route_persist', "照準保持", stats(1, "脆弱2Tを付け、5ダメージ。", vuln(2), hit(5))),
-      branch('expose_route_instant', "即応照準", stats(0, "脆弱1Tを付け、3ダメージ。", vuln(1), hit(3))),
+      branch('expose_route_persist', "照準保持", stats(1, "脆弱3Tを付け、7ダメージ。", vuln(3), hit(7))),
+      branch('expose_route_instant', "即応照準", stats(0, "脆弱1Tを付け、5ダメージ。", vuln(1), hit(5))),
     ],
   },
   chain_finisher: {
@@ -159,7 +161,8 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('target_queue_quick', "即応キュー", stats(1, "FW8、次の攻撃+3、2枚引く。", fw(8), atk(3), draw(2))),
-      branch('target_queue_precise', "高出力キュー", stats(1, "FW4、次の攻撃+5、1枚引く。", fw(4), atk(5), draw(1))),
+      // 2026-12-10(カード調整 Phase 3):次の攻撃 +5→+8
+      branch('target_queue_precise', "高出力キュー", stats(1, "FW4、次の攻撃+8、1枚引く。", fw(4), atk(8), draw(1))),
     ],
   },
   crossfire: {
@@ -171,15 +174,17 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('crossfire_spread', "散開射撃", stats(1, "敵全体に2ダメージを3回(状態異常の敵にはさらに+5)。", hit(2, 3, 'all'), debuffed(5, 'all'))),
-      branch('crossfire_pierce', "貫通射線", stats(2, "敵全体にFW貫通5ダメージを2回。", hit(5, 2, 'all', true))),
+      // 2026-12-10(カード調整 Phase 3):2EN→1EN
+      branch('crossfire_pierce', "貫通射線", stats(1, "敵全体にFW貫通5ダメージを2回。", hit(5, 2, 'all', true))),
     ],
   },
   breach_window: {
     id: 'breach_window', affiliation: 'red', kind: 'attack', rarity: 'rare',
     name: "突破の窓", lore: "root権限を取った瞬間だけ開く窓から、重い一撃を通す。",
     levels: {
-      1: stats(2, "14ダメージ。root#なら追加8。", hit(14), priv('root', 8)),
-      2: stats(2, "18ダメージ。root#なら追加10。", hit(18), priv('root', 10)),
+      // 2026-12-10(カード調整 Phase 3):14→18、18→22
+      1: stats(2, "18ダメージ。root#なら追加8。", hit(18), priv('root', 8)),
+      2: stats(2, "22ダメージ。root#なら追加10。", hit(22), priv('root', 10)),
     },
     branches: [
       branch('breach_window_solo', "単独突破", stats(2, "FW貫通26ダメージ。", hit(26, 1, 'single', true))),
