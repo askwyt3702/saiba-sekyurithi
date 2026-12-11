@@ -25,11 +25,31 @@ function afterCaption(preview: CardUpgradePreview) {
 
 function EyeIcon({ closed }: { closed: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" fill="none" stroke="currentColor"
-        strokeWidth="1.9" strokeLinejoin="round" />
-      <circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" strokeWidth="1.9" />
-      {closed && <path d="M4 4 20 20" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />}
+    <svg viewBox="0 0 16 16" fill="currentColor" stroke="none" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+      <rect x="5" y="3" width="6" height="1" />
+      <rect x="3" y="4" width="2" height="1" />
+      <rect x="11" y="4" width="2" height="1" />
+      <rect x="2" y="5" width="1" height="1" />
+      <rect x="13" y="5" width="1" height="1" />
+      <rect x="1" y="6" width="1" height="4" />
+      <rect x="14" y="6" width="1" height="4" />
+      <rect x="2" y="10" width="1" height="1" />
+      <rect x="13" y="10" width="1" height="1" />
+      <rect x="3" y="11" width="2" height="1" />
+      <rect x="11" y="11" width="2" height="1" />
+      <rect x="5" y="12" width="6" height="1" />
+      <rect x="6" y="6" width="4" height="4" />
+      {closed && (
+        <>
+          <rect x="1" y="1" width="2" height="2" />
+          <rect x="3" y="3" width="2" height="2" />
+          <rect x="5" y="5" width="2" height="2" />
+          <rect x="7" y="7" width="2" height="2" />
+          <rect x="9" y="9" width="2" height="2" />
+          <rect x="11" y="11" width="2" height="2" />
+          <rect x="13" y="13" width="2" height="2" />
+        </>
+      )}
     </svg>
   );
 }

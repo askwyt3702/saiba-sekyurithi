@@ -83,6 +83,10 @@ export const GAME_ICON_NAMES = [
   'terminal',
   'forge',
   'package',
+  'volumeOn',
+  'volumeOff',
+  'pencil',
+  'warning',
 ] as const;
 
 export type GameIconName = (typeof GAME_ICON_NAMES)[number];

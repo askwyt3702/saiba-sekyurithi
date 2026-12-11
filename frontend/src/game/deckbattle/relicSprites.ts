@@ -26,7 +26,26 @@ export const RELIC_SPRITE_FLAT = {
 
 export const RELIC_SPRITE_OUTLINE = '#02060c';
 
-export const RELIC_SPRITES: Record<Exclude<RelicId, 'tactical_processor'>, readonly string[]> = {
+export const RELIC_SPRITES: Record<RelicId, readonly string[]> = {
+  // ── 標準侵入者 固有能力 ───────────────────
+  tactical_processor: [ // 攻撃(赤)・防御(青)・解析(紫)の3モード切替プロセッサ
+    '................',
+    '................',
+    '....y..yy..y....',
+    '..ssssssssssss..',
+    '..skkkkkkkkkks..',
+    '..skrwkcwkpwks..',
+    '..skrrkcckppks..',
+    '..skrrkcckppks..',
+    '..skrrkcckppks..',
+    '..skkkkkkkkkks..',
+    '..ssssyyyyssss..',
+    '..ssssssssssss..',
+    '....y..yy..y....',
+    '................',
+    '................',
+    '................',
+  ],
   // ── 防御(シアン) ─────────────────────────
   adaptive_filter: [ // レンガの盾(ファイアウォール)
     '................',

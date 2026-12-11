@@ -200,13 +200,13 @@
   background: rgba(2, 24, 20, 0.72);
   border: 1px solid rgba(0, 240, 255, 0.28);
   padding: 4px 12px;
-  border-radius: 3px;
+  border-radius: 0;
 }
 
 .ts-pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
   background: #00ff88;
   box-shadow: 0 0 8px #00ff88;
   animation: ts-pulse 1.8s ease-in-out infinite;
@@ -253,8 +253,8 @@
   width: 590px;
   max-width: 94%;
   background: linear-gradient(165deg, rgba(3, 18, 13, 0.9) 0%, rgba(2, 10, 8, 0.94) 100%);
-  border: 1px solid rgba(0, 255, 136, 0.34);
-  border-radius: 8px;
+  border: 2px solid rgba(0, 255, 136, 0.42);
+  border-radius: 0;
   padding: 26px 40px 28px;
   text-align: center;
   display: flex;
@@ -397,14 +397,14 @@
   background: rgba(0, 229, 255, 0.08);
   border: 1px solid rgba(0, 229, 255, 0.3);
   padding: 4px 14px;
-  border-radius: 999px;
+  border-radius: 0;
   margin: 0 0 12px;
 }
 
 .ts-label-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 0;
   background: #00ff88;
 }
 
@@ -497,8 +497,8 @@
   width: 100%;
   background: rgba(1, 9, 6, 0.85);
   border: 1px solid rgba(0, 255, 136, 0.24);
-  border-left: 3px solid #00ff88;
-  border-radius: 4px;
+  border-left: 4px solid #00ff88;
+  border-radius: 0;
   padding: 9px 14px;
   margin-bottom: 20px;
   text-align: left;
@@ -566,18 +566,19 @@
   width: 100%;
   padding: 13px 20px;
   background: linear-gradient(100deg, rgba(0, 128, 64, 0.88) 0%, rgba(0, 170, 120, 0.85) 55%, rgba(0, 140, 155, 0.88) 100%);
-  border: 1.5px solid #3dffaa;
+  border: 2px solid #3dffaa;
   color: #ffffff;
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   box-shadow:
-    0 0 22px rgba(0, 255, 136, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    0 4px 0 #02060c,
+    0 0 20px rgba(0, 255, 136, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end), border-color 100ms steps(2, end);
 }
 
 .ts-btn-start::after {
@@ -587,9 +588,8 @@
   left: -130%;
   width: 70%;
   height: 100%;
-  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
-  transform: skewX(-20deg);
-  animation: ts-btn-sheen 3.6s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.24) 40% 60%, transparent 100%);
+  animation: ts-btn-sheen 3.6s steps(8, end) infinite;
   pointer-events: none;
 }
 
@@ -639,7 +639,7 @@
   font-weight: 600;
   letter-spacing: 2.5px;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -673,7 +673,7 @@
   background: #040f0a;
   border: 1px solid rgba(0, 255, 136, 0.42);
   border-top: 2px solid #00ff88;
-  border-radius: 6px;
+  border-radius: 0;
   color: #e6f5ec;
   box-shadow: 0 20px 54px rgba(0, 0, 0, 0.92);
   overflow: hidden;
@@ -745,7 +745,7 @@
 .ts-toggle-btn {
   min-width: 66px;
   padding: 6px 14px;
-  border-radius: 3px;
+  border-radius: 0;
   font-family: var(--mono);
   font-size: 11.5px;
   font-weight: 700;
@@ -791,7 +791,7 @@
 .ts-credit-box {
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(0, 255, 136, 0.18);
-  border-radius: 4px;
+  border-radius: 0;
   padding: 10px 12px;
   font-family: var(--mono);
   font-size: 11px;
@@ -814,8 +814,8 @@
 .ts-modal-ok {
   padding: 7px 24px;
   background: rgba(0, 130, 65, 0.5);
-  border: 1px solid #00e676;
-  border-radius: 3px;
+  border: 2px solid #00e676;
+  border-radius: 0;
   color: #eafff2;
   font-family: var(--heading);
   font-size: 11.5px;
@@ -932,6 +932,6 @@ html[data-compact-landscape="true"] .ts-btn-sub {
 .ts-hud-top { justify-content: flex-end; }
 .ts-root :focus-visible { outline: 2px solid #a0eeff; outline-offset: 3px; }
 
-.ts-settings .ts-modal-header { border-radius: 10px; }
+.ts-settings .ts-modal-header { border-radius: 0; }
 .ts-settings .ts-modal-body { padding-inline: 0; }
 .ts-settings .ts-modal-footer { padding-inline: 0; }

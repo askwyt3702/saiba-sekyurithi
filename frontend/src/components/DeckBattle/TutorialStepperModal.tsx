@@ -121,7 +121,7 @@ export function TutorialSlideGuide({
               </h3>
               <p className="db-tutorial-modal__text">{slide.body}</p>
               {slide.highlight && (
-                <div className="db-tutorial-modal__highlight">💡 {slide.highlight}</div>
+                <div className="db-tutorial-modal__highlight"><GameIcon name="hint" /> {slide.highlight}</div>
               )}
             </div>
 

@@ -200,12 +200,44 @@ svg text {
 }
 
 #root *::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.48);
-  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.52);
+  border-radius: 0;
 }
 
 #root *::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 189, 248, 0.75);
+}
+
+/* 音量スライダーも角丸なしの16-bitピクセルバー・角型ノブへ統一 */
+#root input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 8px;
+  border: 2px solid rgba(79, 195, 232, 0.6);
+  border-radius: 0;
+  background: #040c18;
+  cursor: pointer;
+}
+
+#root input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 16px;
+  border: 2px solid #e0f2fe;
+  border-radius: 0;
+  background: #38bdf8;
+  box-shadow: 2px 2px 0 #02060c;
+  cursor: pointer;
+}
+
+#root input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 16px;
+  border: 2px solid #e0f2fe;
+  border-radius: 0;
+  background: #38bdf8;
+  box-shadow: 2px 2px 0 #02060c;
+  cursor: pointer;
 }
 
 h1,
@@ -241,7 +273,7 @@ code,
 .counter {
   font-family: var(--mono);
   display: inline-flex;
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--text-h);
 }
 

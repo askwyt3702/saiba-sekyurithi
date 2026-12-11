@@ -560,7 +560,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
               setDrawMode((prev) => !prev);
             }}
           >
-            ✏ {drawMode ? '描画終了' : '線を描く'}
+            <GameIcon name="pencil" /> {drawMode ? '描画終了' : '線を描く'}
           </button>
           {!drawMode && strokes.length > 0 && (
             <button
@@ -598,7 +598,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
 
         {drawMode && (
           <div className="rm-drawbar" role="toolbar" aria-label="攻略ルート線の描画ツール">
-            <span className="rm-drawbar__hint">✏ マップ上をドラッグして攻略ルートを描けます（マス移動は描画終了後）</span>
+            <span className="rm-drawbar__hint"><GameIcon name="pencil" /> マップ上をドラッグして攻略ルートを描けます（マス移動は描画終了後）</span>
             <div className="rm-drawbar__colors" role="radiogroup" aria-label="ペンの色">
               {PEN_COLORS.map((c) => (
                 <button

@@ -176,9 +176,10 @@
 
 .db-growth-compare__box {
   padding: 12px 15px;
-  border-radius: 6px;
-  border: 1px solid #294562;
-  background: rgba(11, 24, 40, 0.9);
+  border-radius: 0;
+  border: 2px solid #294562;
+  background: rgba(11, 24, 40, 0.94);
+  box-shadow: 0 4px 0 #02060c;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -207,10 +208,10 @@
 .db-growth-compare__pill {
   font-family: var(--font-cyber);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 1px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 0;
 }
 
 .db-growth-compare__pill--before {
@@ -240,12 +241,12 @@
 
 .db-growth-compare__cost-down {
   font-family: var(--font-cyber);
-  font-size: 9.5px;
-  font-weight: 800;
+  font-size: 10px;
+  font-weight: 700;
   color: #041c12;
   background: #34d399;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: 0;
 }
 
 .db-growth-compare__name {
@@ -341,10 +342,10 @@
   font-weight: 700;
   letter-spacing: 1px;
   color: #a9d5fa;
-  background: rgba(15, 38, 60, 0.85);
-  border: 1px solid rgba(88, 168, 242, 0.45);
+  background: rgba(15, 38, 60, 0.9);
+  border: 2px solid rgba(88, 168, 242, 0.55);
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: 0;
   justify-self: center;
 }
 
@@ -405,15 +406,15 @@
   gap: 8px;
   padding: 8px 8px 10px;
   color: #a5f6e2;
-  border: 1.5px solid rgba(88, 200, 181, 0.52);
-  border-radius: 6px;
-  background: rgba(8, 26, 36, 0.92);
+  border: 2px solid rgba(88, 200, 181, 0.58);
+  border-radius: 0;
+  background: rgba(8, 26, 36, 0.94);
   font: inherit;
   cursor: pointer;
   grid-column: 1;
   grid-row: 1;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-  transition: translate 180ms ease, filter 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  box-shadow: 0 5px 0 #02060c;
+  transition: translate 120ms steps(3, end), filter 120ms steps(2, end), border-color 120ms steps(2, end), box-shadow 120ms steps(2, end);
   --branch-from: 180px;
   animation: db-growth-branch 420ms cubic-bezier(.19,1,.22,1) 180ms both;
 }
@@ -437,13 +438,14 @@
 
 .db-growth-candidate__cta {
   padding: 7px 10px;
-  border-radius: 4px;
-  background: linear-gradient(95deg, rgba(16, 185, 129, 0.25), rgba(45, 212, 191, 0.28));
-  border: 1px solid rgba(125, 252, 224, 0.55);
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.3), rgba(45, 212, 191, 0.22));
+  border: 2px solid rgba(125, 252, 224, 0.65);
+  box-shadow: 0 2px 0 #02060c;
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
   color: #e8fff9;
-  transition: background 180ms ease, color 180ms ease;
+  transition: background 120ms steps(2, end), color 120ms steps(2, end);
 }
 
 .db-growth-branches--3 {

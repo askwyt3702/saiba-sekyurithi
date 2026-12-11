@@ -130,8 +130,13 @@ function StatsComparison({
 
       <div className="db-growth-compare__arrow" aria-hidden="true">
         <span className="db-growth-compare__arrow-label">{evolution ? 'EVOLVE' : 'UP'}</span>
-        <svg viewBox="0 0 48 28" className="db-growth-compare__arrow-svg">
-          <path d="M4 14 H36 M27 5 L38 14 L27 23" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        <svg viewBox="0 0 24 14" fill="currentColor" shapeRendering="crispEdges" className="db-growth-compare__arrow-svg">
+          <rect x="1" y="6" width="15" height="2" />
+          <rect x="13" y="2" width="2" height="2" />
+          <rect x="15" y="4" width="2" height="2" />
+          <rect x="17" y="6" width="3" height="2" />
+          <rect x="15" y="8" width="2" height="2" />
+          <rect x="13" y="10" width="2" height="2" />
         </svg>
       </div>
 
@@ -226,7 +231,7 @@ function EvolutionComplete({ choice, onComplete }: { choice: EvolutionChoice; on
       <h2 className="db-growth-title">EVOLUTION COMPLETE</h2>
       <GrowthFlight {...choice} evolution />
       <p className="db-growth-sub">
-        {getCardStats(choice.before).name} <strong className="db-growth-sub__arrow">➜</strong> <strong>{getCardStats(choice.after).name}</strong>
+        {getCardStats(choice.before).name} <strong className="db-growth-sub__arrow">→</strong> <strong>{getCardStats(choice.after).name}</strong>
       </p>
       <StatsComparison {...choice} evolution />
       <div className="db-growth-actions db-event-submit-wrap db-event-submit-wrap--ready">
@@ -303,8 +308,13 @@ export function EvolutionOverlay({ cards, loadoutId, isTutorial = false, onChoos
             {branches.length >= 2 && (
               <div className="db-growth-branch-arrow db-growth-branch-arrow--left" aria-hidden="true">
                 <span className="db-growth-branch-arrow__label">ROUTE A</span>
-                <svg viewBox="0 0 46 28" className="db-growth-branch-arrow__svg">
-                  <path d="M42 14 H10 M19 5 L8 14 L19 23" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                <svg viewBox="0 0 24 14" fill="currentColor" shapeRendering="crispEdges" className="db-growth-branch-arrow__svg">
+                  <rect x="8" y="6" width="15" height="2" />
+                  <rect x="9" y="2" width="2" height="2" />
+                  <rect x="7" y="4" width="2" height="2" />
+                  <rect x="4" y="6" width="3" height="2" />
+                  <rect x="7" y="8" width="2" height="2" />
+                  <rect x="9" y="10" width="2" height="2" />
                 </svg>
               </div>
             )}
@@ -312,8 +322,13 @@ export function EvolutionOverlay({ cards, loadoutId, isTutorial = false, onChoos
               <span className="db-growth-branch-arrow__label">
                 {branches.length === 1 ? 'EVOLVE' : branches.length >= 3 ? 'ROUTE B / C' : 'ROUTE B'}
               </span>
-              <svg viewBox="0 0 46 28" className="db-growth-branch-arrow__svg">
-                <path d="M4 14 H36 M27 5 L38 14 L27 23" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 24 14" fill="currentColor" shapeRendering="crispEdges" className="db-growth-branch-arrow__svg">
+                <rect x="1" y="6" width="15" height="2" />
+                <rect x="13" y="2" width="2" height="2" />
+                <rect x="15" y="4" width="2" height="2" />
+                <rect x="17" y="6" width="3" height="2" />
+                <rect x="15" y="8" width="2" height="2" />
+                <rect x="13" y="10" width="2" height="2" />
               </svg>
             </div>
             {branches.map((branch, idx) => {

@@ -9,7 +9,7 @@ const runCache = new Map<RelicId, RelicSpriteRun[]>();
 function runsOf(id: RelicId) {
   let runs = runCache.get(id);
   if (!runs) {
-    runs = relicSpriteRuns(RELIC_SPRITES[id === 'tactical_processor' ? 'adaptive_filter' : id]);
+    runs = relicSpriteRuns(RELIC_SPRITES[id]);
     runCache.set(id, runs);
   }
   return runs;

@@ -30,7 +30,12 @@ function resolveEnemyImage(
   loadoutId?: LoadoutId,
   securityLevel = 0,
 ): string | undefined {
-  const baseId = defId === 'argus_tutorial' ? 'argus' : defId;
+  const baseId =
+    defId === 'argus_tutorial'
+      ? 'argus'
+      : defId === 'scanner_tutorial'
+        ? 'scanner_bot'
+        : defId;
   if (loadoutId && TEAM_VARIANT_BOSS_IDS.has(defId)) {
     const highTier = securityLevel >= 3;
     if (highTier && ENEMY_IMAGE_BY_ID[`boss_${loadoutId}_high`]) {

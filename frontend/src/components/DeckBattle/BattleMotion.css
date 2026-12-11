@@ -34,12 +34,12 @@
   font-size: 12px;
 }
 
-/* ターン切り替わりカットイン：アニメ調・斜めスラッシュ帯 */
+/* ターン切り替わりカットイン：16-bit アーケード・ドットバナー */
 .db-turn-cue {
   --cue-accent: #34f5a8;
   --cue-accent-2: #38bdf8;
   --cue-glow: rgba(52, 245, 168, 0.78);
-  --cue-bg: rgba(4, 18, 28, 0.9);
+  --cue-bg: rgba(4, 18, 28, 0.94);
   position: absolute;
   z-index: 16;
   top: 26%;
@@ -50,17 +50,15 @@
   padding: 12px 0;
   pointer-events: none;
   overflow: hidden;
-  transform: rotate(-3deg);
-  animation: db-turn-cue-player 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: db-turn-cue-player 750ms steps(8, end) both;
 }
 
 .db-turn-cue--enemy {
   --cue-accent: #ff4d6d;
   --cue-accent-2: #fb7185;
   --cue-glow: rgba(244, 63, 94, 0.85);
-  --cue-bg: rgba(34, 6, 16, 0.92);
-  transform: rotate(3deg);
-  animation: db-turn-cue-enemy 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --cue-bg: rgba(34, 6, 16, 0.94);
+  animation: db-turn-cue-enemy 750ms steps(8, end) both;
 }
 
 .db-turn-cue__band {
@@ -70,14 +68,14 @@
   border-bottom: 2px solid var(--cue-accent-2);
   background:
     repeating-linear-gradient(
-      125deg,
-      rgba(255, 255, 255, 0.05) 0 10px,
-      transparent 10px 24px
+      0deg,
+      rgba(255, 255, 255, 0.04) 0 2px,
+      transparent 2px 4px
     ),
     linear-gradient(90deg, transparent 0%, var(--cue-bg) 16%, var(--cue-bg) 84%, transparent 100%);
   box-shadow:
-    0 0 24px var(--cue-glow),
-    inset 0 0 18px rgba(0, 0, 0, 0.65);
+    0 4px 0 #020612,
+    0 0 18px var(--cue-glow);
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
@@ -85,20 +83,20 @@
 .db-turn-cue--enemy .db-turn-cue__band {
   background:
     repeating-linear-gradient(
-      125deg,
-      rgba(255, 77, 109, 0.14) 0 10px,
-      transparent 10px 22px
+      0deg,
+      rgba(255, 77, 109, 0.12) 0 2px,
+      transparent 2px 4px
     ),
     linear-gradient(90deg, transparent 0%, var(--cue-bg) 16%, var(--cue-bg) 84%, transparent 100%);
 }
 
-/* 帯の中央を走り抜ける光のフラッシュスラッシュ */
+/* 帯の中央を走り抜ける離散ピクセルフラッシュ */
 .db-turn-cue__band::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
-  animation: db-turn-cue-sheen 680ms ease-out both;
+  background: linear-gradient(90deg, transparent 36%, rgba(255, 255, 255, 0.42) 46% 54%, transparent 64%);
+  animation: db-turn-cue-sheen 680ms steps(6, end) both;
 }
 
 .db-turn-cue__inner {
@@ -108,35 +106,34 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  transform: skewX(-14deg);
 }
 
 .db-turn-cue__sub {
-  padding: 1px 10px;
-  font-family: var(--term-mono, monospace);
+  padding: 2px 10px;
+  font-family: var(--term-mono, var(--font-dot));
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.24em;
   color: #030a14;
   background: var(--cue-accent);
-  box-shadow: 2px 2px 0 rgba(2, 6, 18, 0.9), 0 0 10px var(--cue-glow);
+  box-shadow: 2px 2px 0 rgba(2, 6, 18, 0.95);
 }
 
 .db-turn-cue__title {
   font-family: var(--font-digits, inherit);
-  font-size: 38px;
-  font-weight: 900;
-  font-style: italic;
+  font-size: 36px;
+  font-weight: 700;
+  font-style: normal;
   letter-spacing: 0.14em;
-  line-height: 1.05;
+  line-height: 1.08;
   color: #ffffff;
   text-shadow:
-    -2px -2px 0 #020612,
-     2px -2px 0 #020612,
-    -2px  2px 0 #020612,
+    -2px  0   0 #020612,
+     2px  0   0 #020612,
+     0   -2px 0 #020612,
+     0    2px 0 #020612,
      3px  3px 0 #020612,
-     0    0  18px var(--cue-glow),
-     0    0  34px var(--cue-glow);
+     0    0  16px var(--cue-glow);
 }
 
 .db-turn-cue--enemy .db-turn-cue__title {
@@ -228,38 +225,38 @@
 @keyframes db-turn-cue-player {
   0% {
     opacity: 0;
-    transform: rotate(-3deg) translate3d(-14%, 0, 0) scaleY(0.25);
+    transform: translate3d(-14%, 0, 0) scaleY(0.25);
   }
   12% {
     opacity: 1;
-    transform: rotate(-3deg) translate3d(0, 0, 0) scaleY(1.04);
+    transform: translate3d(0, 0, 0) scaleY(1.04);
   }
   82% {
     opacity: 1;
-    transform: rotate(-3deg) translate3d(1.5%, 0, 0) scaleY(1);
+    transform: translate3d(1.5%, 0, 0) scaleY(1);
   }
   100% {
     opacity: 0;
-    transform: rotate(-3deg) translate3d(12%, 0, 0) scaleY(0.2);
+    transform: translate3d(12%, 0, 0) scaleY(0.2);
   }
 }
 
 @keyframes db-turn-cue-enemy {
   0% {
     opacity: 0;
-    transform: rotate(3deg) translate3d(14%, 0, 0) scaleY(0.25);
+    transform: translate3d(14%, 0, 0) scaleY(0.25);
   }
   12% {
     opacity: 1;
-    transform: rotate(3deg) translate3d(0, 0, 0) scaleY(1.04);
+    transform: translate3d(0, 0, 0) scaleY(1.04);
   }
   82% {
     opacity: 1;
-    transform: rotate(3deg) translate3d(-1.5%, 0, 0) scaleY(1);
+    transform: translate3d(-1.5%, 0, 0) scaleY(1);
   }
   100% {
     opacity: 0;
-    transform: rotate(3deg) translate3d(-12%, 0, 0) scaleY(0.2);
+    transform: translate3d(-12%, 0, 0) scaleY(0.2);
   }
 }
 
@@ -417,36 +414,35 @@ html[data-compact-landscape="true"] .db-turn-cue__title {
   flex-direction: column;
   align-items: flex-start;
   gap: 5px;
-  transform: skewX(-10deg);
-  animation: db-spot-label var(--spot-ms, 1050ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: db-spot-label var(--spot-ms, 1050ms) steps(8, end) both;
 }
 
 .db-victory-spot__tag {
   padding: 2px 10px;
-  font-family: var(--term-mono, monospace);
+  font-family: var(--term-mono, var(--font-dot));
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.22em;
   color: #030a14;
   background: var(--spot-color);
-  box-shadow: 2px 2px 0 rgba(2, 6, 18, 0.9), 0 0 14px var(--spot-glow);
+  box-shadow: 2px 2px 0 rgba(2, 6, 18, 0.95);
 }
 
 .db-victory-spot__title {
   font-family: var(--font-digits, inherit);
-  font-size: 46px;
-  font-weight: 900;
-  font-style: italic;
+  font-size: 44px;
+  font-weight: 700;
+  font-style: normal;
   letter-spacing: 0.12em;
-  line-height: 1.02;
+  line-height: 1.04;
   color: #ffffff;
   text-shadow:
-    -2px -2px 0 #020612,
-     2px -2px 0 #020612,
-    -2px  2px 0 #020612,
+    -2px  0   0 #020612,
+     2px  0   0 #020612,
+     0   -2px 0 #020612,
+     0    2px 0 #020612,
      4px  4px 0 #020612,
-     0    0  20px var(--spot-glow),
-     0    0  42px var(--spot-glow);
+     0    0  20px var(--spot-glow);
 }
 
 @keyframes db-spot-fade {
@@ -485,10 +481,10 @@ html[data-compact-landscape="true"] .db-turn-cue__title {
 }
 
 @keyframes db-spot-label {
-  0% { opacity: 0; transform: skewX(-10deg) translate3d(-18px, 6px, 0) scale(0.92); }
-  20% { opacity: 1; transform: skewX(-10deg) translate3d(0, 0, 0) scale(1); }
-  84% { opacity: 1; transform: skewX(-10deg) translate3d(4px, 0, 0) scale(1); }
-  100% { opacity: 0; transform: skewX(-10deg) translate3d(16px, -4px, 0) scale(0.98); }
+  0% { opacity: 0; transform: translate3d(-18px, 6px, 0) scale(0.92); }
+  20% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  84% { opacity: 1; transform: translate3d(4px, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(16px, -4px, 0) scale(0.98); }
 }
 
 html[data-compact-landscape="true"] .db-victory-spot__title {

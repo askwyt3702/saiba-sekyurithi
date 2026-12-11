@@ -13,7 +13,7 @@
 }
 .act4-ending h1, .act4-ending h2 { color: #f3f4f6; }
 .act4-ending__skip { position: absolute; z-index: 2; inset: 22px 28px auto auto; }
-.act4-ending button { cursor: pointer; color: #e4efff; background: #12202f; border: 1px solid #667d93; border-radius: 6px; padding: 10px 17px; font: inherit; }
+.act4-ending button { cursor: pointer; color: #e4efff; background: #12202f; border: 2px solid #667d93; border-radius: 0; box-shadow: 0 3px 0 #02060c; padding: 10px 17px; font: inherit; }
 .act4-ending button:focus-visible { outline: 3px solid #a8e6ff; outline-offset: 4px; }
 .act4-ending__message { width: min(540px, calc(var(--app-w) - 45px)); font-size: 20px; }
 .act4-ending__message p { margin: 8px; }
@@ -28,7 +28,7 @@
 .act4-ending__file { width: min(610px, calc(var(--app-w) - 55px)); }
 .act4-ending__file p { font-size: 20px; line-height: 1.7; }
 .act4-archive { display: grid; gap: 8px; }
-.act4-archive details { background: #1f3247; color: #e8f2ff; padding: 10px 15px; border-radius: 6px; }
+.act4-archive details { background: #1f3247; color: #e8f2ff; padding: 10px 15px; border: 1px solid rgba(103, 215, 255, 0.35); border-radius: 0; }
 .act4-archive summary { cursor: pointer; }
 .act4-archive__clips { display: flex; gap: 7px; flex-wrap: wrap; margin-block: 10px 18px; }
 

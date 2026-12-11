@@ -3539,7 +3539,7 @@ const relicSprites = load(new URL('../src/game/deckbattle/relicSprites.ts', impo
 
 test('レリックのドット絵:全レリックに16×16の別々の絵があり、縁取りと陰影が付く', () => {
   const { RELIC_SPRITES, RELIC_SPRITE_SIZE, RELIC_SPRITE_MATERIALS, RELIC_SPRITE_FLAT, RELIC_SPRITE_OUTLINE } = relicSprites;
-  const ids = Object.keys(relics.RELIC_DEFINITIONS).filter((id) => id !== 'tactical_processor');
+  const ids = Object.keys(relics.RELIC_DEFINITIONS);
   const known = new Set(['.', ...Object.keys(RELIC_SPRITE_MATERIALS), ...Object.keys(RELIC_SPRITE_FLAT)]);
   const seen = new Map();
   for (const id of ids) {

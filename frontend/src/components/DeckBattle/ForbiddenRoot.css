@@ -69,8 +69,9 @@
   width: 162px;
   gap: 5px;
   padding: 8px;
-  border: 1px solid #953a51;
-  border-radius: 4px;
+  border: 2px solid #953a51;
+  border-radius: 0;
+  box-shadow: 0 3px 0 #040206;
   background: #180912;
   text-align: left;
   color: #ffc2d0;

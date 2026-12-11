@@ -420,6 +420,8 @@
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .db-fighter__human-img--alpha {
@@ -3041,11 +3043,10 @@
 
 .db-log__list--recent .db-log__item {
   padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(96, 205, 255, 0.28);
-  background: rgba(5, 14, 28, 0.78);
-  box-shadow: 0 2px 10px rgba(2, 6, 18, 0.55);
-  backdrop-filter: blur(4px);
+  border-radius: 0;
+  border: 2px solid rgba(96, 205, 255, 0.42);
+  background: rgba(5, 14, 28, 0.92);
+  box-shadow: 2px 2px 0 #02060c;
 }
 
 .db-log__list--full {
@@ -3058,11 +3059,10 @@
   padding: 10px 12px;
   box-sizing: border-box;
   overflow: auto;
-  border: 1.5px solid rgba(103, 232, 249, 0.55);
-  border-radius: 10px;
-  background: rgba(6, 16, 32, 0.96);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 18px rgba(56, 189, 248, 0.16);
-  backdrop-filter: blur(6px);
+  border: 2px solid rgba(103, 232, 249, 0.7);
+  border-radius: 0;
+  background: rgba(6, 16, 32, 0.97);
+  box-shadow: 0 0 0 2px #02060c, 0 5px 0 #02060c;
 }
 
 .db-log__item {
@@ -3110,7 +3110,7 @@
 .db-log__turn {
   flex-shrink: 0;
   color: #93c5fd;
-  font-family: var(--term-mono, monospace);
+  font-family: var(--term-mono, var(--font-dot));
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -3284,7 +3284,7 @@
 }
 
 .db-route-node__icon {
-  font-family: var(--font-dot), 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji';
+  font-family: var(--font-dot);
   font-size: 16px;
   line-height: 1;
 }
@@ -5239,16 +5239,15 @@
    角ばった見た目(ミッション選択画面と同じ):角の丸みをなくし、四隅に L 字の飾りを付ける
    ========================================================================== */
 
-/* 角の丸みは 2px に統一する(あとから足した部品も同じ見た目になるよう、まとめて指定) */
+/* 角の丸みは 0（ドット格子）に統一する(あとから足した部品も同じ見た目になるよう、まとめて指定) */
 .db-shell [class],
 .db-overlay,
 .db-overlay [class] {
-  border-radius: 2px !important;
+  border-radius: 0 !important;
 }
 
-/* 丸いままにするもの(帯域の玉・コストの宝石・番号・演出の輪・足元の影) */
-.db-shell :is(.db-energy, .db-card__cost, .db-event-choice__num, .db-route-node__check, .db-impact--buff, .db-impact--burn, .db-impact--guard, .db-impact--heal),
-.db-overlay :is(.db-card__cost, .db-event-choice__num),
+/* 円形エフェクト・足元の影のみ丸いままにする */
+.db-shell :is(.db-impact--buff, .db-impact--burn, .db-impact--guard, .db-impact--heal),
 .db-fighter::before,
 .db-fighter::after {
   border-radius: 50% !important;
@@ -6239,13 +6238,16 @@
   width: 560px;
   max-width: calc(100% - 40px);
   padding: 12px 16px 13px;
-  border-radius: 12px;
-  border: 2.5px solid #fde047;
-  background: linear-gradient(180deg, rgba(24, 24, 48, 0.97) 0%, rgba(12, 16, 34, 0.98) 100%);
+  border-radius: 0;
+  border: 2px solid #fde047;
+  background:
+    repeating-linear-gradient(180deg, rgba(254, 240, 138, 0.03) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, rgba(24, 24, 48, 0.98) 0% 35%, rgba(12, 16, 34, 0.99) 35% 100%);
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.86),
-    0 0 0 1px rgba(254, 240, 138, 0.35),
-    0 0 28px rgba(250, 204, 21, 0.4);
+    inset 2px 2px 0 rgba(254, 240, 138, 0.16),
+    0 0 0 2px #02060c,
+    0 5px 0 #02060c,
+    0 0 20px rgba(250, 204, 21, 0.36);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -6307,12 +6309,12 @@
 
 .db-coach-card__topic {
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 0;
   background: rgba(250, 204, 21, 0.16);
-  border: 1px solid rgba(253, 224, 71, 0.55);
+  border: 1px solid rgba(253, 224, 71, 0.6);
   color: #fef08a;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.3px;
 }
 
@@ -6324,9 +6326,9 @@
 }
 
 .db-coach-card__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
   background: rgba(148, 163, 184, 0.35);
   border: 1px solid rgba(148, 163, 184, 0.5);
 }
@@ -6359,9 +6361,9 @@
 .db-coach-card__tip {
   margin-top: 2px;
   padding: 5px 9px;
-  border-radius: 6px;
+  border-radius: 0;
   background: rgba(250, 204, 21, 0.1);
-  border-left: 3px solid #fde047;
+  border-left: 4px solid #fde047;
   color: #fef3c7;
   font-size: 12px;
   font-weight: 700;
@@ -6386,21 +6388,21 @@
 
 .db-coach-card__next-btn {
   padding: 7px 18px;
-  border-radius: 8px;
-  border: 1.5px solid #fef08a;
-  background: linear-gradient(90deg, #d97706, #f59e0b);
+  border-radius: 0;
+  border: 2px solid #fef08a;
+  background: linear-gradient(180deg, #fde047 0 38%, #f59e0b 38% 100%);
   color: #1c1917;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.55);
-  transition: transform 0.14s ease, filter 0.14s ease;
+  box-shadow: 0 3px 0 #02060c, 0 0 12px rgba(245, 158, 11, 0.45);
+  transition: transform 100ms steps(2, end), filter 100ms steps(2, end);
 }
 
 .db-coach-card__next-btn:hover {
   filter: brightness(1.08);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 /* ---------- 段階式チュートリアル・ポップアップモーダル（絶対に迷わない高コントラスト設計） ---------- */
@@ -6418,20 +6420,23 @@
 .db-tutorial-modal {
   width: min(560px, 94%);
   padding: 20px 24px 18px;
-  border-radius: 14px;
-  border: 2.5px solid #fde047;
-  background: linear-gradient(170deg, rgba(24, 28, 56, 0.98) 0%, rgba(11, 16, 36, 0.99) 100%);
+  border-radius: 0;
+  border: 2px solid #fde047;
+  background:
+    repeating-linear-gradient(180deg, rgba(254, 240, 138, 0.03) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, rgba(24, 28, 56, 0.98) 0% 35%, rgba(11, 16, 36, 0.99) 35% 100%);
   box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.9),
-    0 0 0 1px rgba(254, 240, 138, 0.35),
-    0 0 40px rgba(250, 204, 21, 0.32);
+    inset 2px 2px 0 rgba(254, 240, 138, 0.16),
+    0 0 0 2px #02060c,
+    0 6px 0 #02060c,
+    0 0 28px rgba(250, 204, 21, 0.32);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
   gap: 14px;
   text-align: left;
   box-sizing: border-box;
-  animation: db-tutorial-modal-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: db-tutorial-modal-pop 140ms steps(3, end) both;
 }
 
 .db-tutorial-modal--warning {
@@ -6468,11 +6473,12 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f59e0b, #fde047);
+  border-radius: 0;
+  border: 2px solid #02060c;
+  background: linear-gradient(180deg, #fde047 0 42%, #f59e0b 42% 100%);
   color: #1c1917;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.5px;
 }
 
@@ -6501,9 +6507,9 @@
 }
 
 .db-tutorial-modal__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
   background: rgba(148, 163, 184, 0.32);
   border: 1px solid rgba(148, 163, 184, 0.5);
 }
@@ -6515,10 +6521,10 @@
 
 .db-tutorial-modal__dot--active {
   width: 20px;
-  border-radius: 999px;
+  border-radius: 0;
   background: #fde047;
   border-color: #fef9c3;
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.85);
 }
 
 .db-tutorial-modal__body {
@@ -6546,12 +6552,12 @@
 
 .db-tutorial-modal__highlight {
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(250, 204, 21, 0.12);
   border-left: 4px solid #fde047;
   color: #fef3c7;
   font-size: 13.5px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.5;
 }
 
@@ -6572,17 +6578,18 @@
 
 .db-tutorial-modal__btn {
   padding: 10px 22px;
-  border-radius: 8px;
+  border-radius: 0;
   font-family: inherit;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
   cursor: pointer;
-  transition: transform 0.14s ease, filter 0.14s ease;
+  box-shadow: 0 3px 0 #02060c;
+  transition: transform 100ms steps(2, end), filter 100ms steps(2, end);
 }
 
 .db-tutorial-modal__btn--back {
-  border: 1px solid rgba(148, 163, 184, 0.55);
-  background: rgba(30, 41, 59, 0.85);
+  border: 2px solid rgba(148, 163, 184, 0.55);
+  background: rgba(30, 41, 59, 0.88);
   color: #e2e8f0;
 }
 
@@ -6592,10 +6599,10 @@
 }
 
 .db-tutorial-modal__btn--primary {
-  border: 1.5px solid #fef08a;
-  background: linear-gradient(95deg, #d97706 0%, #f59e0b 55%, #eab308 100%);
+  border: 2px solid #fef08a;
+  background: linear-gradient(180deg, #fde047 0 36%, #f59e0b 36% 100%);
   color: #1c1917;
-  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 3px 0 #02060c, 0 0 14px rgba(245, 158, 11, 0.45);
 }
 
 .db-tutorial-modal--warning .db-tutorial-modal__btn--primary {
@@ -6678,9 +6685,11 @@
   width: min(820px, 94%);
   padding: 22px 26px 20px;
   border: 2px solid #34d399;
-  border-radius: 12px;
-  background: linear-gradient(170deg, rgba(6, 30, 34, 0.98) 0%, rgba(4, 12, 22, 0.98) 100%);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.88), 0 0 42px rgba(16, 185, 129, 0.28);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(52, 211, 153, 0.03) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, rgba(6, 30, 34, 0.98) 0% 35%, rgba(4, 12, 22, 0.99) 35% 100%);
+  box-shadow: 0 0 0 2px #02060c, 0 6px 0 #02060c, 0 0 28px rgba(16, 185, 129, 0.28);
   color: #ecfdf5;
   display: flex;
   flex-direction: column;
@@ -6699,12 +6708,12 @@
 
 .db-tutorial-complete__kicker {
   padding: 3px 12px;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(16, 185, 129, 0.2);
-  border: 1px solid rgba(52, 211, 153, 0.6);
+  border: 2px solid rgba(52, 211, 153, 0.65);
   color: #6ee7b7;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 1.6px;
 }
 
@@ -6733,9 +6742,9 @@
   flex-direction: column;
   gap: 3px;
   padding: 9px 11px;
-  border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  background: rgba(15, 23, 42, 0.76);
+  border-radius: 0;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(15, 23, 42, 0.82);
   text-align: left;
 }
 
@@ -6766,16 +6775,16 @@
 
 .db-tutorial-complete__cta {
   padding: 11px 28px;
-  border-radius: 8px;
-  border: 1.5px solid #6ee7b7;
-  background: linear-gradient(95deg, #059669 0%, #10b981 55%, #0284c7 100%);
+  border-radius: 0;
+  border: 2px solid #6ee7b7;
+  background: linear-gradient(180deg, #10b981 0 40%, #059669 40% 100%);
   color: #ffffff;
   font-family: inherit;
   font-size: 14.5px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.8px;
   cursor: pointer;
-  box-shadow: 0 6px 24px rgba(16, 185, 129, 0.42);
+  box-shadow: 0 4px 0 #02060c, 0 0 18px rgba(16, 185, 129, 0.42);
 }
 
 .db-tutorial-complete__cta:hover {
@@ -8333,8 +8342,8 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   top: 30px;
   right: 6px;
   padding: 2px 5px;
-  border: 1px solid currentColor;
-  border-radius: 3px;
+  border: 2px solid currentColor;
+  border-radius: 0;
   color: #fff1c2;
   background: #191923;
   font-size: 11px;

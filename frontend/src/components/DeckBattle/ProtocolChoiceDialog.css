@@ -4,10 +4,10 @@
 .db-protocol-choice {
   width: 460px;
   padding: 20px 24px 16px;
-  border: 1.5px solid rgba(159, 179, 200, 0.6);
-  border-radius: 6px;
+  border: 2px solid rgba(159, 179, 200, 0.72);
+  border-radius: 0;
   background: #07111d;
-  box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 2px #02060c, 0 6px 0 #02060c;
   color: #dbe7f3;
   text-align: center;
 }
@@ -58,8 +58,8 @@
 .db-protocol-choice__cancel {
   margin-top: 14px;
   padding: 5px 18px;
-  border: 1px solid rgba(159, 179, 200, 0.5);
-  border-radius: 3px;
+  border: 2px solid rgba(159, 179, 200, 0.55);
+  border-radius: 0;
   background: transparent;
   color: #9fb3c8;
   font: inherit;

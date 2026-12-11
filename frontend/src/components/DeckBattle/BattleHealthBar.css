@@ -1,5 +1,7 @@
 /* ==========================================================================
-   戦闘画面 HP / FW 案12：ペルソナ／アニメ調・大胆な斜めスラッシュ＆特大斜体ナンバー
+   戦闘画面 HP / FW ゲージ：16-bit サイバーパンク・ピクセルゲージ
+   DotGothic16・StatusIcon・PixelDock と同じ水平垂直のドット格子に統一し、
+   斜体・斜めシアーを廃した高視認性の段付きピクセルバーで描画する。
    ========================================================================== */
 .db-health.db-health--slash {
   --sl-accent: #ff4d6d;
@@ -42,20 +44,22 @@
   min-width: 0;
   height: auto;
   border: none;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   overflow: visible;
 }
 
-/* プレイヤー被弾時：.db-player--hit .db-bar--player の揺れに合わせて斜め帯も赤フラッシュ */
+/* プレイヤー被弾時：.db-player--hit .db-bar--player の揺れに合わせてピクセル枠も赤フラッシュ */
 .db-player--hit .db-slash__ribbon {
   border-color: #ff4d6d;
   box-shadow:
-    4px 4px 0 #ff4d6d,
-    0 0 18px rgba(244, 63, 94, 0.92);
+    0 0 0 2px #020612,
+    3px 3px 0 #ff4d6d,
+    0 0 14px rgba(244, 63, 94, 0.9);
 }
 
-/* 上段：反転斜めHP/FWタブ＋枠を飛び出す特大斜体ナンバー */
+/* 上段：水平ピクセルHP/FWタグ＋正立ドットHPナンバー */
 .db-health .db-bar__text.db-slash__head {
   position: relative;
   z-index: 4;
@@ -63,7 +67,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: -5px;
+  margin-bottom: -2px;
   padding: 0 2px;
   line-height: 1;
 }
@@ -71,29 +75,29 @@
 .db-slash__tags {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding-bottom: 4px;
 }
 
 .db-slash__hp-tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  background: var(--sl-accent);
-  color: #050a14;
-  transform: skewX(-18deg);
-  box-shadow: 2px 2px 0 #020612, 0 0 8px var(--sl-glow);
+  padding: 2px 6px;
+  border: 2px solid #020612;
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--sl-hi) 0 34%, var(--sl-accent) 34% 100%);
+  color: #040a14;
+  box-shadow: 2px 2px 0 #020612, 0 0 6px var(--sl-glow);
 }
 
 .db-slash__hp-tag em {
   font-style: normal;
-  font-size: 9.5px;
-  font-weight: 900;
+  font-size: 10px;
+  font-weight: 700;
   letter-spacing: 0.1em;
-  transform: skewX(18deg);
 }
 
-/* FW展開時に左横にカチッと大きく現れる盾アイコン付きシアンFWプレート */
+/* FW展開時に左横にカチッと現れるピクセル盾付きシアンFWプレート */
 .db-health__shield.db-slash__fw-tag {
   display: inline-flex;
   align-items: center;
@@ -102,26 +106,25 @@
   opacity: 0;
   overflow: hidden;
   border: 0 solid #e0f2fe;
-  background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 52%, #38bdf8 100%);
+  border-radius: 0;
+  background: linear-gradient(180deg, #38bdf8 0 34%, #0284c7 34% 76%, #075985 76% 100%);
   color: #ffffff;
-  transform: skewX(-18deg);
-  box-shadow: 2.5px 2.5px 0 #020612, 0 0 14px rgba(56, 189, 248, 0.95);
+  box-shadow: 0 0 0 2px #020612, 2px 2px 0 #020612, 0 0 10px rgba(56, 189, 248, 0.85);
   pointer-events: none;
-  transition: max-width 180ms ease, padding 180ms ease, border-width 140ms ease, opacity 160ms ease;
+  transition: max-width 140ms steps(3, end), padding 140ms steps(3, end), border-width 100ms steps(2, end), opacity 120ms steps(2, end);
 }
 
 .db-health[data-protected] .db-health__shield.db-slash__fw-tag {
   max-width: 116px;
-  padding: 2px 9px 2px 7px;
-  border-width: 1.5px;
+  padding: 1px 7px 1px 6px;
+  border-width: 2px;
   opacity: 1;
 }
 
 .db-slash__fw-tag > span {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  transform: skewX(18deg);
+  gap: 4px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -131,55 +134,55 @@
   height: 12px;
   flex: none;
   fill: #e0f2fe;
-  stroke: #031326;
-  stroke-width: 1.2;
-  filter: drop-shadow(0 0 4px rgba(224, 242, 254, 0.85));
+  stroke: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 #020612);
 }
 
 .db-slash__fw-tag em {
   font-style: normal;
-  font-size: 8.5px;
-  font-weight: 900;
+  font-size: 9px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: #e0f2fe;
   text-shadow: 1px 1px 0 #020612;
 }
 
 .db-slash__fw-tag strong {
-  font-size: 16.5px;
-  font-weight: 900;
-  font-style: italic;
-  line-height: 0.95;
+  font-size: 16px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
   color: #ffffff;
   text-shadow:
     -1px -1px 0 #020612,
      1px -1px 0 #020612,
     -1px  1px 0 #020612,
-     1.5px 1.5px 0 #020612,
-     0    0    8px rgba(186, 230, 253, 0.95);
+     2px  2px 0 #020612;
 }
 
-/* 帯の右上に突き抜ける特大斜体HPナンバー */
+/* 帯の右上に乗る正立ドットHPナンバー */
 .db-bar__nums.db-slash__nums {
   display: inline-flex;
   align-items: baseline;
   gap: 2px;
   font-variant-numeric: tabular-nums;
-  font-style: italic;
+  font-style: normal;
 }
 
 .db-bar__now.db-slash__now {
   display: inline-block;
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0;
   color: #ffffff;
   text-shadow:
-    -1.5px -1.5px 0 #030712,
-     1.5px -1.5px 0 #030712,
-    -1.5px  1.5px 0 #030712,
-     2px    2px   0 #030712,
-     0      0    12px var(--sl-glow);
+    -2px  0   0 #030712,
+     2px  0   0 #030712,
+     0   -2px 0 #030712,
+     0    2px 0 #030712,
+     2px  2px 0 #030712,
+     0    0  10px var(--sl-glow);
 }
 
 .db-health--slash[data-hp-state='warn'] .db-slash__now {
@@ -191,44 +194,45 @@
 }
 
 .db-bar__slash {
-  font-size: 11.5px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--sl-accent);
   text-shadow: 1px 1px 0 #030712;
 }
 
 .db-bar__max {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: #cbd5e1;
   text-shadow: 1px 1px 0 #030712;
 }
 
-/* 下段：-18度スラッシュ二層グラフィック帯＋オフセット影プレート */
+/* 下段：水平ピクセル二重枠ゲージ＋段付きオフセット影 */
 .db-slash__ribbon {
   position: relative;
   display: block;
   width: 100%;
   height: 14px;
-  transform: skewX(-18deg);
   border: 2px solid #f8fafc;
+  border-radius: 0;
   background: #040812;
   box-shadow:
-    4px 4px 0 var(--sl-accent),
-    0 4px 12px rgba(2, 6, 18, 0.85);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+    0 0 0 2px #020612,
+    4px 4px 0 var(--sl-accent);
+  transition: border-color 120ms steps(2, end), box-shadow 120ms steps(2, end);
 }
 
 .db-health--slash[data-hp-state='danger'] .db-slash__ribbon {
-  animation: db-slash-danger 0.85s ease-in-out infinite;
+  animation: db-slash-danger 0.8s steps(2, end) infinite;
 }
 
 /* FW展開時：枠＆オフセット影が鮮烈なアイスシアン装甲へ変化 */
 .db-health[data-protected] .db-slash__ribbon {
   border-color: #e0f2fe;
   box-shadow:
+    0 0 0 2px #020612,
     4px 4px 0 #38bdf8,
-    0 0 16px rgba(56, 189, 248, 0.92);
+    0 0 12px rgba(56, 189, 248, 0.82);
 }
 
 .db-slash__track {
@@ -237,17 +241,38 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 10px,
+      rgba(255, 255, 255, 0.06) 10px 12px
+    ),
+    #040812;
 }
 
-/* FW展開時：斜め帯の上をシアン光膜がスラッシュ */
-.db-health[data-protected] .db-slash__track::after {
+/* 16-bit ドット目盛りオーバーレイ（バーの上に薄い2px区切り刻みを重ねる） */
+.db-slash__track::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: linear-gradient(100deg, transparent 18%, rgba(186, 230, 253, 0.72) 50%, transparent 82%);
   pointer-events: none;
-  animation: db-health-shield-sheen 2.1s ease-in-out infinite;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 10px,
+    rgba(2, 6, 18, 0.42) 10px 12px
+  );
+}
+
+/* FW展開時：ピクセル帯の上を離散シアン光膜が走査 */
+.db-health[data-protected] .db-slash__track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: linear-gradient(90deg, transparent 24%, rgba(186, 230, 253, 0.72) 42% 58%, transparent 76%);
+  pointer-events: none;
+  animation: db-health-shield-sheen 2.1s steps(6, end) infinite;
 }
 
 .db-health__drain {
@@ -260,13 +285,18 @@
   pointer-events: none;
 }
 
-/* 鋭角に走る二色グラフィック・フィル */
+/* ハード3階調ピクセルHPフィル */
 .db-health .db-bar__fill.db-slash__fill {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 2;
-  background: linear-gradient(180deg, var(--sl-hi) 0 42%, var(--sl-accent) 42% 100%);
-  box-shadow: inset -3px 0 0 #ffffff;
+  background: linear-gradient(
+    180deg,
+    var(--sl-hi) 0 3px,
+    var(--sl-accent) 3px calc(100% - 3px),
+    var(--sl-dark) calc(100% - 3px) 100%
+  );
+  box-shadow: inset -2px 0 0 #ffffff;
   transition: none;
 }
 
@@ -278,8 +308,8 @@
   position: absolute;
   inset-block: 0;
   z-index: 2;
-  background: repeating-linear-gradient(125deg, #34f5a8 0 4px, #14532d 4px 8px);
-  animation: db-health-pending-blink 1s ease-in-out infinite;
+  background: repeating-linear-gradient(90deg, #34f5a8 0 4px, #14532d 4px 8px);
+  animation: db-health-pending-blink 0.9s steps(2, end) infinite;
 }
 
 .db-health__trail {
@@ -287,25 +317,25 @@
   animation: none;
 }
 
-/* FW展開時：HP帯の上を覆う半透明シアン装甲バリア層 */
+/* FW展開時：HP帯の上を覆うピクセル格子シアン装甲バリア層 */
 .db-slash__fw-bar {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 3;
   background:
     repeating-linear-gradient(
-      125deg,
-      rgba(224, 242, 254, 0.54) 0 4px,
-      rgba(56, 189, 248, 0.24) 4px 9px
+      90deg,
+      rgba(224, 242, 254, 0.48) 0 4px,
+      rgba(56, 189, 248, 0.24) 4px 8px
     ),
-    linear-gradient(180deg, rgba(186, 230, 253, 0.56) 0 42%, rgba(14, 165, 233, 0.42) 42% 100%);
+    linear-gradient(180deg, rgba(186, 230, 253, 0.6) 0 3px, rgba(14, 165, 233, 0.45) 3px 100%);
   box-shadow:
     inset 0 2px 0 rgba(224, 242, 254, 0.95),
     inset 0 -2px 0 rgba(56, 189, 248, 0.95),
-    inset -3px 0 0 #ffffff,
-    0 0 10px rgba(56, 189, 248, 0.9);
+    inset -2px 0 0 #ffffff,
+    0 0 8px rgba(56, 189, 248, 0.85);
   pointer-events: none;
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  transition: width 180ms steps(5, end), opacity 120ms steps(2, end);
 }
 
 .db-slash__fw-bar[data-empty] {
@@ -321,10 +351,10 @@
 
 @keyframes db-slash-danger {
   0%, 100% {
-    box-shadow: 4px 4px 0 #ff3b5c, 0 0 8px rgba(255, 59, 92, 0.6);
+    box-shadow: 0 0 0 2px #020612, 4px 4px 0 #ff3b5c, 0 0 8px rgba(255, 59, 92, 0.6);
   }
   50% {
-    box-shadow: 4px 4px 0 #fef08a, 0 0 18px rgba(255, 59, 92, 0.95);
+    box-shadow: 0 0 0 2px #020612, 4px 4px 0 #fef08a, 0 0 16px rgba(255, 59, 92, 0.95);
   }
 }
 
@@ -352,16 +382,16 @@ html[data-compact-landscape="true"] .db-slash__fw-icon {
 }
 
 html[data-compact-landscape="true"] .db-slash__fw-tag strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 html[data-compact-landscape="true"] .db-slash__ribbon {
-  height: 11px;
-  box-shadow: 3px 3px 0 var(--sl-accent);
+  height: 12px;
+  box-shadow: 0 0 0 2px #020612, 3px 3px 0 var(--sl-accent);
 }
 
 html[data-compact-landscape="true"] .db-health[data-protected] .db-slash__ribbon {
-  box-shadow: 3px 3px 0 #38bdf8, 0 0 12px rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 0 2px #020612, 3px 3px 0 #38bdf8, 0 0 10px rgba(56, 189, 248, 0.85);
 }
 
 :root[data-lite-mode='true'] .db-health[data-protected] .db-slash__track::after {

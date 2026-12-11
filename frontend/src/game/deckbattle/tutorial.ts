@@ -667,7 +667,7 @@ export function computeTutorialCoach(
         totalSteps,
         topic: '帯域（マナ / EN）',
         spotlights: ['energy'],
-        title: '左下の青い球が「帯域（マナ）」です',
+        title: '左下の青いコア（EN）が「帯域（マナ）」です',
         detail: `カードを使うエネルギー。毎ターン ${ENERGY_PER_TURN} まで全回復します（余りは持ち越しません）。`,
       };
     }

@@ -34,30 +34,30 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
     if (block > old.block) {
       shield.current?.animate(
         [
-          { transform: 'skewX(-18deg) scale(1.34) translateY(-2px)', filter: 'brightness(1.85) drop-shadow(0 0 12px #7dd3fc)' },
-          { transform: 'skewX(-18deg) scale(0.96)', filter: 'brightness(1.2)', offset: 0.55 },
-          { transform: 'skewX(-18deg) scale(1)', filter: 'none' },
+          { transform: 'scale(1.25) translateY(-2px)', filter: 'brightness(1.85) drop-shadow(0 0 8px #7dd3fc)' },
+          { transform: 'scale(0.96)', filter: 'brightness(1.2)', offset: 0.55 },
+          { transform: 'scale(1)', filter: 'none' },
         ],
-        { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { duration: 280, easing: 'steps(4, end)' },
       );
       ribbonRef.current?.animate(
         [
-          { filter: 'brightness(1.5) drop-shadow(0 0 14px #38bdf8)' },
+          { filter: 'brightness(1.5) drop-shadow(0 0 10px #38bdf8)' },
           { filter: 'none' },
         ],
-        { duration: 320, easing: 'ease-out' },
+        { duration: 300, easing: 'steps(3, end)' },
       );
     } else if (blockHit && block < old.block) {
       shield.current?.animate(block === 0 ? [
-        { opacity: 1, transform: 'skewX(-18deg) scale(1)' },
-        { opacity: 0.8, transform: 'skewX(-18deg) scale(1.3) rotate(6deg)' },
-        { opacity: 0, transform: 'skewX(-18deg) scale(1.45) rotate(12deg)' },
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 0.8, transform: 'scale(1.2) translateY(-2px)' },
+        { opacity: 0, transform: 'scale(1.35) translateY(-4px)' },
       ] : [
-        { transform: 'skewX(-18deg) translateX(0)' },
-        { transform: 'skewX(-18deg) translateX(-3px)', filter: 'brightness(1.5)' },
-        { transform: 'skewX(-18deg) translateX(2px)' },
-        { transform: 'skewX(-18deg) translateX(0)' },
-      ], 240);
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(-3px)', filter: 'brightness(1.5)' },
+        { transform: 'translateX(2px)' },
+        { transform: 'translateX(0)' },
+      ], { duration: 220, easing: 'steps(3, end)' });
     }
     if (delayedHit && old.solidEnd < old.totalEnd && old.totalEnd > totalEnd && trail.current) {
       const left = Math.max(totalEnd, old.solidEnd);
@@ -68,11 +68,11 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
     if (totalEnd < old.totalEnd) {
       numRef.current?.animate(
         [
-          { transform: 'scale(1.22) rotate(-4deg)', color: '#fef08a' },
-          { transform: 'scale(1.06) rotate(2deg)', color: '#fecdd3', offset: 0.45 },
-          { transform: 'scale(1) rotate(0deg)' },
+          { transform: 'scale(1.2) translateY(-2px)', color: '#fef08a' },
+          { transform: 'scale(1.06)', color: '#fecdd3', offset: 0.45 },
+          { transform: 'scale(1) translateY(0)' },
         ],
-        { duration: 280, easing: 'ease-out' },
+        { duration: 260, easing: 'steps(3, end)' },
       );
       if (drain.current) {
         const parentWidth = drain.current.parentElement?.clientWidth ?? 0;
@@ -85,7 +85,7 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
             { width: `${fromPct}%`, opacity: 0.96, offset: 0.25 },
             { width: `${totalEnd}%`, opacity: 0.3 },
           ],
-          { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+          { duration: 480, easing: 'steps(8, end)' },
         );
       }
     } else if (totalEnd > old.totalEnd) {
@@ -106,8 +106,16 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
           <span className="db-health__shield db-slash__fw-tag" ref={shield} aria-hidden="true">
             {block > 0 ? (
               <span>
-                <svg className="db-slash__fw-icon" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M8 1.2 14 3.5v4.3c0 3.5-2.5 6.1-6 7.1-3.5-1-6-3.6-6-7.1V3.5L8 1.2Z" />
+                <svg className="db-slash__fw-icon" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
+                  <rect x="5" y="0" width="2" height="1" />
+                  <rect x="2" y="1" width="8" height="1" />
+                  <rect x="1" y="2" width="10" height="5" />
+                  <rect x="2" y="7" width="8" height="2" />
+                  <rect x="3" y="9" width="6" height="1" />
+                  <rect x="4" y="10" width="4" height="1" />
+                  <rect x="5" y="11" width="2" height="1" />
+                  <rect x="3" y="3" width="3" height="1" fill="#0369a1" />
+                  <rect x="3" y="4" width="1" height="2" fill="#0369a1" />
                 </svg>
                 <em>FW</em>
                 <strong>{block}</strong>

@@ -3279,7 +3279,7 @@ export function DeckBattle({
             {...tip(audioOn ? 'サウンド: ON(クリックで消音)' : 'サウンド: OFF(クリックで有効)')}
             aria-label={audioOn ? 'サウンドをオフにする' : 'サウンドをオンにする'}
           >
-            {audioOn ? '🔊' : '🔇'}
+            <GameIcon name={audioOn ? 'volumeOn' : 'volumeOff'} />
           </button>
           <button type="button" className="db-btn db-btn--ghost db-deck-btn" onClick={() => { playSound('modalOpen'); setDeckView('deck'); }}>
             デッキ ({run.deck.length})
@@ -3632,7 +3632,7 @@ export function DeckBattle({
                 </div>
                 <div className="db-coach-card__title">{turn1Coach.title}</div>
                 <div className="db-coach-card__detail">{turn1Coach.detail}</div>
-                {turn1Coach.tip && <div className="db-coach-card__tip">💡 {turn1Coach.tip}</div>}
+                {turn1Coach.tip && <div className="db-coach-card__tip"><GameIcon name="hint" /> {turn1Coach.tip}</div>}
                 {isGuidedCoach && turn1Coach.actionType === 'next' && (
                   <div className="db-coach-card__footer">
                     <span className="db-coach-card__hint">光っている場所を確認したら押そう</span>
@@ -4554,7 +4554,7 @@ export function DeckBattle({
                           <span className="db-card__coach-tag">▼ {turn1Coach.cardBadge}</span>
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
-                        <span className="db-card__band">{isCurse(card.defId) ? '⚠ 呪い' : unplayable ? 'NOISE' : KIND_LABEL[getCardKind(card)]}
+                        <span className="db-card__band">{isCurse(card.defId) ? <><GameIcon name="warning" /> 呪い</> : unplayable ? 'NOISE' : KIND_LABEL[getCardKind(card)]}
                           {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> · ◆ {INJECTIONS[card.injection][0]}</span>}
                         </span>
                         <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
@@ -4966,7 +4966,7 @@ function TutorialCompleteOverlay({
       <div className="db-tutorial-complete">
         <div className="db-tutorial-complete__head">
           <span className="db-tutorial-complete__kicker">
-            {won ? '✦ TUTORIAL COMPLETE // 基礎訓練完了' : '⚠ TRAINING INTERRUPTED // 訓練未完了'}
+            {won ? '✦ TUTORIAL COMPLETE // 基礎訓練完了' : <><GameIcon name="warning" /> TRAINING INTERRUPTED // 訓練未完了</>}
           </span>
           <h2 id="tutorial-complete-title" className="db-tutorial-complete__title">
             {won ? 'チュートリアル完了！本番作戦へ出撃できます' : 'もう一度チュートリアルに挑戦しよう'}

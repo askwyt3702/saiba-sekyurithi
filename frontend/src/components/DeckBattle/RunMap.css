@@ -137,29 +137,29 @@
   background: var(--rm-panel-bg);
   /* 枠はダイアログ(DialogFrame.css)と同じ作り:2px の線＋4隅の L 字＋外側の淡い光。色はチームの色のまま */
   border: 2px solid var(--rm-accent-border);
-  border-radius: 4px;
+  border-radius: 0;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 0 0 1px #02060c,
-    0 0 24px var(--rm-accent-border),
-    0 12px 28px rgba(5, 14, 30, 0.46);
+    inset 2px 2px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 2px #02060c,
+    0 5px 0 #02060c,
+    0 0 20px var(--rm-accent-border);
 }
 
 .rm-panel::before {
   content: '';
   position: absolute;
-  inset: -3px;
+  inset: -4px;
   z-index: 7;
   pointer-events: none;
   background:
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top left / 20px 3px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top left / 3px 20px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top right / 20px 3px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top right / 3px 20px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom left / 20px 3px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom left / 3px 20px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom right / 20px 3px,
-    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom right / 3px 20px;
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top left / 18px 4px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top left / 4px 18px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top right / 18px 4px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) top right / 4px 18px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom left / 18px 4px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom left / 4px 18px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom right / 18px 4px,
+    linear-gradient(var(--rm-accent-soft), var(--rm-accent-soft)) bottom right / 4px 18px;
   background-repeat: no-repeat;
   filter: drop-shadow(0 0 4px var(--rm-accent-border));
 }
@@ -207,8 +207,8 @@
 .rm-head .db-btn {
   min-height: 30px;
   padding: 3px 10px;
-  border: 1px solid rgba(var(--rm-next-rgb), 0.3);
-  border-radius: 3px;
+  border: 2px solid rgba(var(--rm-next-rgb), 0.36);
+  border-radius: 0;
   background: rgba(0, 0, 0, 0.4);
   color: rgba(191, 233, 245, 0.85);
   font: 400 14px/1.4 var(--font-dot);
@@ -257,14 +257,15 @@
 }
 
 .rm-pen-dot {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   padding: 0;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  border: 2px solid rgba(255, 255, 255, 0.55);
   background: var(--pen, #fde047);
+  box-shadow: 2px 2px 0 #02060c;
   cursor: pointer;
-  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+  transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end), border-color 100ms steps(2, end);
 }
 
 .rm-pen-dot:hover {

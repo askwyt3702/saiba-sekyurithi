@@ -85,7 +85,7 @@
     0 12px, 4px 12px,
     4px 4px, 8px 4px
   );
-  font-family: 'DotGothic16', var(--mono), monospace;
+  font-family: var(--font-dot);
   image-rendering: pixelated;
 }
 
@@ -747,7 +747,7 @@
     calc(100% - 4px) 12px, 100% 12px,
     100% 100%, 0 100%
   );
-  font-family: 'DotGothic16', var(--mono), monospace;
+  font-family: var(--font-dot);
   image-rendering: pixelated;
 }
 

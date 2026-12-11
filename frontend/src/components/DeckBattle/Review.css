@@ -13,8 +13,9 @@
   color-scheme: dark;
   color: var(--review-text);
   background: var(--review-bg);
-  border: 1px solid var(--review-border);
-  border-radius: 12px;
+  border: 2px solid var(--review-border);
+  border-radius: 0;
+  box-shadow: 0 0 0 2px #02060c, 0 6px 0 #02060c;
   width: min(1100px, calc(var(--app-w) - 40px));
   max-width: none;
   max-height: calc(var(--app-h) - 32px);
@@ -41,7 +42,7 @@
 }
 .db-review-modal :is(.db-btn, select) {
   font: inherit; min-height: 36px; text-shadow: none; box-shadow: none; letter-spacing: normal;
-  color: var(--review-text); background: var(--review-panel); border: 1px solid #53647a; border-radius: 6px;
+  color: var(--review-text); background: var(--review-panel); border: 2px solid #53647a; border-radius: 0;
   padding: 5px 10px;
 }
 .db-review-modal :is(.db-btn, select):focus-visible, .db-review-modal summary:focus-visible {
@@ -88,7 +89,7 @@
 .db-review-metrics--primary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .db-review-metrics div, .db-review-modal .db-operation details {
   min-width: 0; padding: 8px 12px; background: var(--review-panel);
-  border: 1px solid var(--review-border); border-radius: 6px;
+  border: 1px solid var(--review-border); border-radius: 0;
 }
 .db-review-metrics dt { color: var(--review-muted); font-size: 13px; }
 .db-review-metrics dd { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

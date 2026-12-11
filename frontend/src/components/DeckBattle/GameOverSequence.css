@@ -331,8 +331,9 @@
 .go__button {
   min-width: 232px;
   padding: 13px 26px;
-  border: 1px solid rgba(150, 80, 86, 0.45);
-  border-radius: 2px;
+  border: 2px solid rgba(150, 80, 86, 0.55);
+  border-radius: 0;
+  box-shadow: 0 3px 0 #020306;
   background: rgba(18, 9, 11, 0.72);
   color: #c9babc;
   font: inherit;
