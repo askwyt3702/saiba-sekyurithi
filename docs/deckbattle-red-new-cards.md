@@ -163,20 +163,20 @@
 
 今は、種類ごとの仮の絵(`CardArtwork.tsx` の SVG モチーフ)で表示している。既存のイラストは変えていない。外部の画像は使っていない。
 
-`CardArtwork.tsx` は `frontend/src/assets/cards/<カードID>.{webp,jpg,png}` を読み込むので、下の名前でファイルを置けばコードの変更なしで表示される(進化先の絵を分けたいときは `<進化先ID>.jpg` も同じ場所に置く)。
+`CardArtwork.tsx` は `frontend/src/assets/cards/<カードID>.{webp,jpg,png}` を読み込むので、下の名前でファイルを置けばコードの変更なしで表示される(チームの決まりで WebP を使う。進化先の絵を分けたいときは `<進化先ID>.webp` も同じ場所に置く)。
 
 - 推奨サイズ:560×315 px(16:9)。既存のカード画像と同じ大きさ・形
 - 形式:JPG(既存と同じ)。透過が要るなら WebP
 
 | カードID | 置き場所 | 種類 | モチーフ案 |
 | --- | --- | --- | --- |
-| `privilege_assault` | `frontend/src/assets/cards/privilege_assault.jpg` | 攻撃 | 赤い「#」のプロンプトが刃になって振り下ろされ、背後で奪った防壁が味方の色(赤)に染まる |
-| `chain_buffer` | `frontend/src/assets/cards/chain_buffer.jpg` | 補助 | 連撃の跡(何本もの赤い光の線)がリング状のバッファにたまり、栓が抜けて手札(光るカード)が吹き出す |
-| `offensive_wall` | `frontend/src/assets/cards/offensive_wall.jpg` | 防御 | 攻撃の火花が当たるたびに、前面の六角形の防壁が1枚ずつ増えていく |
-| `hyper_combo` | `frontend/src/assets/cards/hyper_combo.jpg` | 補助(常駐) | ヒット数のカウンターが回る機関の中心から、一定数ごとに全方向へ赤い衝撃波が出る |
-| `blood_barrier` | `frontend/src/assets/cards/blood_barrier.jpg` | 防御 | 腕から流れた赤いデータが地面で固まり、半透明の赤い障壁になる |
-| `damage_limiter` | `frontend/src/assets/cards/damage_limiter.jpg` | 攻撃 | 胸のリミッター表示(ゲージ)が赤く振り切れ、拳から過剰な出力があふれる |
-| `crimson_reactor` | `frontend/src/assets/cards/crimson_reactor.jpg` | 補助(常駐) | 赤い液体(HP)が流れ込む円筒形の炉が脈打ち、周囲に防壁とカードを生み出す |
-| `terminal_mark` | `frontend/src/assets/cards/terminal_mark.jpg` | 攻撃 | 半分以下に減った敵の HP バーに、赤い照準の印が刻まれる |
-| `process_kill` | `frontend/src/assets/cards/process_kill.jpg` | 攻撃 | `kill -9` の文字列とともに、プロセスの歯車が砕け、破片が光の粒(帯域)になって戻ってくる |
-| `death_chain` | `frontend/src/assets/cards/death_chain.jpg` | 補助(常駐) | 倒れた敵のノードから赤い鎖が次のノードへ伸び、つながった順に消えていく |
+| `privilege_assault` | `frontend/src/assets/cards/privilege_assault.webp` | 攻撃 | 赤い「#」のプロンプトが刃になって振り下ろされ、背後で奪った防壁が味方の色(赤)に染まる |
+| `chain_buffer` | `frontend/src/assets/cards/chain_buffer.webp` | 補助 | 連撃の跡(何本もの赤い光の線)がリング状のバッファにたまり、栓が抜けて手札(光るカード)が吹き出す |
+| `offensive_wall` | `frontend/src/assets/cards/offensive_wall.webp` | 防御 | 攻撃の火花が当たるたびに、前面の六角形の防壁が1枚ずつ増えていく |
+| `hyper_combo` | `frontend/src/assets/cards/hyper_combo.webp` | 補助(常駐) | ヒット数のカウンターが回る機関の中心から、一定数ごとに全方向へ赤い衝撃波が出る |
+| `blood_barrier` | `frontend/src/assets/cards/blood_barrier.webp` | 防御 | 腕から流れた赤いデータが地面で固まり、半透明の赤い障壁になる |
+| `damage_limiter` | `frontend/src/assets/cards/damage_limiter.webp` | 攻撃 | 胸のリミッター表示(ゲージ)が赤く振り切れ、拳から過剰な出力があふれる |
+| `crimson_reactor` | `frontend/src/assets/cards/crimson_reactor.webp` | 補助(常駐) | 赤い液体(HP)が流れ込む円筒形の炉が脈打ち、周囲に防壁とカードを生み出す |
+| `terminal_mark` | `frontend/src/assets/cards/terminal_mark.webp` | 攻撃 | 半分以下に減った敵の HP バーに、赤い照準の印が刻まれる |
+| `process_kill` | `frontend/src/assets/cards/process_kill.webp` | 攻撃 | `kill -9` の文字列とともに、プロセスの歯車が砕け、破片が光の粒(帯域)になって戻ってくる |
+| `death_chain` | `frontend/src/assets/cards/death_chain.webp` | 補助(常駐) | 倒れた敵のノードから赤い鎖が次のノードへ伸び、つながった順に消えていく |
