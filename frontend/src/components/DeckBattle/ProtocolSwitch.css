@@ -1,0 +1,101 @@
+/* 標準侵入者のプロトコル切替(ProtocolSwitch.tsx)。大きさは 1280×720 の画面で見たときの px。
+   攻撃は赤、防御は青、解析は緑。今のモードだけ光らせる。 */
+.db-protocol {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 2px solid rgba(159, 179, 200, 0.55);
+  border-radius: 0;
+  background: #050b14;
+  box-shadow: 2px 2px 0 #02060c;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.db-protocol__mode {
+  position: relative;
+  --mode: #ff6b6b;
+  --mode-rgb: 255, 107, 107;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--mode-rgb), 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: rgba(var(--mode-rgb), 0.72);
+  font: inherit;
+  cursor: pointer;
+  transition: background 100ms steps(2, end), box-shadow 100ms steps(2, end), color 100ms steps(2, end);
+}
+.db-protocol__mode svg { width: 13px; height: 13px; }
+.db-protocol__mode--defense { --mode: #5fb8ff; --mode-rgb: 95, 184, 255; }
+.db-protocol__mode--recon { --mode: #5fe0a0; --mode-rgb: 95, 224, 160; }
+.db-protocol__mode:hover:not(:disabled) { color: var(--mode); border-color: var(--mode); }
+.db-protocol__mode.is-active {
+  border-color: var(--mode);
+  background: rgba(var(--mode-rgb), 0.22);
+  color: #fff;
+  box-shadow: 0 0 8px rgba(var(--mode-rgb), 0.55), inset 0 0 6px rgba(var(--mode-rgb), 0.3);
+  cursor: default;
+}
+.db-protocol__mode:disabled:not(.is-active) { opacity: 0.4; cursor: not-allowed; }
+.db-protocol__left {
+  padding: 0 4px;
+  color: #ffd166;
+  font-family: var(--mono, inherit);
+  font-size: 12px;
+}
+.db-protocol__left.is-empty { color: rgba(159, 179, 200, 0.5); }
+
+.db-protocol--coach-spotlight {
+  position: relative;
+  z-index: 36;
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px #fde047, 0 0 22px rgba(250, 204, 21, 0.88);
+}
+
+.db-protocol__mode--coach {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.24);
+  color: #fff;
+  box-shadow: 0 0 0 2px #fde047, 0 0 18px rgba(250, 204, 21, 0.92);
+  animation: db-protocol-coach-pulse 0.95s ease-in-out infinite;
+}
+
+.db-protocol__mode--coach-locked:not(.is-active) {
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.db-protocol--coach-explain .db-protocol__mode--coach-locked:not(.is-active) {
+  opacity: 0.9;
+}
+
+.db-protocol__coach-tag {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border: 2px solid #02060c;
+  border-radius: 0;
+  background: linear-gradient(180deg, #fef08a 0 42%, #f59e0b 42% 100%);
+  color: #1c1917;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 #02060c, 0 0 10px rgba(251, 191, 36, 0.78);
+  pointer-events: none;
+  z-index: 42;
+}
+
+@keyframes db-protocol-coach-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-protocol__mode--coach { animation: none; }
+}

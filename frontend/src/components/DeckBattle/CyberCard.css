@@ -1,0 +1,1162 @@
+/* ============================================================================
+   CYBER LABYRINTH // DECK BREACH — 16-bit ピクセル TCG カードフレーム
+   PixelDock（ENコア・ROMカートリッジ）・DotGothic16・16x16ドット絵と完全に統一し、
+   カード全体（手札・拡大プレビュー・報酬・デッキ一覧・強化比較・成長演出）を
+   角丸ゼロ＋段付きピクセル枠＋8角ピクセルコストコア＋インセット窓で構成する。
+   DeckBattle.css の後ろに読み込み、カード部品の枠・質感を上書きする。
+   ============================================================================ */
+
+/* ---------- 1. カード外殻の角丸ゼロ＆16-bit ピクセル・カートリッジ枠 ---------- */
+.db-shell .db-card,
+.db-overlay .db-card,
+.db-ux-dialog .db-card,
+.db-card {
+  --card-color: #38bdf8;
+  --card-frame: var(--card-color);
+  --card-surface-top: #102a46;
+  --card-surface-mid: #0a1b30;
+  --card-surface-bot: #050d18;
+  --card-foil: rgba(125, 211, 252, 0.24);
+  --card-badge-glyph: '▪';
+  --card-badge-color: #93c5fd;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 148px;
+  min-width: 0;
+  height: 208px;
+  padding: 0 0 6px;
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  border: 2px solid color-mix(in srgb, var(--card-frame) 82%, #1e293b);
+  background:
+    /* CRT 走査線（4px 周期） */
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 10, 24, 0.22) 0 2px,
+      transparent 2px 4px
+    ),
+    /* 4px ピクセルディザ */
+    repeating-conic-gradient(
+      rgba(255, 255, 255, 0.025) 0% 25%,
+      transparent 0% 50%
+    ) 0 0 / 4px 4px,
+    /* ハード 3 階調ピクセル台紙 */
+    linear-gradient(
+      180deg,
+      var(--card-surface-top) 0% 28%,
+      var(--card-surface-mid) 28% 72%,
+      var(--card-surface-bot) 72% 100%
+    );
+  /* ピクセル段差ベゼル＋黒縁取り＋下縁の立体ピクセル厚み */
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.16),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 0 4px #050b14,
+    0 0 0 2px #02060c,
+    0 4px 0 #02060c,
+    0 0 10px color-mix(in srgb, var(--card-frame) 22%, transparent);
+  color: #f1f7ff;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 120ms steps(3, end),
+    margin 120ms steps(3, end),
+    border-color 100ms steps(2, end),
+    box-shadow 100ms steps(2, end);
+}
+
+/* 内周 2px ピクセル L 字ブラケット（カードの四隅をドット枠化） */
+.db-shell .db-card::before,
+.db-overlay .db-card::before,
+.db-ux-dialog .db-card::before,
+.db-card::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 0 !important;
+  --corner-tick: color-mix(in srgb, var(--card-frame) 78%, #e2e8f0);
+  background:
+    linear-gradient(var(--corner-tick), var(--corner-tick)) top left / 10px 2px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) top left / 2px 10px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) top right / 10px 2px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) top right / 2px 10px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) bottom left / 10px 2px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) bottom left / 2px 10px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) bottom right / 10px 2px no-repeat,
+    linear-gradient(var(--corner-tick), var(--corner-tick)) bottom right / 2px 10px no-repeat;
+  opacity: 0.78;
+}
+
+/* ピクセル箔フラッシュ層（テキスト下の z-index: 3 に敷き可読性を損なわない） */
+.db-shell .db-card:not(.db-oracle-reveal__card)::after,
+.db-overlay .db-card:not(.db-oracle-reveal__card)::after,
+.db-ux-dialog .db-card:not(.db-oracle-reveal__card)::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 0 !important;
+  background: linear-gradient(
+    135deg,
+    transparent 30%,
+    var(--card-foil) 30% 44%,
+    rgba(255, 255, 255, 0.14) 44% 52%,
+    var(--card-foil) 52% 64%,
+    transparent 64%
+  );
+  opacity: 0;
+  transition: opacity 120ms steps(2, end);
+}
+
+.db-shell .db-card:not(:disabled):not(.db-oracle-reveal__card):is(:hover, :focus-visible)::after,
+.db-overlay .db-card:not(:disabled):not(.db-oracle-reveal__card):is(:hover, :focus-visible)::after,
+.db-ux-dialog .db-card:not(:disabled):not(.db-oracle-reveal__card):is(:hover, :focus-visible)::after {
+  opacity: 0.9;
+}
+
+/* 種類カラー定義 */
+.db-shell .db-card--attack,
+.db-overlay .db-card--attack,
+.db-ux-dialog .db-card--attack,
+.db-card--attack {
+  --card-color: #ff4d6d;
+  --card-surface-top: #2f1022;
+  --card-surface-mid: #1a0a16;
+  --card-surface-bot: #0a040c;
+}
+
+.db-shell .db-card--defense,
+.db-overlay .db-card--defense,
+.db-ux-dialog .db-card--defense,
+.db-card--defense {
+  --card-color: #10d998;
+  --card-surface-top: #0c3030;
+  --card-surface-mid: #071e24;
+  --card-surface-bot: #040e14;
+}
+
+.db-shell .db-card--utility,
+.db-overlay .db-card--utility,
+.db-ux-dialog .db-card--utility,
+.db-card--utility {
+  --card-color: #38bdf8;
+  --card-surface-top: #102e4c;
+  --card-surface-mid: #091c32;
+  --card-surface-bot: #050d1a;
+}
+
+.db-shell .db-card--curse,
+.db-overlay .db-card--curse,
+.db-ux-dialog .db-card--curse,
+.db-card--curse {
+  --card-color: #c084fc;
+  --card-frame: #d946ef;
+  --card-badge-glyph: '▲';
+  --card-badge-color: #fda4af;
+  --card-surface-top: #301242;
+  --card-surface-mid: #1a0a28;
+  --card-surface-bot: #090410;
+}
+
+.db-shell .db-card--noise,
+.db-overlay .db-card--noise,
+.db-ux-dialog .db-card--noise,
+.db-card--noise {
+  --card-color: #64748b;
+  --card-frame: #64748b;
+  --card-badge-glyph: '×';
+  --card-badge-color: #94a3b8;
+  background:
+    repeating-linear-gradient(0deg, #161f30 0 2px, #0b111d 2px 4px),
+    linear-gradient(180deg, #1a2436 0% 50%, #0b111d 50% 100%);
+  opacity: 0.78;
+}
+
+/* レアリティ別フレーム演出 */
+.db-shell .db-card--uncommon:not(.db-card--noise):not(.db-card--curse),
+.db-overlay .db-card--uncommon:not(.db-card--noise):not(.db-card--curse),
+.db-ux-dialog .db-card--uncommon:not(.db-card--noise):not(.db-card--curse) {
+  --card-frame: #b794f4;
+  --card-foil: rgba(192, 132, 252, 0.28);
+  --card-badge-glyph: '◆';
+  --card-badge-color: #e9d5ff;
+  border-color: #b794f4;
+  box-shadow:
+    inset 2px 2px 0 rgba(233, 213, 255, 0.28),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.5),
+    inset 0 0 0 4px #060b16,
+    0 0 0 2px #02050c,
+    0 4px 0 #02050c,
+    0 0 12px rgba(167, 139, 250, 0.34);
+}
+
+.db-shell .db-card--rare:not(.db-card--noise):not(.db-card--curse),
+.db-overlay .db-card--rare:not(.db-card--noise):not(.db-card--curse),
+.db-ux-dialog .db-card--rare:not(.db-card--noise):not(.db-card--curse) {
+  --card-frame: #fbbf24;
+  --card-foil: rgba(253, 224, 71, 0.26);
+  --card-badge-glyph: '✦';
+  --card-badge-color: #fef08a;
+  border-color: #fbbf24;
+  box-shadow:
+    inset 2px 2px 0 rgba(254, 243, 199, 0.48),
+    inset -2px -2px 0 rgba(120, 53, 15, 0.6),
+    inset 0 0 0 4px #09070f,
+    0 0 0 2px #02040a,
+    0 4px 0 #02040a,
+    0 0 14px rgba(251, 191, 36, 0.42);
+}
+
+.db-shell .db-card--rare:not(.db-card--noise):not(.db-oracle-reveal__card)::after,
+.db-overlay .db-card--rare:not(.db-card--noise):not(.db-oracle-reveal__card)::after,
+.db-ux-dialog .db-card--rare:not(.db-card--noise):not(.db-oracle-reveal__card)::after {
+  opacity: 0.4;
+}
+
+.db-shell .db-card--rare:not(:disabled):not(.db-oracle-reveal__card):is(:hover, :focus-visible)::after,
+.db-overlay .db-card--rare:not(:disabled):not(.db-oracle-reveal__card):is(:hover, :focus-visible)::after,
+.db-ux-dialog .db-card--rare:not(:disabled):not(.db-oracle-reveal__card):is(:hover, :focus-visible)::after {
+  opacity: 0.92;
+}
+
+/* ---------- 2. 埋め込み型 8角ピクセル ENコストコア（PixelDock の帯域コアと同系統） ---------- */
+.db-shell .db-card__cost,
+.db-overlay .db-card__cost,
+.db-ux-dialog .db-card__cost,
+.db-card__cost {
+  --px-cost-outer: polygon(
+    6px 0, calc(100% - 6px) 0,
+    calc(100% - 6px) 2px, calc(100% - 4px) 2px,
+    calc(100% - 4px) 4px, calc(100% - 2px) 4px,
+    calc(100% - 2px) 6px, 100% 6px,
+    100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px),
+    calc(100% - 2px) calc(100% - 4px), calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px),
+    calc(100% - 6px) 100%, 6px 100%,
+    6px calc(100% - 2px), 4px calc(100% - 2px),
+    4px calc(100% - 4px), 2px calc(100% - 4px),
+    2px calc(100% - 6px), 0 calc(100% - 6px),
+    0 6px, 2px 6px,
+    2px 4px, 4px 4px,
+    4px 2px, 6px 2px
+  );
+  --px-cost-mid: polygon(
+    4px 0, calc(100% - 4px) 0,
+    calc(100% - 4px) 2px, calc(100% - 2px) 2px,
+    calc(100% - 2px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px),
+    calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px),
+    calc(100% - 4px) 100%, 4px 100%,
+    4px calc(100% - 2px), 2px calc(100% - 2px),
+    2px calc(100% - 4px), 0 calc(100% - 4px),
+    0 4px, 2px 4px,
+    2px 2px, 4px 2px
+  );
+  --px-cost-core: polygon(
+    2px 0, calc(100% - 2px) 0,
+    calc(100% - 2px) 2px, 100% 2px,
+    100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 2px) 100%, 2px 100%,
+    2px calc(100% - 2px), 0 calc(100% - 2px),
+    0 2px, 2px 2px
+  );
+  --cost-rim-hi: #e0f2fe;
+  --cost-rim-mid: #38bdf8;
+  --cost-rim-lo: #0369a1;
+  --cost-core-hi: #38bdf8;
+  --cost-core-mid: #0284c7;
+  --cost-core-lo: #073152;
+  --cost-glint: rgba(224, 242, 254, 0.72);
+
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 6;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 0 !important;
+  background: #02060c;
+  clip-path: var(--px-cost-outer);
+  box-shadow: none;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #020b18;
+  image-rendering: pixelated;
+}
+
+.db-shell .db-card__cost::before,
+.db-overlay .db-card__cost::before,
+.db-ux-dialog .db-card__cost::before,
+.db-card__cost::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -2;
+  pointer-events: none;
+  clip-path: var(--px-cost-mid);
+  background: linear-gradient(
+    135deg,
+    var(--cost-rim-hi) 0% 34%,
+    var(--cost-rim-mid) 34% 68%,
+    var(--cost-rim-lo) 68% 100%
+  );
+}
+
+.db-shell .db-card__cost::after,
+.db-overlay .db-card__cost::after,
+.db-ux-dialog .db-card__cost::after,
+.db-card__cost::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: var(--px-cost-core);
+  background:
+    linear-gradient(var(--cost-glint), var(--cost-glint)) 2px 2px / 4px 2px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(2, 10, 24, 0.24) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(
+      180deg,
+      var(--cost-core-hi) 0% 30%,
+      var(--cost-core-mid) 30% 68%,
+      var(--cost-core-lo) 68% 100%
+    );
+}
+
+.db-shell .db-card__cost--discounted,
+.db-overlay .db-card__cost--discounted,
+.db-ux-dialog .db-card__cost--discounted,
+.db-card__cost--discounted {
+  --cost-rim-hi: #fef9c3;
+  --cost-rim-mid: #fbbf24;
+  --cost-rim-lo: #92400e;
+  --cost-core-hi: #f59e0b;
+  --cost-core-mid: #b45309;
+  --cost-core-lo: #451a03;
+  --cost-glint: rgba(254, 249, 195, 0.8);
+}
+
+.db-card--unaffordable .db-card__cost {
+  --cost-rim-hi: #94a3b8;
+  --cost-rim-mid: #475569;
+  --cost-rim-lo: #1e293b;
+  --cost-core-hi: #334155;
+  --cost-core-mid: #1e293b;
+  --cost-core-lo: #0f172a;
+  --cost-glint: rgba(203, 213, 225, 0.35);
+  color: #cbd5e1;
+}
+
+.db-card--noise .db-card__cost {
+  --cost-rim-hi: #64748b;
+  --cost-rim-mid: #334155;
+  --cost-rim-lo: #0f172a;
+  --cost-core-hi: #1e293b;
+  --cost-core-mid: #0f172a;
+  --cost-core-lo: #060910;
+  --cost-glint: transparent;
+  color: #94a3b8;
+}
+
+/* ---------- 3. インセット型カードヘッダー帯 ＋ レアリティ徽章 ---------- */
+.db-shell .db-card__band,
+.db-overlay .db-card__band,
+.db-ux-dialog .db-card__band,
+.db-card__band {
+  position: relative;
+  z-index: 4;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+  margin: 5px 5px 0;
+  padding: 3px 7px 3px 28px;
+  border-radius: 0 !important;
+  border-bottom: 2px solid color-mix(in srgb, var(--card-frame) 76%, #ffffff);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.06) 0 4px,
+      transparent 4px 8px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--card-color) 78%, #040914) 0% 56%,
+      color-mix(in srgb, var(--card-color) 36%, #071222) 56% 100%
+    );
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  line-height: 1.2;
+  text-shadow: 1px 1px 0 #020814;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.db-shell .db-card__band::after,
+.db-overlay .db-card__band::after,
+.db-ux-dialog .db-card__band::after,
+.db-card__band::after {
+  content: var(--card-badge-glyph);
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--card-badge-color);
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #020814;
+}
+
+.db-card__injection {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #a3fff2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 4. ピクセル枠付きイラスト窓（.db-art-box） ---------- */
+.db-shell .db-card .db-art-box,
+.db-overlay .db-card .db-art-box,
+.db-ux-dialog .db-card .db-art-box,
+.db-card .db-art-box {
+  position: relative;
+  z-index: 4;
+  flex: 0 1 68px;
+  width: calc(100% - 12px);
+  height: auto;
+  min-height: 36px;
+  margin: 4px auto 0;
+  border-radius: 0 !important;
+  border: 2px solid color-mix(in srgb, var(--card-frame) 66%, #1e293b);
+  background: #040a16;
+  box-shadow:
+    inset 0 0 0 2px #02060c,
+    0 2px 0 #02060c;
+  overflow: hidden;
+}
+
+.db-shell .db-card .db-art-box--image,
+.db-overlay .db-card .db-art-box--image,
+.db-ux-dialog .db-card .db-art-box--image,
+.db-card .db-art-box--image {
+  flex: 0 1 auto;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-height: 46px;
+  max-height: 82px;
+  border-color: color-mix(in srgb, var(--card-frame) 72%, #334155);
+}
+
+.db-card .db-art-img {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* 画像の上端にうっすらと CRT 走査線＋ピクセル内枠を追加 */
+.db-shell .db-card .db-art-box::after,
+.db-overlay .db-card .db-art-box::after,
+.db-ux-dialog .db-card .db-art-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 0 !important;
+  box-shadow: inset 0 0 0 1px rgba(2, 6, 16, 0.65);
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(2, 8, 20, 0.14) 0 1px,
+    transparent 1px 4px
+  );
+}
+
+.db-card--rare .db-art-box--image {
+  border-color: #fbbf24;
+  box-shadow:
+    inset 0 0 0 2px #02060c,
+    0 0 8px rgba(251, 191, 36, 0.28);
+}
+
+/* ---------- 5. ピクセル銘板プレート（.db-card__name） ---------- */
+.db-shell .db-card__name,
+.db-overlay .db-card__name,
+.db-ux-dialog .db-card__name,
+.db-card__name {
+  position: relative;
+  z-index: 4;
+  display: block;
+  flex-shrink: 0;
+  width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin: 4px auto 0;
+  padding: 2px 6px;
+  border-radius: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+  border-left: 3px solid var(--card-color);
+  border-right: 3px solid var(--card-color);
+  background: #0c1d34;
+  color: #f8fbff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 1px 1px 0 #020814;
+}
+
+.db-card--rare .db-card__name {
+  color: #fef3c7;
+  border-bottom-color: rgba(251, 191, 36, 0.48);
+}
+
+/* ---------- 6. ピクセル端末ルールボックス（.db-card__desc ＋ フレーバー欄） ---------- */
+.db-shell .db-card__desc,
+.db-overlay .db-card__desc,
+.db-ux-dialog .db-card__desc,
+.db-card__desc {
+  position: relative;
+  z-index: 4;
+  display: block;
+  flex: 1 0 auto;
+  width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin: 4px auto 0;
+  padding: 5px 7px;
+  border-radius: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--card-frame) 32%, rgba(148, 163, 184, 0.24));
+  border-left: 2px solid color-mix(in srgb, var(--card-color) 70%, rgba(148, 163, 184, 0.35));
+  background: #040b18;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.55);
+  color: #e2ecf8;
+  font-size: 11.5px;
+  line-height: 1.32;
+  text-align: left;
+  overflow: hidden;
+}
+
+.db-shell .db-card__lore,
+.db-overlay .db-card__lore,
+.db-ux-dialog .db-card__lore,
+.db-card__lore {
+  position: relative;
+  z-index: 4;
+  display: block;
+  width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin: 4px auto 0;
+  padding: 4px 6px 2px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.32);
+  color: #9bb4ce;
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+/* ---------- 7. カード下辺メタ・ステータスフッターバー（.db-card__level） ---------- */
+.db-shell .db-card__level,
+.db-overlay .db-card__level,
+.db-ux-dialog .db-card__level,
+.db-card__level {
+  position: static;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin: 4px auto 0;
+  padding: 2px 3px 0;
+  border-top: 1px solid color-mix(in srgb, var(--card-frame) 32%, rgba(103, 232, 249, 0.18));
+  color: #7ee8fa;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: right;
+}
+
+.db-shell .db-card__level::before,
+.db-overlay .db-card__level::before,
+.db-ux-dialog .db-card__level::before,
+.db-card__level::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--card-frame) 78%, #94a3b8) 0 4px,
+    transparent 4px 8px
+  );
+  opacity: 0.82;
+}
+
+/* ---------- 8. 手札カードサイズ＆ホバー／選択・チュートリアル導線 ---------- */
+.db-hand .db-card {
+  position: relative;
+  flex: 0 1 148px;
+  width: 148px;
+  min-width: 116px;
+  height: 208px;
+}
+
+.db-hand .db-card .db-art-box {
+  flex: 0 1 56px;
+  min-height: 34px;
+}
+
+.db-hand .db-card .db-art-box--image {
+  flex: 0 1 auto;
+  min-height: 46px;
+  max-height: 78px;
+}
+
+.db-hand .db-card__cost {
+  top: -6px;
+  left: -6px;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+
+.db-hand .db-card__name {
+  font-size: 14px;
+  line-height: 1.18;
+}
+
+.db-hand .db-card__band {
+  padding: 3px 7px 3px 28px;
+}
+
+.db-hand .db-card__band,
+.db-hand .db-card__level {
+  font-size: 10.5px;
+}
+
+.db-hand .db-card__desc {
+  display: -webkit-box;
+  flex: 1 0 auto;
+  min-height: 0;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.26;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.db-hand .db-card:not(:disabled):not(.db-card--unaffordable) {
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 0 4px #050b14,
+    0 0 0 2px #02060c,
+    0 4px 0 #02060c,
+    0 0 12px color-mix(in srgb, var(--card-frame) 28%, transparent);
+}
+
+.db-hand .db-card:is(:hover, :focus-visible):not(:disabled) {
+  transform: translate3d(0, -24px, 0) scale(1.08) rotate(0deg);
+  border-color: color-mix(in srgb, var(--card-frame) 94%, #ffffff);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.34),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 0 4px #050b14,
+    0 0 0 2px #02060c,
+    0 6px 0 #02060c,
+    0 0 20px color-mix(in srgb, var(--card-frame) 65%, transparent);
+  z-index: 30;
+}
+
+.db-hand .db-card.db-card--selected,
+.db-hand .db-card.db-card--selected:is(:hover, :focus-visible):not(:disabled),
+.db-hand .db-card--selected:not(:disabled),
+.db-hand .db-card--selected:is(:hover, :focus-visible):not(:disabled) {
+  transform: translate3d(0, -26px, 0) scale(1.08) rotate(0deg);
+  border-color: #fde047;
+  outline: 2px solid #fde68a;
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 0 0 4px #050b14,
+    0 0 0 2px #fbbf24,
+    0 6px 0 #02060c,
+    0 0 20px rgba(251, 191, 36, 0.55);
+  z-index: 32;
+}
+
+/* チュートリアル暗転時の注目カード強調を維持 */
+.db-left--tutorial .db-hand .db-card--coach,
+.db-left--tutorial .db-hand [data-growth-card].db-card--coach,
+.db-left--tutorial .db-hand [data-growth-card].db-card--coach.db-card--selected {
+  position: relative;
+  z-index: 36;
+  opacity: 1;
+  filter: none;
+  border-color: #fde047;
+  box-shadow:
+    inset 0 0 0 4px #050b14,
+    0 0 0 3px #fde047,
+    0 6px 0 #02060c,
+    0 0 26px rgba(250, 204, 21, 0.92);
+}
+
+/* スマホ横画面（compact landscape）調整 */
+html[data-compact-landscape="true"] .db-hand .db-card {
+  flex: 0 1 148px;
+  width: 148px;
+  height: 202px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card .db-art-box--image {
+  flex: 0 1 auto;
+  min-height: 44px;
+  max-height: 70px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__cost {
+  top: -6px;
+  left: -6px;
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__band {
+  padding: 3px 7px 3px 27px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__name {
+  font-size: 14px;
+}
+
+html[data-compact-landscape="true"] .db-hand .db-card__desc {
+  font-size: 12px;
+  line-height: 1.24;
+  -webkit-line-clamp: 4;
+}
+
+/* ---------- 9. 拡大プレビューカード（戦闘中・報酬・マップ・デッキ共用） ---------- */
+.db-shell .db-card-preview-panel,
+.db-overlay .db-card-preview-panel {
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(191, 243, 255, 0.12),
+    0 0 0 2px #02060c,
+    0 6px 0 #02060c,
+    0 0 18px rgba(56, 189, 248, 0.24);
+}
+
+.db-shell .db-card--preview-large,
+.db-overlay .db-card--preview-large {
+  width: 264px;
+  min-height: 348px;
+  height: auto;
+  padding: 0 0 8px;
+  border-radius: 0 !important;
+  cursor: default;
+  transform: none;
+}
+
+.db-shell .db-card--preview-large:hover,
+.db-overlay .db-card--preview-large:hover {
+  transform: none;
+}
+
+.db-card--preview-large .db-card__cost {
+  top: -8px;
+  left: -8px;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+
+.db-card--preview-large .db-card__band {
+  margin: 6px 6px 0;
+  padding: 5px 9px 4px 32px;
+  font-size: 11.5px;
+  letter-spacing: 2px;
+}
+
+.db-card--preview-large .db-art-box,
+.db-card--preview-large .db-art-box--image {
+  flex: 0 0 auto;
+  width: calc(100% - 16px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-height: 92px;
+  max-height: 138px;
+  margin: 6px auto 0;
+  border-radius: 0 !important;
+}
+
+.db-card--preview-large .db-card__name {
+  width: calc(100% - 16px);
+  margin: 6px auto 0;
+  padding: 4px 8px;
+  font-size: 16px;
+  line-height: 1.28;
+}
+
+.db-card--preview-large .db-card__desc {
+  width: calc(100% - 16px);
+  margin: 6px auto 0;
+  padding: 7px 9px;
+  font-size: 13px;
+  line-height: 1.46;
+}
+
+.db-card--preview-large .db-card__lore {
+  width: calc(100% - 16px);
+  margin: 6px auto 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.db-card--preview-large .db-card__level {
+  width: calc(100% - 16px);
+  margin: 6px auto 0;
+  padding: 4px 4px 0;
+  font-size: 11px;
+}
+
+/* 戦闘中プレビューは幅いっぱいの16:9イラストを見せつつ手札と被らない高さへ抑制 */
+.db-main .db-card--preview-large {
+  width: 100%;
+  min-height: 244px;
+}
+
+.db-main .db-card--preview-large .db-art-box,
+.db-main .db-card--preview-large .db-art-box--image {
+  flex: 0 0 auto;
+  width: calc(100% - 16px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-height: 88px;
+  max-height: 122px;
+  align-self: center;
+  margin: 5px auto 0;
+}
+
+/* ---------- 10. 報酬ドラフト・デッキ一覧・強化ピッカー・成長カード ---------- */
+.db-shell .db-card--reward,
+.db-overlay .db-card--reward {
+  width: 100%;
+  min-height: 244px;
+  height: auto;
+  padding: 0 0 8px;
+}
+
+.db-card--reward .db-art-box {
+  flex: 0 0 auto;
+  width: calc(100% - 14px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 104px;
+}
+
+.db-card--reward .db-card__desc {
+  font-size: 12px;
+}
+
+/* デッキ一覧＆強化ピッカー */
+.db-shell .upgrade-pick-card.db-card,
+.db-ux-dialog .upgrade-pick-card.db-card {
+  width: 100%;
+  height: 222px;
+}
+
+.db-shell .upgrade-pick-card--selected.db-card,
+.db-ux-dialog .upgrade-pick-card--selected.db-card,
+.db-shell .upgrade-pick-card--selected.db-card:hover:not(:disabled),
+.db-ux-dialog .upgrade-pick-card--selected.db-card:hover:not(:disabled) {
+  transform: translateY(-4px);
+  border-color: #8cf6ff;
+  box-shadow:
+    inset 0 0 0 4px #050b14,
+    0 0 0 3px #8cf6ff,
+    0 6px 0 #02060c,
+    0 0 20px rgba(140, 246, 255, 0.62) !important;
+  z-index: 2;
+}
+
+.upgrade-pick-card__badge {
+  z-index: 8;
+  border: 2px solid #02060c;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 #02060c;
+}
+
+.db-shell .upgrade-picker__preview .db-card,
+.db-ux-dialog .upgrade-picker__preview .db-card {
+  width: 142px;
+  min-height: 214px;
+  height: auto;
+  cursor: default;
+}
+
+.db-shell .upgrade-picker__preview .db-card__desc,
+.db-ux-dialog .upgrade-picker__preview .db-card__desc {
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.db-shell .upgrade-picker__preview figure,
+.db-ux-dialog .upgrade-picker__preview figure {
+  gap: 9px;
+}
+
+.db-shell .upgrade-branches .db-card,
+.db-ux-dialog .upgrade-branches .db-card {
+  margin-top: 2px;
+}
+
+.db-shell .upgrade-compare--inject .db-card,
+.db-shell .upgrade-compare--levelup .db-card,
+.db-shell .upgrade-compare--xp .db-card,
+.db-ux-dialog .upgrade-compare--inject .db-card,
+.db-ux-dialog .upgrade-compare--levelup .db-card,
+.db-ux-dialog .upgrade-compare--xp .db-card {
+  width: 164px;
+  height: 246px;
+}
+
+.db-ux-dialog .pile-detail .upgrade-branches figure[data-current] .db-card,
+.pile-detail .upgrade-branches figure[data-current] .db-card {
+  box-shadow:
+    inset 0 0 0 4px #050b14,
+    0 0 0 3px #8cf6ff,
+    0 4px 0 #02060c,
+    0 0 18px rgba(140, 246, 255, 0.55) !important;
+}
+
+/* Oracle レア獲得演出カードは縦サイズとゴールド光彩を保持 */
+.db-overlay .db-oracle-reveal__card {
+  width: 200px !important;
+  height: 274px !important;
+}
+
+/* カード成長・進化モーダル（CardGrowth.tsx）も統一された16-bitピクセルカード化 */
+.db-growth-dialog .db-growth-card,
+.db-growth-card {
+  gap: 5px;
+  width: 228px;
+  min-height: 292px;
+  padding: 8px;
+  border-radius: 0 !important;
+  border: 2px solid #58a8f2;
+  background:
+    repeating-linear-gradient(0deg, rgba(2, 10, 24, 0.2) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #132c48 0% 30%, #091728 30% 72%, #050c17 72% 100%);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 4px #050b14,
+    0 0 0 2px #02060c,
+    0 6px 0 #02060c;
+}
+
+.db-growth-dialog .db-growth-card--lv3,
+.db-growth-card--lv3 {
+  border-color: #fbbf24;
+  box-shadow:
+    inset 2px 2px 0 rgba(254, 243, 199, 0.4),
+    inset 0 0 0 4px #050b14,
+    0 0 0 2px #02060c,
+    0 6px 0 #02060c,
+    0 0 20px rgba(251, 191, 36, 0.32);
+}
+
+.db-growth-card__meta {
+  padding: 2px 6px 4px;
+  border-bottom: 1px solid rgba(103, 215, 255, 0.35);
+}
+
+.db-growth-card .db-art-box {
+  border-radius: 0 !important;
+  border: 2px solid rgba(103, 215, 255, 0.56);
+}
+
+.db-growth-card__name {
+  padding: 3px 7px;
+  border-radius: 0 !important;
+  border-left: 3px solid #38bdf8;
+  border-right: 3px solid #38bdf8;
+  background: #081628;
+}
+
+.db-growth-card__effect {
+  flex: 1 0 auto;
+  padding: 6px 8px;
+  border-radius: 0 !important;
+  border: 1px solid rgba(103, 215, 255, 0.32);
+  background: #040a16;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- 11. カード選択一覧（闇市の購入・削除・変換 / 報酬・クイズ・休憩の削除 / コード改造） ---------- */
+.db-card-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 16px 12px;
+  align-items: stretch;
+  padding: 10px 6px 12px;
+}
+
+.db-card-pick-grid--compact {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 14px 10px;
+  padding: 8px 4px 10px;
+}
+
+.db-shell .db-card--pick,
+.db-overlay .db-card--pick,
+.db-ux-dialog .db-card--pick,
+.db-card--pick {
+  width: 100%;
+  min-height: 232px;
+  height: 100%;
+  padding: 0 0 8px;
+  align-self: stretch;
+}
+
+.db-card--pick-single {
+  width: min(220px, 100%);
+  height: auto;
+}
+
+.db-card--pick .db-art-box {
+  flex: 0 0 auto;
+  width: calc(100% - 14px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 98px;
+}
+
+.db-card--pick .db-card__desc {
+  flex: 1 0 auto;
+  font-size: 11.5px;
+}
+
+.db-card--pick:hover:not(:disabled),
+.db-card--pick:focus-visible:not(:disabled) {
+  transform: translateY(-4px);
+  z-index: 2;
+}
+
+.db-card--pick:disabled {
+  opacity: 0.48;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+
+.db-shell .db-card--pick-danger:hover:not(:disabled),
+.db-overlay .db-card--pick-danger:hover:not(:disabled),
+.db-shell .db-card--pick-danger:focus-visible:not(:disabled),
+.db-overlay .db-card--pick-danger:focus-visible:not(:disabled) {
+  border-color: #fb7185 !important;
+  box-shadow:
+    inset 0 0 0 3px #050b14,
+    0 0 0 2px #fb7185,
+    0 0 20px rgba(244, 63, 94, 0.55) !important;
+}
+
+.db-shell .db-card--pick-selected,
+.db-overlay .db-card--pick-selected,
+.db-ux-dialog .db-card--pick-selected,
+.db-card--pick-selected {
+  border-color: #8cf6ff !important;
+  box-shadow:
+    inset 0 0 0 3px #050b14,
+    0 0 0 3px #8cf6ff,
+    0 0 20px rgba(140, 246, 255, 0.6) !important;
+  z-index: 2;
+}
+
+.db-card__action-tag {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  width: calc(100% - 12px);
+  box-sizing: border-box;
+  margin: 6px auto 0;
+  padding: 4px 6px;
+  border: 1px solid rgba(140, 246, 255, 0.58);
+  background: rgba(10, 34, 54, 0.94);
+  color: #e6fbff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.db-card__action-tag--buy {
+  border-color: rgba(251, 191, 36, 0.78);
+  background: rgba(68, 42, 8, 0.92);
+  color: #fde68a;
+}
+
+.db-card__action-tag--danger {
+  border-color: rgba(251, 113, 133, 0.78);
+  background: rgba(64, 14, 28, 0.92);
+  color: #fecdd3;
+}
+
+.db-card__action-tag--muted {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.88);
+  color: #94a3b8;
+}
+
+.db-card__action-note {
+  position: relative;
+  z-index: 4;
+  display: block;
+  width: calc(100% - 12px);
+  margin: 3px auto 0;
+  color: #fde68a;
+  font-size: 10px;
+  text-align: center;
+}
+
+html[data-compact-landscape="true"] .db-card-pick-grid {
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 14px 10px;
+}
+
+html[data-compact-landscape="true"] .db-card--pick {
+  min-height: 218px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-shell .db-card,
+  .db-shell .db-card::after,
+  .db-overlay .db-card,
+  .db-overlay .db-card::after {
+    transition: none;
+  }
+}

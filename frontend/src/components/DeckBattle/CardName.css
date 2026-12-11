@@ -1,0 +1,21 @@
+/* カード名は1行。外側の文字の大きさに倍率(--card-name-scale)を掛けて枠に収め、入らない分は「…」 */
+.card-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+
+.card-name--inline {
+  display: inline-block;
+  vertical-align: bottom;
+}
+
+.card-name__text {
+  font-size: calc(1em * var(--card-name-scale, 1));
+  white-space: nowrap;
+}

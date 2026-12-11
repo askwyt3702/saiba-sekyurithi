@@ -1,0 +1,473 @@
+/* オープニング。1280×720 のデザインを #root の zoom で拡大・縮小する(100vh/100vw は使わない) */
+.si-root {
+  position: relative;
+  width: var(--app-w, 1280px);
+  height: var(--app-h, 720px);
+  overflow: hidden;
+  background: #000;
+  color: #efe3c8;
+  color-scheme: dark;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  --si-serif: var(--font-dot);
+}
+
+/* 右上:自動送り・スキップ */
+.si-controls {
+  position: absolute;
+  top: calc(18px + var(--safe-t, 0px));
+  right: calc(22px + var(--safe-r, 0px));
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+}
+
+.si-control {
+  padding: 6px 14px;
+  border: 2px solid #efe3c848;
+  border-radius: 0;
+  background: #00000080;
+  color: #efe3c8b0;
+  font: 600 13px/1.2 var(--si-serif);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.si-control:hover,
+.si-control:focus-visible {
+  color: #efe3c8;
+  border-color: #efe3c8a0;
+  outline: none;
+}
+
+.si-control.is-on {
+  color: #f6e7b8;
+  border-color: #d9b866;
+}
+
+/* 1つの場面:上に一枚絵、下に文章。文章の位置と高さは全場面で同じ */
+.si-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: si-fade-in var(--si-fade-in, 900ms) ease-out forwards;
+}
+
+.si-scene.is-out {
+  animation: si-fade-out var(--si-fade-out, 700ms) ease-in forwards;
+}
+
+@keyframes si-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 絵と文章は 1280×720 の枠に置き、16:9 以外の画面では上下・左右の中央に寄せる */
+.si-stage {
+  position: absolute;
+  top: calc((var(--app-h, 720px) - 720px) / 2);
+  left: calc((var(--app-w, 1280px) - 1280px) / 2);
+  width: 1280px;
+  height: 720px;
+}
+@keyframes si-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.si-picture {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  width: 768px;
+  height: 432px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  background: #000;
+}
+
+.si-picture__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.si-picture.is-ready .si-picture__canvas { opacity: 1; }
+
+/* 古い記録映像のような、薄い走査線と周辺減光 */
+.si-picture__fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 55%, #000000b0 100%),
+    repeating-linear-gradient(0deg, #00000022 0 1px, transparent 1px 3px);
+}
+
+.si-scene[data-tone='sepia'] .si-picture__canvas { filter: sepia(0.2) contrast(1.03); animation: si-flicker 5s ease-in-out infinite; }
+.si-scene[data-tone='dim'] .si-picture__canvas { filter: sepia(0.25) brightness(0.8) contrast(1.05); }
+.si-scene[data-tone='seal'] .si-picture__canvas { filter: contrast(1.05); }
+.si-scene[data-tone='alert'] .si-picture__canvas { animation: si-glitch 4.2s steps(1) infinite; }
+.si-scene[data-tone='awaken'] .si-picture__canvas { animation: si-awaken 7s ease-in-out 0.6s both; }
+
+/* 封印扉:隙間から漏れる赤い光が、ゆっくり明滅する */
+.si-scene[data-tone='seal'] .si-picture__fx::after,
+.si-scene[data-tone='alert'] .si-picture__fx::after,
+.si-scene[data-tone='awaken'] .si-picture__fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.si-scene[data-tone='seal'] .si-picture__fx::after {
+  background: radial-gradient(ellipse 18% 70% at 50% 45%, #e0523a55, transparent 70%);
+  animation: si-breathe 3.6s ease-in-out infinite;
+}
+
+/* 異変:赤い警告灯がゆっくり点滅する(激しい点滅はしない) */
+.si-scene[data-tone='alert'] .si-picture__fx::after {
+  background: radial-gradient(ellipse at 50% 0%, #e0523a40, transparent 65%);
+  animation: si-warning 1.8s ease-in-out infinite;
+}
+
+/* 作戦開始:ゲートが光り、セピアから現在の青・シアンへ移る */
+.si-scene[data-tone='awaken'] .si-picture__fx::after {
+  background: radial-gradient(ellipse 30% 55% at 50% 40%, #4fc3e844, transparent 70%);
+  opacity: 0;
+  animation: si-gate 7s ease-in-out 0.6s forwards;
+}
+
+@keyframes si-flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.94; } }
+@keyframes si-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes si-warning { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.85; } }
+@keyframes si-gate { to { opacity: 1; } }
+@keyframes si-awaken {
+  from { filter: sepia(1) saturate(0.55) brightness(0.85); }
+  to { filter: none; }
+}
+@keyframes si-glitch {
+  0%, 100% { transform: none; filter: none; }
+  92% { transform: translateX(3px); filter: hue-rotate(-12deg) contrast(1.2); }
+  94% { transform: translateX(-2px); filter: none; }
+  96% { transform: none; }
+}
+
+.si-text {
+  position: absolute;
+  top: 506px;
+  left: 256px;
+  width: 768px;
+  height: 190px;
+  font: 500 24px/1.65 var(--si-serif);
+  letter-spacing: 0.06em;
+  white-space: pre-wrap;
+  text-shadow: 0 0 6px #000;
+}
+
+/* 段落の間は半行分だけ空ける(3段落でも画面からはみ出さないように) */
+.si-text__p { margin: 0; }
+.si-text__p + .si-text__p { margin-top: 14px; }
+
+/* まだ出ていない文字も場所だけは取っておき、文字送りで行が動かないようにする */
+.si-text__rest { visibility: hidden; }
+
+.si-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 右下:次へ進む操作の案内 */
+.si-hint {
+  position: absolute;
+  right: calc(34px + var(--safe-r, 0px));
+  bottom: calc(26px + var(--safe-b, 0px));
+  font: 500 14px/1 var(--si-serif);
+  letter-spacing: 0.08em;
+  color: #efe3c899;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.si-hint.is-visible { opacity: 1; }
+.si-hint.is-visible .si-hint__arrow { display: inline-block; animation: si-bob 1.4s ease-in-out infinite; }
+@keyframes si-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+
+/* タイトル表示 */
+.si-finale {
+  position: absolute;
+  inset: 0;
+  animation: si-fade-in 900ms ease-out both;
+}
+
+.si-finale__line {
+  position: absolute;
+  top: 300px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font: 500 26px/1.6 var(--si-serif);
+  letter-spacing: 0.12em;
+  transition: opacity 1s, transform 1s;
+}
+
+.si-finale__system {
+  position: absolute;
+  top: 360px;
+  left: 50%;
+  width: 420px;
+  transform: translateX(-50%);
+  font: 600 16px/1.9 var(--mono);
+  letter-spacing: 0.12em;
+  color: #7fd8f2;
+  transition: opacity 1s;
+}
+
+.si-finale__system > div { animation: si-fade-in 0.5s ease-out both; }
+.si-finale__system > .is-final { color: #bff3ff; text-shadow: 0 0 10px #38bdf8aa; }
+
+.si-finale__hero {
+  position: absolute;
+  top: 205px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 36px;
+}
+
+.si-finale__title {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  font-family: var(--heading);
+  color: #e6fbff;
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 1.6s ease-out, transform 2.4s ease-out;
+  pointer-events: none;
+}
+
+.si-finale__title > span { display: block; line-height: 1.15; }
+.si-finale__title-0 { font-size: 82px; font-weight: 700; letter-spacing: 0.22em; text-shadow: 0 0 22px #38bdf8aa, 0 0 2px #fff; }
+.si-finale__title-1 { font-size: 34px; font-weight: 600; letter-spacing: 0.3em; color: #7fd8f2; }
+.si-finale__logo {
+  display: block;
+  width: min(760px, 84%);
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.52));
+}
+
+.si-finale.is-titled .si-finale__title { opacity: 1; transform: none; }
+.si-finale.is-titled .si-finale__line { opacity: 0; transform: translateY(-16px); }
+.si-finale.is-titled .si-finale__system { opacity: 0.32; top: 545px; transition: opacity 1s, top 1.2s; }
+
+.si-finale__actions {
+  display: flex;
+  justify-content: center;
+  animation: si-fade-in 900ms 350ms ease-out both;
+}
+
+.si-finale__start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 40px 12px 34px;
+  border: 2px solid #8cf6ff;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(10, 34, 52, 0.9), rgba(4, 14, 24, 0.96));
+  color: #ffffff;
+  font: 400 32px/1.15 var(--font-dot);
+  letter-spacing: 0.22em;
+  text-shadow: 0 0 12px rgba(140, 246, 255, 0.65);
+  -webkit-font-smoothing: none;
+  cursor: pointer;
+  box-shadow:
+    0 0 22px rgba(140, 246, 255, 0.38),
+    inset 0 0 0 2px rgba(140, 246, 255, 0.16);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+
+.si-finale__start-arrow {
+  width: 16px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #8cf6ff;
+  filter: drop-shadow(0 0 8px rgba(140, 246, 255, 0.85));
+}
+
+.si-finale__start-label {
+  /* letter-spacing の末尾余白を相殺して左右中央を揃える */
+  margin-right: -0.22em;
+}
+
+.si-finale__start-btn:hover {
+  transform: translateY(-2px);
+  border-color: #d8fbff;
+  box-shadow:
+    0 0 34px rgba(140, 246, 255, 0.72),
+    inset 0 0 0 2px rgba(216, 251, 255, 0.34);
+  filter: brightness(1.1);
+}
+
+.si-finale__start-btn:focus-visible {
+  border-color: #d8fbff;
+  box-shadow:
+    0 0 30px rgba(140, 246, 255, 0.65),
+    inset 0 0 0 2px rgba(216, 251, 255, 0.3);
+  outline: none;
+}
+
+/* 初回起動時：オペレーター名登録モーダル */
+.si-name-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(2, 6, 16, 0.9);
+  animation: si-fade-in 220ms ease-out both;
+}
+
+.si-name-card {
+  width: min(500px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 26px 28px;
+  border: 2px solid #38bdf8;
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.04) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #0d2038 0% 34%, #061020 34% 100%);
+  color: #f0f9ff;
+  font-family: var(--font-dot);
+  box-shadow: 0 0 0 2px #02060c, 0 6px 0 #02060c, 0 0 28px rgba(56, 189, 248, 0.28);
+}
+
+.si-name-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #7dd3fc;
+}
+
+.si-name-title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.3;
+  color: #ffffff;
+}
+
+.si-name-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.si-name-label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #bae6fd;
+}
+
+.si-name-input {
+  padding: 11px 14px;
+  border: 2px solid rgba(125, 211, 252, 0.6);
+  border-radius: 0;
+  background: rgba(5, 12, 28, 0.92);
+  color: #ffffff;
+  font: 400 16px/1.3 var(--font-dot);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.si-name-input:focus {
+  outline: none;
+  border-color: #7dd3fc;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+}
+
+.si-name-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #fda4af;
+}
+
+.si-name-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.si-name-btn {
+  padding: 10px 20px;
+  border-radius: 0;
+  font: 700 14px/1.2 var(--font-dot);
+  box-shadow: 0 3px 0 #02060c;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+.si-name-btn--primary {
+  background: #38bdf8;
+  color: #04101f;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
+}
+
+.si-name-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.si-name-btn--ghost {
+  background: transparent;
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.si-name-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 動きを減らす設定:明滅・揺れ・浮き沈みを止める(フェードと色の変化だけ残す) */
+@media (prefers-reduced-motion: reduce) {
+  .si-scene[data-tone] .si-picture__canvas,
+  .si-scene[data-tone] .si-picture__fx::after,
+  .si-hint.is-visible .si-hint__arrow { animation: none; }
+  .si-scene[data-tone='awaken'] .si-picture__fx::after { opacity: 1; }
+  .si-finale__title { transform: none; }
+}
+
+.si-scene[data-tone='dawn'] .si-picture__canvas { filter: saturate(1.25) brightness(1.16); }
+.si-scene[data-tone='color'] .si-picture__canvas { filter: saturate(1.12); }
+
+.si-root[data-ending] .si-finale__title { color: #f8dfac; text-shadow: 0 0 27px #d7a45155; }
+.si-root[data-ending] .si-finale__system { color: #c9dbee; }
+
+.si-scene[data-tone='memory']::before {
+  content: ''; position: absolute; inset: 14% 10% 36%; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 12px, #a0475920 13px 14px),
+    radial-gradient(ellipse, #751e3833, transparent 65%);
+}
+.si-root[data-story='act4-epilogue'] .si-finale__title { color: #fff4d6; letter-spacing: .04em; }
+.si-root[data-story='act4-epilogue'] .si-finale__title-2 { font-size: .29em; margin-top: 24px; letter-spacing: .16em; }
+@media (prefers-reduced-motion: no-preference) {
+  .si-scene[data-tone='dawn'] .si-picture__canvas { animation: si-dawn-wake 2.8s ease-out both; }
+  @keyframes si-dawn-wake { from { filter: saturate(.68) brightness(.62); } to { filter: saturate(1.25) brightness(1.16); } }
+}

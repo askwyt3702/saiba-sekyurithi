@@ -9,7 +9,19 @@ const { outputText } = ts.transpileModule(readFileSync(new URL('../src/uiScale.t
 });
 const module = { exports: {} };
 runInNewContext('(function(module, exports) {' + outputText + '\n})', {})(module, module.exports);
-const { computeUiScale, MIN_UI_SCALE, MAX_UI_SCALE } = module.exports;
+const {
+  resolveUiLayout,
+  resolveHeldViewport,
+  isHoldReleasable,
+  computeUiScale,
+  isPortraitBlocked,
+  isCompactLandscape,
+  resolveViewportSize,
+  detectVirtualLandscapeFromTilt,
+  detectVirtualLandscapeFromScreenAngle,
+  MIN_UI_SCALE,
+  MAX_UI_SCALE,
+} = module.exports;
 
 test('UI scale keeps the 1280x720 design proportions by fitting the tighter side', () => {
   assert.equal(computeUiScale(1280, 720), 1);
@@ -21,7 +33,374 @@ test('UI scale keeps the 1280x720 design proportions by fitting the tighter side
   assert.equal(computeUiScale(2560, 1080), 1.5);
 });
 
+test('UI scale fits smartphone landscape viewports to full 720px design height without crushing', () => {
+  // iPhone 14/15 横画面 (844x390)
+  assert.equal(computeUiScale(844, 390), 390 / 720);
+  // iPhone SE 横画面 (667x375)
+  assert.equal(computeUiScale(667, 375), 375 / 720);
+  // Safari アドレスバー表示中の横画面 (844x320)
+  assert.equal(computeUiScale(844, 320), 320 / 720);
+  // iPhone Pro Max 横画面 (932x430)
+  assert.equal(computeUiScale(932, 430), 430 / 720);
+});
+
 test('UI scale is clamped so text stays readable and does not balloon', () => {
-  assert.equal(computeUiScale(640, 360), MIN_UI_SCALE);
+  assert.equal(computeUiScale(320, 180), MIN_UI_SCALE);
   assert.equal(computeUiScale(5120, 2880), MAX_UI_SCALE);
+});
+
+test('Portrait orientation lock activates on mobile portrait and clears on landscape or wide desktop', () => {
+  assert.equal(isPortraitBlocked(390, 844), true);
+  assert.equal(isPortraitBlocked(768, 1024), true);
+  assert.equal(isPortraitBlocked(844, 390), false);
+  assert.equal(isPortraitBlocked(1280, 720), false);
+  assert.equal(isPortraitBlocked(1080, 1920), false);
+});
+
+test('Compact landscape detection targets phones in landscape and leaves desktop untouched', () => {
+  assert.equal(isCompactLandscape(844, 390, computeUiScale(844, 390)), true);
+  assert.equal(isCompactLandscape(667, 375, computeUiScale(667, 375)), true);
+  assert.equal(isCompactLandscape(1280, 720, computeUiScale(1280, 720)), false);
+  assert.equal(isCompactLandscape(390, 844, computeUiScale(390, 844)), false);
+});
+
+test('resolveViewportSize recovers from stale or zoomed visualViewport after rotating phone to landscape', () => {
+  // 回転直後に visualViewport だけ縦サイズ(390x844)のまま残った場合でも横画面として解除される
+  const staleVv = resolveViewportSize({
+    innerWidth: 844,
+    innerHeight: 390,
+    clientWidth: 844,
+    clientHeight: 390,
+    visualWidth: 390,
+    visualHeight: 844,
+    visualScale: 1,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...staleVv }, { width: 844, height: 390 });
+  assert.equal(isPortraitBlocked(staleVv.width, staleVv.height), false);
+
+  // 回転時のズーム残り(visualScale != 1)で visualViewport が縦長になった場合もレイアウト寸法を優先
+  const zoomedVv = resolveViewportSize({
+    innerWidth: 844,
+    innerHeight: 390,
+    visualWidth: 420,
+    visualHeight: 520,
+    visualScale: 1.4,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...zoomedVv }, { width: 844, height: 390 });
+  assert.equal(isPortraitBlocked(zoomedVv.width, zoomedVv.height), false);
+
+  // iOS Safari 等で matchMedia(landscape) だけ先に切り替わり innerWidth/Height が未反転の瞬間も横画面扱い
+  const delayedSwap = resolveViewportSize({
+    innerWidth: 390,
+    innerHeight: 844,
+    clientWidth: 390,
+    clientHeight: 844,
+    visualWidth: 390,
+    visualHeight: 844,
+    visualScale: 1,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...delayedSwap }, { width: 844, height: 390 });
+  assert.equal(isPortraitBlocked(delayedSwap.width, delayedSwap.height), false);
+
+  // 正常な横画面でアドレスバーが出ているときは visualViewport の実表示高さを採用する
+  const safariBar = resolveViewportSize({
+    innerWidth: 844,
+    innerHeight: 390,
+    clientWidth: 844,
+    clientHeight: 390,
+    visualWidth: 844,
+    visualHeight: 320,
+    visualScale: 1,
+    mediaLandscape: true,
+  });
+  assert.deepEqual({ ...safariBar }, { width: 844, height: 320 });
+
+  // 通常の縦画面はそのまま縦画面ブロック対象
+  const portrait = resolveViewportSize({
+    innerWidth: 390,
+    innerHeight: 844,
+    clientWidth: 390,
+    clientHeight: 844,
+    visualWidth: 390,
+    visualHeight: 740,
+    visualScale: 1,
+    mediaLandscape: false,
+  });
+  assert.deepEqual({ ...portrait }, { width: 390, height: 740 });
+  assert.equal(isPortraitBlocked(portrait.width, portrait.height), true);
+});
+
+test('Virtual landscape helpers detect physical phone landscape tilt/angle without affecting desktop', () => {
+  // PC / 縦持ちでは null のまま
+  assert.equal(detectVirtualLandscapeFromScreenAngle(0, 0), null);
+  assert.equal(detectVirtualLandscapeFromScreenAngle(180, 180), null);
+  assert.equal(detectVirtualLandscapeFromScreenAngle(undefined, null), null);
+
+  // スマホが横向き角度を返しているのにビューポートが縦のままの場合、回転方向を検出
+  assert.equal(detectVirtualLandscapeFromScreenAngle(90, 0), 'cw');
+  assert.equal(detectVirtualLandscapeFromScreenAngle(270, 0), 'ccw');
+  assert.equal(detectVirtualLandscapeFromScreenAngle(0, -90), 'ccw');
+
+  // アプリ内ブラウザで傾きセンサーのみ効く場合、横持ちで左右の向きを検出（縦持ち・テーブル平置きは無視）
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: -72, beta: 8 }), 'cw');
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: 68, beta: -12 }), 'ccw');
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: 10, beta: 75 }), null);
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: 5, beta: 5 }), null);
+  assert.equal(detectVirtualLandscapeFromTilt({ gamma: null, beta: null }), null);
+});
+
+// 指示書の代表的な横画面サイズ(スマホ〜PC)
+const LANDSCAPE_SIZES = [
+  [667, 375], [844, 390], [852, 393], [932, 430], [740, 360], [915, 412], [1280, 720], [1920, 1080],
+];
+
+test('resolveUiLayout draws every landscape size natively, filling the viewport without overflow', () => {
+  for (const [w, h] of LANDSCAPE_SIZES) {
+    const layout = resolveUiLayout({ width: w, height: h });
+    assert.equal(layout.mode, 'native', `${w}x${h}`);
+    // #root(デザインの大きさ × zoom)が表示領域とぴったり一致する(はみ出し・余白なし)
+    assert.ok(Math.abs(layout.appWidth * layout.scale - w) < 0.5, `${w}x${h} width`);
+    assert.ok(Math.abs(layout.appHeight * layout.scale - h) < 0.5, `${w}x${h} height`);
+    // ゲーム内部のデザインは横長で、1280×720 の高さを下回らない
+    assert.ok(layout.appWidth > layout.appHeight, `${w}x${h} landscape canvas`);
+    assert.ok(layout.appHeight >= 720 - 1e-9, `${w}x${h} design height`);
+    assert.equal(layout.scale, computeUiScale(w, h));
+  }
+  // PCの表示はこれまでと同じ(1280×720で等倍、1920×1080で1.5倍)
+  assert.deepEqual({ ...resolveUiLayout({ width: 1280, height: 720 }) }, {
+    mode: 'native', scale: 1, appWidth: 1280, appHeight: 720, compactLandscape: false,
+  });
+  assert.equal(resolveUiLayout({ width: 1920, height: 1080 }).scale, 1.5);
+});
+
+test('resolveUiLayout keeps the game a landscape canvas behind the portrait guard, so rotating does not relayout it as portrait', () => {
+  for (const [w, h] of LANDSCAPE_SIZES.filter(([lw]) => lw < 1024)) {
+    const landscape = resolveUiLayout({ width: w, height: h });
+    const portrait = resolveUiLayout({ width: h, height: w });
+    assert.equal(portrait.mode, 'portrait-blocked', `${h}x${w}`);
+    // 縦画面ガードの裏でもゲーム内部は横長で、横にしたときと同じデザインの大きさ
+    assert.ok(portrait.appWidth > portrait.appHeight, `${h}x${w} landscape canvas`);
+    assert.ok(Math.abs(portrait.appWidth - landscape.appWidth) < 1e-6, `${h}x${w} same width as landscape`);
+    assert.ok(Math.abs(portrait.appHeight - landscape.appHeight) < 1e-6, `${h}x${w} same height as landscape`);
+    assert.equal(portrait.compactLandscape, landscape.compactLandscape);
+    // #root は縦の表示領域からはみ出さない(iOS Safari が回転時にページ全体を縮小表示しないように)
+    assert.ok(portrait.appWidth * portrait.scale <= h + 1e-6, `${h}x${w} fits width`);
+    assert.ok(portrait.appHeight * portrait.scale <= w + 1e-6, `${h}x${w} fits height`);
+  }
+});
+
+test('resolveUiLayout only rotates into virtual landscape when it was chosen, and never for landscape viewports', () => {
+  assert.equal(resolveUiLayout({ width: 390, height: 844 }).mode, 'portrait-blocked');
+  const virtual = resolveUiLayout({ width: 390, height: 844 }, 'cw');
+  assert.equal(virtual.mode, 'virtual-landscape');
+  // 仮想横画面は、縦横を入れ替えた横画面と同じ倍率・大きさで描く
+  const turned = resolveUiLayout({ width: 844, height: 390 });
+  assert.equal(virtual.scale, turned.scale);
+  assert.equal(virtual.appWidth, turned.appWidth);
+  assert.equal(virtual.appHeight, turned.appHeight);
+  // ブラウザが横画面なら、仮想横画面を選んでいてもそのまま描く
+  assert.equal(resolveUiLayout({ width: 844, height: 390 }, 'cw').mode, 'native');
+});
+
+/** uiScale.ts を、寸法や向きを差し替えられる偽のブラウザの中で読み込む */
+function loadInFakeBrowser({ width, height, landscapeMedia, angle = 0, legacyOrientation = 0 }) {
+  const listeners = new Map();
+  const add = (target) => (type, fn) => {
+    const key = `${target}:${type}`;
+    if (!listeners.has(key)) listeners.set(key, []);
+    listeners.get(key).push(fn);
+  };
+  const fire = (target, type, extra = {}) => {
+    for (const fn of listeners.get(`${target}:${type}`) ?? []) fn({ type, ...extra });
+  };
+  const props = new Map();
+  const documentElement = {
+    clientWidth: width,
+    clientHeight: height,
+    dataset: {},
+    style: {
+      setProperty: (k, v) => props.set(k, v),
+      removeProperty: (k) => props.delete(k),
+      getPropertyValue: (k) => props.get(k) ?? '',
+    },
+  };
+  const state = { landscapeMedia: landscapeMedia ?? width >= height };
+  const window = {
+    innerWidth: width,
+    innerHeight: height,
+    orientation: legacyOrientation,
+    screen: { orientation: { angle, addEventListener: add('screen') } },
+    visualViewport: { width, height, scale: 1, addEventListener: add('vv') },
+    matchMedia: (query) => ({
+      get matches() {
+        if (query === '(orientation: landscape)') return state.landscapeMedia;
+        return query === '(pointer: coarse)' || query === '(hover: none)';
+      },
+      addEventListener: add(`mql${query}`),
+    }),
+    addEventListener: add('window'),
+    dispatchEvent: (event) => fire('window', event.type),
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: () => 0,
+  };
+  const document = { documentElement, visibilityState: 'visible', addEventListener: add('document') };
+  class Event {
+    constructor(type) { this.type = type; }
+  }
+  const sandbox = { window, document, navigator: { maxTouchPoints: 5, userAgent: 'test' }, Event, Date };
+  const mod = { exports: {} };
+  runInNewContext('(function(module, exports) {' + outputText + '\n})', sandbox)(mod, mod.exports);
+  const resize = (w, h, media = w >= h) => {
+    window.innerWidth = w;
+    window.innerHeight = h;
+    documentElement.clientWidth = w;
+    documentElement.clientHeight = h;
+    window.visualViewport.width = w;
+    window.visualViewport.height = h;
+    state.landscapeMedia = media;
+  };
+  return { api: mod.exports, window, documentElement, props, listeners, fire, resize };
+}
+
+test('startUiScaling ignores a stale portrait size reported with a landscape screen angle (iOS orientationchange order)', () => {
+  const env = loadInFakeBrowser({ width: 390, height: 844 });
+  env.api.startUiScaling();
+  assert.equal(env.documentElement.dataset.portraitBlocked, 'true');
+
+  // iOS Safari: orientationchange は window.orientation だけ 90 に変わり、寸法はまだ縦のまま届く
+  env.window.orientation = 90;
+  env.window.screen.orientation.angle = 90;
+  env.fire('window', 'orientationchange');
+  assert.equal(env.api.getVirtualLandscape(), null, 'must not rotate the page 90deg on a stale size');
+  assert.equal(env.documentElement.dataset.virtualLandscape, undefined);
+  assert.equal(env.documentElement.dataset.portraitBlocked, 'true');
+
+  // その後の resize で横の寸法が届いたら、ガードを外して横画面の倍率で描く
+  env.resize(844, 390);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
+  assert.equal(env.props.get('--ui-scale'), String(390 / 720));
+  assert.equal(env.props.get('--app-h'), '720px');
+});
+
+test('startUiScaling trusts the landscape media query when JS sizes lag behind it', () => {
+  const env = loadInFakeBrowser({ width: 390, height: 844 });
+  env.api.startUiScaling();
+  // CSS の (orientation: landscape) が先に切り替わり、innerWidth などはまだ縦のまま
+  env.resize(390, 844, true);
+  env.fire('mql(orientation: landscape)', 'change');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.props.get('--app-h'), '720px');
+});
+
+test('Tilt sensor never turns on the 90deg virtual landscape by itself, only steers it after the player opts in', () => {
+  const env = loadInFakeBrowser({ width: 390, height: 844 });
+  env.api.startUiScaling();
+  const realNow = Date.now;
+  let now = 1_000_000;
+  Date.now = () => now;
+  try {
+    const tilt = (gamma, beta) => {
+      env.fire('window', 'deviceorientation', { gamma, beta });
+      now += 400;
+      env.fire('window', 'deviceorientation', { gamma, beta });
+    };
+    tilt(-72, 8);
+    assert.equal(env.api.getVirtualLandscape(), null);
+    assert.equal(env.documentElement.dataset.portraitBlocked, 'true');
+
+    // ガードのボタンで仮想横画面を選んだあとは、持ち替えた向きに追従する
+    env.api.setVirtualLandscape('cw');
+    assert.equal(env.api.getVirtualLandscape(), 'cw');
+    tilt(68, -12);
+    assert.equal(env.api.getVirtualLandscape(), 'ccw');
+
+    // ブラウザが本当に横画面になったら仮想横画面は解除され、傾きでは戻らない
+    env.resize(844, 390);
+    env.fire('window', 'resize');
+    assert.equal(env.api.getVirtualLandscape(), null);
+    env.resize(390, 844);
+    env.fire('window', 'resize');
+    tilt(-72, 8);
+    assert.equal(env.api.getVirtualLandscape(), null);
+    assert.equal(env.api.getPortraitBlocked(), true);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('startUiScaling registers each listener once and re-measures on fullscreen, visibility and pageshow', () => {
+  const env = loadInFakeBrowser({ width: 844, height: 390 });
+  env.api.startUiScaling();
+  env.api.startUiScaling();
+  for (const [key, fns] of env.listeners) {
+    assert.equal(fns.length, 1, `${key} registered ${fns.length} times`);
+  }
+  for (const key of [
+    'window:resize', 'window:orientationchange', 'screen:change', 'vv:resize', 'window:pageshow',
+    'document:visibilitychange', 'document:fullscreenchange', 'document:webkitfullscreenchange',
+    'mql(orientation: landscape):change',
+  ]) {
+    assert.ok(env.listeners.has(key), `missing ${key}`);
+  }
+
+  // 全画面に入って表示領域が広がったら倍率を取り直す
+  env.resize(932, 430);
+  env.fire('document', 'fullscreenchange');
+  assert.equal(env.props.get('--ui-scale'), String(430 / 720));
+  // バックグラウンドから戻ったときも取り直す
+  env.resize(844, 390);
+  env.fire('document', 'visibilitychange');
+  assert.equal(env.props.get('--ui-scale'), String(390 / 720));
+});
+
+test('resolveHeldViewport keeps the held size while only the height shrinks (keyboard) and follows a rotation', () => {
+  const held = { width: 375, height: 667 };
+  // キーボードで高さだけ縮む(375×330 は横長に見えるが、回転ではない)
+  assert.equal(resolveHeldViewport({ width: 375, height: 330 }, held), held);
+  // 幅が変わったら回転とみなして測った寸法を使う
+  assert.deepEqual({ ...resolveHeldViewport({ width: 667, height: 375 }, held) }, { width: 667, height: 375 });
+  // 固定していなければそのまま
+  assert.deepEqual({ ...resolveHeldViewport({ width: 375, height: 330 }, null) }, { width: 375, height: 330 });
+  assert.equal(isHoldReleasable({ width: 375, height: 330 }, held), false);
+  assert.equal(isHoldReleasable({ width: 375, height: 667 }, held), true);
+});
+
+test('Virtual landscape survives the keyboard opening and closing around the upright text panel', () => {
+  const env = loadInFakeBrowser({ width: 375, height: 667 });
+  env.api.startUiScaling();
+  env.api.setVirtualLandscape('cw');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+  const scale = env.props.get('--ui-scale');
+
+  // 入力パネルを開いて固定 → キーボードで 375×330 に縮む(横長に見える)
+  env.api.holdViewportSize(true);
+  env.resize(375, 330, true);
+  env.fire('vv', 'resize');
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), 'cw', 'keyboard must not end virtual landscape');
+  assert.equal(env.props.get('--ui-scale'), scale, 'game must not rescale behind the panel');
+  assert.equal(env.props.get('--vl-w'), '667px');
+
+  // パネルを閉じた直後(キーボードはまだ閉じかけ)も固定を続ける
+  env.api.holdViewportSize(false);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+
+  // キーボードが閉じて高さが戻ったら固定を解き、仮想横画面のまま
+  env.resize(375, 667);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+  // 固定が解けたので、次の寸法変化(本当の回転)には追従する
+  env.resize(667, 375);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), null);
+  assert.equal(env.api.getPortraitBlocked(), false);
 });

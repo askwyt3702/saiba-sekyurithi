@@ -1,0 +1,411 @@
+/* ==========================================================================
+   戦闘画面 HP / FW ゲージ：16-bit サイバーパンク・ピクセルゲージ
+   DotGothic16・StatusIcon・PixelDock と同じ水平垂直のドット格子に統一し、
+   斜体・斜めシアーを廃した高視認性の段付きピクセルバーで描画する。
+   ========================================================================== */
+.db-health.db-health--slash {
+  --sl-accent: #ff4d6d;
+  --sl-hi: #fda4af;
+  --sl-dark: #9f1239;
+  --sl-glow: rgba(244, 63, 94, 0.78);
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 2px 6px 4px;
+  position: relative;
+}
+
+.db-health--slash[data-player] {
+  --sl-accent: #10e898;
+  --sl-hi: #a7f3d0;
+  --sl-dark: #047857;
+  --sl-glow: rgba(16, 232, 152, 0.78);
+}
+
+.db-health--slash[data-hp-state='warn'] {
+  --sl-accent: #fbbf24;
+  --sl-hi: #fef08a;
+  --sl-dark: #b45309;
+  --sl-glow: rgba(251, 191, 36, 0.82);
+}
+
+.db-health--slash[data-hp-state='danger'] {
+  --sl-accent: #ff3b5c;
+  --sl-hi: #fecdd3;
+  --sl-dark: #9f1239;
+  --sl-glow: rgba(255, 59, 92, 0.95);
+}
+
+.db-health .db-bar.db-slash__wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+/* プレイヤー被弾時：.db-player--hit .db-bar--player の揺れに合わせてピクセル枠も赤フラッシュ */
+.db-player--hit .db-slash__ribbon {
+  border-color: #ff4d6d;
+  box-shadow:
+    0 0 0 2px #020612,
+    3px 3px 0 #ff4d6d,
+    0 0 14px rgba(244, 63, 94, 0.9);
+}
+
+/* 上段：水平ピクセルHP/FWタグ＋正立ドットHPナンバー */
+.db-health .db-bar__text.db-slash__head {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: -2px;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.db-slash__tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.db-slash__hp-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: 2px solid #020612;
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--sl-hi) 0 34%, var(--sl-accent) 34% 100%);
+  color: #040a14;
+  box-shadow: 2px 2px 0 #020612, 0 0 6px var(--sl-glow);
+}
+
+.db-slash__hp-tag em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+/* FW展開時に左横にカチッと現れるピクセル盾付きシアンFWプレート */
+.db-health__shield.db-slash__fw-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  border: 0 solid #e0f2fe;
+  border-radius: 0;
+  background: linear-gradient(180deg, #38bdf8 0 34%, #0284c7 34% 76%, #075985 76% 100%);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #020612, 2px 2px 0 #020612, 0 0 10px rgba(56, 189, 248, 0.85);
+  pointer-events: none;
+  transition: max-width 140ms steps(3, end), padding 140ms steps(3, end), border-width 100ms steps(2, end), opacity 120ms steps(2, end);
+}
+
+.db-health[data-protected] .db-health__shield.db-slash__fw-tag {
+  max-width: 116px;
+  padding: 1px 7px 1px 6px;
+  border-width: 2px;
+  opacity: 1;
+}
+
+.db-slash__fw-tag > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.db-slash__fw-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: #e0f2fe;
+  stroke: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 #020612);
+}
+
+.db-slash__fw-tag em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e0f2fe;
+  text-shadow: 1px 1px 0 #020612;
+}
+
+.db-slash__fw-tag strong {
+  font-size: 16px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    -1px -1px 0 #020612,
+     1px -1px 0 #020612,
+    -1px  1px 0 #020612,
+     2px  2px 0 #020612;
+}
+
+/* 帯の右上に乗る正立ドットHPナンバー */
+.db-bar__nums.db-slash__nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  font-style: normal;
+}
+
+.db-bar__now.db-slash__now {
+  display: inline-block;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #ffffff;
+  text-shadow:
+    -2px  0   0 #030712,
+     2px  0   0 #030712,
+     0   -2px 0 #030712,
+     0    2px 0 #030712,
+     2px  2px 0 #030712,
+     0    0  10px var(--sl-glow);
+}
+
+.db-health--slash[data-hp-state='warn'] .db-slash__now {
+  color: #fef08a;
+}
+
+.db-health--slash[data-hp-state='danger'] .db-slash__now {
+  color: #fecdd3;
+}
+
+.db-bar__slash {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sl-accent);
+  text-shadow: 1px 1px 0 #030712;
+}
+
+.db-bar__max {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-shadow: 1px 1px 0 #030712;
+}
+
+/* 下段：水平ピクセル二重枠ゲージ＋段付きオフセット影 */
+.db-slash__ribbon {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 14px;
+  border: 2px solid #f8fafc;
+  border-radius: 0;
+  background: #040812;
+  box-shadow:
+    0 0 0 2px #020612,
+    4px 4px 0 var(--sl-accent);
+  transition: border-color 120ms steps(2, end), box-shadow 120ms steps(2, end);
+}
+
+.db-health--slash[data-hp-state='danger'] .db-slash__ribbon {
+  animation: db-slash-danger 0.8s steps(2, end) infinite;
+}
+
+/* FW展開時：枠＆オフセット影が鮮烈なアイスシアン装甲へ変化 */
+.db-health[data-protected] .db-slash__ribbon {
+  border-color: #e0f2fe;
+  box-shadow:
+    0 0 0 2px #020612,
+    4px 4px 0 #38bdf8,
+    0 0 12px rgba(56, 189, 248, 0.82);
+}
+
+.db-slash__track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 10px,
+      rgba(255, 255, 255, 0.06) 10px 12px
+    ),
+    #040812;
+}
+
+/* 16-bit ドット目盛りオーバーレイ（バーの上に薄い2px区切り刻みを重ねる） */
+.db-slash__track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 10px,
+    rgba(2, 6, 18, 0.42) 10px 12px
+  );
+}
+
+/* FW展開時：ピクセル帯の上を離散シアン光膜が走査 */
+.db-health[data-protected] .db-slash__track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: linear-gradient(90deg, transparent 24%, rgba(186, 230, 253, 0.72) 42% 58%, transparent 76%);
+  pointer-events: none;
+  animation: db-health-shield-sheen 2.1s steps(6, end) infinite;
+}
+
+.db-health__drain {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  opacity: 0;
+  z-index: 1;
+  background: #fef08a;
+  pointer-events: none;
+}
+
+/* ハード3階調ピクセルHPフィル */
+.db-health .db-bar__fill.db-slash__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  background: linear-gradient(
+    180deg,
+    var(--sl-hi) 0 3px,
+    var(--sl-accent) 3px calc(100% - 3px),
+    var(--sl-dark) calc(100% - 3px) 100%
+  );
+  box-shadow: inset -2px 0 0 #ffffff;
+  transition: none;
+}
+
+.db-health .db-bar__fill.db-slash__fill[data-empty] {
+  box-shadow: none;
+}
+
+.db-health__pending {
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  background: repeating-linear-gradient(90deg, #34f5a8 0 4px, #14532d 4px 8px);
+  animation: db-health-pending-blink 0.9s steps(2, end) infinite;
+}
+
+.db-health__trail {
+  opacity: 0;
+  animation: none;
+}
+
+/* FW展開時：HP帯の上を覆うピクセル格子シアン装甲バリア層 */
+.db-slash__fw-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(224, 242, 254, 0.48) 0 4px,
+      rgba(56, 189, 248, 0.24) 4px 8px
+    ),
+    linear-gradient(180deg, rgba(186, 230, 253, 0.6) 0 3px, rgba(14, 165, 233, 0.45) 3px 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(224, 242, 254, 0.95),
+    inset 0 -2px 0 rgba(56, 189, 248, 0.95),
+    inset -2px 0 0 #ffffff,
+    0 0 8px rgba(56, 189, 248, 0.85);
+  pointer-events: none;
+  transition: width 180ms steps(5, end), opacity 120ms steps(2, end);
+}
+
+.db-slash__fw-bar[data-empty] {
+  opacity: 0;
+  box-shadow: none;
+}
+
+.db-chip--virus {
+  color: #b4f4c1;
+  border-color: #62bd79;
+  background: #0a281b;
+}
+
+@keyframes db-slash-danger {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #020612, 4px 4px 0 #ff3b5c, 0 0 8px rgba(255, 59, 92, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 2px #020612, 4px 4px 0 #fef08a, 0 0 16px rgba(255, 59, 92, 0.95);
+  }
+}
+
+@keyframes db-health-shield-sheen {
+  0% { transform: translateX(-120%); opacity: 0.65; }
+  45%, 100% { transform: translateX(120%); opacity: 0.65; }
+}
+
+@keyframes db-health-pending-blink {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.45; }
+}
+
+html[data-compact-landscape="true"] .db-bar__now.db-slash__now {
+  font-size: 20px;
+}
+
+html[data-compact-landscape="true"] .db-health[data-protected] .db-health__shield.db-slash__fw-tag {
+  padding: 1px 6px 1px 5px;
+}
+
+html[data-compact-landscape="true"] .db-slash__fw-icon {
+  width: 10px;
+  height: 10px;
+}
+
+html[data-compact-landscape="true"] .db-slash__fw-tag strong {
+  font-size: 14px;
+}
+
+html[data-compact-landscape="true"] .db-slash__ribbon {
+  height: 12px;
+  box-shadow: 0 0 0 2px #020612, 3px 3px 0 var(--sl-accent);
+}
+
+html[data-compact-landscape="true"] .db-health[data-protected] .db-slash__ribbon {
+  box-shadow: 0 0 0 2px #020612, 3px 3px 0 #38bdf8, 0 0 10px rgba(56, 189, 248, 0.85);
+}
+
+:root[data-lite-mode='true'] .db-health[data-protected] .db-slash__track::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-health--slash[data-hp-state='danger'] .db-slash__ribbon,
+  .db-health[data-protected] .db-slash__track::after,
+  .db-health__pending {
+    animation: none;
+  }
+
+  .db-slash__fw-bar {
+    transition: none;
+  }
+}

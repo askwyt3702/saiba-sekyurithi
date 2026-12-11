@@ -1,11 +1,16 @@
 # Node.js (Frontend)
 node_modules/
 dist/
+.netlify/
 
-# Python (Backend)
+# Python (Backend & Desktop App)
 __pycache__/
 *.pyc
 .venv/
+.venv-desktop/
+desktop/build/
+desktop/dist/
+desktop/*.spec
 
 # Database & Environment
 postgres_data/
@@ -14,3 +19,6 @@ postgres_data/
 # OS & Editor
 .DS_Store
 Thumbs.db
+
+# Video AI working keyframes & raw clips
+video-keyframes/

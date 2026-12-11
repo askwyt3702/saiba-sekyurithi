@@ -1,0 +1,506 @@
+/* =============================================
+   初期ビルド選択(出撃前)の画面。タイトル画面(MissionScreen.css)とダイアログの枠(DialogFrame.css)に見た目をそろえる:
+   黒い背景にうっすらした走査線、紺のパネルにシアンの細い枠、DotGothic16 の文字。
+   オペレーターごとの色は、細い線と文字の色だけに使う(画面全体の色数を増やさない)。
+   選んでいるものは、タイトルの作戦開始ボタンと同じ「シアンの光る枠」で示す。
+   大きさは 1280×720 の画面で見たときの px。DotGothic16 は 16px・24px でドットがきれいに出る。
+   ============================================= */
+
+/* 出撃前は、ラン中の上の帯(HP・解析コイン・デッキなど)と、まだ選んでいないレリックを出さない。
+   自動保存の案内と「試用高速成長」の切り替えの帯は残し、黒い背景に合わせる */
+.db-shell--setup > .db-topbar,
+.db-shell--setup .db-reload-note .db-relic-bar { display: none; }
+.db-shell--setup > .db-reload-note {
+  padding: 4px 28px;
+  border-bottom: 1px solid rgba(79, 195, 232, 0.16);
+  background: #000;
+  color: rgba(159, 198, 216, 0.6);
+  font: 400 14px/1.5 var(--font-dot);
+}
+
+.db-setup {
+  --setup-cyan: #8cf6ff;
+  --setup-line: rgba(79, 195, 232, 0.35);
+  --setup-text: #d6e8f7;
+  --setup-muted: #9fc6d8;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  background: #000;
+  color: var(--setup-text);
+  font-family: var(--font-dot);
+  color-scheme: dark;
+}
+
+/* タイトル画面と同じ走査線と、上からの淡い光 */
+.db-setup__overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.03) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(56, 189, 248, 0.1), transparent 70%);
+}
+
+.db-setup__inner {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding:
+    max(16px, calc(var(--safe-t, 0px) + 8px))
+    max(28px, calc(var(--safe-r, 0px) + 14px))
+    max(14px, calc(var(--safe-b, 0px) + 8px))
+    max(28px, calc(var(--safe-l, 0px) + 14px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---- 見出し ---- */
+.db-setup__hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.db-setup__hero > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 20px;
+}
+
+.db-setup__code {
+  flex-basis: 100%;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  color: rgba(127, 216, 242, 0.55);
+}
+
+.db-setup__title {
+  margin: 2px 0 0;
+  font-family: var(--font-dot);
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  color: #e6fbff;
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.6);
+}
+
+.db-setup__sub {
+  margin: 0;
+  font-size: 16px;
+  color: var(--setup-muted);
+}
+
+/* タイトル画面の右上のボタンと同じ、小さな枠だけのボタン */
+.db-setup__back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border: 2px solid rgba(140, 246, 255, 0.36);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.65);
+  color: rgba(191, 233, 245, 0.78);
+  font: 400 16px/1.5 var(--font-dot);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.db-setup__back:hover,
+.db-setup__back:focus-visible {
+  outline: none;
+  border-color: rgba(140, 246, 255, 0.75);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(140, 246, 255, 0.25);
+}
+
+/* 「01 // 初期ビルド」の見出し。右に細い線を伸ばす */
+.db-setup__label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  color: #7fd8f2;
+}
+
+.db-setup__label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(79, 195, 232, 0.45), transparent);
+}
+
+/* ---- 初期ビルドのカード ---- */
+.db-setup__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.db-setup-op {
+  --acc: #7fd8f2;
+  --acc-rgb: 127, 216, 242;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 10px;
+  text-align: left;
+  border: 2px solid var(--setup-line);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.04) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #0d2033 0% 34%, #07111d 34% 76%, #050b14 76% 100%);
+  box-shadow:
+    inset 2px 2px 0 rgba(191, 243, 255, 0.08),
+    0 4px 0 #02060c;
+  color: inherit;
+  font-family: var(--font-dot);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  animation: db-setup-enter 0.4s ease-out both;
+}
+
+@keyframes db-setup-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* オペレーターごとの色(線と文字だけに使う) */
+.db-setup-op--green { --acc: #7fd8f2; --acc-rgb: 127, 216, 242; }
+.db-setup-op--red { --acc: #ff7a8f; --acc-rgb: 255, 122, 143; }
+.db-setup-op--cyan { --acc: #7aa8ff; --acc-rgb: 122, 168, 255; }
+.db-setup-op--amber { --acc: #9be35a; --acc-rgb: 155, 227, 90; }
+
+.db-setup-op:hover {
+  transform: translateY(-2px);
+  border-color: rgba(140, 246, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(191, 243, 255, 0.08), 0 0 14px rgba(140, 246, 255, 0.16);
+}
+
+.db-setup-op:focus-visible { outline: 2px solid #d8fbff; outline-offset: 2px; }
+
+/* 選んでいるオペレーター:タイトルの作戦開始ボタンと同じシアンの光る枠 */
+.db-setup-op--selected,
+.db-setup-op--selected:hover {
+  border: 1px solid var(--setup-cyan);
+  box-shadow:
+    inset 0 0 0 1px rgba(140, 246, 255, 0.35),
+    0 0 22px rgba(140, 246, 255, 0.32);
+}
+
+/* 4隅の L 字は、選んでいるときだけ出す(ダイアログの枠と同じ) */
+.db-setup-op__corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(127, 216, 242, 0.85));
+  transition: opacity 0.15s;
+}
+.db-setup-op--selected .db-setup-op__corner { opacity: 1; }
+.db-setup-op__corner--tl { top: -3px; left: -3px; border-top: 3px solid #bff3ff; border-left: 3px solid #bff3ff; }
+.db-setup-op__corner--tr { top: -3px; right: -3px; border-top: 3px solid #bff3ff; border-right: 3px solid #bff3ff; }
+.db-setup-op__corner--bl { bottom: -3px; left: -3px; border-bottom: 3px solid #bff3ff; border-left: 3px solid #bff3ff; }
+.db-setup-op__corner--br { bottom: -3px; right: -3px; border-bottom: 3px solid #bff3ff; border-right: 3px solid #bff3ff; }
+
+.db-setup-op__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.db-setup-op__code {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--acc);
+}
+
+.db-setup-op__badge {
+  padding: 0 8px;
+  border: 1px solid var(--setup-cyan);
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(140, 246, 255, 0.7);
+  background: rgba(140, 246, 255, 0.12);
+}
+
+.db-setup-op__portrait {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 110px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--acc-rgb), 0.45);
+  background: radial-gradient(circle at 50% 34%, rgba(var(--acc-rgb), 0.2) 0%, #07111d 68%, #03070d 100%);
+}
+
+.db-setup-op__portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  /* 縦位置は絵ごとに DeckBattle.tsx の LOADOUT_PORTRAIT_Y で決める */
+  object-position: center 14%;
+  /* 拡大しても頭が切れないよう、上端を基準に拡大する */
+  transform-origin: var(--portrait-origin, center top);
+  transform: scale(var(--portrait-scale, 1));
+  filter: saturate(0.85) brightness(0.92);
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+.db-setup-op:hover .db-setup-op__portrait img,
+.db-setup-op--selected .db-setup-op__portrait img {
+  transform: scale(calc(var(--portrait-scale, 1) * 1.04));
+  filter: none;
+}
+
+.db-setup-op__portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, transparent 60%, rgba(2, 8, 12, 0.8) 100%);
+}
+
+.db-setup-op__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.db-setup-op__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+.db-setup-op__name .game-icon { color: var(--acc); }
+
+.db-setup-op__desc {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--setup-muted);
+}
+
+.db-setup-op__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(79, 195, 232, 0.3);
+}
+
+.db-setup-op__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.db-setup-op__key {
+  flex-shrink: 0;
+  letter-spacing: 0.08em;
+  color: rgba(var(--acc-rgb), 0.85);
+}
+
+.db-setup-op__val {
+  min-width: 0;
+  text-align: right;
+  color: #e6fbff;
+}
+
+/* ---- セキュリティレベルと問題の難易度(横並び2列) ---- */
+.db-setup__options-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.db-setup__option-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.db-setup__sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.db-setup__sec-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.db-setup__sec-pill {
+  padding: 3px 12px;
+  border: 1px solid rgba(140, 246, 255, 0.25);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(191, 233, 245, 0.72);
+  font: 400 16px/1.5 var(--font-dot);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.db-setup__sec-pill:hover,
+.db-setup__sec-pill:focus-visible {
+  outline: none;
+  border-color: rgba(140, 246, 255, 0.7);
+  color: #fff;
+}
+
+/* 高い難易度は文字だけ橙にする */
+.db-setup__sec-pill--hot { color: rgba(255, 196, 120, 0.8); }
+
+.db-setup__sec-pill--active,
+.db-setup__sec-pill--quiz-active {
+  border-color: var(--setup-cyan);
+  background: linear-gradient(180deg, rgba(10, 34, 52, 0.95), rgba(4, 14, 24, 0.98));
+  color: #fff;
+  text-shadow: 0 0 10px rgba(140, 246, 255, 0.65);
+  box-shadow: 0 0 14px rgba(140, 246, 255, 0.3), inset 0 0 0 1px rgba(140, 246, 255, 0.18);
+}
+
+.db-setup__sec-pill--hot.db-setup__sec-pill--active {
+  border-color: #ffad33;
+  color: #fff1db;
+  text-shadow: 0 0 10px rgba(255, 173, 51, 0.6);
+  box-shadow: 0 0 14px rgba(255, 173, 51, 0.3), inset 0 0 0 1px rgba(255, 173, 51, 0.18);
+}
+
+.db-setup__sec-desc {
+  margin: 0;
+  min-height: 42px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(140, 246, 255, 0.5);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--setup-muted);
+}
+
+.db-setup__sec-tag {
+  margin-right: 8px;
+  color: #7fd8f2;
+}
+
+/* ---- 出撃 ---- */
+.db-setup__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(79, 195, 232, 0.22);
+}
+
+.db-setup__foot-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: rgba(127, 216, 242, 0.5);
+}
+
+.db-setup__foot-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* 出撃ボタン:タイトルの作戦開始ボタンと同じ作り(少し小さく) */
+.db-setup__deploy {
+  padding: 6px 28px;
+  border: 2px solid var(--setup-cyan);
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(10, 34, 52, 0.9), rgba(4, 14, 24, 0.96));
+  color: #fff;
+  font: 400 24px/1.15 var(--font-dot);
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 12px rgba(140, 246, 255, 0.65);
+  cursor: pointer;
+  box-shadow: 0 0 22px rgba(140, 246, 255, 0.38), inset 0 0 0 2px rgba(140, 246, 255, 0.16);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+
+.db-setup__deploy:hover,
+.db-setup__deploy:focus-visible {
+  outline: none;
+  transform: translateY(-2px);
+  border-color: #d8fbff;
+  box-shadow: 0 0 34px rgba(140, 246, 255, 0.72), inset 0 0 0 2px rgba(216, 251, 255, 0.34);
+  filter: brightness(1.1);
+}
+
+/* 英字の添え書き(// DEPLOY)は、ボタンが横に長くなりすぎるので出さない */
+.db-setup__deploy-en { display: none; }
+
+/* チュートリアルや開発用の確認ボタン:枠だけのボタン */
+.db-setup__trial {
+  padding: 6px 14px;
+  border: 1px solid rgba(140, 246, 255, 0.3);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.5);
+  color: rgba(191, 233, 245, 0.8);
+  font: 400 16px/1.5 var(--font-dot);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.db-setup__trial:hover,
+.db-setup__trial:focus-visible {
+  outline: none;
+  border-color: rgba(140, 246, 255, 0.75);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(140, 246, 255, 0.25);
+}
+
+.db-setup__trial-en { font-size: 14px; color: rgba(127, 216, 242, 0.6); }
+.db-setup__trial select { font: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  .db-setup-op { animation: none; }
+}
+
+/* スマホ横画面:説明を少し詰めて、4オペレーター＋難易度＋出撃ボタンを1画面に収める */
+html[data-compact-landscape="true"] .db-setup__inner {
+  padding-top: max(8px, calc(var(--safe-t, 0px) + 4px));
+  padding-bottom: max(8px, calc(var(--safe-b, 0px) + 4px));
+  gap: 8px;
+}
+html[data-compact-landscape="true"] .db-setup__sub { display: none; }
+html[data-compact-landscape="true"] .db-setup-op__portrait { height: 104px; }

@@ -1,0 +1,133 @@
+.db-enemy__model--beast_absolute[data-beast-windup] { translate: 12px 8px; }
+.db-enemy__model--beast_absolute[data-beast-release] { translate: -22px 0; }
+.db-enemy__model--beast_absolute {
+  transition: translate 130ms ease-out;
+}
+.db-enemy__model--beast_absolute.db-enemy__model--attack { animation: none; }
+.db-enemy__model--beast_absolute.db-enemy__model--attack::after { display: none; }
+.db-arena[data-beast-crimson] .db-forbidden-signal {
+  animation: db-beast-aura 2400ms ease-in-out infinite alternate;
+}
+.db-arena[data-beast-crimson] .db-forbidden-signal::after {
+  border-style: solid;
+  border-color: #ff3a6242;
+  box-shadow: 0 0 26px #dc164b60;
+}
+.db-arena[data-beast-crimson] .db-enemy__model--phase2 { background: radial-gradient(ellipse at 50% 75%, #9f1a354b, transparent 66%); }
+.db-enemy__model--beast_absolute[data-beast-react="guard"] { translate: 0 5px; filter: drop-shadow(0 0 8px #e9b975); }
+.db-arena[data-beast-crimson] [data-beast-react="guard"] { filter: drop-shadow(0 0 12px #ff587e); }
+.db-arena[data-beast-crimson] [data-beast-react="hurt"] { filter: brightness(.82) drop-shadow(0 0 12px #f5366a); }
+
+.db-beast-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.db-beast-fx[data-kind="judgment"][data-stage="windup"] { background: #19021155; }
+.db-beast-fx__charge { transform-box: fill-box; transform-origin: center; }
+.db-beast-fx__charge path { fill: var(--beast-shade); stroke: var(--beast-edge); stroke-width: 2; }
+.db-beast-fx__charge ellipse { fill: none; stroke: var(--beast-core); stroke-width: 1.5; }
+.db-beast-fx[data-kind="judgment"] .db-beast-fx__charge path { fill: var(--beast-core); paint-order: stroke; stroke-width: 5; }
+.db-beast-fx[data-kind="judgment"] .db-beast-fx__charge { filter: drop-shadow(0 0 20px #ff1c55); }
+.db-beast-fx__outer { fill: var(--beast-shade); stroke: var(--beast-edge); stroke-width: 2; }
+.db-beast-fx__inner { fill: none; stroke: var(--beast-core); stroke-width: 3; }
+.db-beast-fx__helix { fill: none; stroke: var(--beast-edge); stroke-width: 3; stroke-dasharray: 12 4 2 5; }
+.db-beast-fx__column { fill: var(--beast-core); stroke: var(--beast-edge); stroke-width: 2; opacity: .72; }
+.db-beast-fx__path { transform-origin: left center; }
+.db-beast-fx[data-kind="judgment"] .db-beast-fx__path { filter: drop-shadow(0 0 14px #ff174c); }
+.db-beast-fx[data-kind="judgment"] .db-beast-fx__inner { stroke-width: 10; }
+.db-beast-fx[data-kind="rift"] .db-beast-fx__outer { fill: none; stroke-width: 5; stroke-dasharray: 18 5 6 3; }
+.db-beast-fx[data-kind="roar"] .db-beast-fx__outer { fill: none; stroke-dasharray: 4 6; stroke-width: 3; }
+.db-beast-fx[data-kind="combo"] .db-beast-fx__outer { stroke-dasharray: 25 7; }
+.db-beast-fx__tail { fill: var(--beast-shade); opacity: .56; }
+.db-beast-fx__body { fill: var(--beast-shade); stroke: var(--beast-edge); stroke-width: 2; }
+.db-beast-fx__facet { fill: var(--beast-edge); opacity: .7; }
+.db-beast-fx[data-kind="meteor"] .db-beast-fx__body { fill: var(--beast-core); filter: drop-shadow(0 0 14px #ff174c); }
+.db-beast-fx[data-kind="meteor"] .db-beast-fx__tail { fill: var(--beast-edge); }
+.db-beast-fx__impact { transform-origin: center; transform-box: fill-box; }
+.db-beast-fx__star { fill: var(--beast-core); opacity: .68; }
+.db-beast-fx__cloud { fill: var(--beast-shade); opacity: .62; }
+.db-beast-fx__ring { fill: none; stroke: var(--beast-edge); stroke-width: 2; }
+.db-beast-fx__sparks { stroke: var(--beast-core); stroke-width: 2; }
+.db-beast-fx[data-blocked] .db-beast-fx__impact { --beast-core: #e0fbff; --beast-edge: #79dff4; --beast-shade: #174c62; }
+.db-beast-fx__debug { fill: #72ffb6; stroke: #72ffb6; stroke-dasharray: 4 4; }
+.db-beast-preview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.db-beast-preview__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 12px;
+  padding: 12px 18px;
+  background: #110b13;
+  z-index: 3;
+}
+.db-beast-preview__controls select { color: inherit; background: #2c1520; }
+.db-beast-preview__arena {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 12%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 74%, #381522, transparent 68%), #09060c;
+}
+.db-beast-preview__sprite {
+  width: 330px;
+  height: 350px;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.db-beast-preview__target {
+  width: 120px;
+  height: 175px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed #5fa5af;
+  border-radius: 0;
+  background: #27404a40;
+}
+.db-beast-preview__target span { width: 36px; height: 36px; border: 2px solid #77b9c4; border-radius: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .db-beast-fx__charge { animation: db-beast-charge 480ms ease-in-out both; }
+  .db-beast-fx__projectile { animation: db-beast-projectile var(--beast-flight) cubic-bezier(.3,.05,.7,1) both; }
+  .db-beast-fx__path { animation: db-beast-path var(--beast-flight) ease-out both; }
+  .db-beast-fx__impact { animation: db-beast-impact var(--beast-tail) ease-out both; }
+  .db-beast-fx__sparks path { animation: db-beast-spark 260ms ease-out both; }
+  .db-beast-fx[data-shake][data-stage="impact"][data-kind="judgment"] { animation: db-beast-recoil 270ms ease-out both; }
+  .db-beast-preview .db-beast-fx,
+  .db-beast-preview .db-beast-fx * { animation-play-state: var(--preview-animation); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-enemy__model--beast_absolute { transition: none; }
+  .db-enemy__model--beast_absolute[data-beast-windup],
+  .db-enemy__model--beast_absolute[data-beast-release] { translate: none; }
+  .db-arena[data-beast-crimson] .db-forbidden-signal { animation: none; }
+  .db-beast-fx__impact { opacity: .58; }
+}
+@keyframes db-beast-aura { from { opacity: .36; } to { opacity: .58; } }
+@keyframes db-beast-charge { from { scale: 1.3; opacity: .25; } to { scale: .75; opacity: .96; } }
+@keyframes db-beast-projectile {
+  from { transform: translate(0, var(--offset)) rotate(-14deg); }
+  to { transform: translate(var(--beast-distance), 0) rotate(12deg); }
+}
+@keyframes db-beast-path {
+  from { scale: .05 1; opacity: .6; }
+  65% { opacity: 1; }
+  to { scale: 1 1; opacity: .8; }
+}
+@keyframes db-beast-impact {
+  from { scale: .58; opacity: .94; }
+  45% { opacity: .72; }
+  to { scale: 1.45; opacity: 0; }
+}
+@keyframes db-beast-spark { from { opacity: .95; } to { opacity: 0; } }
+@keyframes db-beast-recoil { 25% { translate: -7px 3px; } 55% { translate: 5px -2px; } 100% { translate: none; } }

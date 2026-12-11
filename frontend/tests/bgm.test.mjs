@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import test from 'node:test';
+import ts from 'typescript';
+
+const { outputText } = ts.transpileModule(
+  readFileSync(new URL('../src/game/sound/bgm.ts', import.meta.url), 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+);
+
+function load(context = {}) {
+  const module = { exports: {} };
+  runInNewContext('(function(module, exports) {' + outputText + '\n})', context)(module, module.exports);
+  return module.exports;
+}
+
+test('BGM tension follows the same alert thresholds as the on-screen warning', () => {
+  const { bgmIntensity, BGM_TEMPO } = load();
+  assert.equal(bgmIntensity(0), 0);
+  assert.equal(bgmIntensity(49.9), 0);
+  assert.equal(bgmIntensity(50), 1);
+  assert.equal(bgmIntensity(74.9), 1);
+  assert.equal(bgmIntensity(75), 2);
+  assert.equal(bgmIntensity(100), 2);
+  assert.ok(BGM_TEMPO[0] < BGM_TEMPO[1] && BGM_TEMPO[1] < BGM_TEMPO[2], 'tempo should rise with tension');
+});
+
+test('BGM on/off setting is remembered in localStorage', () => {
+  const storage = new Map();
+  const localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) };
+  const first = load({ window: { localStorage } });
+  assert.equal(first.isBgmEnabled(), true);
+  first.setBgmEnabled(false);
+  assert.equal(load({ window: { localStorage } }).isBgmEnabled(), false);
+});
+
+test('BGM does nothing and never throws outside a browser', () => {
+  const { bgm, isBgmEnabled } = load();
+  assert.equal(isBgmEnabled(), true);
+  assert.doesNotThrow(() => { bgm.start(); bgm.setIntensity(2); bgm.stop(); });
+  assert.equal(bgm.isPlaying, false);
+});
+
+test('BEAST tracks loop, keep their position, switch exclusively, and end once', async () => {
+  const tracks = [];
+  const listeners = new Map();
+  const storage = new Map();
+  class Audio {
+    paused = true;
+    currentTime = 0;
+    playCount = 0;
+    constructor() { tracks.push(this); }
+    async play() {
+      this.playCount++;
+      if (this.blocked) throw Error('autoplay');
+      this.paused = false;
+    }
+    pause() { this.paused = true; }
+  }
+  const window = { Audio, addEventListener: (name, listener) => listeners.set(name, listener),
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) } };
+  const { bgm, getBgmVolume, setBgmEnabled, setBgmVolume } = load({ window });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  bgm.preloadBeast('/');
+  const [phase1, phase2, ending] = tracks;
+  assert.ok(phase1.loop && phase2.loop && !ending.loop);
+  phase1.blocked = true;
+  bgm.setScene('phase1');
+  await settle();
+  phase1.blocked = false;
+  listeners.get('pointerdown')();
+  await settle();
+  assert.equal(phase1.paused, false);
+  phase1.currentTime = 12;
+  bgm.setScene('phase1');
+  assert.equal(phase1.playCount, 2);
+  assert.equal(phase1.currentTime, 12);
+  setBgmVolume(0.4);
+  assert.equal(getBgmVolume(), 0.4);
+  assert.equal(phase1.volume, 0.4 * 0.55);
+  bgm.setBeastChargeGain(0.25);
+  assert.equal(phase1.volume, 0.4 * 0.55 * 0.25);
+  setBgmEnabled(false);
+  assert.ok(phase1.paused);
+  setBgmEnabled(true);
+  assert.equal(phase1.currentTime, 12);
+  bgm.setScene('phase2');
+  assert.ok(phase1.paused);
+  assert.equal(phase1.currentTime, 0);
+  assert.equal(phase2.paused, false);
+  assert.equal(phase2.currentTime, 0);
+  assert.equal(phase2.volume, 0.4 * 0.55);
+  bgm.setBeastChargeGain(0);
+  assert.equal(phase2.volume, 0.4 * 0.55);
+  bgm.stop();
+  assert.ok(phase2.paused && ending.paused);
+  bgm.setScene('ending');
+  await settle();
+  ending.ended = true;
+  ending.pause();
+  listeners.get('keydown')();
+  assert.equal(ending.playCount, 1);
+  bgm.stop();
+  phase2.error = {};
+  assert.doesNotThrow(() => bgm.setScene('phase2'));
+  assert.ok(phase2.paused);
+});
