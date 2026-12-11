@@ -196,6 +196,27 @@ export function resolveUiLayout(
   };
 }
 
+/**
+ * 寸法を固定している間(仮想横画面で文字入力パネルを開いている間)に使う寸法を返す。
+ * 幅が同じならキーボードの出入りで高さだけ変わったとみなし、固定した寸法を使う。
+ * 幅が変わったら回転とみなし、測った寸法を使う。
+ */
+export function resolveHeldViewport(
+  measured: { width: number; height: number },
+  held: { width: number; height: number } | null,
+): { width: number; height: number } {
+  if (!held) return measured;
+  return Math.abs(measured.width - held.width) <= 2 ? held : measured;
+}
+
+/** 固定を解いてよいか(幅が同じで、高さが固定した高さまで戻った=キーボードが閉じた) */
+export function isHoldReleasable(
+  measured: { width: number; height: number },
+  held: { width: number; height: number },
+): boolean {
+  return Math.abs(measured.width - held.width) <= 2 && measured.height >= held.height - 4;
+}
+
 export function getViewportSize(): { width: number; height: number } {
   if (typeof window === 'undefined') {
     return { width: DESIGN_WIDTH, height: DESIGN_HEIGHT };
@@ -235,6 +256,10 @@ let manualVirtualLandscape: VirtualLandscapeMode = null;
 let pendingTiltMode: VirtualLandscapeMode = null;
 let pendingTiltSince = 0;
 let lastAppliedKey = '';
+let lastRawViewport: { width: number; height: number } | null = null;
+let heldViewport: { width: number; height: number } | null = null;
+let holdReleasing = false;
+let holdReleaseTimer: number | null = null;
 
 export function getUiScale(): number {
   return currentScale;
@@ -320,7 +345,13 @@ function updatePortraitPoll(active: boolean): void {
 
 function applyUiScale(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const raw = getViewportSize();
+  const measured = getViewportSize();
+  // 固定を解いている途中で、キーボードが閉じて高さが戻ったら固定をやめる
+  if (holdReleasing && heldViewport && isHoldReleasable(measured, heldViewport)) finishHoldRelease();
+  const raw = resolveHeldViewport(measured, heldViewport);
+  // 固定中に回転した(幅が変わった)ら、新しい寸法を固定し直す
+  if (heldViewport && raw !== heldViewport) heldViewport = raw;
+  lastRawViewport = raw;
   const prevScale = currentScale;
   const prevPortrait = currentPortraitBlocked;
   const prevCompact = currentCompactLandscape;
@@ -445,6 +476,41 @@ function scheduleApplyUiScale(): void {
 
 function handleVisibilityChange(): void {
   if (document.visibilityState === 'visible') scheduleApplyUiScale();
+}
+
+/**
+ * 表示領域の寸法を一時的に固定する(true)／固定をやめて測り直す(false)。
+ * 仮想横画面で文字入力パネルを開いている間、キーボードで表示領域が縮んでもゲームを縮めないために使う。
+ */
+export function holdViewportSize(hold: boolean): void {
+  if (hold) {
+    cancelHoldRelease();
+    heldViewport = heldViewport ?? lastRawViewport ?? getViewportSize();
+    return;
+  }
+  if (heldViewport === null || holdReleasing) return;
+  // すぐに解くと、閉じかけのキーボードで縮んだ寸法(例:375×330 は横長に見える)を測って
+  // 仮想横画面が解除されてしまう。高さが戻るまで(最大1.2秒)固定を続ける
+  holdReleasing = true;
+  if (typeof window !== 'undefined') {
+    holdReleaseTimer = window.setTimeout(() => {
+      holdReleaseTimer = null;
+      finishHoldRelease();
+      scheduleApplyUiScale();
+    }, 1200);
+  }
+  applyUiScale();
+}
+
+function cancelHoldRelease(): void {
+  holdReleasing = false;
+  if (holdReleaseTimer !== null && typeof window !== 'undefined') window.clearTimeout(holdReleaseTimer);
+  holdReleaseTimer = null;
+}
+
+function finishHoldRelease(): void {
+  cancelHoldRelease();
+  heldViewport = null;
 }
 
 /** 外部（横画面ガードのボタン等）から即座に画面の向きと倍率を再計測する */

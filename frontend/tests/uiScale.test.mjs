@@ -11,6 +11,8 @@ const module = { exports: {} };
 runInNewContext('(function(module, exports) {' + outputText + '\n})', {})(module, module.exports);
 const {
   resolveUiLayout,
+  resolveHeldViewport,
+  isHoldReleasable,
   computeUiScale,
   isPortraitBlocked,
   isCompactLandscape,
@@ -357,4 +359,48 @@ test('startUiScaling registers each listener once and re-measures on fullscreen,
   env.resize(844, 390);
   env.fire('document', 'visibilitychange');
   assert.equal(env.props.get('--ui-scale'), String(390 / 720));
+});
+
+test('resolveHeldViewport keeps the held size while only the height shrinks (keyboard) and follows a rotation', () => {
+  const held = { width: 375, height: 667 };
+  // キーボードで高さだけ縮む(375×330 は横長に見えるが、回転ではない)
+  assert.equal(resolveHeldViewport({ width: 375, height: 330 }, held), held);
+  // 幅が変わったら回転とみなして測った寸法を使う
+  assert.deepEqual({ ...resolveHeldViewport({ width: 667, height: 375 }, held) }, { width: 667, height: 375 });
+  // 固定していなければそのまま
+  assert.deepEqual({ ...resolveHeldViewport({ width: 375, height: 330 }, null) }, { width: 375, height: 330 });
+  assert.equal(isHoldReleasable({ width: 375, height: 330 }, held), false);
+  assert.equal(isHoldReleasable({ width: 375, height: 667 }, held), true);
+});
+
+test('Virtual landscape survives the keyboard opening and closing around the upright text panel', () => {
+  const env = loadInFakeBrowser({ width: 375, height: 667 });
+  env.api.startUiScaling();
+  env.api.setVirtualLandscape('cw');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+  const scale = env.props.get('--ui-scale');
+
+  // 入力パネルを開いて固定 → キーボードで 375×330 に縮む(横長に見える)
+  env.api.holdViewportSize(true);
+  env.resize(375, 330, true);
+  env.fire('vv', 'resize');
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), 'cw', 'keyboard must not end virtual landscape');
+  assert.equal(env.props.get('--ui-scale'), scale, 'game must not rescale behind the panel');
+  assert.equal(env.props.get('--vl-w'), '667px');
+
+  // パネルを閉じた直後(キーボードはまだ閉じかけ)も固定を続ける
+  env.api.holdViewportSize(false);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+
+  // キーボードが閉じて高さが戻ったら固定を解き、仮想横画面のまま
+  env.resize(375, 667);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+  // 固定が解けたので、次の寸法変化(本当の回転)には追従する
+  env.resize(667, 375);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getVirtualLandscape(), null);
+  assert.equal(env.api.getPortraitBlocked(), false);
 });
