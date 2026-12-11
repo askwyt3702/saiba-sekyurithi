@@ -145,6 +145,12 @@ export type CardEffect =
   | { type: 'multiplyBurn'; multiplier: number; target: 'single' | 'all'; cap?: number }
   /** 敵が受けている状態異常の種類数(ウイルス・脆弱・ジャミング)に応じた追加ダメージ */
   | { type: 'debuffScaleDamage'; perType: number; target: 'single' | 'all'; pierce?: boolean }
+  | { type: 'spendFw'; amount: number }
+  | { type: 'fwBurst'; base: number; max: number; multiplier: number; target: 'single' | 'all'; pierce?: boolean }
+  | { type: 'statusBurst'; base: number; perType: number; cap: number; target: 'single' | 'all'; pierce?: boolean }
+  | { type: 'afterDefenses'; count: number; draw: number; fw: number }
+  | { type: 'counterStance'; reward: BlueReward }
+  | { type: 'blueInstall'; trigger: 'counter' | 'fw' | 'identify'; reward: BlueReward; threshold?: number; turnTrace?: number }
   /** 現在の反撃値×multiplierのダメージを能動発動する */
   | { type: 'retaliateBurst'; multiplier?: number; consume?: boolean; target: 'single' | 'all' }
   /** 失っているHP×perMissingHpの追加ダメージ(上限 cap) */
@@ -180,7 +186,27 @@ export type CardEffect =
   /** 使ったときのモードの効果を1つだけ働かせ、そのあと選んだ別のモードへ切り替える(自由な切り替えの回数は減らない) */
   | { type: 'protocolShift'; attack: CardEffect[]; defense: CardEffect[]; recon: CardEffect[] }
   /** 敵全体に amount ダメージ。さらに、このカードで奪った敵の FW の合計を各敵への追加ダメージにする(1体 cap まで) */
-  | { type: 'stolenFwStrike'; amount: number; cap: number };
+  | { type: 'stolenFwStrike'; amount: number; cap: number }
+  // ---------- レッドの拡張(カード調整 Phase 3。docs/deckbattle-red-new-cards.md) ----------
+  /** このターンの攻撃ヒット数が min 以上なら、中の効果が働く(ヒット数は減らない) */
+  | { type: 'ifHits'; min: number; effects: CardEffect[] }
+  /** このターンの攻撃ヒット数×per の FW(最大 cap。ヒット数は減らない) */
+  | { type: 'hitsBlock'; per: number; cap: number }
+  /** 常駐:設置したあとの攻撃ヒット数(hits)か、カードで払った HP(hpPaid)が per たまるごとに中の効果が働く(1ターン max 回) */
+  | { type: 'counterTrigger'; counter: 'hits' | 'hpPaid'; per: number; max: number; effects: CardEffect[] }
+  /** このターンにカードで払った HP×per の追加ダメージ(最大 cap。弱点の1.5倍と「次の攻撃+N」は乗らない) */
+  | { type: 'hpPaidBonus'; per: number; cap: number; target: 'single' | 'all'; pierce?: boolean }
+  /** このターンにカードで払った HP×per の FW(最大 cap) */
+  | { type: 'hpPaidBlock'; per: number; cap: number }
+  /** カードを使う前の対象の HP が最大 HP の ratio 以下なら、中の効果が働く */
+  | { type: 'ifTargetLow'; ratio: number; effects: CardEffect[] }
+  /** このカードの攻撃で対象を倒したら、カード1枚につき1回だけ中の効果が働く */
+  | { type: 'onKill'; effects: CardEffect[] }
+  /**
+   * 常駐:攻撃カードで敵を倒すたび kill(1ターン2回まで)、攻撃カードで敵の HP を初めて半分以下にするたび half(各敵に戦闘中1回)。
+   * lowStrike は、使う前に HP が半分以下だった敵に攻撃カードを使うたびの追加貫通ダメージ(カード1枚につき1回・1ターン max 回)
+   */
+  | { type: 'deathChain'; kill: CardEffect[]; half: CardEffect[]; lowStrike?: { amount: number; max: number }; healCap?: number };
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
@@ -380,6 +406,10 @@ export interface Decoy {
 }
 
 export interface PlayerState {
+  blueTriggers?: BlueTriggerState[];
+  counterStance?: BlueReward;
+  blueNextTurn?: BlueReward;
+  identifiedEnemyUids?: string[];
   conditions?: import('./statuses').PlayerStatuses;
   statusGuard?: number;
   hp: number;
@@ -438,6 +468,55 @@ export interface PlayerState {
   protocolSwitched?: number;
   /** 設置した「〜モードで〜カードを〜枚使うと」の常駐(アダプティブ・セキュリティ・分散演算ネットワーク)。設置したカード1枚ごと */
   modeTriggers?: ModeTriggerState[];
+  /** 設置した「ヒット数・払った HP が〜たまるごとに」の常駐(ハイパーコンボエンジン・クリムゾン・リアクター)。設置したカード1枚ごと */
+  counterTriggers?: CounterTriggerState[];
+  /** 設置した撃破・HP半分の常駐(デス・チェインプロトコル)。設置したカード1枚ごと */
+  deathChains?: DeathChainState[];
+}
+
+/** 「ヒット数・払った HP が〜たまるごとに」の常駐1つ分。progress・fired はターン開始時に0に戻る */
+export interface BlueReward {
+  fw?: number;
+  draw?: number;
+  energy?: number;
+  retaliate?: number;
+}
+
+export type BlueTriggerState = Extract<CardEffect, { type: 'blueInstall' }> & {
+  uid: string;
+  name: string;
+  progress: number;
+  fired: number;
+};
+
+export interface CounterTriggerState {
+  uid: string;
+  name: string;
+  counter: 'hits' | 'hpPaid';
+  per: number;
+  max: number;
+  effects: CardEffect[];
+  /** 次の発動までにたまった量(発動した分は引く。あまりは同じターンのうちは残る) */
+  progress: number;
+  /** このターンに発動した回数 */
+  fired: number;
+}
+
+/** デス・チェインプロトコル1つ分。killFired・lowFired はターン開始時に0に戻る。reached は戦闘中ずっと残る */
+export interface DeathChainState {
+  uid: string;
+  name: string;
+  kill: CardEffect[];
+  half: CardEffect[];
+  lowStrike?: { amount: number; max: number };
+  /** 撃破時の効果で回復できる HP の1戦闘の合計(カード調整 Phase 3.1)。無ければ上限なし */
+  healCap?: number;
+  /** 撃破時の効果で実際に回復した HP の合計。ターン開始では戻さない(戦闘が変わると常駐ごと消える) */
+  healed?: number;
+  killFired: number;
+  lowFired: number;
+  /** HP 半分の効果を出し終えた敵(戦闘中の個体の uid) */
+  reached: string[];
 }
 
 /** 「〜モードで〜カードを〜枚使うと」の常駐1つ分。count・fired はターン開始時に0に戻る */
@@ -518,6 +597,10 @@ export interface BattleState {
   playedThisTurn?: string[];
   /** 標準:このターンにカードを使ったモード(使い始めたときのモード。重複なし)。トリニティ・プロトコルの条件に使う */
   modesUsedThisTurn?: ProtocolMode[];
+  /** レッド:このターンの攻撃ヒット数(攻撃カードが敵1体に当てた1回を1。ターン開始時に0) */
+  hitsThisTurn?: number;
+  /** レッド:このターンにカードで実際に払った HP の合計(回復しても減らない。ターン開始時に0) */
+  hpPaidThisTurn?: number;
   /** 権限昇格で検知されて段階が下がったターン(画面の DETECTED 表示に使う) */
   privilegeDetectedTurn?: number;
   /** ブルートフォースを使ったターン(このターンは攻撃カードで侵入がさらに+1) */

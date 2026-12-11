@@ -180,8 +180,8 @@ const HUNTING: CardDefinition[] = [
   card({
     id: 'threat_intel', name: '脅威インテリジェンス', kind: 'utility', rarity: 'rare', affiliation: 'blue',
     lore: 'デコイに残った攻撃の痕跡を集めて照合し、攻撃者を特定する仕組みを動かす。',
-    l1: install(1, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT)),
-    l2: install(0, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT)),
+    l1: install(1, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), decoy(5)),
+    l2: install(0, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), decoy(5)),
     branches: [
       branch('intel_sweep', '初動調査', install(0, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), trace(2, true))),
       branch('intel_lure', '囮監視', install(1, startHunting(TRACE_PER_DECOY_HIT, TRACE_IDENTIFIED_AT), decoy(8))),
@@ -288,7 +288,8 @@ const PRIVILEGE: CardDefinition[] = [
   card({
     id: 'brute_force', name: 'ブルートフォース', kind: 'utility', rarity: 'rare', affiliation: 'red',
     lore: 'あらゆる組み合わせを総当たりで試す。手数を重ねるほど、権限の扉が早く開く。',
-    l1: stats(1, bruteForce()),
+    // 2026-12-10(カード調整 Phase 3):Lv1 1EN→0EN
+    l1: stats(0, bruteForce()),
     l2: stats(0, bruteForce()),
     branches: [
       branch('bf_dictionary', '辞書攻撃', stats(0, bruteForce(), draw(2))),
@@ -302,7 +303,8 @@ const PRIVILEGE: CardDefinition[] = [
     l2: stats(1, dmg(8), doubleNextAttack('root')),
     branches: [
       branch('kt_admin', '権限の横取り', stats(1, dmg(6), doubleNextAttack('admin'))),
-      branch('kt_strike', '奪取打撃', stats(2, dmg(12), doubleNextAttack('root'))),
+      // 2026-12-10(カード調整 Phase 3):2EN→1EN。指示書は「SSRF内部プロキシ侵入の奪取打撃」だったが、奪取打撃はこのカードの進化先。Phase 3.1 でこの実装を正式採用
+      branch('kt_strike', '奪取打撃', stats(1, dmg(12), doubleNextAttack('root'))),
     ],
   }),
   card({

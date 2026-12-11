@@ -230,8 +230,8 @@ export const ARCHETYPE_CARDS: Record<string, CardDefinition> = {
     name: 'ゼロトラスト制裁監査',
     lore: '敵に与えた妨害・脆弱・ウイルス等の異常が多いほど監査スコアが跳ね上がり、厳しい制裁を下す。',
     levels: {
-      1: stats(1, '2ダメージ＋状態異常1種類につき2ダメージ＋ジャミング1T。', hit(2), debuffScale(2, 'single'), jamSingle(1)),
-      2: stats(1, '3ダメージ＋状態異常1種類につき3ダメージ＋ジャミング1T。', hit(3), debuffScale(3, 'single'), jamSingle(1)),
+      1: stats(1, '2ダメージ＋状態異常1種類につき4ダメージ＋ジャミング1T。', hit(2), debuffScale(4, 'single'), jamSingle(1)),
+      2: stats(1, '3ダメージ＋状態異常1種類につき5ダメージ＋ジャミング1T。', hit(3), debuffScale(5, 'single'), jamSingle(1)),
     },
     branches: [
       branch('zta_lockdown', '完全封鎖オーディット', stats(1, '敵全体2＋状態異常1種類につき3ダメージ＋全体ジャム1T。', hit(2, 1, 'all'), debuffScale(3, 'all'), jamAll(1))),

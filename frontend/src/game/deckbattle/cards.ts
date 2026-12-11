@@ -10,6 +10,8 @@ import { COMMON_CARDS } from './commonCards';
 import { EXPANSION_CARDS } from './expansionCards';
 import { STRATEGY_CARDS } from './strategyCards';
 import { STANDARD_EXPANSION_CARDS } from './standardExpansion';
+import { RED_EXPANSION_CARDS } from './redExpansion';
+import { BLUE_EXPANSION_CARDS } from './blueExpansion';
 import type { CardAffiliation, CardDefinition, CardInstance, CardKind, LoadoutId } from './types';
 
 export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
@@ -93,8 +95,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'common',
     lore: '接続要求の状態を保持せずに検証し、リソース枯渇を防ぎつつ反撃態勢を整える。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'block', amount: 4 }, { type: 'nextAttackBonus', amount: 2 }], text: 'FW4＋次の攻撃+2。' },
-      2: { cost: 1, effects: [{ type: 'block', amount: 7 }, { type: 'nextAttackBonus', amount: 3 }], text: 'FW7＋次の攻撃+3。' },
+      1: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'nextAttackBonus', amount: 2 }], text: 'FW6＋次の攻撃+2。' },
+      2: { cost: 1, effects: [{ type: 'block', amount: 9 }, { type: 'nextAttackBonus', amount: 3 }], text: 'FW9＋次の攻撃+3。' },
     },
     branches: [
       { id: 'syn_guard', name: 'コネクション防壁', cost: 1, effects: [{ type: 'block', amount: 11 }, { type: 'nextAttackBonus', amount: 4 }], text: 'FW11＋次の攻撃+4。' },
@@ -141,8 +143,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
     rarity: 'common',
     lore: '敵自身の権限で不正リクエストを送らせ、敵のファイアウォールをそのまま奪い取る。',
     levels: {
-      1: { cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'single' }, { type: 'damage', amount: 3, target: 'single' }], text: '敵のFWを奪い取る＋3ダメージ。' },
-      2: { cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'single' }, { type: 'damage', amount: 6, target: 'single' }], text: '敵のFWを奪い取る＋6ダメージ。' },
+      1: { cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'single' }, { type: 'damage', amount: 6, target: 'single' }], text: '敵のFWを奪い取る＋6ダメージ。' },
+      2: { cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'single' }, { type: 'damage', amount: 8, target: 'single' }], text: '敵のFWを奪い取る＋8ダメージ。' },
     },
     branches: [
       { id: 'csrf_admin', name: '管理者権限乗っ取り', cost: 1, effects: [{ type: 'stripBlock', steal: true, target: 'single' }, { type: 'damage', amount: 10, target: 'single' }], text: '敵FWを奪い取る＋10ダメージ。' },
@@ -211,7 +213,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
       2: { cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 0.5, target: 'single' }], text: 'FW6を得て、現在のFWの半分のダメージ。' },
     },
     branches: [
-      { id: 'slam_overdrive', name: '重装甲パイルバンカー', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 2.5, cap: 40, target: 'single', consume: true }], text: 'FW6＋FWをすべて使い、その2.5倍のダメージ(最大40)。' },
+      { id: 'slam_overdrive', name: '重装甲パイルバンカー', cost: 1, effects: [{ type: 'block', amount: 6 }, { type: 'shieldBash', multiplier: 2.5, cap: 65, target: 'single', consume: true }], text: 'FW6＋FWをすべて使い、その2.5倍のダメージ(最大65)。' },
       { id: 'slam_quake', name: '全方位防壁放出', cost: 1, effects: [{ type: 'block', amount: 5 }, { type: 'shieldBash', target: 'all' }], text: 'FW5＋敵全体に現在のFW値のダメージ(FWは残る)。' },
     ],
   },
@@ -437,6 +439,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = {
   ...EXPANSION_CARDS,
   ...STRATEGY_CARDS,
   ...STANDARD_EXPANSION_CARDS,
+  ...RED_EXPANSION_CARDS,
+  ...BLUE_EXPANSION_CARDS,
 };
 
 /** 標準侵入者の初期デッキ */

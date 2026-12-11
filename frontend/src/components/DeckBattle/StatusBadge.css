@@ -47,6 +47,19 @@
   pointer-events: none;
 }
 
+/* ブルーの常駐効果は進捗と発動回数を横に並べる */
+.db-badge--blue-progress {
+  width: auto;
+  gap: 3px;
+  padding-right: 4px;
+}
+
+.db-badge--blue-progress .db-badge__value {
+  position: static;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
 /* チュートリアルで特定のバッジを光らせるとき */
 .db-left--tutorial .db-badge.db-chip--coach-spotlight {
   z-index: 34;

@@ -10,6 +10,7 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { QUESTION_DIFFICULTY_LABEL, type DeckQuizQuestion } from '../../game/data/securityLearningData';
 import {
   cardNeedsProtocolChoice,
+  DEATH_CHAIN_KILL_CAP,
   cardNeedsTarget,
   createBattle,
   doesCardHitWeakness,
@@ -25,6 +26,7 @@ import {
   type ConditionalPrediction,
   getPlayCost,
   hasReachedCardTurnLimit,
+  requiredCardFw,
   livingEnemies,
   playCard,
   activateBattleTool,
@@ -158,6 +160,8 @@ import {
   type SoundEffectType,
 } from '../../game/sound/soundEffects';
 import { CardArtwork } from './CardArtwork';
+import { CardFace } from './CardFace';
+import { cardTileClass } from './cardTile';
 import { RunMapView } from './RunMapView';
 import { OracleEncounter } from './OracleEncounter';
 import { EchoEncounter } from './EchoEncounter';
@@ -174,7 +178,7 @@ import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '.
 import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
 import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_ID, BEAST_PHASES, BEAST_STATS, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
 import {
-  STANDARD_BUILD_IDS, STANDARD_BUILD_STAGES, STANDARD_BUILD_STAGE_LABEL, STANDARD_BUILDS,
+  STANDARD_BUILD_STAGES, STANDARD_BUILD_STAGE_LABEL, STANDARD_BUILDS, buildIdsForTeam,
   createStandardBuildDeck, parseStandardBuildPreset, standardBuildPresetValue,
 } from '../../game/deckbattle/standardBuilds';
 import beastIdle from '../../assets/beast-idle.webp';
@@ -203,7 +207,7 @@ import { tip } from './tip';
 import { PrivilegePrompt } from './PrivilegePrompt';
 import { ProtocolSwitch } from './ProtocolSwitch';
 import { PROTOCOL_LABEL, PROTOCOL_MODES, type ProtocolMode } from '../../game/deckbattle/protocol';
-import { getProtocolProgress } from '../../game/deckbattle/protocolProgress';
+import { getProtocolProgress, getRedProgress } from '../../game/deckbattle/protocolProgress';
 import { ProtocolChoiceDialog } from './ProtocolChoiceDialog';
 import { DecoyChip, DecoyShields } from './DecoyShields';
 import { outbreakSpread } from '../../game/deckbattle/infection';
@@ -1247,8 +1251,9 @@ export function DeckBattle({
   const previewRun = useMemo(() => isolatedElitePreview ? createRun({
     loadoutId: elitePreview.team, securityLevel: elitePreview.security, mapSeed: 601,
   }) : undefined, [isolatedElitePreview, elitePreview.team, elitePreview.security]);
-  // 標準侵入者のテスト用デッキ(4構築×序盤・中盤・完成形)。中身は standardBuilds.ts
-  const previewBuild = elitePreview.team === 'balanced' ? parseStandardBuildPreset(elitePreview.preset) : undefined;
+  // 標準侵入者・レッドのテスト用デッキ(各4構築×序盤・中盤・完成形)。中身は standardBuilds.ts
+  const parsedBuild = parseStandardBuildPreset(elitePreview.preset);
+  const previewBuild = parsedBuild && STANDARD_BUILDS[parsedBuild.buildId].team === elitePreview.team ? parsedBuild : undefined;
   const previewBaseDeck = previewBuild ? createStandardBuildDeck(previewBuild.buildId, previewBuild.stage) : previewRun?.deck;
   const previewDefaultRelics = previewBuild
     ? [...STANDARD_BUILDS[previewBuild.buildId].stages[previewBuild.stage].relics]
@@ -2717,7 +2722,8 @@ export function DeckBattle({
     const cost = getPlayCost(battle, uid);
     const unplayable = Boolean(def.unplayable);
     const turnLimit = hasReachedCardTurnLimit(battle, card);
-    const affordable = !unplayable && !turnLimit && cost <= battle.player.energy;
+    const requiredFw = requiredCardFw(stats);
+    const affordable = !unplayable && !turnLimit && cost <= battle.player.energy && requiredFw <= battle.player.block;
     const needsTarget = cardNeedsTarget(stats, battle) && livingEnemies(battle).length > 1;
 
     // タッチ操作時はホバーが無いため、1タップ目で拡大確認＋用語解説を出し、2タップ目（または敵タップ）で使用する
@@ -2731,7 +2737,9 @@ export function DeckBattle({
             ? `${stats.name} は使用できません。`
             : turnLimit
               ? `${stats.name} はこのターン使用済みです。`
-              : `帯域が足りません(必要 ${cost} / 残り ${battle.player.energy})。`,
+              : requiredFw > battle.player.block
+                ? `FWが足りません(必要 ${requiredFw} / 残り ${battle.player.block})。`
+                : `帯域が足りません(必要 ${cost} / 残り ${battle.player.energy})。`,
         );
         return;
       }
@@ -3072,6 +3080,7 @@ export function DeckBattle({
   const playerMotion = playerAttacking ? launch : playerHit ?? shield;
   const { player, modifiers } = shown;
   const protocolProgress = getProtocolProgress(shown);
+  const redProgress = getRedProgress(shown);
   const hpRatio = Math.max(0, player.hp / player.maxHp);
   const currentNode = getCurrentNode(run);
   const isBoss = currentNode.kind === 'boss';
@@ -3391,7 +3400,8 @@ export function DeckBattle({
             setPreviewEdits({});
             setPreviewRelics(undefined);
             const team = e.target.value as LoadoutId;
-            setElitePreview({ ...elitePreview, team, preset: team !== 'balanced' && parseStandardBuildPreset(elitePreview.preset) ? 'starter' : elitePreview.preset });
+            const build = parseStandardBuildPreset(elitePreview.preset);
+            setElitePreview({ ...elitePreview, team, preset: build && STANDARD_BUILDS[build.buildId].team !== team ? 'starter' : elitePreview.preset });
           }}>
             {ALL_LOADOUT_IDS.map((id) => <option key={id} value={id}>{LOADOUT_DEFINITIONS[id].name}</option>)}
           </select></label>
@@ -3405,7 +3415,7 @@ export function DeckBattle({
             setElitePreview({ ...elitePreview, preset: e.target.value });
           }}>
             <option value="starter">初期</option><option value="mid">中盤相当</option><option value="late">終盤相当</option>
-            {elitePreview.team === 'balanced' && STANDARD_BUILD_IDS.map((buildId) => (
+            {buildIdsForTeam(elitePreview.team).map((buildId) => (
               <optgroup key={buildId} label={`テスト用 ${STANDARD_BUILDS[buildId].name}`}>
                 {STANDARD_BUILD_STAGES.map((stage) => (
                   <option key={stage} value={standardBuildPresetValue(buildId, stage)}>
@@ -4123,6 +4133,46 @@ export function DeckBattle({
                       className={protocolProgress.trinity.achieved ? 'db-badge--trinity-done' : undefined}
                       value={protocolProgress.trinity.achieved ? '★' : `${protocolProgress.trinity.used.length}/3`}
                       tipAttrs={tip(`このターンに攻撃・防御・解析の各モードでカードを1枚以上使うと「3モード達成」。\n${PROTOCOL_MODES.map((mode) => `${protocolProgress.trinity?.used.includes(mode) ? '✔' : '・'} ${PROTOCOL_LABEL[mode]}モード`).join('\n')}\nモードを切り替えただけでは数えない。ターンの始めに戻る。`, protocolProgress.trinity.achieved ? '3モード達成!' : `3モード ${protocolProgress.trinity.used.length}/3`, 'buff', 'combo', { terms: false })} />}
+                    {redProgress.hits !== undefined && <StatusBadge icon="repeat" tone="buff" label="攻撃ヒット数" value={redProgress.hits}
+                      tipAttrs={tip(`このターンの攻撃ヒット数:${redProgress.hits}。\n攻撃カードが敵1体に1回当たるごとに1(3連撃は3、敵3体への全体攻撃は3)。FW に防がれても数える。常駐の自動攻撃・ウイルス・反撃は数えない。ターンの始めに0へ戻る。`, `ヒット ${redProgress.hits}`, 'buff', 'repeat', { terms: false })} />}
+                    {redProgress.hpPaid !== undefined && <StatusBadge icon="erosion" tone="buff" label="払ったHP" value={redProgress.hpPaid}
+                      tipAttrs={tip(`このターンにカードで払ったHP:${redProgress.hpPaid}。\n実際に減った分だけ数える。回復しても減らない。敵の攻撃や状態異常で減った分は数えない。ターンの始めに0へ戻る。`, `払ったHP ${redProgress.hpPaid}`, 'buff', 'heal', { terms: false })} />}
+                    {redProgress.counters.map((trigger) => {
+                      const done = trigger.fired >= trigger.max;
+                      const unit = trigger.counter === 'hits' ? 'ヒット' : 'HP';
+                      return (
+                        <StatusBadge key={`counter-${trigger.uid}`} icon="daemon" tone="buff" label={trigger.name}
+                          className={done ? 'db-badge--trigger-fired' : undefined}
+                          value={done ? '済' : `${Math.min(trigger.progress, trigger.per)}/${trigger.per}`}
+                          tipAttrs={tip(`${trigger.counter === 'hits' ? '攻撃' : 'カードで払ったHP'}が${trigger.per}${unit}たまるごとに発動する(1ターン${trigger.max}回)。\n次の発動まで:${Math.min(trigger.progress, trigger.per)}/${trigger.per}${unit}\nこのターンの発動:${trigger.fired}/${trigger.max}回。ターンの始めに0へ戻る。`, `${trigger.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
+                      );
+                    })}
+                    {player.blueTriggers?.map((trigger) => (
+                      <StatusBadge key={`blue-${trigger.uid}`} icon="daemon" tone="buff" label={trigger.name} className="db-badge--blue-progress"
+                        value={trigger.threshold ? `FW ${trigger.progress}/${trigger.threshold} · ${trigger.fired}/2` : `${trigger.fired}/2`}
+                        tipAttrs={tip(
+                          trigger.trigger === 'fw' ? 'カードで消費したFWと今ターンの発動回数。' :
+                            trigger.trigger === 'identify' ? 'このラウンドの敵の初特定による発動回数。' : 'このラウンドの反撃による発動回数。',
+                          trigger.name, 'buff', 'persistent',
+                        )} />
+                    ))}
+                    {player.counterStance && <StatusBadge icon="statusGuard" tone="buff" label="迎撃待機" className="db-badge--blue-progress"
+                      value={`次EN+${player.counterStance.energy ?? 0}・ドロー${player.counterStance.draw ?? 0}`}
+                      tipAttrs={tip('反撃すると次のプレイヤーターンの報酬を予約。敵ターン終了時に失効。', '迎撃待機', 'buff', 'shield')} />}
+                    {player.blueNextTurn && <StatusBadge icon="daemon" tone="buff" label="次ターン予約" className="db-badge--blue-progress"
+                      value={`FW${player.blueNextTurn.fw ?? 0}・EN+${player.blueNextTurn.energy ?? 0}・ドロー${player.blueNextTurn.draw ?? 0}・反撃${player.blueNextTurn.retaliate ?? 0}`}
+                      tipAttrs={tip('次のプレイヤーターンに獲得する報酬。', '次ターン予約', 'buff', 'persistent')} />}
+                    {redProgress.chains.map((chain) => {
+                      const low = chain.lowStrike;
+                      const used = low ? chain.lowFired : chain.killFired;
+                      const cap = low ? low.max : DEATH_CHAIN_KILL_CAP;
+                      return (
+                        <StatusBadge key={`chain-${chain.uid}`} icon="daemon" tone="buff" label={chain.name}
+                          className={used >= cap ? 'db-badge--trigger-fired' : undefined}
+                          value={used >= cap ? '済' : `${used}/${cap}`}
+                          tipAttrs={tip(`${low ? `HP50%以下の敵への追加貫通:このターン ${chain.lowFired}/${low.max}回` : `撃破時の効果:このターン ${chain.killFired}/${DEATH_CHAIN_KILL_CAP}回`}\nHPを50%以下にした敵:${chain.reached.length}体(各敵に戦闘中1回)。${chain.healCap ? `\n撃破時の回復:この戦闘 ${chain.healed ?? 0}/${chain.healCap}HP` : ''}\n撃破・HP半分は攻撃カードのダメージだけで数える。`, `${chain.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
+                      );
+                    })}
                     {player.energyPenalty > 0 && <StatusBadge icon="detect" tone="bad" label="検知" value={`−${player.energyPenalty}`}
                       tipAttrs={tip(`敵に検知された。次のターンの帯域が${player.energyPenalty}減る。`, `検知 −${player.energyPenalty}`, 'bad', 'detect')} />}
                     {(Object.keys(player.conditions ?? {}) as StatusId[]).map((id) => {
@@ -4494,7 +4544,9 @@ export function DeckBattle({
                     const cost = getPlayCost(shown, uid);
                     const unplayable = !!def.unplayable;
                     const turnLimit = hasReachedCardTurnLimit(shown, card);
-                    const affordable = !unplayable && !turnLimit && cost <= player.energy;
+                    const requiredFw = requiredCardFw(stats);
+                    const missingFw = requiredFw > player.block;
+                    const affordable = !unplayable && !turnLimit && !missingFw && cost <= player.energy;
                     const xpProg = getXpProgress(card);
                     const isCoachCard = isGuidedCoach && turn1Coach?.highlightCardUid === uid;
                     const lockedByCoach = isGuidedCoach && !isCoachCard;
@@ -4539,12 +4591,14 @@ export function DeckBattle({
                             : !affordable
                               ? unplayable
                                 ? 'このカードは使えない。'
-                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。' : '帯域が足りない。'
+                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。'
+                                  : missingFw ? `FW不足（必要 ${requiredFw} / 残り ${player.block}）。` : '帯域が足りない。'
                               : undefined,
                           lockedByCoach ? undefined : '使用できない', 'bad',
                         )}
                       >
                         {turnLimit && <span className="db-card__turn-limit">使用済み</span>}
+                        {!turnLimit && missingFw && <span className="db-card__turn-limit">FW不足</span>}
                         {touchMode && selectedUid === uid && affordable && (
                           <span className="db-card__touch-cue">
                             {cardNeedsTarget(stats, shown) && livingEnemies(shown).length > 1 ? '▶ 敵をタップ' : '▶ タップで使用'}
@@ -4597,7 +4651,8 @@ export function DeckBattle({
                 const hasPlayableCard = shown.hand.some((uid) => {
                   const card = shown.cards[uid];
                   const def = getCardDefinition(card.defId);
-                  return !def.unplayable && !hasReachedCardTurnLimit(shown, card) && getPlayCost(shown, uid) <= player.energy;
+                  return !def.unplayable && !hasReachedCardTurnLimit(shown, card) && getPlayCost(shown, uid) <= player.energy &&
+                    requiredCardFw(getCardStats(card)) <= player.block;
                 });
                 const endTurnDisabled = busy || Boolean(isGuidedCoach && !turn1Coach?.highlightEndTurn);
                 const endTurnReady = !endTurnDisabled && !isGuidedCoach && !hasPlayableCard;
@@ -5320,27 +5375,24 @@ function RewardOverlay({
         ) : (
           <>
             <p className="db-result__sub">デッキから削除するカードを1枚選んでください。</p>
-            <div className="db-deck-grid" style={{ margin: '12px 0 18px' }}>
-              {run.deck.map((card) => {
-                const stats = getCardStats(card);
-                return (
-                  <button
-                    key={card.uid}
-                    type="button"
-                    className="db-deck-pill db-deck-pill--danger"
-                    onClick={() => {
-                      clearPreview();
-                      onRemove(card.uid);
-                    }}
-                    {...hoverProps(card)}
-                  >
-                    <span>
-                      <GameIcon name="trash" /> <CardName inline name={stats.name} /> ({card.uid}) · {stats.cost}EN
-                    </span>
-                    <span className="db-muted">{getXpProgress(card).label} / <EffectText text={stats.text} /></span>
-                  </button>
-                );
-              })}
+            <div className="db-card-pick-grid" style={{ margin: '10px 0 16px' }}>
+              {run.deck.map((card) => (
+                <button
+                  key={card.uid}
+                  type="button"
+                  className={`${cardTileClass(card)} db-card--pick db-card--pick-danger`}
+                  onClick={() => {
+                    clearPreview();
+                    onRemove(card.uid);
+                  }}
+                  {...hoverProps(card)}
+                >
+                  <CardFace card={card} />
+                  <span className="db-card__action-tag db-card__action-tag--danger">
+                    <GameIcon name="trash" /> 削除して圧縮
+                  </span>
+                </button>
+              ))}
             </div>
             <div className="db-event-submit-wrap db-event-submit-wrap--ready">
               <button type="button" className="db-event-submit db-event-submit--ghost" onClick={() => { playSound('uiCancel'); setCompressMode(false); }}>
@@ -5622,27 +5674,24 @@ function EventScreen({
                 <div className="db-muted" style={{ marginBottom: 6 }}>
                   または不要なカードを1枚削除する:
                 </div>
-                <div className="db-deck-grid">
-                  {run.deck.map((card) => {
-                    const stats = getCardStats(card);
-                    return (
-                      <button
-                        key={card.uid}
-                        type="button"
-                        className="db-deck-pill db-deck-pill--danger"
-                        onClick={() => {
-                          clearPreview();
-                          onStep2Reward({ type: 'remove', cardUid: card.uid });
-                        }}
-                        {...hoverProps(card)}
-                      >
-                        <span>
-                          <GameIcon name="trash" /> <CardName inline name={stats.name} /> ({card.uid}) · Lv.{card.level}
-                        </span>
-                        <span className="db-muted">{stats.cost}EN / <EffectText text={stats.text} /></span>
-                      </button>
-                    );
-                  })}
+                <div className="db-card-pick-grid">
+                  {run.deck.map((card) => (
+                    <button
+                      key={card.uid}
+                      type="button"
+                      className={`${cardTileClass(card)} db-card--pick db-card--pick-danger`}
+                      onClick={() => {
+                        clearPreview();
+                        onStep2Reward({ type: 'remove', cardUid: card.uid });
+                      }}
+                      {...hoverProps(card)}
+                    >
+                      <CardFace card={card} />
+                      <span className="db-card__action-tag db-card__action-tag--danger">
+                        <GameIcon name="trash" /> このカードを削除
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </>
             )}
@@ -5840,17 +5889,23 @@ function CoinShopScreen({
 
         <h3 className="db-hub__sub">カード購入・変換 · どちらか1回 · 解析コイン{SHOP_CARD_COST}枚</h3>
         {cardServiceUsed ? <p className="db-muted">この闇市ではカード購入・変換を利用済みです。</p> : (
-          <div className="db-deck-grid">
+          <div className="db-card-pick-grid">
             {shopCards.map((defId) => {
               const def = getCardDefinition(defId);
+              const shopCard: CardInstance = { uid: `shop-${defId}`, defId, level: 1, xp: 0 };
               return (
-                <button key={defId} type="button" className="db-deck-pill" disabled={!canUseCardService}
+                <button
+                  key={defId}
+                  type="button"
+                  className={`${cardTileClass(shopCard)} db-card--pick`}
+                  disabled={!canUseCardService}
                   onClick={() => setConfirmation({ action: { type: 'card', defId }, name: def.name, price: SHOP_CARD_COST, effect: def.levels[1].text })}
-                  {...hoverProps({ uid: `shop-${defId}`, defId, level: 1, xp: 0 })}>
-                  <CardArtwork defId={defId} kind={def.kind} rarity={def.rarity} />
-                  <CardName as="strong" name={def.name} />
-                  <span>{canUseCardService ? `${SHOP_CARD_COST}枚で購入` : 'コイン不足'}</span>
-                  <span className="db-muted">{def.levels[1].cost}EN · <EffectText text={def.levels[1].text} /></span>
+                  {...hoverProps(shopCard)}
+                >
+                  <CardFace card={shopCard} />
+                  <span className={`db-card__action-tag ${canUseCardService ? 'db-card__action-tag--buy' : 'db-card__action-tag--muted'}`}>
+                    <GameIcon name="coin" /> {canUseCardService ? `${SHOP_CARD_COST}枚で購入` : 'コイン不足'}
+                  </span>
                 </button>
               );
             })}
@@ -5870,16 +5925,17 @@ function CoinShopScreen({
             </button>
           )}
         </div>
-        <div className="db-deck-grid">
+        <div className="db-card-pick-grid">
           {run.deck.map((card) => {
             const stats = getCardStats(card);
             const transforming = transformMode && !cardServiceUsed;
+            const disabled = transforming ? !canUseCardService || isCurse(card.defId) : run.reconCoins < 2 || !canRemoveCard(run, card.uid);
             return (
               <button
                 key={card.uid}
                 type="button"
-                className={transforming ? 'db-deck-pill' : 'db-deck-pill db-deck-pill--danger'}
-                disabled={transforming ? !canUseCardService || isCurse(card.defId) : run.reconCoins < 2 || !canRemoveCard(run, card.uid)}
+                className={`${cardTileClass(card)} db-card--pick${transforming ? '' : ' db-card--pick-danger'}`}
+                disabled={disabled}
                 onClick={() => {
                   clearPreview();
                   setConfirmation({ action: { type: transforming ? 'transform' : 'remove', cardUid: card.uid }, name: stats.name,
@@ -5887,10 +5943,16 @@ function CoinShopScreen({
                 }}
                 {...hoverProps(card)}
               >
-                <span>
-                  <GameIcon name={isCurse(card.defId) ? 'detect' : transforming ? 'evolve' : 'trash'} /> <CardName inline name={stats.name} /> ({card.uid}) · {isCurse(card.defId) ? '呪い' : `Lv.${card.level}`}
+                <CardFace card={card} />
+                <span className={`db-card__action-tag ${disabled ? 'db-card__action-tag--muted' : transforming ? 'db-card__action-tag--buy' : 'db-card__action-tag--danger'}`}>
+                  <GameIcon name={isCurse(card.defId) ? 'detect' : transforming ? 'evolve' : 'trash'} />
+                  {transforming
+                    ? (isCurse(card.defId) ? '呪いは変換不可' : `${SHOP_CARD_COST}枚で変換`)
+                    : '2枚で削除'}
                 </span>
-                <span className="db-muted"><GameIcon name="coin" /> {transforming ? `${SHOP_CARD_COST}枚で変換` : '2枚で削除'} / {stats.cost}EN · <EffectText text={stats.text} />{transforming && card.injection && ' · 変換で改造は失われます'}</span>
+                {transforming && card.injection && (
+                  <span className="db-card__action-note">※改造は失われます</span>
+                )}
               </button>
             );
           })}
@@ -6410,27 +6472,24 @@ function RestScreen({
                   ← 戻る
                 </button>
               </div>
-              <div className="db-deck-grid">
-                {run.deck.map((card) => {
-                  const stats = getCardStats(card);
-                  return (
-                    <button
-                      key={card.uid}
-                      type="button"
-                      className="db-deck-pill db-deck-pill--danger"
-                      onClick={() => {
-                        clearPreview();
-                        onAction({ type: 'remove', cardUid: card.uid });
-                      }}
-                      {...hoverProps(card)}
-                    >
-                      <span>
-                        <GameIcon name="trash" /> {stats.name} ({card.uid}) · Lv.{card.level}
-                      </span>
-                      <span className="db-muted">{`${stats.cost}EN / ${stats.text}`}</span>
-                    </button>
-                  );
-                })}
+              <div className="db-card-pick-grid">
+                {run.deck.map((card) => (
+                  <button
+                    key={card.uid}
+                    type="button"
+                    className={`${cardTileClass(card)} db-card--pick db-card--pick-danger`}
+                    onClick={() => {
+                      clearPreview();
+                      onAction({ type: 'remove', cardUid: card.uid });
+                    }}
+                    {...hoverProps(card)}
+                  >
+                    <CardFace card={card} />
+                    <span className="db-card__action-tag db-card__action-tag--danger">
+                      <GameIcon name="trash" /> このカードを削除
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}

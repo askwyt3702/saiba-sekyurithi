@@ -10,6 +10,8 @@ interface KeywordAssignment {
   keyword: CardKeyword;
   /** 'all' は全レベル・全進化先、'lv2' は Lv.2 と進化先だけ */
   from: 'all' | 'lv2';
+  /** 付けない進化先 */
+  except?: readonly string[];
 }
 
 const boot: KeywordAssignment = { keyword: 'innate', from: 'lv2' };
@@ -42,17 +44,18 @@ export const CARD_KEYWORD_ASSIGNMENTS: Readonly<Record<string, KeywordAssignment
   burst_budget: exhaust,
   cryptojack: exhaust,
   // 揮発(そのターンに使わないと消えるぶん強い)
-  rapid_entry: volatile,
+  // 先制突破(1EN・貫通)には付けない(2026-12-10、カード調整 Phase 3)
+  rapid_entry: { ...volatile, except: ['rapid_entry_breach'] },
   spark_gap: volatile,
   zero_click: volatile,
 };
 
 export function applyCardKeywords(definitions: Record<string, CardDefinition>): void {
-  for (const [id, { keyword, from }] of Object.entries(CARD_KEYWORD_ASSIGNMENTS)) {
+  for (const [id, { keyword, from, except = [] }] of Object.entries(CARD_KEYWORD_ASSIGNMENTS)) {
     const def = definitions[id];
     if (!def) throw new Error(`card keyword: unknown card ${id}`);
     // 定義そのものを書き換える(applyProtocolLinks と同じやり方)。withKeywords は付いているものを二重に足さない
     def.levels = { 1: from === 'all' ? withKeywords(def.levels[1], keyword) : def.levels[1], 2: withKeywords(def.levels[2], keyword) };
-    def.branches = def.branches.map((branch) => withKeywords(branch, keyword));
+    def.branches = def.branches.map((branch) => (except.includes(branch.id) ? branch : withKeywords(branch, keyword)));
   }
 }

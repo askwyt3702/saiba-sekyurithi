@@ -118,11 +118,12 @@ const RED: CardDefinition[] = [
   card({
     id: 'stim_script', name: '緊急修復スクリプト', kind: 'utility', rarity: 'common', affiliation: 'red',
     lore: '削れた体力をその場で継ぎはぎし、すぐ次の攻撃に移る。',
-    l1: stats(1, heal(3), nextAtk(3)),
-    l2: stats(1, heal(4), nextAtk(4)),
+    // 2026-12-10(カード調整 Phase 3):回復 3/4/3/4 → 5/6/4/7
+    l1: stats(1, heal(5), nextAtk(3)),
+    l2: stats(1, heal(6), nextAtk(4)),
     branches: [
-      branch('stim_overclock', '過給修復', stats(0, heal(3), nextAtk(3))),
-      branch('stim_combat', '戦闘修復', stats(1, heal(4), nextAtk(4), draw(1))),
+      branch('stim_overclock', '過給修復', stats(0, heal(4), nextAtk(3))),
+      branch('stim_combat', '戦闘修復', stats(1, heal(7), nextAtk(4), draw(1))),
     ],
   }),
   card({
@@ -141,7 +142,8 @@ const RED: CardDefinition[] = [
     l1: stats(1, self(1), dmg(10)),
     l2: stats(1, self(1), dmg(13)),
     branches: [
-      branch('payload_stage', '多段ペイロード', stats(1, self(1), dmg(6, { hits: 2 }))),
+      // 2026-12-10(カード調整 Phase 3):6×2 → 5×3
+      branch('payload_stage', '多段ペイロード', stats(1, self(1), dmg(5, { hits: 3 }))),
       branch('payload_bunker', '貫通弾頭', stats(1, self(2), dmg(11, { pierce: true }))),
     ],
   }),
@@ -151,7 +153,8 @@ const RED: CardDefinition[] = [
     l1: stats(1, self(1), dmg(4, { hits: 2 })),
     l2: stats(1, self(1), dmg(5, { hits: 2 })),
     branches: [
-      branch('oc_triple', '三連打', stats(1, self(2), dmg(4, { hits: 3 }))),
+      // 2026-12-10(カード調整 Phase 3):4×3 → 5×3
+      branch('oc_triple', '三連打', stats(1, self(2), dmg(5, { hits: 3 }))),
       branch('oc_cooled', '冷却打撃', stats(1, dmg(4, { hits: 2 }), heal(2))),
     ],
   }),
@@ -257,8 +260,8 @@ const BLUE: CardDefinition[] = [
     l2: stats(2, fw(14), bash({ multiplier: 1.5, all: true, cap: 40, consume: true })),
     branches: [
       branch('phalanx_hold', '陣形維持', stats(2, fw(10), bash({ multiplier: 0.5, all: true }))),
-      branch('phalanx_charge', '突撃陣形', stats(2, fw(8), bash({ multiplier: 2, cap: 40, consume: true }))),
-      branch('phalanx_rotate', '交代陣形', stats(1, fw(6), bash({ multiplier: 1, all: true, cap: 20, consume: true }), later({ block: 6 }))),
+      branch('phalanx_charge', '突撃陣形', stats(2, fw(8), bash({ multiplier: 2, cap: 80, consume: true }))),
+      branch('phalanx_rotate', '交代陣形', stats(1, fw(6), bash({ multiplier: 1, all: true, cap: 35, consume: true }), later({ block: 6 }))),
     ],
   }),
   card({

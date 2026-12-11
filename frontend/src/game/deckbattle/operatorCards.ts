@@ -123,6 +123,7 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('rapid_entry_triple', "三連先制", stats(0, "3ダメージを3回。", hit(3, 3))),
+      // 先制突破だけは揮発を付けない(2026-12-10、カード調整 Phase 3。cardKeywords.ts の except)
       branch('rapid_entry_breach', "先制突破", stats(1, "FW貫通6ダメージを2回。", hit(6, 2, 'single', true))),
     ],
   },
@@ -130,12 +131,13 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'expose_route', affiliation: 'red', kind: 'attack', rarity: 'common',
     name: "弱点照準", lore: "先に敵の装甲の弱点を狙い、後続の攻撃に備える。",
     levels: {
-      1: stats(1, "脆弱1Tを付け、3ダメージ。", vuln(1), hit(3)),
-      2: stats(1, "脆弱1Tを付け、5ダメージ。", vuln(1), hit(5)),
+      // 2026-12-10(カード調整 Phase 3):脆弱 1T→2T、照準保持 5→7・脆弱3T、即応照準 3→5
+      1: stats(1, "脆弱2Tを付け、3ダメージ。", vuln(2), hit(3)),
+      2: stats(1, "脆弱2Tを付け、5ダメージ。", vuln(2), hit(5)),
     },
     branches: [
-      branch('expose_route_persist', "照準保持", stats(1, "脆弱2Tを付け、5ダメージ。", vuln(2), hit(5))),
-      branch('expose_route_instant', "即応照準", stats(0, "脆弱1Tを付け、3ダメージ。", vuln(1), hit(3))),
+      branch('expose_route_persist', "照準保持", stats(1, "脆弱3Tを付け、7ダメージ。", vuln(3), hit(7))),
+      branch('expose_route_instant', "即応照準", stats(0, "脆弱1Tを付け、5ダメージ。", vuln(1), hit(5))),
     ],
   },
   chain_finisher: {
@@ -159,7 +161,8 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('target_queue_quick', "即応キュー", stats(1, "FW8、次の攻撃+3、2枚引く。", fw(8), atk(3), draw(2))),
-      branch('target_queue_precise', "高出力キュー", stats(1, "FW4、次の攻撃+5、1枚引く。", fw(4), atk(5), draw(1))),
+      // 2026-12-10(カード調整 Phase 3):次の攻撃 +5→+8
+      branch('target_queue_precise', "高出力キュー", stats(1, "FW4、次の攻撃+8、1枚引く。", fw(4), atk(8), draw(1))),
     ],
   },
   crossfire: {
@@ -171,15 +174,17 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     },
     branches: [
       branch('crossfire_spread', "散開射撃", stats(1, "敵全体に2ダメージを3回(状態異常の敵にはさらに+5)。", hit(2, 3, 'all'), debuffed(5, 'all'))),
-      branch('crossfire_pierce', "貫通射線", stats(2, "敵全体にFW貫通5ダメージを2回。", hit(5, 2, 'all', true))),
+      // 2026-12-10(カード調整 Phase 3):2EN→1EN
+      branch('crossfire_pierce', "貫通射線", stats(1, "敵全体にFW貫通5ダメージを2回。", hit(5, 2, 'all', true))),
     ],
   },
   breach_window: {
     id: 'breach_window', affiliation: 'red', kind: 'attack', rarity: 'rare',
     name: "突破の窓", lore: "root権限を取った瞬間だけ開く窓から、重い一撃を通す。",
     levels: {
-      1: stats(2, "14ダメージ。root#なら追加8。", hit(14), priv('root', 8)),
-      2: stats(2, "18ダメージ。root#なら追加10。", hit(18), priv('root', 10)),
+      // 2026-12-10(カード調整 Phase 3):14→18、18→22
+      1: stats(2, "18ダメージ。root#なら追加8。", hit(18), priv('root', 8)),
+      2: stats(2, "22ダメージ。root#なら追加10。", hit(22), priv('root', 10)),
     },
     branches: [
       branch('breach_window_solo', "単独突破", stats(2, "FW貫通26ダメージ。", hit(26, 1, 'single', true))),
@@ -202,36 +207,36 @@ export const OPERATOR_CARDS: Record<string, CardDefinition> = {
     id: 'shield_lance', affiliation: 'blue', kind: 'attack', rarity: 'common',
     name: "防壁ランス", lore: "防御を積んだ後に撃つと有効。",
     levels: {
-      1: stats(0, "現在のFWの半分をダメージに加える（最大4）。", bash(.5, 'single', 4)),
-      2: stats(0, "現在のFWの半分をダメージに加える（最大6）。", bash(.5, 'single', 6)),
+      1: stats(0, "現在のFWの半分のダメージ（最大8）。", bash(.5, 'single', 8)),
+      2: stats(0, "現在のFWの半分のダメージ（最大12）。", bash(.5, 'single', 12)),
     },
     branches: [
       branch('shield_lance_sharp', "尖鋭防壁", stats(1, "現在のFWの1.2倍のダメージ。", bash(1.2))),
-      branch('shield_lance_sweep', "防壁掃射", stats(0, "敵全体に現在のFWの半分のダメージ（各敵最大5）。", bash(.5, 'all', 5))),
+      branch('shield_lance_sweep', "防壁掃射", stats(0, "敵全体に現在のFWの半分のダメージ（各敵最大10）。", bash(.5, 'all', 10))),
     ],
   },
   isolation_field: {
     id: 'isolation_field', affiliation: 'blue', kind: 'defense', rarity: 'uncommon',
     name: "隔離フィールド", lore: "敵1体の攻撃を弱め、残る攻撃にFWで備える。",
     levels: {
-      1: stats(1, "敵1体にジャミング1T＋FW5。", jam(1), fw(5)),
-      2: stats(1, "敵1体にジャミング1T＋FW8。", jam(1), fw(8)),
+      1: stats(1, "敵1体にジャミング1T＋FW8。", jam(1), fw(8)),
+      2: stats(1, "敵1体にジャミング1T＋FW11。", jam(1), fw(11)),
     },
     branches: [
-      branch('isolation_field_wired', "長期隔離", stats(1, "敵1体にジャミング2T＋FW8。", jam(2), fw(8))),
-      branch('isolation_field_shield', "多層隔離", stats(1, "敵1体にジャミング1T＋FW12。", jam(1), fw(12))),
+      branch('isolation_field_wired', "長期隔離", stats(1, "敵1体にジャミング2T＋FW12。", jam(2), fw(12))),
+      branch('isolation_field_shield', "多層隔離", stats(1, "敵1体にジャミング1T＋FW16。", jam(1), fw(16))),
     ],
   },
   recovery_wall: {
     id: 'recovery_wall', affiliation: 'blue', kind: 'defense', rarity: 'common',
     name: "復旧防壁", lore: "攻撃を受けた後に回線を立て直す。",
     levels: {
-      1: stats(2, "FW8＋HP4回復。", fw(8), heal(4)),
-      2: stats(2, "FW11＋HP5回復。", fw(11), heal(5)),
+      1: stats(2, "FW14＋HP4回復。", fw(14), heal(4)),
+      2: stats(2, "FW18＋HP5回復。", fw(18), heal(5)),
     },
     branches: [
-      branch('recovery_wall_triage', "応急防壁", stats(2, "FW10＋HP8回復。", fw(10), heal(8))),
-      branch('recovery_wall_brace', "固着防壁", stats(2, "FW17＋HP4回復。", fw(17), heal(4))),
+      branch('recovery_wall_triage', "応急防壁", stats(2, "FW16＋HP8回復。", fw(16), heal(8))),
+      branch('recovery_wall_brace', "固着防壁", stats(2, "FW25＋HP4回復。", fw(25), heal(4))),
     ],
   },
   counter_signal: {

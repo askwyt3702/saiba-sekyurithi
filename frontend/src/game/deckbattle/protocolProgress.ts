@@ -5,7 +5,7 @@
 // 画面に依存しない純粋な関数。ルール本体は battle.ts。
 import { getCardStats } from './battle';
 import { PROTOCOL_MODES, type ProtocolMode } from './protocol';
-import type { BattleState, CardEffect, ModeTriggerState } from './types';
+import type { BattleState, CardEffect, CounterTriggerState, DeathChainState, ModeTriggerState } from './types';
 
 export interface TrinityProgress {
   /** このターンにカードを使ったモード(PROTOCOL_MODES の順) */
@@ -24,6 +24,35 @@ function hasTrinity(effects: readonly CardEffect[]): boolean {
   return effects.some((effect) =>
     effect.type === 'ifTrinity' || (effect.type === 'ifProtocol' && hasTrinity(effect.effects)),
   );
+}
+
+// ---------- レッドの拡張(カード調整 Phase 3) ----------
+
+export interface RedProgress {
+  /** このターンの攻撃ヒット数(ヒット数を使うカードが戦闘にあるときだけ) */
+  hits?: number;
+  /** このターンにカードで払った HP(払った HP を使うカードが戦闘にあるときだけ) */
+  hpPaid?: number;
+  counters: CounterTriggerState[];
+  chains: DeathChainState[];
+}
+
+/** 中に入った効果(ifProtocol など)までたどって、条件に合う効果があるか */
+function someEffect(effects: readonly CardEffect[], test: (effect: CardEffect) => boolean): boolean {
+  return effects.some((effect) => test(effect) || ('effects' in effect && Array.isArray(effect.effects) && someEffect(effect.effects, test)));
+}
+
+const usesHits = (effect: CardEffect) => effect.type === 'ifHits' || effect.type === 'hitsBlock' || (effect.type === 'counterTrigger' && effect.counter === 'hits');
+const usesHpPaid = (effect: CardEffect) => effect.type === 'hpPaidBonus' || effect.type === 'hpPaidBlock' || (effect.type === 'counterTrigger' && effect.counter === 'hpPaid');
+
+export function getRedProgress(state: BattleState): RedProgress {
+  const stats = Object.values(state.cards).map((card) => getCardStats(card).effects);
+  return {
+    ...(stats.some((effects) => someEffect(effects, usesHits)) ? { hits: state.hitsThisTurn ?? 0 } : {}),
+    ...(stats.some((effects) => someEffect(effects, usesHpPaid)) ? { hpPaid: state.hpPaidThisTurn ?? 0 } : {}),
+    counters: state.player.counterTriggers ?? [],
+    chains: state.player.deathChains ?? [],
+  };
 }
 
 export function getProtocolProgress(state: BattleState): ProtocolProgress {
