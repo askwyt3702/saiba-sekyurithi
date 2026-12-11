@@ -29,14 +29,92 @@ export function isCompactLandscape(viewportWidth: number, viewportHeight: number
   return viewportWidth >= viewportHeight && (scale < COMPACT_LANDSCAPE_SCALE || viewportHeight <= 520);
 }
 
+export interface ViewportMetrics {
+  innerWidth: number;
+  innerHeight: number;
+  clientWidth?: number;
+  clientHeight?: number;
+  visualWidth?: number;
+  visualHeight?: number;
+  visualScale?: number;
+  mediaLandscape?: boolean;
+}
+
+/**
+ * iOS Safari / Android Chrome / アプリ内ブラウザで縦→横へ回転した直後に
+ * visualViewport が旧縦サイズやズーム倍率のまま残る現象を回避し、正しい表示領域を返す。
+ */
+export function resolveViewportSize(m: ViewportMetrics): { width: number; height: number } {
+  const innerW = Math.max(0, Math.round(m.innerWidth || 0));
+  const innerH = Math.max(0, Math.round(m.innerHeight || 0));
+  const clientW = Math.max(0, Math.round(m.clientWidth || 0));
+  const clientH = Math.max(0, Math.round(m.clientHeight || 0));
+
+  let layoutW = clientW > 0 ? clientW : innerW;
+  let layoutH = clientH > 0 ? clientH : innerH;
+
+  // CSS の (orientation: landscape) がすでに横画面を検知している場合、
+  // innerWidth/Height と clientWidth/Height のうち横向きに更新済みの組を優先する
+  if (m.mediaLandscape === true) {
+    if (innerW >= innerH && innerW > 0 && layoutW < layoutH) {
+      layoutW = innerW;
+      layoutH = innerH;
+    } else if (clientW >= clientH && clientW > 0 && layoutW < layoutH) {
+      layoutW = clientW;
+      layoutH = clientH;
+    }
+  } else if (m.mediaLandscape === false) {
+    if (innerH > innerW && innerW > 0 && layoutW >= layoutH) {
+      layoutW = innerW;
+      layoutH = innerH;
+    }
+  }
+
+  let width = layoutW || innerW || DESIGN_WIDTH;
+  let height = layoutH || innerH || DESIGN_HEIGHT;
+
+  const vvW = Math.max(0, Math.round(m.visualWidth || 0));
+  const vvH = Math.max(0, Math.round(m.visualHeight || 0));
+  const vvScale = m.visualScale ?? 1;
+  const vvScaleNormal = Math.abs(vvScale - 1) <= 0.08;
+  const vvLandscape = vvW >= vvH;
+  const expectedLandscape = m.mediaLandscape ?? (width >= height);
+
+  // visualViewport は倍率がほぼ1倍で、向きがレイアウト／メディアクエリと矛盾しないときのみ採用する
+  if (vvW > 0 && vvH > 0 && vvScaleNormal && vvLandscape === expectedLandscape) {
+    width = vvW;
+    height = vvH;
+  }
+
+  // iOS Safari 等で CSS メディアクエリだけ先に横向きへ切り替わり JS の幅・高さ更新が一瞬遅れた場合も補正する
+  if (m.mediaLandscape === true && width < height) {
+    const swappedW = height;
+    height = width;
+    width = swappedW;
+  }
+
+  return { width: Math.max(1, width), height: Math.max(1, height) };
+}
+
 export function getViewportSize(): { width: number; height: number } {
   if (typeof window === 'undefined') {
     return { width: DESIGN_WIDTH, height: DESIGN_HEIGHT };
   }
   const vv = window.visualViewport;
-  const width = Math.round(vv && vv.width > 0 ? vv.width : window.innerWidth);
-  const height = Math.round(vv && vv.height > 0 ? vv.height : window.innerHeight);
-  return { width: Math.max(1, width), height: Math.max(1, height) };
+  const docEl = typeof document !== 'undefined' ? document.documentElement : null;
+  const mediaLandscape = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(orientation: landscape)').matches
+    : undefined;
+  return resolveViewportSize({
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    clientWidth: docEl?.clientWidth,
+    clientHeight: docEl?.clientHeight,
+    visualWidth: vv?.width,
+    visualHeight: vv?.height,
+    visualScale: vv?.scale,
+    mediaLandscape,
+  });
 }
 
 export function detectTouchUi(): boolean {
@@ -71,6 +149,20 @@ export function isTouchUi(): boolean {
 
 export const UI_SCALE_EVENT = 'uiscalechange';
 
+let portraitPollTimer: number | null = null;
+let pendingSyncTimers: number[] = [];
+
+function updatePortraitPoll(blocked: boolean): void {
+  if (typeof window === 'undefined') return;
+  if (blocked && portraitPollTimer === null) {
+    // 回転イベントを取りこぼす一部スマホ／アプリ内ブラウザでも横回転後に必ず復帰させる（縦ガード中のみ稼働）
+    portraitPollTimer = window.setInterval(applyUiScale, 450);
+  } else if (!blocked && portraitPollTimer !== null) {
+    window.clearInterval(portraitPollTimer);
+    portraitPollTimer = null;
+  }
+}
+
 function applyUiScale(): void {
   const { width, height } = getViewportSize();
   const prevScale = currentScale;
@@ -98,6 +190,8 @@ function applyUiScale(): void {
   if (currentPortraitBlocked) root.dataset.portraitBlocked = 'true';
   else delete root.dataset.portraitBlocked;
 
+  updatePortraitPoll(currentPortraitBlocked);
+
   if (
     prevScale !== currentScale ||
     prevPortrait !== currentPortraitBlocked ||
@@ -108,14 +202,46 @@ function applyUiScale(): void {
   }
 }
 
+function scheduleApplyUiScale(): void {
+  applyUiScale();
+  if (typeof window === 'undefined') return;
+  for (const id of pendingSyncTimers) window.clearTimeout(id);
+  pendingSyncTimers = [];
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => applyUiScale());
+  }
+  // iOS Safari / Android Chrome では回転アニメーション＋アドレスバー伸縮が最大700〜850ms遅れて確定する
+  for (const delay of [80, 220, 450, 850]) {
+    pendingSyncTimers.push(window.setTimeout(applyUiScale, delay));
+  }
+}
+
+/** 外部（横画面ガードのボタン等）から即座に画面の向きと倍率を再計測する */
+export function refreshUiScale(): void {
+  scheduleApplyUiScale();
+}
+
 export function startUiScaling(): void {
   applyUiScale();
-  window.addEventListener('resize', applyUiScale);
-  // iOS Safari 等では orientationchange 直後に innerHeight / visualViewport が遅れて確定するため複数回追従する
-  window.addEventListener('orientationchange', () => {
-    applyUiScale();
-    window.setTimeout(applyUiScale, 120);
-    window.setTimeout(applyUiScale, 320);
+  window.addEventListener('resize', scheduleApplyUiScale);
+  window.addEventListener('orientationchange', scheduleApplyUiScale);
+  window.screen?.orientation?.addEventListener?.('change', scheduleApplyUiScale);
+  window.visualViewport?.addEventListener?.('resize', applyUiScale);
+  window.visualViewport?.addEventListener?.('scroll', applyUiScale);
+
+  // コントロールセンター／クイック設定で画面回転ロックを解除して戻った直後にも再計測する
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') scheduleApplyUiScale();
   });
-  window.visualViewport?.addEventListener('resize', applyUiScale);
+  window.addEventListener('pageshow', scheduleApplyUiScale);
+  window.addEventListener('focus', scheduleApplyUiScale);
+
+  if (typeof window.matchMedia === 'function') {
+    const landscapeMql = window.matchMedia('(orientation: landscape)');
+    if (typeof landscapeMql.addEventListener === 'function') {
+      landscapeMql.addEventListener('change', scheduleApplyUiScale);
+    } else if (typeof landscapeMql.addListener === 'function') {
+      landscapeMql.addListener(scheduleApplyUiScale);
+    }
+  }
 }

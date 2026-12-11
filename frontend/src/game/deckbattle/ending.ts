@@ -70,3 +70,25 @@ export function readEndingPreferences(storage?: Pick<Storage, 'getItem'>): { ins
 export function saveEndingPreferences(value: ReturnType<typeof readEndingPreferences>): void {
   try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify(value)); } catch { /* Settings may be unavailable. */ }
 }
+
+export type EndingStoryStage = 'story' | 'epilogue';
+
+/** 撃破後に再生するエンディングストーリー種別（Lv.5本編クリア時のみ限定エピローグ） */
+export function endingStoryStage(level: number, replay = false): EndingStoryStage {
+  return !replay && level === 5 ? 'epilogue' : 'story';
+}
+
+/** ACT 4 撃破後のエンディング開始段階（skipRepeat 有効な再クリア時はコア破壊だけ省略してストーリーへ進む） */
+export function initialEndingStage(
+  mode: EndingMode,
+  level: number,
+  skipRepeat: boolean,
+  replay = false,
+): 'core' | EndingStoryStage {
+  return mode === 'repeat' && skipRepeat ? endingStoryStage(level, replay) : 'core';
+}
+
+/** コア破壊演出の完了後に必ず進むストーリー段階 */
+export function stageAfterCoreDeleted(level: number, replay = false): EndingStoryStage {
+  return endingStoryStage(level, replay);
+}

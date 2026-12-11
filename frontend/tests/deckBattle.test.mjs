@@ -2579,6 +2579,29 @@ test('Lv.5 ending keeps the final memory and dedicated title separate from ordin
   assert.equal(custom.skipRepeat, false);
 });
 
+test('ACT 04 boss defeat always advances to the ending story across all modes and repeat settings', () => {
+  const ending = load(new URL('../src/game/deckbattle/ending.ts', import.meta.url));
+  const modes = ['first', 'new-level', 'repeat', 'first-max'];
+  for (const level of [0, 1, 2, 3, 4, 5]) {
+    const expectedStory = level === 5 ? 'epilogue' : 'story';
+    assert.equal(ending.endingStoryStage(level), expectedStory);
+    assert.equal(ending.stageAfterCoreDeleted(level), expectedStory);
+    for (const mode of modes) {
+      for (const skipRepeat of [true, false]) {
+        const initial = ending.initialEndingStage(mode, level, skipRepeat);
+        if (mode === 'repeat' && skipRepeat) {
+          assert.equal(initial, expectedStory);
+        } else {
+          assert.equal(initial, 'core');
+          assert.equal(ending.stageAfterCoreDeleted(level), expectedStory);
+        }
+      }
+    }
+  }
+  assert.equal(ending.endingStoryStage(5, true), 'story');
+  assert.equal(ending.stageAfterCoreDeleted(5, true), 'story');
+});
+
 test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
   const { state } = forbiddenChallenge();
   let next = state;

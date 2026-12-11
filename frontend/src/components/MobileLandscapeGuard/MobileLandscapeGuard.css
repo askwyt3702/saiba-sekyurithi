@@ -39,7 +39,10 @@
 .mlg-card {
   position: relative;
   width: min(380px, 100%);
-  padding: 26px 22px 24px;
+  max-height: 100%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 24px 20px 22px;
   border: 1px solid rgba(0, 255, 136, 0.38);
   border-top: 2px solid #00ff88;
   border-radius: 4px;
@@ -198,6 +201,12 @@
   margin-top: 4px;
 }
 
+.mlg-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .mlg-btn {
   width: 100%;
   padding: 12px 16px;
@@ -216,6 +225,32 @@
 .mlg-btn:active {
   transform: scale(0.98);
   background: rgba(0, 255, 136, 0.34);
+}
+
+.mlg-btn--sub {
+  padding: 10px 14px;
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(8, 30, 46, 0.82);
+  color: #bae6fd;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.mlg-btn--ghost {
+  padding: 8px 12px;
+  border: 1px dashed rgba(148, 163, 184, 0.5);
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* ブラウザ自身が横画面と判定した瞬間にJSイベント待機なしで即座にオーバーレイを消す */
+@media (orientation: landscape) {
+  .mlg-overlay {
+    display: none !important;
+  }
 }
 
 .mlg-hint {

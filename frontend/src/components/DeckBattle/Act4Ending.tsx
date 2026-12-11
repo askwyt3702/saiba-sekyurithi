@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { CLASSIFIED_FILES, readEndingPreferences, type EndingMode } from '../../game/deckbattle/ending';
+import { CLASSIFIED_FILES, initialEndingStage, readEndingPreferences, stageAfterCoreDeleted, type EndingMode } from '../../game/deckbattle/ending';
 import { storyAudio } from '../../game/sound/storyAudio';
 import { bgm } from '../../game/sound/bgm';
 import { ACT4_EPILOGUE, ACT4_STORY } from '../../game/story/endingStoryData';
@@ -26,12 +26,11 @@ export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay 
 }) {
   const [preferences] = useState(readEndingPreferences);
   const [stage, setStage] = useState<Stage>(() => previewStart ??
-    (mode === 'repeat' && preferences.skipRepeat ? 'title' : 'core'));
+    initialEndingStage(mode, level, preferences.skipRepeat, replay));
   const [line, setLine] = useState(startAtCore ? transmissions.length : -1);
   const [heldAt, setHeldAt] = useState<number>();
   const [progress, setProgress] = useState(0);
   const full = mode === 'first' || mode === 'first-max';
-  const special = !replay && level === 5 && full;
   const ready = !full || line >= transmissions.length;
   const file = CLASSIFIED_FILES[level] ?? CLASSIFIED_FILES[0];
   const storyPlaying = stage === 'story' || stage === 'epilogue';
@@ -85,10 +84,10 @@ export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay 
     if (stage === 'deleted') storyAudio.play('title');
     const timer = window.setTimeout(() => {
       if (stage !== 'deleted') setStage(CORE_STAGES[stageIndex + 1]);
-      else setStage(special ? 'epilogue' : mode === 'first' ? 'story' : 'title');
+      else setStage(stageAfterCoreDeleted(level, replay));
     }, (full ? CORE_DURATION : SHORT_CORE_DURATION)[stageIndex]);
     return () => window.clearTimeout(timer);
-  }, [stage, stageIndex, full, special, mode]);
+  }, [stage, stageIndex, full, level, replay]);
 
   useEffect(() => {
     if (stage === 'title') {
@@ -103,9 +102,9 @@ export function Act4Ending({ mode, level, onFinish, startAtCore = false, replay 
   }, [stage, mode, onFinish]);
 
   if (stage === 'story') return <StoryIntro script={ACT4_STORY} music={replay} defaultAuto label="第4層エンディング"
-    onSkip={onFinish} onFinish={() => replay ? onFinish() : setStage('file')} />;
+    onSkip={onFinish} onFinish={() => replay || mode === 'repeat' ? onFinish() : setStage('file')} />;
   if (stage === 'epilogue') return <StoryIntro key="max" script={ACT4_EPILOGUE} music={replay} defaultAuto label="Lv.5限定エンディング"
-    onSkip={onFinish} onFinish={() => setStage('file')} />;
+    onSkip={onFinish} onFinish={() => replay || mode === 'repeat' ? onFinish() : setStage('file')} />;
 
   const cancelHold = () => { setHeldAt(undefined); setProgress(0); };
   const eraseNow = () => { setHeldAt(undefined); setProgress(1); setStage('critical'); };
