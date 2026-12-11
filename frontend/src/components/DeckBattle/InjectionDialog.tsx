@@ -3,7 +3,8 @@ import { getCardStats } from '../../game/deckbattle/battle';
 import { INJECTIONS, injectionIssue, type InjectionId } from '../../game/deckbattle/injections';
 import type { RunState } from '../../game/deckbattle/types';
 import { playSound } from '../../game/sound/soundEffects';
-import { ReviewCard } from './ReviewCard';
+import { CardFace, CardTile } from './CardFace';
+import { cardTileClass } from './cardTile';
 import { ReviewModal } from './ReviewModal';
 import { isCurse } from '../../game/deckbattle/curses';
 
@@ -42,28 +43,40 @@ export function InjectionDialog({ run, offer, onConfirm, onClose }: {
           <article className="db-review-body db-review-confirmed" role="status">
             <span className="db-injection__stream" aria-hidden="true">0011 1101 0010 1011 1001</span>
             <strong>改造完了 · {name}</strong>
-            {modified && <ReviewCard card={modified} artwork />}
+            {modified && <CardTile card={modified} className="db-card--pick db-card--pick-single" />}
           </article>
         ) : (
           <div className="db-review-body db-review-inject-grid">
             <section className="db-review-scroll" aria-label="所持デッキ">
               <h3>所持デッキ · {run.deck.length}枚</h3>
-              {run.deck.map((item) => {
-                const reason = injectionIssue(item, offer);
-                return <button className="db-btn db-review-inject-card" type="button" key={item.uid} disabled={Boolean(reason)}
-                  aria-pressed={selected === item.uid} onClick={() => { playSound('uiTab'); select(item.uid); }}>
-                  <ReviewCard card={item} />
-                  <span className="db-review-muted">{isCurse(item.defId) ? '改造不可 · 呪いカード' :
-                    reason ? `改造不可 · ${reason}` : selected === item.uid ? '選択中' : '改造可能'}</span>
-                </button>;
-              })}
+              <div className="db-card-pick-grid db-card-pick-grid--compact">
+                {run.deck.map((item) => {
+                  const reason = injectionIssue(item, offer);
+                  const isSelected = selected === item.uid;
+                  return (
+                    <button
+                      className={`${cardTileClass(item)} db-card--pick${isSelected ? ' db-card--pick-selected' : ''}`}
+                      type="button"
+                      key={item.uid}
+                      disabled={Boolean(reason)}
+                      aria-pressed={isSelected}
+                      onClick={() => { playSound('uiTab'); select(item.uid); }}
+                    >
+                      <CardFace card={item} />
+                      <span className={`db-card__action-tag ${reason ? 'db-card__action-tag--muted' : isSelected ? 'db-card__action-tag--buy' : ''}`}>
+                        {isCurse(item.defId) ? '呪い・不可' : reason ? `不可(${reason})` : isSelected ? '選択中' : '改造可能'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </section>
             <section className="db-review-scroll" aria-label="改造前後の比較" aria-live="polite">
               <h3>改造前後の比較</h3>
               {eligible && card && modified && before && after ? <>
                 <div className="db-review-comparison">
-                  <div><h3>BEFORE // 改造前</h3><ReviewCard card={card} artwork /></div>
-                  <div><h3>AFTER // 改造後</h3><ReviewCard card={modified} artwork /></div>
+                  <div><h3>BEFORE // 改造前</h3><CardTile card={card} className="db-card--pick" /></div>
+                  <div><h3>AFTER // 改造後</h3><CardTile card={modified} className="db-card--pick db-card--pick-selected" /></div>
                 </div>
                 <ul className="db-review-changes">
                   {before.cost !== after.cost && <li>コスト {before.cost} → <strong>{after.cost} EN</strong></li>}
