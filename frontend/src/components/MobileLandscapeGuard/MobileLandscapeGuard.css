@@ -247,12 +247,9 @@
   box-shadow: none;
 }
 
-/* ブラウザ自身が横画面と判定した瞬間にJSイベント待機なしで即座にオーバーレイを消す */
-@media (orientation: landscape) {
-  .mlg-overlay {
-    display: none !important;
-  }
-}
+/* 表示・非表示は uiScale.ts の判定(data-portrait-blocked)だけで決める。
+   CSS の (orientation: landscape) で別に消すと、ガードだけ消えて #root は縦画面ガード用の大きさのまま、
+   という食い違いが起きるため。uiScale.ts は (orientation: landscape) の変化も監視して即座に再計算する */
 
 .mlg-hint {
   margin: 12px 0 0;

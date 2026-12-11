@@ -106,11 +106,12 @@ svg text {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 縦画面ガード表示中は #root の拡大サイズ(1114x2411等)を抑え、iOS Safari 回転時のビューポート誤計測を防ぐ */
-:root[data-portrait-blocked='true'] #root {
-  zoom: 1;
-  width: 100%;
-  height: 100%;
+/* 縦画面ガード表示中も、#root は横長のデザインのまま表示領域に収まる大きさへ縮める(uiScale.ts の resolveUiLayout)。
+   ゲーム内部が縦長でレイアウトされず、#root がはみ出さないので iOS Safari の回転時の縮小表示も起きない。
+   ブラウザの最前面に出る <dialog> だけはガードより手前に出てしまうので隠す */
+:root[data-portrait-blocked='true'] dialog[open],
+:root[data-portrait-blocked='true'] dialog[open]::backdrop {
+  visibility: hidden;
 }
 
 /* アプリ内ブラウザ（Discord / LINE 等）や回転ロック端末で OS 回転が効かないときの 90° 仮想横画面モード */
