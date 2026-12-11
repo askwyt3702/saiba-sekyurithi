@@ -4,9 +4,12 @@
 // 説明文は cardKit の部品から作る(数値と説明文がずれないようにするため)。
 import {
   autoStrike, bonusHit, branch, card, cardTable, counterTrigger, deathChain, dmg, draw, energy, fw, heal, hitsFw, hpPaidBonus, hpPaidFw,
-  ifHits, ifLow, ifPrivilege, install, nextAtk, onKill, oncePerTurn, restStrike, self, stats, vuln,
+  ifHits, ifLow, ifPrivilege, install, nextAtk, note, onKill, oncePerTurn, restStrike, retext, self, sentences, stats, vuln,
 } from './cardKit';
 import type { CardDefinition } from './types';
+
+/** 致命プロセス破壊の数値。説明文は読みやすいよう文を分けて書く(カード調整 Phase 3.1。性能は Phase 3 のまま) */
+const FATAL = { damage: 14, bonus: 8, draw: 1, energy: 1 };
 
 // ---------- 権限・瞬間火力型:権限を上げ、攻撃しながら守る ----------
 const PRIVILEGE: CardDefinition[] = [
@@ -111,7 +114,11 @@ const EXECUTE: CardDefinition[] = [
     l2: stats(1, dmg(14, { pierce: true }), onKill(energy(1), draw(2))),
     branches: [
       branch('kill_chain', '連続プロセス抹殺', stats(1, dmg(18, { pierce: true }), onKill(energy(2), draw(2)))),
-      branch('kill_fatal', '致命プロセス破壊', stats(1, dmg(14, { pierce: true }), ifLow(0.5, bonusHit(8, { pierce: true }), draw(1)), onKill(energy(1)))),
+      branch('kill_fatal', '致命プロセス破壊', sentences(1,
+        retext(dmg(FATAL.damage, { pierce: true }), `貫通${FATAL.damage}ダメージ`),
+        retext(ifLow(0.5, bonusHit(FATAL.bonus, { pierce: true }), draw(FATAL.draw)), `攻撃前の敵HPが50%以下なら、追加貫通${FATAL.bonus}ダメージ＋${FATAL.draw}ドロー`),
+        retext(onKill(energy(FATAL.energy)), `撃破時、帯域+${FATAL.energy}`),
+        note('同じカードは1ターン1回'))),
     ],
   }),
   card({
@@ -122,7 +129,7 @@ const EXECUTE: CardDefinition[] = [
     branches: [
       branch('chain_annihilate', '連鎖殲滅命令', install(1, deathChain({ kill: [restStrike(12), nextAtk(12), fw(10)], half: [draw(2)] }))),
       branch('chain_doom', '終末処刑プロトコル', install(1, deathChain({ lowStrike: { amount: 5, max: 4 }, half: [nextAtk(10), draw(2)] }))),
-      branch('chain_devour', 'リソース捕食機構', install(0, deathChain({ kill: [heal(4), energy(1), fw(10)], half: [draw(2), fw(8)] }))),
+      branch('chain_devour', 'リソース捕食機構', install(0, deathChain({ kill: [heal(4), energy(1), fw(10)], half: [draw(2), fw(8)], healCap: 12 }))),
     ],
   }),
 ];

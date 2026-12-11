@@ -241,15 +241,16 @@ export const ifLow = (ratio: number, ...parts: Part[]): Part =>
 export const onKill = (...parts: Part[]): Part =>
   part(`この攻撃で倒したら:${joinText(parts)}`, { type: 'onKill', effects: parts.flatMap((p) => p.effects) });
 /** 常駐:撃破・HP 半分の到達・弱った敵への攻撃に反応する(デス・チェインプロトコル) */
-export const deathChain = (opt: { kill?: Part[]; half: Part[]; lowStrike?: { amount: number; max: number } }): Part => {
+export const deathChain = (opt: { kill?: Part[]; half: Part[]; lowStrike?: { amount: number; max: number }; healCap?: number }): Part => {
   const texts = [
     opt.lowStrike ? `HP50%以下の敵に攻撃カードを使うたびその敵に追加貫通${opt.lowStrike.amount}(1ターン${opt.lowStrike.max}回)` : '',
-    opt.kill?.length ? `攻撃カードで敵を倒すたび${joinText(opt.kill)}(1ターン2回)` : '',
+    opt.kill?.length ? `攻撃カードで敵を倒すたび${joinText(opt.kill)}(1ターン2回${opt.healCap ? `。回復は1戦闘合計${opt.healCap}まで` : ''})` : '',
     `敵のHPを初めて50%以下にするたび${joinText(opt.half)}`,
   ].filter(Boolean);
   return part(`常駐:${texts.join('、')}`, {
     type: 'deathChain', kill: (opt.kill ?? []).flatMap((p) => p.effects), half: opt.half.flatMap((p) => p.effects),
     ...(opt.lowStrike ? { lowStrike: opt.lowStrike } : {}),
+    ...(opt.healCap ? { healCap: opt.healCap } : {}),
   });
 };
 /** 撃破時の「残りの敵全体に N ダメージ」(常駐の自動攻撃) */
@@ -312,6 +313,14 @@ function joinText(parts: Part[]): string {
 }
 
 /** あるレベル(または進化先)の性能 */
+/** 部品の効果はそのままに、説明文だけ言い換える(読みやすさのために文を分けるとき) */
+export const retext = (p: Part, text: string): Part => ({ text, effects: p.effects });
+/** 効果を持たない説明文だけの部品 */
+export const note = (text: string): Part => ({ text, effects: [] });
+/** stats と同じだが、部品ごとに文を区切る(「A。B。C。」)(カード調整 Phase 3.1) */
+export function sentences(cost: number, ...parts: Part[]): CardStats {
+  return { cost, effects: parts.flatMap((p) => p.effects), text: `${parts.map((p) => p.text).join('。')}。` };
+}
 export function stats(cost: number, ...parts: Part[]): CardStats {
   return { cost, effects: parts.flatMap((p) => p.effects), text: `${joinText(parts)}。` };
 }
@@ -339,7 +348,8 @@ export interface CardSpec {
 }
 
 export function card(spec: CardSpec): CardDefinition {
-  const once = <T extends CardStats>(s: T): T => (spec.oncePerTurn ? { ...s, text: `${s.text}1ターン1回。` } : s);
+  // 説明文がすでに「〜1ターン1回。」で終わる段階(言い回しを変えた進化先)には重ねて付けない
+  const once = <T extends CardStats>(s: T): T => (spec.oncePerTurn && !s.text.endsWith('1ターン1回。') ? { ...s, text: `${s.text}1ターン1回。` } : s);
   return {
     id: spec.id,
     name: spec.name,

@@ -5825,6 +5825,7 @@ test('Phase3:払ったHPの数え方:上限・回復・敵の攻撃・HP1・設�
   // 緊急修復スクリプトの「次の攻撃+N」も乗る(追加分には乗らない)
   assert.equal(lost(b, s), p3Amount('damage_limiter', 'damage') + p3Amount('stim_script', 'nextAttackBonus') + Math.min(lim.cap, 6 * lim.per), '上限で止まる');
   s = battle.endTurn(s); // 敵の攻撃で減った HP は数えず、ターンの始めに0
+  assert.equal(s.status, 'playing');
   assert.equal(s.hpPaidThisTurn ?? 0, 0);
   assert.equal(s.player.counterTriggers[0].progress, 0);
   assert.equal(s.player.counterTriggers[0].fired, 0);
@@ -6072,6 +6073,7 @@ test('Phase3:古いセーブ(新しい項目が無い戦闘)でも使え、タ�
   s = p3Play(s, 'c3'); s = p3Play(s, 'c1'); s = p3Play(s, 'c2');
   assert.equal(s.status, 'playing');
   s = battle.endTurn(s);
+  assert.equal(s.status, 'playing');
   assert.equal(s.hitsThisTurn ?? 0, 0);
   const progress = p2Progress.getRedProgress(s);
   assert.equal(progress.hits, 0);
@@ -6099,4 +6101,110 @@ test('Phase3:レッドのテスト用デッキ4構築×3段階は、枚数・レ
     assert.ok(p2Builds.createStandardBuildDeck(id, 'complete').some((c) => c.level === 3), `${id} の完成形に進化先`);
   }
   p2Same(p2Builds.parseStandardBuildPreset('build:red_combo:mid'), { buildId: 'red_combo', stage: 'mid' });
+});
+
+// ---------- カード調整 Phase 3.1:リソース捕食機構の回復上限・致命プロセス破壊の説明文 ----------
+const p31Devour = () => p2Eff('death_chain', 'deathChain', 'chain_devour');
+/** リソース捕食機構を設置し、HP1 の敵を倒せる状態にする(敵は倒れる HP にしておく) */
+function p31Setup({ enemies = 4, hp = 20, hand = 6 } = {}) {
+  const cards = [{ defId: 'death_chain', level: 3, branchId: 'chain_devour' }, ...p2Fillers(hand + 4)];
+  let s = p3Battle(cards, { hand: cards.slice(0, hand + 1).map((_, i) => `c${i + 1}`), energy: 9, enemies: Array.from({ length: enemies }, () => 'watcher') });
+  s.player.hp = hp;
+  s = p3Install(s, 'c1', 9);
+  for (const e of s.enemies) e.hp = 1;
+  return s;
+}
+const p31Heal = () => p31Devour().kill.find((e) => e.type === 'heal').amount;
+
+test('Phase3.1:リソース捕食機構の回復は1戦闘12まで。ターンをまたいでも累計は残り、上限のあとも帯域とFWは出る', () => {
+  const cap = p31Devour().healCap;
+  assert.equal(cap, 12);
+  assert.ok(p2Stats('death_chain', 'chain_devour').text.includes(`回復は1戦闘合計${cap}まで`));
+  const energyGain = p31Devour().kill.find((e) => e.type === 'energy').amount;
+  const fwGain = p31Devour().kill.find((e) => e.type === 'block').amount;
+  let s = p31Setup({ enemies: 6 });
+  s = p3Play(s, 'c2'); s = p3Play(s, 'c3');
+  assert.equal(s.player.hp, 20 + 2 * p31Heal());
+  assert.equal(s.player.deathChains[0].healed, 2 * p31Heal());
+  // 次のターン:撃破の回数は戻るが、回復の累計は戻らない
+  s.player.block = 9999; // 敵の攻撃で倒れないように
+  s = battle.endTurn(s);
+  assert.equal(s.status, 'playing');
+  assert.equal(s.player.deathChains[0].killFired, 0);
+  assert.equal(s.player.deathChains[0].healed, 2 * p31Heal());
+  s.player.hp = 20; s.player.energy = 9; s.player.block = 0;
+  s.hand = s.drawPile.splice(0, 3).concat(s.hand).slice(0, 3);
+  const [a, b] = s.hand.filter((u) => s.cards[u].defId === 'ssh_brute');
+  for (const e of s.enemies) if (e.hp > 0) e.hp = 1;
+  const before = s;
+  s = p3Play(s, a); s = p3Play(s, b);
+  assert.equal(s.player.deathChains[0].healed, cap, '上限で止まる');
+  assert.equal(s.player.hp - before.player.hp, cap - 2 * p31Heal());
+  assert.equal(s.player.energy - before.player.energy, 2 * energyGain - 2 * p2Stats('ssh_brute').cost, '帯域は上限のあとも出る');
+  assert.equal(s.player.block - before.player.block, 2 * fwGain, 'FW は上限のあとも出る');
+});
+
+test('Phase3.1:敵の呼び出しを何ターン繰り返しても回復は12を超えない。最大HP付近では実際に増えた分だけ数える', () => {
+  const cap = p31Devour().healCap;
+  let s = p31Setup({ enemies: 2, hp: 10 });
+  let healedTotal = 0;
+  for (let turn = 0; turn < 6; turn++) {
+    // 呼び出された敵(新しい個体)を毎ターン2体倒す
+    s.enemies.push(...[0, 1].map((i) => ({ ...s.enemies[0], uid: `summon-${turn}-${i}`, hp: 1 })));
+    s.player.energy = 9;
+    for (let i = 0; i < 2; i++) {
+      const uid = s.hand.find((u) => s.cards[u].defId === 'ssh_brute') ?? (s.hand.push(s.drawPile.shift() ?? s.discard.shift()), s.hand.at(-1));
+      const hpBefore = s.player.hp;
+      const r = battle.playCard(s, uid, s.enemies.find((e) => e.hp > 0 && e.uid.startsWith('summon-')).uid);
+      assert.equal(r.accepted, true, r.reason);
+      s = r.state;
+      healedTotal += s.player.hp - hpBefore;
+    }
+    s.enemies.push({ ...s.enemies[0], uid: `keep-${turn}`, hp: 999 }); // 勝利で戦闘が終わらないように
+    s.player.block = 9999; // 敵の攻撃で倒れないように
+    s = battle.endTurn(s);
+    assert.equal(s.status, 'playing');
+    s.player.hp = Math.min(s.player.hp, 10);
+  }
+  assert.equal(s.player.deathChains[0].healed, cap);
+  assert.ok(healedTotal <= cap, `呼び出された敵を倒し続けても ${healedTotal} ≤ ${cap}`);
+
+  // 最大HP の1つ下:回復できたのは1だけなので、上限は1しか使わない
+  let full = p31Setup({ enemies: 3, hp: 64 });
+  full.player.maxHp = 65;
+  full = p3Play(full, 'c2');
+  assert.equal(full.player.hp, 65);
+  assert.equal(full.player.deathChains[0].healed, 1);
+  full.player.hp = 30;
+  full = p3Play(full, 'c3');
+  assert.equal(full.player.deathChains[0].healed, 1 + p31Heal());
+});
+
+test('Phase3.1:次の戦闘では回復の上限が戻り、古いセーブ(累計の項目が無い常駐)でも動く', () => {
+  let s = p31Setup({ enemies: 4 });
+  s = p3Play(s, 'c2'); s = p3Play(s, 'c3');
+  assert.ok(s.player.deathChains[0].healed > 0);
+  // 次の戦闘は新しく作るので、常駐ごと消える
+  const next = p31Setup({ enemies: 4 });
+  assert.equal(next.player.deathChains[0].healed, 0);
+  // 古いセーブ:healCap・healed が無い常駐は上限なし(今までどおり)
+  let old = p31Setup({ enemies: 4 });
+  delete old.player.deathChains[0].healCap; delete old.player.deathChains[0].healed;
+  old = p3Play(old, 'c2');
+  assert.equal(old.player.hp, 20 + p31Heal());
+  // 上限ありで、項目 healed だけ無い場合は0から数える
+  let partial = p31Setup({ enemies: 4 });
+  delete partial.player.deathChains[0].healed;
+  partial = p3Play(partial, 'c2');
+  assert.equal(partial.player.deathChains[0].healed, p31Heal());
+});
+
+test('Phase3.1:致命プロセス破壊は説明文だけ読みやすくし、性能は変えない', () => {
+  const st = p2Stats('process_kill', 'kill_fatal');
+  assert.equal(st.text, `貫通${p3Amount('process_kill', 'damage', 'kill_fatal')}ダメージ。攻撃前の敵HPが50%以下なら、追加貫通${p3Amount('process_kill', 'bonusDamage', 'kill_fatal')}ダメージ＋${p2Eff('process_kill', 'ifTargetLow', 'kill_fatal').effects.find((e) => e.type === 'draw').amount}ドロー。撃破時、帯域+${p2Eff('process_kill', 'onKill', 'kill_fatal').effects[0].amount}。同じカードは1ターン1回。`);
+  p2Same(st.effects.map((e) => e.type), ['damage', 'ifTargetLow', 'onKill']);
+  assert.equal(st.cost, 1);
+  assert.ok(p2Defs.process_kill.oncePerTurn, '1ターン1回はそのまま');
+  for (const stage of [1, 2, 'kill_chain']) assert.ok(p2Stats('process_kill', stage).text.endsWith('1ターン1回。'));
+  assert.equal(st.text.match(/1ターン1回/g).length, 1, '「1ターン1回」は重ねて付けない');
 });

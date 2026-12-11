@@ -1,25 +1,19 @@
 {
-  "title": "DECK BREACH 全カード性能カタログ(カード調整 Phase 3 後)",
-  "generatedAt": "2026-12-10T06:22:40.311Z",
+  "title": "DECK BREACH 全カード性能カタログ(カード調整 Phase 3.1 後)",
+  "generatedAt": "2026-12-11T01:06:09.155Z",
   "source": {
     "repository": "askwyt3702/saiba-sekyurithi",
     "branch": "feature/deckbattle-foundation",
-    "commit": "4f07e25a0291d70dd40faade1d05a7bcefa005a8",
-    "commitShort": "4f07e25",
+    "commit": "d461f2130545a131dbf412e26a7ed74923a536b9",
+    "commitShort": "d461f21",
     "workingTree": {
-      "note": "HEAD(commit)に未コミットの Phase 3 の変更を加えた作業ツリーから抽出した。対象コミットは commit、抽出時刻は generatedAt",
+      "note": "HEAD(commit)に未コミットの Phase 3.1 の変更を加えた作業ツリーから抽出した。対象コミットは commit、抽出時刻は generatedAt",
       "changedFiles": [
         "frontend/src/game/deckbattle/battle.ts",
-        "frontend/src/game/deckbattle/cardKeywords.ts",
         "frontend/src/game/deckbattle/cardKit.ts",
-        "frontend/src/game/deckbattle/cards.ts",
-        "frontend/src/game/deckbattle/expansionCards.ts",
-        "frontend/src/game/deckbattle/operatorCards.ts",
-        "frontend/src/game/deckbattle/protocolProgress.ts",
-        "frontend/src/game/deckbattle/standardBuilds.ts",
+        "frontend/src/game/deckbattle/redExpansion.ts",
         "frontend/src/game/deckbattle/strategyCards.ts",
-        "frontend/src/game/deckbattle/types.ts",
-        "frontend/src/game/deckbattle/redExpansion.ts"
+        "frontend/src/game/deckbattle/types.ts"
       ]
     },
     "counts": {
@@ -55,468 +49,468 @@
   },
   "effectReference": {
     "banTrace": {
-      "handledAt": "battle.ts:1057",
+      "handledAt": "battle.ts:1058",
       "helper": "hunting.ts",
       "note": "ハンティング中、特定済みの敵の痕跡×perTraceの追加ダメージを与え、痕跡を消す。"
     },
     "beaconTrace": {
-      "handledAt": "battle.ts:1069",
+      "handledAt": "battle.ts:1070",
       "helper": "hunting.ts",
       "note": "ハンティング中、次にデコイを殴った敵に痕跡を追加。"
     },
     "block": {
-      "handledAt": "battle.ts:1287",
+      "handledAt": "battle.ts:1291",
       "helper": null,
       "note": null
     },
     "blockToRetaliate": {
-      "handledAt": "battle.ts:1483",
+      "handledAt": "battle.ts:1487",
       "helper": null,
       "note": "今のFW×ratioを反撃に足す(上限cap)。"
     },
     "bombScale": {
-      "handledAt": "battle.ts:1043",
+      "handledAt": "battle.ts:1044",
       "helper": null,
       "note": "場の爆弾1個につきFW(上限cap)。"
     },
     "bonusAfterAttacks": {
-      "handledAt": "battle.ts:961",
+      "handledAt": "battle.ts:962",
       "helper": null,
       "note": "このカードより前に、このターン攻撃カードを attacks 枚以上使っていれば追加ダメージ。攻撃の上乗せを再加算する(T1c)。"
     },
     "bonusAtPrivilege": {
-      "handledAt": "battle.ts:969",
+      "handledAt": "battle.ts:970",
       "helper": "privilege.ts",
       "note": "権限(侵入3でadmin#、6でroot#)がその段階以上なら追加ダメージ。基本ダメージを持つカードでは上乗せを再加算しない。"
     },
     "bonusDamage": {
-      "handledAt": "battle.ts:1139",
+      "handledAt": "battle.ts:1140",
       "helper": null,
       "note": "カード調整 Phase 2。追加ダメージ。弱点1.5倍と「次の攻撃+N」は乗らない(脆弱・FW・BEASTの上限/適応は通常どおり)。"
     },
     "bonusIfDebuffed": {
-      "handledAt": "battle.ts:1510",
+      "handledAt": "battle.ts:1514",
       "helper": null,
       "note": "対象がウイルス・脆弱・ジャミングのどれかを持つと追加ダメージ。実装上、攻撃の上乗せ(attackBonus)をここでも再加算する(固定条件テストT1で確認)。"
     },
     "bruteForce": {
-      "handledAt": "battle.ts:1086",
+      "handledAt": "battle.ts:1087",
       "helper": null,
       "note": "このターン、攻撃カードを使うたび侵入がさらに+1。"
     },
     "burn": {
-      "handledAt": "battle.ts:1309",
+      "handledAt": "battle.ts:1313",
       "helper": null,
       "note": "対象にウイルス。重ねると量を足し、残りターンは3に戻る。自分のターン終了時にFW無視でダメージ。"
     },
     "burnAll": {
-      "handledAt": "battle.ts:1345",
+      "handledAt": "battle.ts:1349",
       "helper": null,
       "note": "敵全体にウイルス(残りターンは3に戻る)。"
     },
     "burnout": {
-      "handledAt": "battle.ts:1092",
+      "handledAt": "battle.ts:1093",
       "helper": null,
       "note": "常駐:HPを払うたび、払ったHP×ratioを次の攻撃に上乗せ。"
     },
     "chainBombs": {
-      "handledAt": "battle.ts:1048",
+      "handledAt": "battle.ts:1049",
       "helper": "malware.ts",
       "note": "常駐:爆発1個ごとにほかの爆弾の数字も1減る(連鎖は最大10段)。"
     },
     "cleanse": {
-      "handledAt": "battle.ts:940",
+      "handledAt": "battle.ts:941",
       "helper": null,
       "note": "自分のデバフを種類数ぶん浄化。drawPer/blockPerは浄化1種類ごと。"
     },
     "clearEnemyBuff": {
-      "handledAt": "battle.ts:1577",
+      "handledAt": "battle.ts:1581",
       "helper": null,
       "note": "敵の強化(attackBonus)を0に戻す(高難度の上乗せは消えない)。"
     },
     "consumeHeat": {
-      "handledAt": "battle.ts:1249",
+      "handledAt": "battle.ts:1253",
       "helper": null,
       "note": "ウイルスを最大amount使い、×multiplierのFW貫通ダメージ(使ったウイルスは減る)またはFW(ウイルスは減らない)。"
     },
     "consumeWorms": {
-      "handledAt": "battle.ts:1003",
+      "handledAt": "battle.ts:1004",
       "helper": "malware.ts",
       "note": "捨て札→山札の順にワームのコピーを最大max枚消し、1枚につきperWormダメージ。"
     },
     "counterTrigger": {
-      "handledAt": "battle.ts:1230",
+      "handledAt": "battle.ts:1231",
       "helper": null,
       "note": "カード調整 Phase 3。常駐。counter(hits=攻撃ヒット数/hpPaid=自分のカードで払ったHP)が per たまるごとに effects(1ターン max 回)。設置前の分は数えない。ターン開始で0。同じカードの重複設置はしない。"
     },
     "daemonOverseer": {
-      "handledAt": "battle.ts:1107",
+      "handledAt": "battle.ts:1108",
       "helper": "protocol.ts",
       "note": "常駐:解析モードのままターンを迎えると「毎ターン〜」(FW・攻撃・ドロー・ウイルス)が2倍。"
     },
     "daemonScale": {
-      "handledAt": "battle.ts:1432",
+      "handledAt": "battle.ts:1436",
       "helper": null,
       "note": "常駐の合計値(FW+攻撃+ドロー×3+帯域×4+反撃+ウイルス)×perBonus(上限cap)。"
     },
     "damage": {
-      "handledAt": "battle.ts:1273",
+      "handledAt": "battle.ts:1277",
       "helper": null,
       "note": "基本ダメージ。弱点(連撃=hits2以上/貫通/全体/ウイルス付与つき)なら1.5倍、脆弱・特定済みなら1.5倍。「次の攻撃+N」等の上乗せは1ヒット目・1体目だけに乗る。"
     },
     "deathChain": {
-      "handledAt": "battle.ts:1237",
+      "handledAt": "battle.ts:1238",
       "helper": null,
-      "note": "カード調整 Phase 3。常駐。攻撃カードで敵を倒すたび kill(1ターン2回)、各敵のHPが初めて50%以下になったとき half(個体ごとに1回、設置前に50%以下の敵は対象外)。lowStrike は攻撃前にHP50%以下だった敵への貫通追加ダメージ(カード1枚で1回、1ターン max 回)。常駐の自動攻撃での撃破は数えない。"
+      "note": "カード調整 Phase 3。常駐。攻撃カードで敵を倒すたび kill(1ターン2回)、各敵のHPが初めて50%以下になったとき half(個体ごとに1回、設置前に50%以下の敵は対象外)。lowStrike は攻撃前にHP50%以下だった敵への貫通追加ダメージ(カード1枚で1回、1ターン max 回)。常駐の自動攻撃での撃破は数えない。healCap があれば、撃破時の回復は1戦闘で実際に増えたHPの合計がそこまで(Phase 3.1)。"
     },
     "debuffScaleDamage": {
-      "handledAt": "battle.ts:1362",
+      "handledAt": "battle.ts:1366",
       "helper": null,
       "note": "対象の状態異常(ウイルス・脆弱・ジャミング)の種類数×perType。"
     },
     "deployDecoy": {
-      "handledAt": "battle.ts:976",
+      "handledAt": "battle.ts:977",
       "helper": "decoy.ts",
       "note": "デコイ(最大3枚。満杯なら最もHPの低いものと入れ替え)。敵の攻撃を先に受け、割れると殴った敵に最大HPと同じ罠ダメージ(反撃扱い)。everyTurn は毎ターン開始時に出す常駐。"
     },
     "detonateBombs": {
-      "handledAt": "battle.ts:1030",
+      "handledAt": "battle.ts:1031",
       "helper": "malware.ts",
       "note": "対象の爆弾を今すぐ全部爆発(威力×ratio)。"
     },
     "discardScale": {
-      "handledAt": "battle.ts:1459",
+      "handledAt": "battle.ts:1463",
       "helper": null,
       "note": "捨て札の枚数×perCard(上限cap)。"
     },
     "disruptionFw": {
-      "handledAt": "battle.ts:983",
+      "handledAt": "battle.ts:984",
       "helper": "infection.ts",
       "note": null
     },
     "doubleBlock": {
-      "handledAt": "battle.ts:1584",
+      "handledAt": "battle.ts:1588",
       "helper": null,
       "note": "今のFWと同じ量を足す(増える量はcapまで)。"
     },
     "doubleNextAttack": {
-      "handledAt": "battle.ts:1089",
+      "handledAt": "battle.ts:1090",
       "helper": "privilege.ts",
       "note": "権限がその段階以上なら、次の攻撃カードの基本ダメージ(damage)を2倍(2回発動なら両方)。"
     },
     "drainDamage": {
-      "handledAt": "battle.ts:1400",
+      "handledAt": "battle.ts:1404",
       "helper": null,
       "note": "ダメージを与え、実際に減らしたHPの割合を回復/FWに変える。弱点1.5倍の対象。"
     },
     "draw": {
-      "handledAt": "battle.ts:1290",
-      "helper": null,
-      "note": null
-    },
-    "drawIfIdentified": {
-      "handledAt": "battle.ts:1066",
-      "helper": "hunting.ts",
-      "note": "ハンティング中、特定済みの敵がいれば引く。"
-    },
-    "energy": {
       "handledAt": "battle.ts:1294",
       "helper": null,
       "note": null
     },
+    "drawIfIdentified": {
+      "handledAt": "battle.ts:1067",
+      "helper": "hunting.ts",
+      "note": "ハンティング中、特定済みの敵がいれば引く。"
+    },
+    "energy": {
+      "handledAt": "battle.ts:1298",
+      "helper": null,
+      "note": null
+    },
     "executeDamage": {
-      "handledAt": "battle.ts:1491",
+      "handledAt": "battle.ts:1495",
       "helper": null,
       "note": "敵のHPが最大HPの半分以下なら追加ダメージ(先に与えた基本ダメージのあとで判定)。"
     },
     "fullOutbreak": {
-      "handledAt": "battle.ts:1610(playCard 内 fullOutbreak)",
+      "handledAt": "battle.ts:1614(playCard 内 fullOutbreak)",
       "helper": "infection.ts",
       "note": "このカードで倒れた敵のウイルスを、半分ではなく全量ほかの敵に移す。"
     },
     "handScaleDamage": {
-      "handledAt": "battle.ts:1544",
+      "handledAt": "battle.ts:1548",
       "helper": null,
       "note": "使用時の残り手札×perCard。攻撃の上乗せを再加算する(T1b)。"
     },
     "heal": {
-      "handledAt": "battle.ts:1306",
+      "handledAt": "battle.ts:1310",
       "helper": null,
       "note": null
     },
     "hitsBlock": {
-      "handledAt": "battle.ts:1203",
+      "handledAt": "battle.ts:1204",
       "helper": null,
       "note": "カード調整 Phase 3。このターンの攻撃ヒット数1につきFW per(上限 cap)。ヒット数は減らない。"
     },
     "hotSwap": {
-      "handledAt": "battle.ts:1110",
+      "handledAt": "battle.ts:1111",
       "helper": "protocol.ts",
       "note": "常駐:モードを切り替えるたびに引く(回数上限なし)。"
     },
     "hpPaidBlock": {
-      "handledAt": "battle.ts:1206",
+      "handledAt": "battle.ts:1207",
       "helper": null,
       "note": "カード調整 Phase 3。このターンに払ったHP1につきFW per(上限 cap)。"
     },
     "hpPaidBonus": {
-      "handledAt": "battle.ts:1209",
+      "handledAt": "battle.ts:1210",
       "helper": null,
       "note": "カード調整 Phase 3。このターンに自分のカードで払ったHP1につき追加ダメージ per(上限 cap)。弱点1.5倍・攻撃の上乗せの再加算はしない。"
     },
     "ifHits": {
-      "handledAt": "battle.ts:1196",
+      "handledAt": "battle.ts:1197",
       "helper": null,
       "note": "カード調整 Phase 3。このターンの攻撃ヒット数が min 以上なら effects。ヒット数は攻撃カードの本体ダメージが敵1体に1回当たるごとに1。"
     },
     "ifPrivilege": {
-      "handledAt": "battle.ts:1188",
+      "handledAt": "battle.ts:1189",
       "helper": null,
       "note": "カード調整 Phase 3 で戦闘処理を実装。カードを使い始めたときの権限が tier 以上なら effects(このカードで上がった権限では成立しない)。"
     },
     "ifProtocol": {
-      "handledAt": "battle.ts:1113",
+      "handledAt": "battle.ts:1114",
       "helper": "protocol.ts",
       "note": "今のモードが一致すれば中の効果が働く(中の効果に攻撃の上乗せは乗らない)。"
     },
     "ifSwitched": {
-      "handledAt": "battle.ts:1114",
+      "handledAt": "battle.ts:1115",
       "helper": "protocol.ts",
       "note": "このターンに1回以上切り替えていれば中の効果が働く。"
     },
     "ifTargetLow": {
-      "handledAt": "battle.ts:1218",
+      "handledAt": "battle.ts:1219",
       "helper": null,
       "note": "カード調整 Phase 3。攻撃前の対象のHPが最大の ratio 以下なら effects。"
     },
     "ifTrinity": {
-      "handledAt": "battle.ts:1146",
+      "handledAt": "battle.ts:1147",
       "helper": null,
       "note": "カード調整 Phase 2。このターンに攻撃・防御・解析の各モードでカードを1枚以上使っていれば効果。モードは使い始めのモードで記録し、このカード自身は数えない。ターン開始で戻る。"
     },
     "intrusion": {
-      "handledAt": "battle.ts:1078",
+      "handledAt": "battle.ts:1079",
       "helper": "privilege.ts",
       "note": "侵入を足す(最大6)。権限昇格キットを持たないときは何もしない。"
     },
     "jam": {
-      "handledAt": "battle.ts:1326",
+      "handledAt": "battle.ts:1330",
       "helper": null,
       "note": "対象を選ぶカードはその敵、選ばないカードは敵全体にジャミング(与えるダメージ-30%、BEASTは-15%)。"
     },
     "jamBombed": {
-      "handledAt": "battle.ts:1040",
+      "handledAt": "battle.ts:1041",
       "helper": null,
       "note": "爆弾を持つ敵全員にジャミング。"
     },
     "kindPlayedBonus": {
-      "handledAt": "battle.ts:1126",
+      "handledAt": "battle.ts:1127",
       "helper": null,
       "note": "カード調整 Phase 2。指定モードのとき、このターンに先に使った指定種類のカード1枚につき追加ダメージ(上限 cap)。このカード自身は数えない。弱点1.5倍・攻撃の上乗せの再加算はしない。"
     },
     "missingHpScaleDamage": {
-      "handledAt": "battle.ts:1390",
+      "handledAt": "battle.ts:1394",
       "helper": null,
       "note": "失っているHP×perMissingHp(上限cap)の追加ダメージ。"
     },
     "modeTrigger": {
-      "handledAt": "battle.ts:1157",
+      "handledAt": "battle.ts:1158",
       "helper": null,
       "note": "カード調整 Phase 2。常駐。指定モードで指定種類のカードを need 枚使うと effects(1ターン1回)。設置したカードは数えない。同じカードの重複設置はしない。"
     },
     "multiplyBurn": {
-      "handledAt": "battle.ts:1350",
+      "handledAt": "battle.ts:1354",
       "helper": null,
       "note": "ウイルス量をmultiplier倍(増える量はcapまで)。残りターンは3に戻る。"
     },
     "nextAttackBonus": {
-      "handledAt": "battle.ts:1297",
+      "handledAt": "battle.ts:1301",
       "helper": null,
       "note": null
     },
     "nextCardDiscount": {
-      "handledAt": "battle.ts:1303",
+      "handledAt": "battle.ts:1307",
       "helper": null,
       "note": null
     },
     "nextInstallDiscount": {
-      "handledAt": "battle.ts:1165",
+      "handledAt": "battle.ts:1166",
       "helper": null,
       "note": "カード調整 Phase 2。次に使う常駐カード1枚の帯域−amount(重ねず大きい方。ターン終了で消える)。"
     },
     "nextTurn": {
-      "handledAt": "battle.ts:1486",
+      "handledAt": "battle.ts:1490",
       "helper": null,
       "note": "次の自分のターン開始時にFW・ドロー・帯域を得る。"
     },
     "onKill": {
-      "handledAt": "battle.ts:1227",
+      "handledAt": "battle.ts:1228",
       "helper": null,
       "note": "カード調整 Phase 3。この攻撃で対象を倒したら、カードの解決後に effects(2回発動でも1回)。"
     },
     "perSwitchFw": {
-      "handledAt": "battle.ts:1246",
+      "handledAt": "battle.ts:1250",
       "helper": "protocol.ts",
       "note": "このターンの切替回数×per(上限cap)のFW。"
     },
     "persistent": {
-      "handledAt": "battle.ts:1334",
+      "handledAt": "battle.ts:1338",
       "helper": null,
       "note": "戦闘中ずっと毎ターン開始時に働く(デーモン統括の解析モード中は2回)。"
     },
     "plantBomb": {
-      "handledAt": "battle.ts:1019",
+      "handledAt": "battle.ts:1020",
       "helper": "malware.ts",
       "note": "爆弾(1体最大4個、満杯ならいちばん遅い爆弾の威力に足す)。自分のターン終了時(ウイルスのあと)に数字が1減り、0で爆発(FW無視、ウイルス扱いではない)。"
     },
     "playedThisTurnScale": {
-      "handledAt": "battle.ts:1415",
+      "handledAt": "battle.ts:1419",
       "helper": null,
       "note": "このターンに先に使ったカード枚数×perCard(このカード自身は数えない)。"
     },
     "privilegeShield": {
-      "handledAt": "battle.ts:1095",
+      "handledAt": "battle.ts:1096",
       "helper": null,
       "note": "このターンは検知・被弾で権限が下がらない。"
     },
     "protocolCharge": {
-      "handledAt": "battle.ts:1101",
+      "handledAt": "battle.ts:1102",
       "helper": "protocol.ts",
       "note": "このターンの切替回数を増やす。"
     },
     "protocolOverride": {
-      "handledAt": "battle.ts:1104",
+      "handledAt": "battle.ts:1105",
       "helper": "protocol.ts",
       "note": "常駐:攻撃モードの上乗せ+3→+6。"
     },
     "protocolShift": {
-      "handledAt": "battle.ts:1169",
+      "handledAt": "battle.ts:1170",
       "helper": null,
       "note": "カード調整 Phase 2。使ったときのモードの効果を出し、そのあと選んだ別のモードへ切り替える(自由な切り替え回数は減らない)。"
     },
     "purgeNoise": {
-      "handledAt": "battle.ts:1554",
+      "handledAt": "battle.ts:1558",
       "helper": null,
       "note": "手札・捨て札・山札のノイズを全部消し、1枚ごとにFW・ドロー・敵全体ダメージ(FW無視・ウイルス扱いではない)。"
     },
     "recoverDiscard": {
-      "handledAt": "battle.ts:949",
+      "handledAt": "battle.ts:950",
       "helper": null,
       "note": "捨て札の後ろから、使えて今ターンの使用制限に達していないカードを手札に戻す(手札10枚まで)。"
     },
     "repairDecoy": {
-      "handledAt": "battle.ts:980",
+      "handledAt": "battle.ts:981",
       "helper": "decoy.ts",
       "note": "デコイ全部のHPを回復(最大HPまで)。"
     },
     "repeatNextAttack": {
-      "handledAt": "battle.ts:1300",
+      "handledAt": "battle.ts:1304",
       "helper": null,
       "note": null
     },
     "retainFw": {
-      "handledAt": "battle.ts:1075",
+      "handledAt": "battle.ts:1076",
       "helper": null,
       "note": "常駐:ターン開始時にFWのratio倍を残す(複数あれば大きい方)。"
     },
     "retaliate": {
-      "handledAt": "battle.ts:1315",
+      "handledAt": "battle.ts:1319",
       "helper": null,
       "note": "次に受ける攻撃1回で、その敵に反撃(FWで防いでも発動)。"
     },
     "retaliateBurst": {
-      "handledAt": "battle.ts:1378",
+      "handledAt": "battle.ts:1382",
       "helper": null,
       "note": "今の反撃値×multiplierのダメージ。consume なら反撃を0に。攻撃の上乗せが加わる。"
     },
     "selfDamage": {
-      "handledAt": "battle.ts:1534",
+      "handledAt": "battle.ts:1538",
       "helper": null,
       "note": "自分のHPを減らす(最低1残る)。レッドは侵入+2(攻撃の+1と重ねない)。"
     },
     "setProtocol": {
-      "handledAt": "battle.ts:1610(playCard 内 changeProtocol)・protocol.ts",
+      "handledAt": "battle.ts:1614(playCard 内 changeProtocol)・protocol.ts",
       "helper": "protocol.ts",
       "note": "カードの効果の前にモードを切り替える(自由な切替回数は減らない。切替回数・ホットスワップには数える)。"
     },
     "shieldBash": {
-      "handledAt": "battle.ts:1448",
+      "handledAt": "battle.ts:1452",
       "helper": null,
       "note": "今のFW×multiplier(上限cap)のダメージ。consume ならFWを0にする。攻撃の上乗せが加わる。"
     },
     "spreadBurn": {
-      "handledAt": "battle.ts:1473",
+      "handledAt": "battle.ts:1477",
       "helper": null,
       "note": "対象のウイルス量(ratioがあればその割合・切り上げ)をほかの敵全員に足す。"
     },
     "startHunting": {
-      "handledAt": "battle.ts:1072",
+      "handledAt": "battle.ts:1073",
       "helper": "hunting.ts",
       "note": "常駐:脅威ハンティング開始(デコイを殴った敵に痕跡+2)。"
     },
     "statusGuard": {
-      "handledAt": "battle.ts:946",
+      "handledAt": "battle.ts:947",
       "helper": null,
       "note": "次のデバフを防ぐ(最大2回分まで貯まる)。"
     },
     "stolenFwStrike": {
-      "handledAt": "battle.ts:1180",
+      "handledAt": "battle.ts:1181",
       "helper": null,
       "note": "カード調整 Phase 2。敵全体に amount ダメージ+このカードで奪ったFWの合計(1体 cap まで)。"
     },
     "stripBlock": {
-      "handledAt": "battle.ts:1498",
+      "handledAt": "battle.ts:1502",
       "helper": null,
       "note": "敵のFWを0にする。steal なら奪った量を自分のFWに足す。"
     },
     "targetJam": {
-      "handledAt": "battle.ts:1267",
+      "handledAt": "battle.ts:1271",
       "helper": null,
       "note": "対象1体にジャミング。"
     },
     "targetVulnerable": {
-      "handledAt": "battle.ts:1270",
+      "handledAt": "battle.ts:1274",
       "helper": null,
       "note": "対象1体に脆弱。"
     },
     "tickBombs": {
-      "handledAt": "battle.ts:1024",
+      "handledAt": "battle.ts:1025",
       "helper": "malware.ts",
       "note": "爆弾の数字を減らし、0になった爆弾をすぐ爆発させる。"
     },
     "trace": {
-      "handledAt": "battle.ts:1051",
+      "handledAt": "battle.ts:1052",
       "helper": "hunting.ts",
       "note": "ハンティング中だけ痕跡(上限12、5以上で特定=受けるダメージ1.5倍)。"
     },
     "triggerBurn": {
-      "handledAt": "battle.ts:1518",
+      "handledAt": "battle.ts:1522",
       "helper": null,
       "note": "対象のウイルス量×multiplierを今すぐFW無視のウイルスダメージとして与える(ウイルスは減らない)。BEASTはウイルスダメージ50%軽減。"
     },
     "vulnerable": {
-      "handledAt": "battle.ts:1318",
+      "handledAt": "battle.ts:1322",
       "helper": null,
       "note": "対象を選ぶカードはその敵、選ばないカードは敵全体に脆弱(受けるダメージ1.5倍)。"
     },
     "wormEngine": {
-      "handledAt": "battle.ts:1016",
+      "handledAt": "battle.ts:1017",
       "helper": "malware.ts",
       "note": "常駐:コピーが増えるたびdraw枚引く(1ターン3回まで)。"
     },
     "wormReplicate": {
-      "handledAt": "battle.ts:1610(playCard 内 replicateWorm)・malware.ts",
+      "handledAt": "battle.ts:1614(playCard 内 replicateWorm)・malware.ts",
       "helper": "malware.ts",
       "note": "カードを使ったあと、同じカード(同じレベル・進化先)のコピーを捨て札に足す。コピーは1戦闘で同時に最大8枚(消すと枠が空く)。戦闘後に消える。"
     },
     "wormScale": {
-      "handledAt": "battle.ts:990",
+      "handledAt": "battle.ts:991",
       "helper": "malware.ts",
       "note": "戦闘中のワームのカード枚数(山札・手札・捨て札。複製するカード自身は+1)×perWorm(上限cap)。"
     }
   },
   "playCardRules": {
-    "reference": "frontend/src/game/deckbattle/battle.ts:1610",
+    "reference": "frontend/src/game/deckbattle/battle.ts:1614",
     "notes": [
       "攻撃カードには「次の攻撃+N」・攻撃補助チップ・禁断の管理者権限・権限昇格(admin+2/root+4)・攻撃モード(+3、オーバーライドで+6)がまとめて上乗せされる(1回目の発動だけ)。",
       "「次の攻撃カードを2回発動」・二重実行コア(最初の防御カード)・改造「再帰処理」で効果全体がもう1回働く。",
@@ -55137,7 +55131,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "奪った管理者権限で、攻撃と同時に防御システムを味方に付ける。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:14",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:17",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -55296,7 +55290,7 @@
           "branchId": "privilege_defense",
           "branchName": "特権防衛命令",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:19",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:22",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -55367,7 +55361,7 @@
           "branchId": "privilege_supreme",
           "branchName": "最高権限強襲",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:20",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:23",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -55459,7 +55453,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": true,
       "lore": "連撃でためた通信バッファを一気に開放し、次の手を引き寄せる。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:28",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:31",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -55598,7 +55592,7 @@
           "branchId": "buffer_cycle",
           "branchName": "高速バッファ循環",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:33",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:36",
           "cost": 0,
           "oncePerTurn": false,
           "exhaust": false,
@@ -55658,7 +55652,7 @@
           "branchId": "buffer_accel",
           "branchName": "連撃演算加速",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:34",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:37",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -55730,7 +55724,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "撃ち込んだ攻撃の反動を集めて、そのまま装甲に変える。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:38",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:41",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -55859,7 +55853,7 @@
           "branchId": "wall_fortress",
           "branchName": "連撃要塞",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:43",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:46",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -55915,7 +55909,7 @@
           "branchId": "wall_reverse",
           "branchName": "攻勢反転装甲",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:44",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:47",
           "cost": 0,
           "oncePerTurn": true,
           "exhaust": false,
@@ -55983,7 +55977,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "多重の演算コアが連撃の数を数え、一定の数ごとに全方位へ追撃を放つ。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:48",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:51",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -56141,7 +56135,7 @@
           "branchId": "combo_rapid",
           "branchName": "超高速連鎖演算",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:53",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:56",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -56210,7 +56204,7 @@
           "branchId": "combo_saturate",
           "branchName": "飽和殲滅エンジン",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:54",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:57",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -56279,7 +56273,7 @@
           "branchId": "combo_adaptive",
           "branchName": "戦闘適応エンジン",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:55",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:58",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -56376,7 +56370,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": true,
       "lore": "自分の回線を削って、帯域を使わずに防壁を張る。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:63",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:66",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -56491,7 +56485,7 @@
           "branchId": "blood_armor",
           "branchName": "鮮血装甲",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:68",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:71",
           "cost": 0,
           "oncePerTurn": false,
           "exhaust": false,
@@ -56539,7 +56533,7 @@
           "branchId": "blood_cycle",
           "branchName": "血液循環防壁",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:69",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:72",
           "cost": 0,
           "oncePerTurn": false,
           "exhaust": false,
@@ -56603,7 +56597,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "受けた損傷の分だけ出力の上限を外す。削れた体力が、そのまま一撃の重さになる。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:73",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:76",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -56760,7 +56754,7 @@
           "branchId": "limiter_release",
           "branchName": "限界損傷解放",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:78",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:81",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -56830,7 +56824,7 @@
           "branchId": "limiter_convert",
           "branchName": "損傷エネルギー転換",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:79",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:82",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -56924,7 +56918,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "流れ出た分の出力を回収する危険な動力炉。体力を払うほど、守りと手札が湧いてくる。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:83",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:86",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -57090,7 +57084,7 @@
           "branchId": "reactor_eternal",
           "branchName": "紅蓮永久機関",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:88",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:91",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -57171,7 +57165,7 @@
           "branchId": "reactor_crystal",
           "branchName": "血晶防衛炉",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:89",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:92",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -57244,7 +57238,7 @@
           "branchId": "reactor_critical",
           "branchName": "臨界暴走炉",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:90",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:93",
           "cost": 0,
           "oncePerTurn": false,
           "exhaust": true,
@@ -57329,7 +57323,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "弱った敵に終了の印を付ける。次の一撃は、迷わずそこへ吸い込まれる。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:98",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:101",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -57506,7 +57500,7 @@
           "branchId": "mark_instant",
           "branchName": "即時処刑照準",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:103",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:106",
           "cost": 0,
           "oncePerTurn": true,
           "exhaust": false,
@@ -57586,7 +57580,7 @@
           "branchId": "mark_lethal",
           "branchName": "致命領域マーキング",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:104",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:107",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -57687,7 +57681,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": true,
       "lore": "敵のプログラムを強制的に終了させる処刑コード。止めた分の資源は自分のものになる。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:108",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:111",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -57864,7 +57858,7 @@
           "branchId": "kill_chain",
           "branchName": "連続プロセス抹殺",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:113",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:116",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
@@ -57943,13 +57937,13 @@
           "branchId": "kill_fatal",
           "branchName": "致命プロセス破壊",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:114",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:117",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": false,
           "keywords": [],
           "keywordLabels": [],
-          "text": "FW貫通14ダメージ＋攻撃前の敵HPが50%以下なら:追加貫通8ダメージ＋1枚引く＋この攻撃で倒したら:帯域+1。1ターン1回。",
+          "text": "貫通14ダメージ。攻撃前の敵HPが50%以下なら、追加貫通8ダメージ＋1ドロー。撃破時、帯域+1。同じカードは1ターン1回。",
           "summary": {
             "damage": [
               {
@@ -58054,7 +58048,7 @@
       "unplayable": false,
       "oncePerTurnDefinition": false,
       "lore": "倒れた敵の接続をたどって、残りの敵へ破壊を連鎖させる赤いネットワーク。",
-      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:118",
+      "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:125",
       "artwork": {
         "hasCardArt": false,
         "file": null,
@@ -58125,7 +58119,8 @@
                     "amount": 1
                   }
                 ],
-                "lowStrike": null
+                "lowStrike": null,
+                "healCapPerBattle": null
               }
             ],
             "conditional": [],
@@ -58202,7 +58197,8 @@
                     "amount": 2
                   }
                 ],
-                "lowStrike": null
+                "lowStrike": null,
+                "healCapPerBattle": null
               }
             ],
             "conditional": [],
@@ -58236,7 +58232,7 @@
           "branchId": "chain_annihilate",
           "branchName": "連鎖殲滅命令",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:123",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:130",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -58288,7 +58284,8 @@
                     "amount": 2
                   }
                 ],
-                "lowStrike": null
+                "lowStrike": null,
+                "healCapPerBattle": null
               }
             ],
             "conditional": [],
@@ -58327,7 +58324,7 @@
           "branchId": "chain_doom",
           "branchName": "終末処刑プロトコル",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:124",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:131",
           "cost": 1,
           "oncePerTurn": false,
           "exhaust": true,
@@ -58372,7 +58369,8 @@
                 "lowStrike": {
                   "amount": 5,
                   "max": 4
-                }
+                },
+                "healCapPerBattle": null
               }
             ],
             "conditional": [],
@@ -58405,13 +58403,13 @@
           "branchId": "chain_devour",
           "branchName": "リソース捕食機構",
           "branchAffiliation": null,
-          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:125",
+          "definedAt": "frontend/src/game/deckbattle/redExpansion.ts:132",
           "cost": 0,
           "oncePerTurn": false,
           "exhaust": true,
           "keywords": [],
           "keywordLabels": [],
-          "text": "常駐:攻撃カードで敵を倒すたびHP4回復＋帯域+1＋FW10(1ターン2回)、敵のHPを初めて50%以下にするたび2枚引く＋FW8。戦闘中1回。",
+          "text": "常駐:攻撃カードで敵を倒すたびHP4回復＋帯域+1＋FW10(1ターン2回。回復は1戦闘合計12まで)、敵のHPを初めて50%以下にするたび2枚引く＋FW8。戦闘中1回。",
           "summary": {
             "damage": [],
             "fw": 0,
@@ -58460,7 +58458,8 @@
                     "amount": 8
                   }
                 ],
-                "lowStrike": null
+                "lowStrike": null,
+                "healCapPerBattle": 12
               }
             ],
             "conditional": [],
@@ -58492,7 +58491,8 @@
                   "type": "block",
                   "amount": 8
                 }
-              ]
+              ],
+              "healCap": 12
             }
           ]
         }

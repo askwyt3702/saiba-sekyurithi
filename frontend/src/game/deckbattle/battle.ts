@@ -31,6 +31,7 @@ import type {
   BattleSnapshot,
   CardDefinition,
   CardEffect,
+  DeathChainState,
   CardInstance,
   CardKind,
   CardStats,
@@ -1240,7 +1241,10 @@ function applyEffect(
       if (chains.some((chain) => chain.uid === ctx.uid)) break;
       // 設置する前に HP が半分以下だった敵からは、さかのぼって効果を出さない
       const reached = livingEnemies(state).filter((enemy) => enemy.hp * 2 <= enemy.maxHp).map((enemy) => enemy.uid);
-      chains.push({ uid: ctx.uid, name: ctx.name, kill: effect.kill, half: effect.half, ...(effect.lowStrike ? { lowStrike: effect.lowStrike } : {}), killFired: 0, lowFired: 0, reached });
+      chains.push({
+        uid: ctx.uid, name: ctx.name, kill: effect.kill, half: effect.half, ...(effect.lowStrike ? { lowStrike: effect.lowStrike } : {}),
+        ...(effect.healCap ? { healCap: effect.healCap, healed: 0 } : {}), killFired: 0, lowFired: 0, reached,
+      });
       break;
     }
     case 'perSwitchFw':
@@ -1872,6 +1876,25 @@ function applyTriggered(state: BattleState, effects: CardEffect[], attackFrames:
   }
 }
 
+/**
+ * デス・チェインの撃破時の効果を出す。回復に1戦闘の上限(healCap)があるときは、残りの分だけ回復し、
+ * 実際に増えた HP だけを記録する(最大 HP で回復できなかった分は上限を使わない)。回復以外の効果は上限のあとも出る(カード調整 Phase 3.1)
+ */
+function applyChainKill(state: BattleState, chain: DeathChainState, attackFrames: BattleSnapshot[]): void {
+  for (const effect of chain.kill) {
+    if (state.status !== 'playing') break;
+    if (effect.type === 'heal' && chain.healCap !== undefined) {
+      const room = Math.max(0, chain.healCap - (chain.healed ?? 0));
+      if (room <= 0) continue;
+      const before = state.player.hp;
+      healPlayer(state, Math.min(effect.amount, room));
+      chain.healed = (chain.healed ?? 0) + (state.player.hp - before);
+      continue;
+    }
+    applyEffect(state, effect, undefined, 0, chain.kill, attackFrames);
+  }
+}
+
 interface RedPlay {
   isAttack: boolean;
   target?: EnemyState;
@@ -1909,7 +1932,7 @@ function runRedTriggers(state: BattleState, ctx: PlayContext, play: RedPlay, att
         if (chain.killFired >= DEATH_CHAIN_KILL_CAP || !chain.kill.length) break;
         chain.killFired += 1;
         addLog(state, `[${chain.name}] 撃破:発動`, 'good', 'player');
-        applyTriggered(state, chain.kill, attackFrames);
+        applyChainKill(state, chain, attackFrames);
       }
       const low = chain.lowStrike;
       if (low && chain.lowFired < low.max && state.status === 'playing') {

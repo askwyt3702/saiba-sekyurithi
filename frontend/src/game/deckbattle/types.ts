@@ -200,7 +200,7 @@ export type CardEffect =
    * 常駐:攻撃カードで敵を倒すたび kill(1ターン2回まで)、攻撃カードで敵の HP を初めて半分以下にするたび half(各敵に戦闘中1回)。
    * lowStrike は、使う前に HP が半分以下だった敵に攻撃カードを使うたびの追加貫通ダメージ(カード1枚につき1回・1ターン max 回)
    */
-  | { type: 'deathChain'; kill: CardEffect[]; half: CardEffect[]; lowStrike?: { amount: number; max: number } };
+  | { type: 'deathChain'; kill: CardEffect[]; half: CardEffect[]; lowStrike?: { amount: number; max: number }; healCap?: number };
 
 /** あるレベル(または進化先)でのカードの性能 */
 export interface CardStats {
@@ -485,6 +485,10 @@ export interface DeathChainState {
   kill: CardEffect[];
   half: CardEffect[];
   lowStrike?: { amount: number; max: number };
+  /** 撃破時の効果で回復できる HP の1戦闘の合計(カード調整 Phase 3.1)。無ければ上限なし */
+  healCap?: number;
+  /** 撃破時の効果で実際に回復した HP の合計。ターン開始では戻さない(戦闘が変わると常駐ごと消える) */
+  healed?: number;
   killFired: number;
   lowFired: number;
   /** HP 半分の効果を出し終えた敵(戦闘中の個体の uid) */

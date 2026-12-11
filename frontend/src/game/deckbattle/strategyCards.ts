@@ -303,7 +303,7 @@ const PRIVILEGE: CardDefinition[] = [
     l2: stats(1, dmg(8), doubleNextAttack('root')),
     branches: [
       branch('kt_admin', '権限の横取り', stats(1, dmg(6), doubleNextAttack('admin'))),
-      // 2026-12-10(カード調整 Phase 3):2EN→1EN(指示書は「SSRF内部プロキシ侵入の奪取打撃」。奪取打撃はこのカードの進化先)
+      // 2026-12-10(カード調整 Phase 3):2EN→1EN。指示書は「SSRF内部プロキシ侵入の奪取打撃」だったが、奪取打撃はこのカードの進化先。Phase 3.1 でこの実装を正式採用
       branch('kt_strike', '奪取打撃', stats(1, dmg(12), doubleNextAttack('root'))),
     ],
   }),

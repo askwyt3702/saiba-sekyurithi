@@ -4149,7 +4149,7 @@ export function DeckBattle({
                         <StatusBadge key={`chain-${chain.uid}`} icon="daemon" tone="buff" label={chain.name}
                           className={used >= cap ? 'db-badge--trigger-fired' : undefined}
                           value={used >= cap ? '済' : `${used}/${cap}`}
-                          tipAttrs={tip(`${low ? `HP50%以下の敵への追加貫通:このターン ${chain.lowFired}/${low.max}回` : `撃破時の効果:このターン ${chain.killFired}/${DEATH_CHAIN_KILL_CAP}回`}\nHPを50%以下にした敵:${chain.reached.length}体(各敵に戦闘中1回)。\n撃破・HP半分は攻撃カードのダメージだけで数える。`, `${chain.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
+                          tipAttrs={tip(`${low ? `HP50%以下の敵への追加貫通:このターン ${chain.lowFired}/${low.max}回` : `撃破時の効果:このターン ${chain.killFired}/${DEATH_CHAIN_KILL_CAP}回`}\nHPを50%以下にした敵:${chain.reached.length}体(各敵に戦闘中1回)。${chain.healCap ? `\n撃破時の回復:この戦闘 ${chain.healed ?? 0}/${chain.healCap}HP` : ''}\n撃破・HP半分は攻撃カードのダメージだけで数える。`, `${chain.name}(常駐)`, 'buff', 'persistent', { terms: false })} />
                       );
                     })}
                     {player.energyPenalty > 0 && <StatusBadge icon="detect" tone="bad" label="検知" value={`−${player.energyPenalty}`}
