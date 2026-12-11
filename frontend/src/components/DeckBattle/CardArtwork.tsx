@@ -235,7 +235,7 @@ export const CardArtwork = memo(function CardArtwork({ defId, kind, rarity, leve
         className={`db-art-box db-art-box--image db-art-box--${kind} db-art-box--${rarity} db-art-box--lv${level}${branchId ? ' db-art-box--evolved' : ''}`}
         aria-hidden="true"
       >
-        <img src={customArtUrl} alt="" className="db-art-img" decoding="async" draggable={false} />
+        <img src={customArtUrl} alt="" className="db-art-img" loading="lazy" decoding="async" draggable={false} />
       </span>
     );
   }
