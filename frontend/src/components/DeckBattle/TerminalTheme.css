@@ -44,6 +44,8 @@
     var(--event-background);
   background-size: 100% 4px, 32px 32px, 32px 32px, cover, cover;
   background-position: center bottom;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
   color: var(--term-text);
 }
 

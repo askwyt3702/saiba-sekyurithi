@@ -65,13 +65,13 @@ export function AchievementComplete({ total, onDone }: { total: number; onDone: 
 /** コンプリート専用の紋章(実績一覧にも常設する)。5色の菱形=5つのレアリティ */
 export function CompletionCrest({ className = '', animated = false }: { className?: string; animated?: boolean }) {
   return (
-    <svg className={`ach-crest-complete${animated ? ' ach-crest-complete--animated' : ''} ${className}`} viewBox="0 0 120 120" aria-hidden="true">
+    <svg className={`ach-crest-complete${animated ? ' ach-crest-complete--animated' : ''} ${className}`} viewBox="0 0 120 120" shapeRendering="crispEdges" aria-hidden="true">
       <path className="ach-crest-complete__outer" d="M60 4l13 24l26-8l-8 26l24 14l-24 14l8 26l-26-8l-13 24l-13-24l-26 8l8-26L5 60l24-14l-8-26l26 8Z" />
-      <path className="ach-crest-complete__ring" d="M60 26a34 34 0 1 1 0 68a34 34 0 1 1 0-68Z" />
+      <polygon className="ach-crest-complete__ring" points="46,26 74,26 94,46 94,74 74,94 46,94 26,74 26,46" />
       {RAYS.map((rarity, i) => {
         const angle = (Math.PI * 2 * i) / RAYS.length - Math.PI / 2;
-        const x = 60 + Math.cos(angle) * 24;
-        const y = 60 + Math.sin(angle) * 24;
+        const x = Math.round(60 + Math.cos(angle) * 24);
+        const y = Math.round(60 + Math.sin(angle) * 24);
         return <path key={rarity} className={`ach-crest-complete__gem ach-crest-complete__gem--${rarity}`}
           d={`M${x} ${y - 6}l5 6l-5 6l-5-6Z`} style={{ ['--i' as string]: i }} />;
       })}

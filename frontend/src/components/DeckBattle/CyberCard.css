@@ -470,6 +470,11 @@
   border-color: color-mix(in srgb, var(--card-frame) 72%, #334155);
 }
 
+.db-card .db-art-img {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 /* 画像の上端にうっすらと CRT 走査線＋ピクセル内枠を追加 */
 .db-shell .db-card .db-art-box::after,
 .db-overlay .db-card .db-art-box::after,

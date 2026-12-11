@@ -78,17 +78,23 @@
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 74%, #381522, transparent 68%), #09060c;
 }
-.db-beast-preview__sprite { width: 330px; height: 350px; display: block; }
+.db-beast-preview__sprite {
+  width: 330px;
+  height: 350px;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
 .db-beast-preview__target {
   width: 120px;
   height: 175px;
   display: grid;
   place-items: center;
-  border: 1px dashed #5fa5af;
-  border-radius: 50%;
+  border: 2px dashed #5fa5af;
+  border-radius: 0;
   background: #27404a40;
 }
-.db-beast-preview__target span { width: 36px; height: 36px; border: 1px solid #77b9c4; border-radius: 50%; }
+.db-beast-preview__target span { width: 36px; height: 36px; border: 2px solid #77b9c4; border-radius: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .db-beast-fx__charge { animation: db-beast-charge 480ms ease-in-out both; }

@@ -99,9 +99,13 @@
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 18%, 82% 50%, 50% 82%, 18% 50%);
   background: linear-gradient(60deg, #ac8129, #fffbe9 48%, #f3d787 60%, #32241a);
 }
-.echo-scene--genesis .echo-core span { border-color: #e2c477; border-radius: 15% !important; }
+.echo-scene--genesis .echo-core span { border-color: #e2c477; border-radius: 0 !important; }
 .db-shell--zero .rm-wrap { background: radial-gradient(ellipse at 60% 10%, #361126, #090710 75%); }
-.db-shell--zero .db-main .db-arena { background-image: radial-gradient(ellipse at 64% 30%, #6c214272, #100411e8), url('/game-bg.jpg'); }
+.db-shell--zero .db-main .db-arena {
+  background-image: radial-gradient(ellipse at 64% 30%, #6c214272, #100411e8), url('/game-bg.webp');
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
 .db-card--curse { border-color: #aa5cb9; background: linear-gradient(160deg, #2d143a, #0b0712); }
 .db-card--curse .db-card__band { color: #ff8c9e; }
 .db-curse-warning { color: #ffa0b7; margin-bottom: 8px; }

@@ -24,7 +24,7 @@ export function EndingCore({ progress, visible, stage }: { progress: number; vis
   const fill = (suffix: string) => `url(#${id}-${suffix})`;
   return <div className="act4-ending__core" data-awake={visible || undefined}
     style={{ '--erasure': progress } as CSSProperties} aria-hidden="true">
-    <svg viewBox="0 0 380 300">
+    <svg viewBox="0 0 380 300" shapeRendering="crispEdges">
       <defs>
         <radialGradient id={`${id}-heat`}><stop stopColor="#fff4e5" /><stop offset=".2" stopColor="#ff9a89" /><stop offset=".52" stopColor="#f42c5e" stopOpacity=".65" /><stop offset="1" stopColor="#8b103e" stopOpacity="0" /></radialGradient>
         <radialGradient id={`${id}-blue`}><stop stopColor="#fff" /><stop offset=".35" stopColor="#9de8ff" stopOpacity=".84" /><stop offset="1" stopColor="#466fff" stopOpacity="0" /></radialGradient>

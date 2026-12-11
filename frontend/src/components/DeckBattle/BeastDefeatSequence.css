@@ -45,7 +45,9 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  mix-blend-mode: screen;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  mix-blend-mode: normal;
   transform-origin: 60% 78%;
   animation:
     beast-victory-fatal calc(var(--beast-beat) * .55) var(--fatal-start) both,
@@ -124,6 +126,8 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
   mix-blend-mode: screen;
   visibility: hidden;
 }

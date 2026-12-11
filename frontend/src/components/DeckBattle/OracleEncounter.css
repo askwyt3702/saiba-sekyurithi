@@ -11,7 +11,9 @@
   background:
     linear-gradient(180deg, rgba(4, 10, 24, 0.22) 0%, rgba(4, 10, 24, 0.14) 40%, rgba(4, 11, 26, 0.68) 72%, rgba(3, 8, 20, 0.92) 100%),
     radial-gradient(ellipse 68% 54% at 50% 34%, rgba(56, 189, 248, 0.16), rgba(139, 92, 246, 0.08) 46%, rgba(3, 7, 18, 0.6) 100%),
-    url('../../assets/oracle-chamber-bg.jpg') center 46% / cover no-repeat;
+    url('../../assets/oracle-chamber-bg.webp') center 46% / cover no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
   animation: oracle-reveal 440ms ease-out both;
 }
 
@@ -89,15 +91,16 @@
   top: -18px;
   bottom: 10px;
   width: 280px;
-  background: linear-gradient(
-    180deg,
-    rgba(103, 232, 249, 0.16) 0%,
-    rgba(52, 245, 168, 0.09) 55%,
-    rgba(167, 139, 250, 0.04) 85%,
-    transparent 100%
-  );
+  background:
+    repeating-linear-gradient(0deg, rgba(103, 232, 249, 0.08) 0 2px, transparent 2px 4px),
+    linear-gradient(
+      180deg,
+      rgba(103, 232, 249, 0.16) 0%,
+      rgba(52, 245, 168, 0.09) 55%,
+      rgba(167, 139, 250, 0.04) 85%,
+      transparent 100%
+    );
   clip-path: polygon(24% 0%, 76% 0%, 100% 100%, 0% 100%);
-  filter: blur(8px);
   pointer-events: none;
   animation: oracle-beam-pulse 4.6s ease-in-out infinite;
 }
@@ -106,9 +109,12 @@
   position: absolute;
   bottom: 2px;
   width: 390px;
-  height: 34px;
-  background: radial-gradient(ellipse, rgba(103, 232, 249, 0.55) 0%, rgba(167, 139, 250, 0.25) 42%, transparent 74%);
-  filter: blur(3px);
+  height: 30px;
+  border-top: 2px solid rgba(103, 232, 249, 0.45);
+  border-bottom: 2px solid rgba(167, 139, 250, 0.25);
+  background:
+    repeating-linear-gradient(90deg, rgba(103, 232, 249, 0.14) 0 4px, transparent 4px 8px),
+    radial-gradient(ellipse, rgba(103, 232, 249, 0.42) 0%, rgba(167, 139, 250, 0.2) 48%, transparent 74%);
 }
 
 .oracle-apparition {
@@ -124,37 +130,38 @@
 .oracle-aura {
   position: absolute;
   inset: 20px;
-  border-radius: 50%;
+  border-radius: 0;
   background: radial-gradient(
     circle,
-    rgba(103, 232, 249, 0.34) 0%,
-    rgba(52, 245, 168, 0.16) 38%,
-    rgba(167, 139, 250, 0.12) 58%,
+    rgba(103, 232, 249, 0.28) 0%,
+    rgba(52, 245, 168, 0.14) 38%,
+    rgba(167, 139, 250, 0.1) 58%,
     transparent 74%
   );
-  filter: blur(12px);
   animation: oracle-aura-pulse 3.8s ease-in-out infinite;
 }
 
 .db-shell .oracle-ring {
   position: absolute;
-  border-radius: 50% !important;
+  border-radius: 0 !important;
   pointer-events: none;
 }
 
 .db-shell .oracle-ring--outer {
   width: 224px;
   height: 224px;
-  border: 1px dashed rgba(103, 232, 249, 0.32);
+  border: 2px dashed rgba(103, 232, 249, 0.36);
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.18);
-  animation: oracle-spin 26s linear infinite;
+  animation: oracle-spin 26s steps(24, end) infinite;
 }
 
 .db-shell .oracle-ring--inner {
   width: 186px;
   height: 186px;
-  border: 1px dotted rgba(192, 132, 252, 0.34);
-  animation: oracle-spin-rev 18s linear infinite;
+  border: 2px dotted rgba(192, 132, 252, 0.42);
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+  animation: oracle-spin-rev 18s steps(24, end) infinite;
 }
 
 .oracle-core-art {
@@ -164,6 +171,8 @@
   height: 236px;
   object-fit: contain;
   user-select: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
   filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.55)) drop-shadow(0 0 34px rgba(139, 92, 246, 0.3));
   transition: transform 240ms ease, filter 240ms ease;
 }
@@ -213,10 +222,10 @@
   display: inline-block;
   width: 7px;
   height: 7px;
-  border-radius: 50% !important;
+  border-radius: 0 !important;
   background: #34f5a8;
   box-shadow: 0 0 8px #34f5a8;
-  animation: oracle-dot-blink 1.8s ease-in-out infinite;
+  animation: oracle-dot-blink 1.8s steps(2, end) infinite;
 }
 
 .oracle-dialogue h1 {

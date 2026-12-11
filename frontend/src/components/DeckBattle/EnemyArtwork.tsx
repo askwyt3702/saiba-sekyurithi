@@ -594,13 +594,13 @@ export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead 
         .filter(Boolean)
         .join(' ')}
     >
-      <svg viewBox="0 0 180 150" className="db-enemy-art__svg" aria-hidden="true" focusable="false">
+      <svg viewBox="0 0 180 150" className="db-enemy-art__svg" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
         {renderBody()}
         {dead && (
           <g>
             <line x1="28" y1="30" x2="152" y2="120" stroke="#f43f5e" strokeWidth="5" opacity="0.85" />
             <line x1="152" y1="30" x2="28" y2="120" stroke="#f43f5e" strokeWidth="5" opacity="0.85" />
-            <rect x="46" y="64" width="88" height="22" rx="4" fill="#020617" stroke="#f43f5e" strokeWidth="2" />
+            <rect x="46" y="64" width="88" height="22" fill="#020617" stroke="#f43f5e" strokeWidth="2" />
             <text x="90" y="79" textAnchor="middle" fill="#fda4af" fontSize="11" fontWeight="900" letterSpacing="2">
               OFFLINE
             </text>

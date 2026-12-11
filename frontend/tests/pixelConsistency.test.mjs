@@ -172,3 +172,140 @@ test('ドット調の即効整合ルール（フォント漏れゼロ・OS絵文
   assert.match(setupCss, /\.db-setup-op__portrait img\s*\{[^}]*image-rendering:\s*pixelated/s);
   assert.match(missionCss, /\.ms-logo img\s*\{[^}]*image-rendering:\s*pixelated/s);
 });
+
+const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
+
+function parseLosslessWebp(filePath) {
+  const buf = readFileSync(filePath);
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', `${filePath} は RIFF であること`);
+  assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP', `${filePath} は WEBP であること`);
+  const firstChunk = buf.subarray(12, 16).toString('ascii');
+  if (firstChunk === 'VP8L') {
+    const bits = buf.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1, lossless: true };
+  }
+  if (firstChunk === 'VP8X') {
+    const width = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+    const height = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+    let pos = 12;
+    let hasVP8L = false;
+    while (pos + 8 <= buf.length) {
+      const cid = buf.subarray(pos, pos + 4).toString('ascii');
+      const csz = buf.readUInt32LE(pos + 4);
+      if (cid === 'VP8L') hasVP8L = true;
+      pos += 8 + csz + (csz & 1);
+    }
+    return { width, height, lossless: hasVP8L };
+  }
+  return { width: 0, height: 0, lossless: false };
+}
+
+test('全アート素材（敵・BEAST・ORACLE・カード・全背景・マップSVG）が2.0 CSS px/dot 基準のロスレスドット調で統一されている', () => {
+  // 1. 敵スプライト（minion=64 / normal=88 / elite=112 / boss=120）
+  const enemyDir = join(SRC_DIR, 'assets/enemies');
+  const enemyFiles = readdirSync(enemyDir).filter((f) => /\.(webp|png|jpg)$/i.test(f));
+  assert.ok(enemyFiles.length >= 55, '敵アセットが55件以上あること');
+  const validEnemySizes = new Set([64, 88, 112, 120]);
+  for (const fn of enemyFiles) {
+    assert.ok(fn.endsWith('.webp'), `敵アセットはロスレスWebPであること: ${fn}`);
+    const info = parseLosslessWebp(join(enemyDir, fn));
+    assert.equal(info.lossless, true, `敵アセット ${fn} が非可逆圧縮でないこと(VP8L)`);
+    assert.equal(info.width, info.height, `敵アセット ${fn} が正方形グリッドであること`);
+    assert.ok(validEnemySizes.has(info.width), `敵アセット ${fn} の解像度(${info.width})が統一ドット基準であること`);
+  }
+
+  // 2. カードイラスト（全件 128x72 ロスレスWebP）
+  const cardDir = join(SRC_DIR, 'assets/cards');
+  const cardFiles = readdirSync(cardDir).filter((f) => /\.(webp|png|jpg)$/i.test(f));
+  assert.ok(cardFiles.length >= 198, 'カードアセットが198件以上あること');
+  for (const fn of cardFiles) {
+    assert.ok(fn.endsWith('.webp'), `カードイラストはロスレスWebPであること: ${fn}`);
+    const info = parseLosslessWebp(join(cardDir, fn));
+    assert.equal(info.lossless, true, `カードイラスト ${fn} がVP8Lロスレスであること`);
+    assert.deepEqual([info.width, info.height], [128, 72], `カードイラスト ${fn} が 128x72 であること`);
+  }
+
+  // 3. BEAST スプライト（全8件、高さ108px ロスレスWebP）
+  for (const fn of [
+    'beast-idle.webp', 'beast-attack.webp', 'beast-guard.webp', 'beast-hurt.webp',
+    'beast-crimson-idle.webp', 'beast-crimson-attack.webp', 'beast-crimson-guard.webp', 'beast-crimson-hurt.webp',
+  ]) {
+    const info = parseLosslessWebp(join(SRC_DIR, 'assets', fn));
+    assert.equal(info.lossless, true, `${fn} がVP8Lロスレスであること`);
+    assert.equal(info.height, 108, `${fn} の高さが統一ドット基準(108px)であること`);
+  }
+
+  // 4. ORACLE コア（120x120 ロスレスWebP）
+  const oracleInfo = parseLosslessWebp(join(SRC_DIR, 'assets/oracle-core.webp'));
+  assert.equal(oracleInfo.lossless, true, 'oracle-core.webp がVP8Lロスレスであること');
+  assert.deepEqual([oracleInfo.width, oracleInfo.height], [120, 120]);
+
+  // 5. 全フルスクリーン背景（640x360 = 1280x720に対し厳密2.0 CSS px/dot、ロスレスWebP）
+  const backgrounds = [
+    join(SRC_DIR, 'assets/battle-background.webp'),
+    join(SRC_DIR, 'assets/battle-bg-early-2.webp'),
+    join(SRC_DIR, 'assets/battle-bg-mid-1.webp'),
+    join(SRC_DIR, 'assets/battle-bg-mid-2.webp'),
+    join(SRC_DIR, 'assets/battle-bg-late-1.webp'),
+    join(SRC_DIR, 'assets/battle-bg-late-2.webp'),
+    join(SRC_DIR, 'assets/battle-bg-elite.webp'),
+    join(SRC_DIR, 'assets/boss-background.webp'),
+    join(SRC_DIR, 'assets/oracle-chamber-bg.webp'),
+    join(PUBLIC_DIR, 'images/backgrounds/beast/beast_phase1.webp'),
+    join(PUBLIC_DIR, 'images/backgrounds/beast/beast_phase2.webp'),
+    join(PUBLIC_DIR, 'title-bg.webp'),
+    join(PUBLIC_DIR, 'game-bg.webp'),
+  ];
+  for (const bgPath of backgrounds) {
+    const info = parseLosslessWebp(bgPath);
+    assert.equal(info.lossless, true, `${bgPath} がVP8Lロスレスであること`);
+    assert.deepEqual([info.width, info.height], [640, 360], `${bgPath} が 640x360 (2px/dot) であること`);
+  }
+
+  // 6. マップ背景SVG 3種が 640x450 crispEdges ピクセルアートであること
+  for (const fn of ['map-bg-red.svg', 'map-bg-blue.svg', 'map-bg-virus.svg']) {
+    const svg = readFileSync(join(SRC_DIR, 'assets', fn), 'utf8');
+    assert.match(svg, /viewBox="0 0 640 450"/, `${fn} が 640x450 グリッドであること`);
+    assert.match(svg, /shape-rendering="crispEdges"/, `${fn} が crispEdges 指定を持つこと`);
+  }
+
+  // 7. インラインアートSVGが crispEdges を持つこと
+  for (const rel of [
+    'components/DeckBattle/CardArtwork.tsx',
+    'components/DeckBattle/EnemyArtwork.tsx',
+    'components/DeckBattle/EndingCore.tsx',
+    'components/DeckBattle/BeastAttackEffects.tsx',
+    'components/Achievements/AchievementEmblem.tsx',
+    'components/Achievements/AchievementComplete.tsx',
+    'components/TitleScreen/TitleScreen.tsx',
+  ]) {
+    const tsx = readFileSync(join(SRC_DIR, rel), 'utf8');
+    assert.match(tsx, /shapeRendering="crispEdges"/, `${rel} が crispEdges 指定を持つこと`);
+  }
+
+  // 8. 旧JPEG背景参照が残っていないこと & 主要アート表示CSSが image-rendering: pixelated を持つこと
+  const allSrcFiles = walk(SRC_DIR, (p) => /\.(ts|tsx|css)$/.test(p));
+  for (const f of allSrcFiles) {
+    const txt = readFileSync(f, 'utf8');
+    assert.equal(/oracle-chamber-bg\.jpg|game-bg\.jpg/.test(txt), false, `旧JPEG参照が残っている: ${f}`);
+  }
+
+  const pixelCssChecks = [
+    ['components/DeckBattle/DeckBattle.css', /\.db-enemy-art__img\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/DeckBattle.css', /\.db-art-img\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/DeckBattle.css', /\.db-main:not\(\[data-beast-background\]\)::before\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/CyberCard.css', /\.db-card \.db-art-img\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/ForbiddenRoot.css', /\.db-forbidden-avatar\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/OracleEncounter.css', /\.oracle-core-art\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/EchoEncounter.css', /\.echo-scene\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/RunMap.css', /\.rm-box\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/TerminalTheme.css', /\.db-event-wrap\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/TitleScreen/TitleScreen.css', /\.ts-bg-layer\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/BeastAwakeningOverlay.css', /\.beast-awakening__sprite img\s*\{[^}]*image-rendering:\s*pixelated/s],
+    ['components/DeckBattle/BeastDefeatSequence.css', /\.beast-victory__beast\s*\{[^}]*image-rendering:\s*pixelated/s],
+  ];
+  for (const [rel, re] of pixelCssChecks) {
+    const css = readFileSync(join(SRC_DIR, rel), 'utf8');
+    assert.match(css, re, `${rel} に image-rendering: pixelated が不足しています`);
+  }
+});
