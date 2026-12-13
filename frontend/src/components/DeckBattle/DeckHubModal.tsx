@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { DeckQuizQuestion } from '../../game/data/securityLearningData';
 import { CARD_AFFILIATION_LABEL, CARD_DEFINITIONS, REWARD_CARD_IDS } from '../../game/deckbattle/cards';
 import { ENEMY_DEFINITIONS } from '../../game/deckbattle/enemies';
+import { BEAST_ID, beastMaxHp } from '../../game/deckbattle/forbiddenRoot';
 import { summarizeAchievements } from '../../game/deckbattle/achievements';
 import { AchievementPanel } from '../Achievements/AchievementPanel';
 import {
@@ -219,7 +220,9 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                       <GameIcon name={seen ? enemy.icon : 'unknown'} /> {seen ? enemy.name : '未遭遇'}
                     </span>
                     {seen && <EnemyArtwork defId={enemy.id} compact />}
-                    <span className="db-muted">{seen ? `最大HP ${enemy.maxHp}` : '戦闘で遭遇すると登録'}</span>
+                    <span className="db-muted">{seen
+                      ? enemy.id === BEAST_ID ? `最大HP ${beastMaxHp(0)}〜${beastMaxHp(5)}（Lv.0〜5）` : `最大HP ${enemy.maxHp}`
+                      : '戦闘で遭遇すると登録'}</span>
                   </div>
                 );
               })}

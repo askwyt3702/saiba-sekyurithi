@@ -498,7 +498,7 @@ export function finishForbiddenRoot(run: RunState, battle: BattleState): RunStat
     forbiddenRoot: {
       outcome: battle.status === 'won' ? 'won' : 'lost', bossHp: enemy.hp, bossMaxHp: enemy.maxHp,
       phase: enemy.phase, turns: battle.turn, damage: battle.metrics?.damage ?? 0,
-      armorPrevented: enemy.beast.armorPrevented, regenerated: enemy.beast.regenerated, judgments: enemy.beast.judgments,
+      regenerated: enemy.beast.regenerated, judgments: enemy.beast.judgments,
     },
   };
 }

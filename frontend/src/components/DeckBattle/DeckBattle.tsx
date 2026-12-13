@@ -176,7 +176,7 @@ import { archiveRun, recordQuiz, recordReportBattle, recordResources } from '../
 import { INJECTIONS, SHOP_INJECTION_COST, injectionIssue, type InjectionId } from '../../game/deckbattle/injections';
 import { readRunCheckpoint, saveRunCheckpoint, shouldKeepRunCheckpoint } from '../../game/deckbattle/runCheckpoint';
 import { createForbiddenPreview, type ForbiddenPreviewStart } from '../../game/deckbattle/forbiddenPreview';
-import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_ID, BEAST_PHASES, BEAST_STATS, beastAction, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
+import { BEAST_ADAPTATIONS, BEAST_EROSION_INTERVAL, BEAST_ID, BEAST_PHASES, BEAST_STATS, beastAction, beastMaxHp, isBeastDefeated, nextBeastPhase } from '../../game/deckbattle/forbiddenRoot';
 import {
   STANDARD_BUILD_STAGES, STANDARD_BUILD_STAGE_LABEL, STANDARD_BUILDS, buildIdsForTeam,
   createStandardBuildDeck, parseStandardBuildPreset, standardBuildPresetValue,
@@ -3406,7 +3406,9 @@ export function DeckBattle({
             {ALL_LOADOUT_IDS.map((id) => <option key={id} value={id}>{LOADOUT_DEFINITIONS[id].name}</option>)}
           </select></label>
           <label>難易度<select value={elitePreview.security} onChange={(e) => setElitePreview({ ...elitePreview, security: Number(e.target.value) })}>
-            {[0, 1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>Lv.{level}</option>)}
+            {[0, 1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>
+              Lv.{level}{previewAct === FORBIDDEN_ROOT_ACT ? ` · BEAST HP ${beastMaxHp(level)}` : ''}
+            </option>)}
           </select></label>
           <label>デッキ<select value={elitePreview.preset} onChange={e => {
             setPreviewEdits({});
@@ -4375,7 +4377,6 @@ export function DeckBattle({
                         {enemy.defId === 'pandemic' && <span {...tip('汚染カードを1枚生成するたびに感染+1、消すと−1(0〜8)。6以上で臨界になり、強い行動に変わる。', '感染', 'enemy')}><GameIcon name="burn" /> 感染 {act3.infection ?? 0}/8 · {(act3.infection ?? 0) >= 6 ? '臨界' : (act3.infection ?? 0) >= 3 ? '拡大' : '潜伏'} · 生成残り{8 - (act3.generated ?? 0)}</span>}
                       </span>}
                       {enemy.beast && <span className="db-forbidden-meters">
-                        <span>絶対装甲 残り {Math.max(0, BEAST_STATS.armor - (shown.turnDamage ?? 0))}/{BEAST_STATS.armor}</span>
                         <span>最終審判 {enemy.beast.judgment ? `残り ${enemy.beast.judgment}ターン` : '未解禁'}</span>
                         <span>適応 {enemy.beast.adaptation ? BEAST_ADAPTATIONS[enemy.beast.adaptation] : 'なし'}</span>
                         <span>終末演算 攻撃補正 +{enemy.attackBonus}</span>
@@ -4440,7 +4441,7 @@ export function DeckBattle({
 
             {run.act === FORBIDDEN_ROOT_ACT && <details className="db-forbidden-rules">
               <summary>BEASTの能力</summary>
-              <p>絶対装甲（ターンあたりHPダメージ{BEAST_STATS.armor}まで） · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減） · ウイルス耐性（ウイルスのダメージ{Math.round(BEAST_STATS.virusResist * 100)}%減）</p>
+              <p>初期FW {BEAST_STATS.startFw} · 超速再生 · 適応学習 · 不滅の支配者（ジャミング軽減） · ウイルス耐性（ウイルスのダメージ{Math.round(BEAST_STATS.virusResist * 100)}%減）</p>
               <p>PHASE 3以降はカード{BEAST_EROSION_INTERVAL}枚ごとに強制侵食。低コスト対策中は{BEAST_EROSION_INTERVAL - 1}枚。最終審判はFWで防御可能。</p>
               <p>権限剥奪 · データ汚染 · 防衛崩壊 · {BEAST_STATS.enrageTurn}ターン目から終末演算</p>
             </details>}
@@ -6161,7 +6162,8 @@ function RunSetupScreen({
 
         <footer className="db-setup__foot">
           <span className="db-setup__foot-info">
-            ENCRYPTED TUNNEL: READY // {LOADOUT_DEFINITIONS[loadoutId].tag} / SEC Lv.{secLevel} / QUIZ:{activeQuizMode.shortLabel}
+            ENCRYPTED TUNNEL: READY // {LOADOUT_DEFINITIONS[loadoutId].tag} / SEC Lv.{secLevel}
+            {onForbiddenPreview ? ` / BEAST HP ${beastMaxHp(secLevel)}` : ` / QUIZ:${activeQuizMode.shortLabel}`}
           </span>
           <div className="db-setup__foot-actions">
             {onForbiddenPreview ? <>

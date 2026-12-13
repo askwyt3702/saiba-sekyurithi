@@ -64,7 +64,7 @@ ACT1〜3の200シードのマップとACT4の入口を列挙。編成初期HPは
 | 3 | elite | pandemic | 5・6・8・9・10・12・13・14 | 164 | 189 | 189 | 189 | 205 | 236 |
 | 3 | elite | phoenix | 12・13・14 | 168 | 193 | 193 | 193 | 210 | 210 |
 | 3 | elite | timekeeper | 5・6・8・9・10・12・13・14 | 183 | 210 | 210 | 210 | 229 | 229 |
-| 4 | boss | beast_absolute | 1 | 550 | 565 | 580 | 595 | 610 | 625 |
+| 4 | boss | beast_absolute | 1 | 1200 | 1250 | 1300 | 1350 | 1400 | 1450 |
 
 ## 強敵の全行動・仕組み
 
@@ -175,7 +175,7 @@ ACT補正あり・Lv.0、プレイヤー無操作／FW0／HP10万。実戦闘関
 | abyss | ABYSS // 深淵侵食プログラム | 365 | burn | 0.55 | — | [{"type":"status","id":"erosion","amount":4,"turns":4,"damage":9},{"type":"pollute","count":2,"destination":"discard"},{"type":"attack","amount":25}] | [{"type":"pollute","count":2,"destination":"hand"},{"type":"pollutionStrike","amount":25},{"type":"status","id":"delay","amount":1,"turns":1},{"type":"status","id":"inhibit","amount":1,"turns":2,"damage":13}] | — |
 | paradox_alpha | PARADOX-ALPHA // 双極・攻撃 | 193 | all | 0 | — | [{"type":"attack","amount":16},{"type":"buff","amount":2},{"type":"attack","amount":11,"hits":2}] | [{"type":"attack","amount":13,"hits":2},{"type":"buff","amount":3},{"type":"attack","amount":27}] | — |
 | paradox_beta | PARADOX-BETA // 双極・防衛 | 157 | all | 0 | — | [{"type":"support","heal":6,"block":9,"buff":1},{"type":"status","id":"collapse","amount":1,"turns":2},{"type":"blockAttack","block":19,"amount":10}] | [{"type":"blockAttack","block":25,"amount":21},{"type":"status","id":"delay","amount":2,"turns":1},{"type":"attack","amount":27}] | — |
-| beast_absolute | BEAST // THE ABSOLUTE | 550 | all | — | — | [{"type":"attack","amount":13,"hits":2}] | — | — |
+| beast_absolute | BEAST // THE ABSOLUTE | 1200 | all | — | — | [{"type":"attack","amount":13,"hits":2}] | — | — |
 | cerberus | CERBERUS // 三重防衛・攻撃 | 112 | all | 0.45 | — | [{"type":"attack","amount":14},{"type":"blockAttack","block":9,"amount":11}] | [{"type":"attack","amount":9,"hits":2},{"type":"attack","amount":17}] | — |
 | cerberus_guard | CERBERUS // 防御モジュール | 48 | pierce | — | — | [{"type":"support","heal":0,"block":9,"buff":0},{"type":"blockAttack","block":9,"amount":6}] | — | — |
 | cerberus_relay | CERBERUS // 支援モジュール | 37 | all | — | — | [{"type":"support","heal":5,"block":0,"buff":1},{"type":"attack","amount":6}] | — | — |

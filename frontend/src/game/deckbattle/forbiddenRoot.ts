@@ -5,16 +5,13 @@ export const BEAST_ID = 'beast_absolute';
 /**
  * BEAST の数値(Lv.0 の値と、高難度1レベルごとの上乗せ)。
  * 2026-12 に、成長を1枚選ぶ方式・カード調整のあとの ACT 3 クリア時のデッキに合わせて作り直した。
- * 基準は ACT 3 ボス(HP 約385・1回 26〜42)で、HP は約1.4倍、攻撃技は1回の合計 21〜35 にそろえ、
- * 再生・適応・最終審判などの仕組みで ACT 3 ボスより手強くしている。
- * 高難度では道中の敵とプレイヤーの HP が先に厳しくなるので、BEAST 自身の上乗せは小さくしている。
+ * カード拡張後は1ターンのダメージ上限を廃止し、最大HPで耐久を調整する。
+ * 攻撃と各固有能力の数値は従来どおり。
  */
 export const BEAST_STATS = {
-  maxHp: 550,
-  hpPerLevel: 15,
+  maxHp: 1200,
+  hpPerLevel: 50,
   startFw: 30,
-  /** 絶対装甲:1ターンに受ける実HPダメージの上限 */
-  armor: 130,
   /** 紅蓮形態(HP50%未満=フェーズ3以降)と、それより前の通常形態の差。攻撃技の元の値にかける倍率・FWと再生に足す値 */
   crimsonAttack: 1.1,
   calmAttack: .9,
@@ -55,7 +52,6 @@ export interface BeastState {
   judgment: number;
   pressure: Pressure;
   adaptation?: Adaptation;
-  armorPrevented: number;
   regenerated: number;
   judgments: number;
 }
@@ -100,7 +96,7 @@ export const BEAST_DEFINITION: EnemyDefinition = {
 };
 
 export function beastState(level: number): BeastState {
-  return { level: Math.max(0, Math.min(5, level)), judgment: 0, pressure: {}, armorPrevented: 0, regenerated: 0, judgments: 0 };
+  return { level: Math.max(0, Math.min(5, level)), judgment: 0, pressure: {}, regenerated: 0, judgments: 0 };
 }
 
 export function nextBeastPhase(enemy: EnemyState): BeastPhase {

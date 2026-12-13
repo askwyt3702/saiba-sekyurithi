@@ -702,7 +702,7 @@ export interface RunState {
   claimedExpansionRewards?: Record<string, string>;
   act?: Act;
   forbiddenRoot?: { outcome: 'challenging' | 'lost' | 'won'; bossHp?: number; bossMaxHp?: number;
-    phase?: number; turns?: number; damage?: number; armorPrevented?: number; regenerated?: number; judgments?: number };
+    phase?: number; turns?: number; damage?: number; regenerated?: number; judgments?: number };
   intermission?: { step: 'cleared' | 'echo' | 'accepted'; fromAct?: 1 | 2; previousHp?: number;
     choices?: RelicId[]; relicId?: RelicId; remaining?: number };
   status: 'playing' | 'won' | 'lost';

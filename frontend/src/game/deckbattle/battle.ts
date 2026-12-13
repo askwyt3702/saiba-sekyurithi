@@ -802,8 +802,7 @@ function damageEnemy(state: BattleState, enemy: EnemyState, amount: number, igno
     rest -= resisted;
     if (resisted) addLog(state, `ADAPT // 軽減 ${resisted}`, 'bad', 'enemy');
   }
-  const dealt = Math.min(enemy.hp, rest, boss ? Math.max(0, BEAST_STATS.armor - (state.turnDamage ?? 0)) : Infinity);
-  if (boss && Math.min(enemy.hp, rest) > dealt) boss.armorPrevented += Math.min(enemy.hp, rest) - dealt;
+  const dealt = Math.min(enemy.hp, rest);
   enemy.hp -= dealt;
   noteEnemyDamage(state, source === 'retaliate', dealt);
   if (stage && dealt > 0) reactToAct3Damage(state, enemy, source, dealt);

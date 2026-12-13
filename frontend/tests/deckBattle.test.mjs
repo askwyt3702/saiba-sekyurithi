@@ -2824,6 +2824,119 @@ function forbiddenChallenge(level = 0) {
   return { cleared, challenge, state: run.createBattleForCurrentNode(challenge, 121) };
 }
 
+function beastAttackFixture(cards) {
+  const { challenge } = forbiddenChallenge();
+  const deck = cards.map((card, index) => ({ uid: `c${index + 1}`, level: 1, xp: 0, ...card }));
+  const state = run.createBattleForCurrentNode({ ...challenge, deck }, 121);
+  state.enemies[0].block = 0;
+  delete state.player.protocol;
+  state.player.energy = deck.reduce((sum, card) => sum + battle.getPlayCost(state, card.uid), 0);
+  return { challenge, state };
+}
+
+function strikeBeastFor(state, uid, amount) {
+  const effect = battle.getCardStats(state.cards[uid]).effects.find((entry) => entry.type === 'damage');
+  state.modifiers.nextAttackBonus = amount - effect.amount * (effect.hits ?? 1);
+  return battle.playCard(state, uid);
+}
+
+test('BEAST takes 200 in one hit, 300 across three plays, and 200 through FW', () => {
+  const basic = { defId: 'ssh_brute' };
+  for (const [cards, amounts, pierce] of [
+    [[basic], [200], false],
+    [[basic, basic, basic], [100, 100, 100], false],
+    [[{ defId: 'zero_day' }], [200], true],
+  ]) {
+    let { state } = beastAttackFixture(cards);
+    const boss = state.enemies[0];
+    if (pierce) boss.block = forbidden.BEAST_STATS.startFw;
+    amounts.forEach((amount, index) => {
+      const result = strikeBeastFor(state, `c${index + 1}`, amount);
+      assert.equal(result.accepted, true, result.reason);
+      assert.equal(state.enemies[0].hp - result.state.enemies[0].hp, amount);
+      state = result.state;
+    });
+    const total = amounts.reduce((sum, amount) => sum + amount);
+    assert.equal(state.turnDamage, total);
+    assert.equal(state.metrics.peak, total);
+    if (pierce) assert.equal(state.enemies[0].block, forbidden.BEAST_STATS.startFw);
+  }
+  const { state } = beastAttackFixture([basic]);
+  const boss = state.enemies[0];
+  boss.beast.adaptation = 'attack';
+  const startBlock = forbidden.BEAST_STATS.startFw;
+  boss.block = startBlock;
+  const after = strikeBeastFor(state, 'c1', 300).state;
+  assert.equal(boss.hp - after.enemies[0].hp, Math.floor((300 - startBlock) * forbidden.beastAdaptScale(boss.beast)));
+  assert.equal(after.enemies[0].block, 0);
+});
+
+test('BEAST virus, bomb and counterattack can all deal more than the former turn cap', () => {
+  const { state } = forbiddenChallenge();
+  const boss = state.enemies[0];
+  const damage = 200;
+  state.turnDamage = 300;
+  state.player.block = boss.maxHp;
+  state.player.retaliate = damage;
+  boss.burn = { amount: damage / (1 - forbidden.BEAST_STATS.virusResist), turns: 1 };
+  boss.bombs = [{ timer: 1, damage }];
+  const next = battle.endTurn(state);
+  assert.equal(next.metrics.damage, damage * 2);
+  assert.equal(next.metrics.peak, state.turnDamage + damage * 2);
+  const counter = forbiddenChallenge().state;
+  counter.turnDamage = state.turnDamage;
+  counter.player.block = boss.maxHp;
+  counter.player.retaliate = damage;
+  const countered = battle.endTurn(counter);
+  assert.equal(countered.metrics.damage, damage);
+  assert.equal(countered.metrics.peak, counter.turnDamage + damage);
+});
+
+test('BEAST can skip phases on a surviving hit and lethal multi-hit takes priority over awakening', () => {
+  const { didBeastAwaken } = load(new URL('../src/components/DeckBattle/beastAwakeningEffects.ts', import.meta.url));
+  for (const [phase, ratio, card] of [[3, .4, { defId: 'ssh_brute' }], [4, .2, { defId: 'ssh_brute' }],
+    [3, .4, { defId: 'ssh_brute', level: 3, branchId: 'ssh_rapid' }]]) {
+    const { state } = beastAttackFixture([card]);
+    const boss = state.enemies[0];
+    const result = strikeBeastFor(state, 'c1', boss.maxHp * (1 - ratio));
+    assert.equal(result.accepted, true);
+    assert.equal(result.state.enemies[0].phase, phase);
+    assert.equal(didBeastAwaken(state, result.state), true);
+    assert.equal(didBeastAwaken(result.state, result.state), false);
+    if (card.branchId) assert.ok(result.attackFrames.length > 1);
+  }
+  const { challenge, state } = beastAttackFixture([{ defId: 'ssh_brute', level: 3, branchId: 'ssh_rapid' }]);
+  const maxHp = state.enemies[0].maxHp;
+  const lethal = strikeBeastFor(state, 'c1', maxHp * 2).state;
+  assert.equal(lethal.enemies[0].hp, 0);
+  assert.equal(lethal.metrics.damage, maxHp);
+  assert.equal(didBeastAwaken(state, lethal), false);
+  assert.equal(forbidden.isBeastDefeated(challenge, lethal), true);
+  assert.equal(battle.endTurn(lethal), lethal);
+  const result = run.applyBattleResult(challenge, lethal, 121);
+  assert.equal(result.rewardChoices.length, 0);
+  assert.equal(result.run.forbiddenRoot.outcome, 'won');
+  const { createEmptyProfile, recordRunResult } = load(new URL('../src/game/deckbattle/profile.ts', import.meta.url));
+  assert.ok(recordRunResult(createEmptyProfile(), result.run).achievements.includes('beast_slayer'));
+  const { isFormalEndingVictory } = load(new URL('../src/game/deckbattle/ending.ts', import.meta.url));
+  assert.equal(isFormalEndingVictory(result.run), true);
+});
+
+test('legacy ACT 04 checkpoint preserves HP and ignores the former armor counter', () => {
+  const { challenge, state } = beastAttackFixture([{ defId: 'ssh_brute' }]);
+  const boss = state.enemies[0];
+  boss.hp = boss.maxHp = 550;
+  boss.beast.armorPrevented = 75;
+  state.turnDamage = 130;
+  const { readRunCheckpoint, saveRunCheckpoint } = load(new URL('../src/game/deckbattle/runCheckpoint.ts', import.meta.url));
+  let raw;
+  const storage = { getItem: () => raw, setItem: (_key, value) => { raw = value; } };
+  saveRunCheckpoint({ run: challenge, battle: state, view: { phase: 'battle' } }, storage);
+  const restored = readRunCheckpoint(storage).battle;
+  assert.equal(restored.enemies[0].maxHp, 550);
+  assert.equal(strikeBeastFor(restored, 'c1', 200).state.enemies[0].hp, 350);
+});
+
 test('ACT 04 is optional and starts with a single fixed boss, full HP and the ACT 03 loadout', () => {
   const { cleared, challenge, state } = forbiddenChallenge();
   assert.equal(run.canChallengeForbiddenRoot(cleared), true);
@@ -2835,7 +2948,16 @@ test('ACT 04 is optional and starts with a single fixed boss, full HP and the AC
   assert.equal(Object.keys(challenge.map.nodes).length, 1);
   assert.equal(state.enemies.length, 1);
   assert.equal(state.enemies[0].defId, forbidden.BEAST_ID);
-  assert.ok(forbiddenChallenge(5).state.enemies[0].maxHp > state.enemies[0].maxHp);
+  for (const [level, expected] of [1200, 1250, 1300, 1350, 1400, 1450].entries()) {
+    const enemy = forbiddenChallenge(level).state.enemies[0];
+    assert.equal(enemy.hp, expected);
+    assert.equal(enemy.maxHp, expected);
+    assert.equal(enemy.block, forbidden.BEAST_STATS.startFw);
+    assert.equal(forbidden.nextBeastPhase({ ...enemy, hp: Math.floor(expected * .75) }), 2);
+    assert.equal(forbidden.nextBeastPhase({ ...enemy, hp: expected / 2 }), 2);
+    assert.equal(forbidden.nextBeastPhase({ ...enemy, hp: expected / 2 - 1 }), 3);
+    assert.equal(forbidden.nextBeastPhase({ ...enemy, hp: Math.floor(expected / 4) }), 4);
+  }
   assert.ok(forbiddenChallenge(5).state.enemies[0].beast.level > state.enemies[0].beast.level);
 });
 
@@ -2888,7 +3010,7 @@ test('delayed damage preview follows actual turn events, ignores FW, and leaves 
   assert.equal(battle.previewDelayedDamage(state).enemies.has(first.uid), false);
 });
 
-test('BEAST delayed damage preview accounts for resistance, armor and current adaptation', () => {
+test('BEAST delayed damage preview retains virus resistance and adaptation after high turn damage', () => {
   const { state } = forbiddenChallenge();
   const boss = state.enemies[0];
   boss.phase = 2;
@@ -2899,10 +3021,8 @@ test('BEAST delayed damage preview accounts for resistance, armor and current ad
   const afterResistance = Math.floor(boss.burn.amount * (1 - forbidden.BEAST_STATS.virusResist));
   const withAdaptation = Math.floor(afterResistance * forbidden.beastAdaptScale(boss.beast));
   assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), withAdaptation);
-  state.turnDamage = forbidden.BEAST_STATS.armor - 1;
-  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 1);
-  state.turnDamage = forbidden.BEAST_STATS.armor;
-  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), 0);
+  state.turnDamage = 300;
+  assert.equal(battle.previewDelayedDamage(state).enemies.get(boss.uid), withAdaptation);
 });
 
 test('ACT 04 archive unlocks lower files without marking their difficulties cleared', () => {
@@ -2975,7 +3095,7 @@ test('ACT 04 boss defeat always advances to the ending story across all modes an
   assert.equal(ending.stageAfterCoreDeleted(5, true), 'story');
 });
 
-test('BEAST caps combined damage, regenerates and never regresses a phase', () => {
+test('BEAST regenerates and never regresses a phase', () => {
   const { state } = forbiddenChallenge();
   let next = state;
   for (const ratio of [.75, .50, .25]) {
@@ -2983,11 +3103,10 @@ test('BEAST caps combined damage, regenerates and never regresses a phase', () =
     const nextPhase = enemy.phase + 1;
     enemy.hp = Math.floor(enemy.maxHp * ratio) + 1;
     next.player.block = enemy.maxHp;
-    enemy.burn = { amount: enemy.maxHp, turns: 1 };
+    enemy.burn = { amount: Math.floor(enemy.maxHp / 8), turns: 1 };
     const prevDamage = next.metrics.damage;
     next = battle.endTurn(next);
-    assert.equal(next.metrics.damage - prevDamage, forbidden.BEAST_STATS.armor);
-    assert.ok(next.enemies[0].beast.armorPrevented > 0);
+    assert.equal(next.metrics.damage - prevDamage, Math.floor(enemy.burn.amount * (1 - forbidden.BEAST_STATS.virusResist)));
     assert.equal(next.enemies[0].phase, nextPhase);
     assert.ok(next.enemies[0].beast.regenerated > 0);
     next.enemies[0].hp = next.enemies[0].maxHp;

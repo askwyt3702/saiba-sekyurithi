@@ -210,7 +210,7 @@ export function OperationReport({ run, endedAt, onRetry, onBack, onHistory }: {
         <p>第3層クリア済み · 第4層挑戦済み · {run.forbiddenRoot.outcome === 'won' ? 'BEAST撃破' : 'BEAST未撃破'}</p>
         <p>総ダメージ {run.forbiddenRoot.damage ?? 0} · 残りHP {run.forbiddenRoot.bossHp ?? 0}/{run.forbiddenRoot.bossMaxHp ?? 0}
           {' · '}PHASE {run.forbiddenRoot.phase ?? 1} · {run.forbiddenRoot.turns ?? 0}ターン</p>
-        <p>絶対装甲で軽減 {run.forbiddenRoot.armorPrevented ?? 0} · 超速再生 {run.forbiddenRoot.regenerated ?? 0}
+        <p>超速再生 {run.forbiddenRoot.regenerated ?? 0}
           {' · '}最終審判 {run.forbiddenRoot.judgments ?? 0}回</p>
         {forbiddenCombat && <p>被ダメージ {forbiddenCombat.received}
           {' · '}FW吸収 {forbiddenCombat.blocked} · 自己回復 {forbiddenCombat.healed}</p>}
