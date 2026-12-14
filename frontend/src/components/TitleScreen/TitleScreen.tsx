@@ -60,21 +60,21 @@ export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStor
           <span className="ts-corner ts-corner--bl" aria-hidden="true" />
           <span className="ts-corner ts-corner--br" aria-hidden="true" />
 
-          {/* 回転するサイバーセキュリティ・エンブレム */}
+          {/* 回転するサイバーセキュリティ・ピクセルエンブレム */}
           <div className="ts-emblem" aria-hidden="true">
-            <svg viewBox="0 0 120 120" className="ts-emblem-svg">
-              <circle cx="60" cy="60" r="54" className="ts-ring ts-ring--outer" />
-              <circle cx="60" cy="60" r="43" className="ts-ring ts-ring--inner" />
+            <svg viewBox="0 0 120 120" className="ts-emblem-svg" shapeRendering="crispEdges">
+              <polygon points="38,6 82,6 114,38 114,82 82,114 38,114 6,82 6,38" className="ts-ring ts-ring--outer" />
+              <polygon points="42,17 78,17 103,42 103,78 78,103 42,103 17,78 17,42" className="ts-ring ts-ring--inner" />
               <polygon
                 points="60,16 96,37 96,83 60,104 24,83 24,37"
                 className="ts-hex"
               />
-              <path
-                d="M60 32 L80 41 V59 C80 73 71 83 60 88 C49 83 40 73 40 59 V41 Z"
+              <polygon
+                points="60,32 80,41 80,62 72,78 60,88 48,78 40,62 40,41"
                 className="ts-shield"
               />
-              <circle cx="60" cy="57" r="6" className="ts-core-dot" />
-              <path d="M60 63 V72" className="ts-core-line" />
+              <rect x="55" y="52" width="10" height="10" className="ts-core-dot" />
+              <path d="M60 62 V72" className="ts-core-line" />
             </svg>
           </div>
 

@@ -41,6 +41,8 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 53%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .beast-awakening__temples img + img { opacity: 0; object-position: 50% 61%; }
@@ -68,15 +70,16 @@
   object-fit: contain;
   position: absolute;
   inset: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
-.beast-awakening__sprite img:first-child { mix-blend-mode: screen; }
+.beast-awakening__sprite img:first-child { mix-blend-mode: normal; }
 .beast-awakening__sprite img + img { opacity: 0; }
 .beast-awakening:is([data-stage="0"], [data-stage="1"]) .beast-awakening__sprite {
   filter: brightness(calc(1 + var(--aw-gather, 0) * .48));
-  mix-blend-mode: screen;
 }
-.beast-awakening[data-stage="2"] .beast-awakening__sprite { filter: brightness(.13); mix-blend-mode: screen; }
+.beast-awakening[data-stage="2"] .beast-awakening__sprite { filter: brightness(.13); }
 .beast-awakening:is([data-stage="3"], [data-stage="4"]) .beast-awakening__sprite img:first-child { opacity: 0; }
 .beast-awakening:is([data-stage="3"], [data-stage="4"]) .beast-awakening__sprite img + img { opacity: 1; }
 

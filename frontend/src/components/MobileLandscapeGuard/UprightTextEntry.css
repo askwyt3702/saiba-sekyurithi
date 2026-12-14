@@ -1,0 +1,124 @@
+/* ==========================================================================
+   90°仮想横画面中の文字入力パネル(UprightTextEntry.ts)
+   OS と同じ縦向きで、#root の zoom の外(Top Layer の <dialog>)に実寸 px で描く
+   ========================================================================== */
+
+/* index.css の「仮想横画面中は <dialog> を90°回す」指定を、このパネルだけ打ち消す(回さずOSの向きのまま出す) */
+:root[data-virtual-landscape] dialog.ute-dialog[open],
+dialog.ute-dialog[open] {
+  position: fixed;
+  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding:
+    max(16px, env(safe-area-inset-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  border: 0;
+  background: rgba(1, 6, 10, 0.9);
+  color: #e6f7ef;
+  font-family: var(--font-cyber);
+  transform: none;
+  animation: none;
+  overflow-y: auto;
+}
+
+dialog.ute-dialog::backdrop {
+  background: rgba(1, 6, 10, 0.6);
+}
+
+.ute-card {
+  width: min(420px, 100%);
+  margin-top: 8px;
+  padding: 18px 16px 16px;
+  border: 2px solid rgba(56, 189, 248, 0.6);
+  border-top-color: #38bdf8;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(4, 20, 28, 0.98) 0%, rgba(2, 9, 15, 0.99) 100%);
+  box-shadow: 0 0 0 2px #02060c, 0 6px 0 #02060c, 0 0 24px rgba(56, 189, 248, 0.18);
+  box-sizing: border-box;
+}
+
+.ute-kicker {
+  margin: 0 0 8px;
+  color: #67e8f9;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+.ute-title {
+  display: block;
+  margin: 0 0 10px;
+  color: #f4fff8;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+/* iOS は 16px 未満の入力欄にフォーカスするとページを拡大するので 16px 以上にする */
+.ute-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid rgba(56, 189, 248, 0.7);
+  border-radius: 0;
+  background: #030b14;
+  color: #f4fff8;
+  font-family: inherit;
+  font-size: 18px;
+  box-sizing: border-box;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ute-input:focus {
+  outline: 2px solid #00ff88;
+  outline-offset: 1px;
+}
+
+.ute-hint {
+  margin: 10px 0 14px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ute-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ute-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid #00ff88;
+  border-radius: 0;
+  background: rgba(0, 255, 136, 0.2);
+  color: #ecfff5;
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.ute-btn--ghost {
+  border-color: rgba(148, 163, 184, 0.6);
+  background: transparent;
+  color: #cbd5e1;
+}
+
+.ute-btn:active {
+  background: rgba(0, 255, 136, 0.34);
+}

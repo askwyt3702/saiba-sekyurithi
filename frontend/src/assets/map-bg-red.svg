@@ -1,92 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" preserveAspectRatio="xMidYMid slice">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="450" viewBox="0 0 640 450" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">
   <defs>
-    <linearGradient id="redBg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#4a0e1e"/>
-      <stop offset="48%" stop-color="#2c0914"/>
-      <stop offset="100%" stop-color="#18050b"/>
-    </linearGradient>
-    <radialGradient id="redCore" cx="50%" cy="28%" r="58%">
-      <stop offset="0%" stop-color="#ff3b5c" stop-opacity="0.46"/>
-      <stop offset="45%" stop-color="#f97316" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#18050b" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="redBottom" cx="50%" cy="95%" r="55%">
-      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#18050b" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="redBeam" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.06"/>
-      <stop offset="50%" stop-color="#ff4d6d" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#fde047" stop-opacity="0.65"/>
-    </linearGradient>
-    <linearGradient id="redSweep" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ff4d6d" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#ff4d6d" stop-opacity="0"/>
-    </linearGradient>
-    <pattern id="redStripe" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
-      <line x1="0" y1="0" x2="0" y2="28" stroke="#fb7185" stroke-opacity="0.09" stroke-width="2"/>
+    <!-- 16-bit ピクセルディザ＆走査線パターン -->
+    <pattern id="redDither" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="2" height="2" fill="#ff3b5c" fill-opacity="0.09"/>
+      <rect x="2" y="2" width="2" height="2" fill="#ff3b5c" fill-opacity="0.09"/>
+    </pattern>
+    <pattern id="redGrid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="16" height="1" fill="#fb7185" fill-opacity="0.08"/>
+      <rect x="0" y="0" width="1" height="16" fill="#fb7185" fill-opacity="0.06"/>
     </pattern>
   </defs>
 
-  <rect width="1280" height="900" fill="url(#redBg)"/>
-  <rect width="1280" height="900" fill="url(#redStripe)"/>
-  <rect width="1280" height="900" fill="url(#redCore)"/>
-  <rect width="1280" height="900" fill="url(#redBottom)"/>
+  <!-- ハード階調ピクセル背景バンド -->
+  <rect x="0" y="0" width="640" height="86" fill="#460e1e"/>
+  <rect x="0" y="86" width="640" height="92" fill="#360b18"/>
+  <rect x="0" y="178" width="640" height="110" fill="#280813"/>
+  <rect x="0" y="288" width="640" height="90" fill="#1e060e"/>
+  <rect x="0" y="378" width="640" height="72" fill="#16040a"/>
 
-  <!-- 3D 侵入レーザー回廊パース線 -->
-  <g stroke="url(#redBeam)" stroke-width="2" fill="none" opacity="0.72">
-    <line x1="640" y1="120" x2="-80" y2="900"/>
-    <line x1="640" y1="120" x2="180" y2="900"/>
-    <line x1="640" y1="120" x2="420" y2="900"/>
-    <line x1="640" y1="120" x2="860" y2="900"/>
-    <line x1="640" y1="120" x2="1100" y2="900"/>
-    <line x1="640" y1="120" x2="1360" y2="900"/>
+  <!-- 段階ピクセル発光エリア（中央コア＋下端） -->
+  <rect x="144" y="40" width="352" height="220" fill="#ff3b5c" fill-opacity="0.10"/>
+  <rect x="200" y="76" width="240" height="156" fill="#ff3b5c" fill-opacity="0.12"/>
+  <rect x="248" y="108" width="144" height="96" fill="#f97316" fill-opacity="0.10"/>
+  <rect x="160" y="366" width="320" height="84" fill="#fb7185" fill-opacity="0.10"/>
+  <rect width="640" height="450" fill="url(#redDither)"/>
+  <rect width="640" height="450" fill="url(#redGrid)"/>
+
+  <!-- 3D 侵入レーザー回廊パース線（crispEdges 階段ピクセル線） -->
+  <g stroke="#ff4d6d" stroke-opacity="0.44" stroke-width="1" fill="none">
+    <line x1="320" y1="60" x2="-40" y2="450"/>
+    <line x1="320" y1="60" x2="90" y2="450"/>
+    <line x1="320" y1="60" x2="210" y2="450"/>
+    <line x1="320" y1="60" x2="430" y2="450"/>
+    <line x1="320" y1="60" x2="550" y2="450"/>
+    <line x1="320" y1="60" x2="680" y2="450"/>
+  </g>
+  <g stroke="#fde047" stroke-opacity="0.28" stroke-width="1" fill="none">
+    <line x1="320" y1="60" x2="210" y2="210"/>
+    <line x1="320" y1="60" x2="430" y2="210"/>
   </g>
 
   <!-- 側面タクティカルレーザーゲート -->
-  <g fill="none" stroke="#ff4d6d" stroke-opacity="0.32" stroke-width="2">
-    <polygon points="90,900 220,160 270,160 175,900" fill="#ff2e55" fill-opacity="0.07"/>
-    <polygon points="1190,900 1060,160 1010,160 1105,900" fill="#ff2e55" fill-opacity="0.07"/>
-    <polyline points="40,140 160,140 210,190"/>
-    <polyline points="1240,140 1120,140 1070,190"/>
-    <polyline points="40,760 150,760 200,710"/>
-    <polyline points="1240,760 1130,760 1080,710"/>
+  <g fill="#ff2e55" fill-opacity="0.09" stroke="#ff4d6d" stroke-opacity="0.38" stroke-width="1">
+    <polygon points="45,450 110,80 135,80 88,450"/>
+    <polygon points="595,450 530,80 505,80 552,450"/>
+  </g>
+  <g fill="none" stroke="#ff4d6d" stroke-opacity="0.46" stroke-width="2">
+    <polyline points="20,70 80,70 105,95"/>
+    <polyline points="620,70 560,70 535,95"/>
+    <polyline points="20,380 75,380 100,355"/>
+    <polyline points="620,380 565,380 540,355"/>
   </g>
 
-  <!-- 大型攻撃照準レーダー盤 -->
-  <g transform="translate(640 390)">
-    <path d="M 0 0 L 245 -245 A 346 346 0 0 1 346 0 Z" fill="url(#redSweep)"/>
-    <circle r="346" fill="none" stroke="#fb7185" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="18 10"/>
-    <circle r="258" fill="none" stroke="#ff4d6d" stroke-opacity="0.38" stroke-width="2.5"/>
-    <circle r="168" fill="none" stroke="#fb923c" stroke-opacity="0.34" stroke-width="1.8" stroke-dasharray="8 8"/>
-    <circle r="84" fill="none" stroke="#fda4af" stroke-opacity="0.48" stroke-width="2"/>
-    <line x1="-380" y1="0" x2="-110" y2="0" stroke="#fb7185" stroke-opacity="0.4" stroke-width="2"/>
-    <line x1="110" y1="0" x2="380" y2="0" stroke="#fb7185" stroke-opacity="0.4" stroke-width="2"/>
-    <line x1="0" y1="-340" x2="0" y2="-110" stroke="#fb7185" stroke-opacity="0.4" stroke-width="2"/>
-    <line x1="0" y1="110" x2="0" y2="340" stroke="#fb7185" stroke-opacity="0.4" stroke-width="2"/>
-    <!-- 照準ブラケット -->
-    <path d="M -210 -150 L -210 -210 L -150 -210" fill="none" stroke="#fda4af" stroke-opacity="0.58" stroke-width="4"/>
-    <path d="M 150 -210 L 210 -210 L 210 -150" fill="none" stroke="#fda4af" stroke-opacity="0.58" stroke-width="4"/>
-    <path d="M -210 150 L -210 210 L -150 210" fill="none" stroke="#fda4af" stroke-opacity="0.58" stroke-width="4"/>
-    <path d="M 150 210 L 210 210 L 210 150" fill="none" stroke="#fda4af" stroke-opacity="0.58" stroke-width="4"/>
+  <!-- 大型攻撃照準ピクセルレーダー盤（八角ピクセル同心枠＋十字照準） -->
+  <g transform="translate(320 195)">
+    <polygon points="0,0 122,-122 172,-72 172,0" fill="#ff4d6d" fill-opacity="0.16"/>
+    <polygon points="-72,-172 72,-172 172,-72 172,72 72,172 -72,172 -172,72 -172,-72" fill="none" stroke="#fb7185" stroke-opacity="0.34" stroke-width="1" stroke-dasharray="8 4"/>
+    <polygon points="-54,-128 54,-128 128,-54 128,54 54,128 -54,128 -128,54 -128,-54" fill="none" stroke="#ff4d6d" stroke-opacity="0.46" stroke-width="2"/>
+    <polygon points="-36,-84 36,-84 84,-36 84,36 36,84 -36,84 -84,36 -84,-36" fill="none" stroke="#fb923c" stroke-opacity="0.40" stroke-width="1" stroke-dasharray="4 4"/>
+    <polygon points="-18,-42 18,-42 42,-18 42,18 18,42 -18,42 -42,18 -42,-18" fill="none" stroke="#fda4af" stroke-opacity="0.56" stroke-width="1"/>
+    <!-- 十字レティクル -->
+    <rect x="-190" y="-1" width="135" height="2" fill="#fb7185" fill-opacity="0.42"/>
+    <rect x="55" y="-1" width="135" height="2" fill="#fb7185" fill-opacity="0.42"/>
+    <rect x="-1" y="-170" width="2" height="115" fill="#fb7185" fill-opacity="0.42"/>
+    <rect x="-1" y="55" width="2" height="115" fill="#fb7185" fill-opacity="0.42"/>
+    <!-- 四隅ピクセルL字ブラケット -->
+    <path d="M -106 -76 V -106 H -76 M 76 -106 H 106 V -76 M -106 76 V 106 H -76 M 76 106 H 106 V 76" fill="none" stroke="#fda4af" stroke-opacity="0.68" stroke-width="3"/>
   </g>
 
-  <!-- 上昇アサルト・シェブロン矢印群 -->
-  <g fill="none" stroke="#fb923c" stroke-opacity="0.3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-    <polyline points="560,790 640,735 720,790"/>
-    <polyline points="580,730 640,685 700,730"/>
-    <polyline points="600,670 640,638 680,670"/>
+  <!-- 上昇アサルト・ピクセルシェブロン矢印群 -->
+  <g fill="none" stroke="#fb923c" stroke-opacity="0.38" stroke-width="3">
+    <polyline points="280,396 320,368 360,396"/>
+    <polyline points="290,366 320,342 350,366"/>
+    <polyline points="300,336 320,318 340,336"/>
   </g>
 
-  <!-- 火花パーティクル -->
+  <!-- 角型ピクセル火花パーティクル -->
   <g fill="#fdba74">
-    <circle cx="230" cy="280" r="3" opacity="0.65"/>
-    <circle cx="310" cy="520" r="2.2" opacity="0.55"/>
-    <circle cx="1020" cy="240" r="3.4" opacity="0.7"/>
-    <circle cx="960" cy="610" r="2.6" opacity="0.5"/>
-    <circle cx="480" cy="190" r="2.5" opacity="0.65"/>
-    <circle cx="810" cy="175" r="3" opacity="0.6"/>
-    <circle cx="150" cy="640" r="3" opacity="0.45"/>
-    <circle cx="1140" cy="490" r="2.5" opacity="0.55"/>
+    <rect x="114" y="139" width="3" height="3" opacity="0.7"/>
+    <rect x="154" y="259" width="2" height="2" opacity="0.6"/>
+    <rect x="509" y="119" width="3" height="3" opacity="0.75"/>
+    <rect x="479" y="304" width="2" height="2" opacity="0.55"/>
+    <rect x="239" y="94" width="3" height="3" opacity="0.7"/>
+    <rect x="404" y="87" width="3" height="3" opacity="0.65"/>
+    <rect x="74" y="319" width="3" height="3" opacity="0.5"/>
+    <rect x="569" y="244" width="2" height="2" opacity="0.6"/>
   </g>
 </svg>

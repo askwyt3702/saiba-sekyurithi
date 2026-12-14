@@ -368,6 +368,8 @@
   background-size: 112% 132%, 112% 132%;
   background-position: center var(--rm-parallax-y, 50%), center var(--rm-parallax-y, 50%);
   background-attachment: scroll;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
   box-shadow:
     inset 0 28px 42px rgba(2, 8, 20, 0.62),
     inset 0 -28px 42px rgba(2, 8, 20, 0.62);
@@ -414,7 +416,7 @@
   position: relative;
   min-width: 760px;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M24 36 L112 84 L208 44 L292 102 L244 196 L140 168 L56 228 L24 36 Z'/%3E%3Cpath d='M112 84 L140 168 L208 44 M244 196 L284 282 L168 268 L140 168 M56 228 L168 268 L92 308'/%3E%3C/g%3E%3Cg fill='%237dd3fc' fill-opacity='0.18'%3E%3Ccircle cx='24' cy='36' r='2'/%3E%3Ccircle cx='112' cy='84' r='2.5'/%3E%3Ccircle cx='208' cy='44' r='2'/%3E%3Ccircle cx='292' cy='102' r='2'/%3E%3Ccircle cx='244' cy='196' r='2.5'/%3E%3Ccircle cx='140' cy='168' r='2.5'/%3E%3Ccircle cx='56' cy='228' r='2'/%3E%3Ccircle cx='168' cy='268' r='2.2'/%3E%3Ccircle cx='284' cy='282' r='1.8'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' shape-rendering='crispEdges'%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M24 36 L112 84 L208 44 L292 102 L244 196 L140 168 L56 228 L24 36 Z'/%3E%3Cpath d='M112 84 L140 168 L208 44 M244 196 L284 282 L168 268 L140 168 M56 228 L168 268 L92 308'/%3E%3C/g%3E%3Cg fill='%237dd3fc' fill-opacity='0.22'%3E%3Crect x='22' y='34' width='4' height='4'/%3E%3Crect x='110' y='82' width='4' height='4'/%3E%3Crect x='206' y='42' width='4' height='4'/%3E%3Crect x='290' y='100' width='4' height='4'/%3E%3Crect x='242' y='194' width='4' height='4'/%3E%3Crect x='138' y='166' width='4' height='4'/%3E%3Crect x='54' y='226' width='4' height='4'/%3E%3Crect x='166' y='266' width='4' height='4'/%3E%3Crect x='282' y='280' width='4' height='4'/%3E%3C/g%3E%3C/svg%3E"),
     repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.045) 0 1px, transparent 1px 54px),
     repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.03) 0 1px, transparent 1px 51px);
   background-size: 320px 320px, 54px 54px, 51px 51px;

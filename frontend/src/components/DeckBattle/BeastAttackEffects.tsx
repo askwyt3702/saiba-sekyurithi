@@ -90,7 +90,7 @@ export function BeastAttackEffects({ frame, light = false, high = false, shake =
   });
 
   return <svg ref={layer} className="db-beast-fx" data-kind={kind} data-stage={stage} data-crimson={crimson}
-    data-blocked={blocked || undefined} data-shake={shake || undefined} aria-hidden="true"
+    data-blocked={blocked || undefined} data-shake={shake || undefined} shapeRendering="crispEdges" aria-hidden="true"
     viewBox={points ? `0 0 ${points.width} ${points.height}` : undefined} style={style}>
     {points && <>
       {stage === 'windup' && <g transform={`translate(${from.x} ${from.y})`}>

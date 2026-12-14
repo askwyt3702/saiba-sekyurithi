@@ -6,8 +6,10 @@ import { startUiScaling } from './uiScale'
 import { applyLiteMode } from './game/performanceMode'
 import { startPlayerSync } from './game/deckbattle/defaultPlayerSync'
 import { AchievementToastHost } from './components/Achievements/AchievementToast'
+import { installUprightTextEntry } from './components/MobileLandscapeGuard/UprightTextEntry'
 
 startUiScaling()
+installUprightTextEntry()
 applyLiteMode()
 startPlayerSync()
 
