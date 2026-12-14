@@ -146,6 +146,7 @@ import type {
   QuizDifficultyMode,
   RelicId,
   RunEventId,
+  RunNodeKind,
   RunState,
   StartBonusId,
   ToolId,
@@ -557,7 +558,21 @@ import './BattleMotion.css';
 import './ForbiddenRoot.css';
 import './CyberCard.css';
 import './PixelDock.css';
+import './SceneTransition.css';
+import { isLiteModeEnabled } from '../../game/performanceMode';
 import { CardName } from './CardName';
+
+const NODE_TRANSITION_META: Record<RunNodeKind, { kicker: string; title: string; icon: GameIconName }> = {
+  start: { kicker: 'BOOT SECTOR', title: '起動エリア', icon: 'start' },
+  battle: { kicker: 'ENGAGE // COMBAT', title: '戦闘エリアへ突入', icon: 'battle' },
+  elite: { kicker: 'WARNING // ELITE', title: '強敵エリアへ突入', icon: 'elite' },
+  boss: { kicker: 'CRITICAL // BOSS', title: 'ボス領域へ突入', icon: 'boss' },
+  event: { kicker: 'DIAGNOSTIC // QUIZ', title: 'セキュリティクイズ', icon: 'quiz' },
+  shop: { kicker: 'BLACK MARKET', title: '闇市へ接続', icon: 'shop' },
+  rest: { kicker: 'SAFE NODE // REST', title: '休憩エリア', icon: 'rest' },
+  cache: { kicker: 'DATA CACHE', title: 'データキャッシュ', icon: 'cache' },
+  mystery: { kicker: 'ANOMALY // EVENT', title: 'ハプニング発生', icon: 'mystery' },
+};
 
 const TURN_CUE_MS = 750;
 const ENEMY_STEP_MS = 420;
@@ -1288,6 +1303,25 @@ export function DeckBattle({
   }, []);
   const { hoverProps, previewCard, clearPreview, hasHovered, hoverStore } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
+  const [nodeTransition, setNodeTransition] = useState<{
+    variant: RunNodeKind | 'return';
+    act: number;
+    floor: number;
+    floorCount: number;
+    kicker: string;
+    title: string;
+    sub?: string;
+    icon: GameIconName;
+    phase: 'closing' | 'hold' | 'opening';
+  } | null>(null);
+  const nodeTransitionTimersRef = useRef<number[]>([]);
+  const nodeTransitionOpenRef = useRef<(() => void) | null>(null);
+  const clearNodeTransitionTimers = useCallback(() => {
+    for (const id of nodeTransitionTimersRef.current) window.clearTimeout(id);
+    nodeTransitionTimersRef.current = [];
+    nodeTransitionOpenRef.current = null;
+  }, []);
+  useEffect(() => () => clearNodeTransitionTimers(), [clearNodeTransitionTimers]);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
   const [run, setRun] = useState<RunState>(
     () => checkpoint?.run ?? initialTutorial?.run ?? (forbiddenPreview ? createRun() : createInitialRun()),
@@ -2551,25 +2585,137 @@ export function DeckBattle({
     setPhase('battle');
   };
 
-  /** マスを終えたらマップに戻り、次のマスを選んでもらう */
+  const runSceneTransition = (
+    spec: {
+      variant: RunNodeKind | 'return';
+      act: number;
+      floor: number;
+      floorCount: number;
+      kicker: string;
+      title: string;
+      sub?: string;
+      icon: GameIconName;
+      closeMs: number;
+      holdMs: number;
+      openMs: number;
+    },
+    onCommit: () => void,
+  ) => {
+    const reduceMotion = isLiteModeEnabled() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const closeMs = reduceMotion ? 90 : spec.closeMs;
+    const holdMs = reduceMotion ? 160 : spec.holdMs;
+    const openMs = reduceMotion ? 120 : spec.openMs;
+
+    clearNodeTransitionTimers();
+    setNodeTransition({
+      variant: spec.variant,
+      act: spec.act,
+      floor: spec.floor,
+      floorCount: spec.floorCount,
+      kicker: spec.kicker,
+      title: spec.title,
+      sub: spec.sub,
+      icon: spec.icon,
+      phase: 'closing',
+    });
+
+    const startOpening = () => {
+      for (const id of nodeTransitionTimersRef.current) window.clearTimeout(id);
+      nodeTransitionOpenRef.current = null;
+      setNodeTransition((prev) => (prev ? { ...prev, phase: 'opening' } : null));
+      const tEnd = window.setTimeout(() => {
+        setNodeTransition(null);
+        nodeTransitionTimersRef.current = [];
+      }, openMs);
+      nodeTransitionTimersRef.current = [tEnd];
+    };
+
+    const tCommit = window.setTimeout(() => {
+      onCommit();
+      setNodeTransition((prev) => (prev ? { ...prev, phase: 'hold' } : null));
+      nodeTransitionOpenRef.current = startOpening;
+      const tOpen = window.setTimeout(startOpening, holdMs);
+      nodeTransitionTimersRef.current = [tOpen];
+    }, closeMs);
+    nodeTransitionTimersRef.current = [tCommit];
+  };
+
+  /** マスを終えたら切り替え演出をはさんでマップに戻り、次のマスを選んでもらう */
   const goToMap = (nextRun: RunState) => {
-    stopAttackVideo();
-    stopSpriteSeq();
-    setRun(nextRun);
-    setSelectedUid(null);
-    setDeckView(null);
-    setNotice(null);
-    setPlayback(null);
-    setFx([]);
-    setBanner(null);
-    setPhase(awaitingIntermission(nextRun) && nextRun.intermission?.step === 'cleared' ? 'act_clear' : 'map');
+    if (nodeTransition) return;
+    const nextPhase = awaitingIntermission(nextRun) && nextRun.intermission?.step === 'cleared' ? 'act_clear' : 'map';
+    const isActClear = nextPhase === 'act_clear';
+    playSound('scan');
+    runSceneTransition(
+      {
+        variant: 'return',
+        act: nextRun.act ?? 1,
+        floor: getCurrentFloor(nextRun),
+        floorCount: nextRun.map.floorCount,
+        kicker: isActClear ? 'ACT CLEARED // NEXT LAYER' : 'SECTOR CLEARED // ROUTE MAP',
+        title: isActClear ? '次フェーズへ移行' : 'マップへ帰還',
+        sub: isActClear ? 'インターミッションへ進みます' : '次の進行ルートを選択してください',
+        icon: 'map',
+        closeMs: 260,
+        holdMs: 480,
+        openMs: 320,
+      },
+      () => {
+        stopAttackVideo();
+        stopSpriteSeq();
+        setPostBattle(null);
+        setEventView(null);
+        setMysteryView(null);
+        setRestSummary(null);
+        setRun(nextRun);
+        setSelectedUid(null);
+        setDeckView(null);
+        setNotice(null);
+        setPlayback(null);
+        setFx([]);
+        setBanner(null);
+        setPhase(nextPhase);
+      },
+    );
   };
 
   const onChooseMapNode = (nodeId: string) => {
-    playSound('click');
+    if (nodeTransition) return;
     const nextRun = moveToNode(run, nodeId);
-    enterNode(nextRun);
-    setRun(nextRun);
+    const targetNode = getCurrentNode(nextRun);
+    if (!targetNode) {
+      playSound('click');
+      enterNode(nextRun);
+      setRun(nextRun);
+      return;
+    }
+    const meta = NODE_TRANSITION_META[targetNode.kind];
+    const sub = targetNode.enemyIds?.length
+      ? describeEnemyGroup(targetNode.enemyIds)
+      : targetNode.kind === 'event'
+        ? (targetNode.eventId === 'patch' ? 'パッチ適用（修正プログラム）' : '脆弱性診断（弱点の見つけ方）')
+        : undefined;
+
+    playSound(targetNode.kind === 'boss' ? 'alert' : 'scan');
+    runSceneTransition(
+      {
+        variant: targetNode.kind,
+        act: nextRun.act ?? 1,
+        floor: getCurrentFloor(nextRun),
+        floorCount: nextRun.map.floorCount,
+        kicker: meta.kicker,
+        title: meta.title,
+        sub,
+        icon: meta.icon,
+        closeMs: 280,
+        holdMs: 580,
+        openMs: 320,
+      },
+      () => {
+        enterNode(nextRun);
+        setRun(nextRun);
+      },
+    );
   };
 
   const onChooseStartBonus = (bonusId: StartBonusId) => {
@@ -2605,7 +2751,6 @@ export function DeckBattle({
 
   const onFinishMystery = () => {
     playSound('click');
-    setMysteryView(null);
     goToMap(run);
   };
 
@@ -2624,7 +2769,6 @@ export function DeckBattle({
 
   const onFinishRest = () => {
     playSound('click');
-    setRestSummary(null);
     goToMap(run);
   };
 
@@ -2955,7 +3099,6 @@ export function DeckBattle({
     const withReward = pickRewardCard(run, defId);
     playSound('click');
     if (defId) updateProfileForRun(run, (p) => recordDiscovery(p, [defId], []));
-    setPostBattle(null);
     goToMap(recordResources(run, withReward));
   };
 
@@ -2963,7 +3106,6 @@ export function DeckBattle({
     playSound('recover');
     const compressed = removeCardFromDeck(run, cardUid);
     if (compressed === run) return;
-    setPostBattle(null);
     goToMap(compressed);
   };
 
@@ -3058,7 +3200,6 @@ export function DeckBattle({
 
   const onFinishEvent = () => {
     playSound('click');
-    setEventView(null);
     goToMap(run);
   };
 
@@ -4948,6 +5089,31 @@ export function DeckBattle({
       {phase === 'battle' && awakening !== null && (
         <BeastAwakeningOverlay onStage={setAwakening} onFinish={finishAwakening} />
       )}
+      {nodeTransition && (
+        <div
+          className={`db-node-transition db-node-transition--${nodeTransition.variant} db-node-transition--${nodeTransition.phase}`}
+          aria-hidden="true"
+          onClick={() => nodeTransitionOpenRef.current?.()}
+        >
+          <div className="db-node-transition__shutter db-node-transition__shutter--top" />
+          <div className="db-node-transition__shutter db-node-transition__shutter--bottom" />
+          <div className="db-node-transition__plate">
+            <span className="db-node-transition__kicker">
+              ACT {nodeTransition.act} // FLOOR {nodeTransition.floor}/{nodeTransition.floorCount} · {nodeTransition.kicker}
+            </span>
+            <h2 className="db-node-transition__title">
+              <GameIcon name={nodeTransition.icon} /> {nodeTransition.title}
+            </h2>
+            {nodeTransition.sub && <p className="db-node-transition__sub">{nodeTransition.sub}</p>}
+            <div className="db-node-transition__bar">
+              <span className="db-node-transition__bar-fill" />
+            </div>
+            {nodeTransition.phase === 'hold' && (
+              <span className="db-node-transition__hint">クリックでスキップ</span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -5448,8 +5614,29 @@ function EventScreen({
   const selectedChoice = question.choices.find((c) => c.id === selectedChoiceId);
   const correctChoice = question.choices.find((c) => c.isCorrect);
   const filteredOutChoiceId = reconUsed ? getFilteredOutQuizChoiceId(question) : null;
-  // 1問目の報酬(経験値を渡すカード)は、カード一覧を画面いっぱいに重ねて選ぶ(CardUpgradePicker)。目のボタンで隠すと後ろの解説が見える
-  const choosingXp = isCorrect === true && !stepRewardDone && step === 1;
+  const verdictKey = selectedChoiceId !== null ? `${eventId}-${step}-${question.id}-${selectedChoiceId}` : null;
+  const [dismissedVerdictKey, setDismissedVerdictKey] = useState<string | null>(null);
+  const showVerdict = verdictKey !== null && dismissedVerdictKey !== verdictKey && !stepRewardDone && xpGain === null;
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showVerdict || !verdictKey) return;
+    const reduceMotion = isLiteModeEnabled() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => {
+      setDismissedVerdictKey(verdictKey);
+    }, reduceMotion ? 750 : 1500);
+    return () => window.clearTimeout(timer);
+  }, [showVerdict, verdictKey]);
+
+  useEffect(() => {
+    if (selectedChoiceId === null || showVerdict) return;
+    if (isCorrect === true && step === 1 && !stepRewardDone) return;
+    const reduceMotion = isLiteModeEnabled() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    feedbackRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  }, [selectedChoiceId, showVerdict, isCorrect, step, stepRewardDone]);
+
+  // 1問目の報酬(経験値を渡すカード)は、正解カットインを見せてからカード一覧を画面いっぱいに重ねて選ぶ(CardUpgradePicker)
+  const choosingXp = isCorrect === true && !stepRewardDone && step === 1 && !showVerdict;
   const [xpListHidden, setXpListHidden] = useState(false);
   const stage = useRef<HTMLElement>(null);
   const covered = choosingXp && !xpListHidden;
@@ -5601,7 +5788,7 @@ function EventScreen({
           </div>
         )}
         {selectedChoice && (
-          <div className={`db-event-feedback ${isCorrect ? 'db-event-feedback--ok' : 'db-event-feedback--ng'}`}>
+          <div ref={feedbackRef} className={`db-event-feedback ${isCorrect ? 'db-event-feedback--ok' : 'db-event-feedback--ng'}`}>
             <div className="db-event-feedback__badge">
               {isCorrect
                 ? <><GameIcon name="check" /> {step}問目 正解！</>
@@ -5762,10 +5949,40 @@ function EventScreen({
       </section>
       {previewNode}
     </main>
+    {showVerdict && verdictKey && isCorrect !== null && (
+      <div
+        className={`db-quiz-verdict ${isCorrect ? 'db-quiz-verdict--ok' : 'db-quiz-verdict--ng'}`}
+        role="status"
+        aria-live="assertive"
+        onClick={() => setDismissedVerdictKey(verdictKey)}
+      >
+        <div className="db-quiz-verdict__card">
+          <span className="db-quiz-verdict__kicker">
+            {isCorrect ? '// ACCESS GRANTED' : '// ACCESS DENIED'}
+          </span>
+          <h2 className="db-quiz-verdict__headline">
+            <GameIcon name={isCorrect ? 'check' : 'cross'} />
+            {isCorrect ? (step === 3 ? 'PERFECT!!' : 'CORRECT!!') : 'MISS'}
+          </h2>
+          <p className="db-quiz-verdict__reward">
+            {isCorrect
+              ? step === 1
+                ? `1問目 正解！ → 経験値 +${getQuizXpReward(run)} 獲得`
+                : step === 2
+                  ? '2問目 連続正解！ → ボーナス選択'
+                  : '3問目 パーフェクト達成！ → 特賞獲得'
+              : hpLost > 0
+                ? `不正解（HP -${hpLost}）`
+                : '不正解（ペナルティなし）'}
+          </p>
+          <span className="db-quiz-verdict__hint">クリックでスキップ</span>
+        </div>
+      </div>
+    )}
     {choosingXp && (
       <div className="db-event-xp-layer">
         <CardUpgradePicker
-          title={<><GameIcon name="levelUp" /> 経験値 +{getQuizXpReward(run)} を与える</>}
+          title={<><GameIcon name="check" /> 正解！経験値 +{getQuizXpReward(run)} を与える</>}
           description="1問目報酬: 経験値を与えるカードを1枚選んでください。"
           cards={battleXpCandidates(run)}
           getPreview={(uid) => quizXpPreview(run, uid)}
