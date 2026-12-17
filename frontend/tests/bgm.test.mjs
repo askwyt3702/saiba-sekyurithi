@@ -150,3 +150,55 @@ test('Elite battle BGM track loops, respects volume/mute, and resets when leavin
   assert.equal(eliteTrack.paused, true);
   assert.equal(eliteTrack.currentTime, 0);
 });
+
+test('Normal battle BGM jumps from its loop end back to its loop start, and stops watching after leaving', () => {
+  const tracks = [];
+  const storage = new Map();
+  const timers = new Map();
+  let nextTimer = 1;
+  class Audio {
+    paused = true;
+    currentTime = 0;
+    loop = false;
+    src = '';
+    volume = 1;
+    constructor() { tracks.push(this); }
+    async play() { this.paused = false; }
+    pause() { this.paused = true; }
+  }
+  const window = {
+    Audio,
+    addEventListener: () => {},
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+  };
+  const context = {
+    window,
+    setInterval: (fn) => { const id = nextTimer++; timers.set(id, fn); return id; },
+    clearInterval: (id) => timers.delete(id),
+  };
+  const { bgm, BGM_TRACKS, BGM_LOOP_POINTS, BGM_TRACK_LEVEL, setBgmVolume } = load(context);
+  const points = BGM_LOOP_POINTS.battle;
+  assert.ok(points && points.start < points.end, 'battle track has a loop range');
+  bgm.preloadBeast('/');
+  const battleTrack = tracks.find((t) => t.src.endsWith(BGM_TRACKS.battle));
+  assert.ok(battleTrack, 'battle audio element is preloaded');
+  setBgmVolume(0.5);
+  bgm.setScene('battle');
+  assert.equal(battleTrack.paused, false);
+  assert.equal(battleTrack.volume, Math.min(1, 0.5 * BGM_TRACK_LEVEL.battle));
+  bgm.setScene('battle');
+  assert.equal(timers.size, 1, 'only one loop watcher at a time');
+
+  const tick = () => [...timers.values()].forEach((fn) => fn());
+  battleTrack.currentTime = points.end - 1;
+  tick();
+  assert.equal(battleTrack.currentTime, points.end - 1, 'no jump before the loop end');
+  battleTrack.currentTime = points.end + 0.01;
+  tick();
+  assert.ok(Math.abs(battleTrack.currentTime - (points.start + 0.01)) < 1e-9, 'jumps back by the overshoot');
+
+  bgm.setScene('map');
+  assert.equal(timers.size, 0, 'loop watcher stops when the battle ends');
+  assert.equal(battleTrack.paused, true);
+  assert.equal(battleTrack.currentTime, 0);
+});

@@ -3308,6 +3308,8 @@ export function DeckBattle({
     music = 'elite';
   } else if (phase === 'battle' && isBoss && run.act >= 1 && run.act <= 3) {
     music = 'actBoss';
+  } else if (phase === 'battle') {
+    music = 'battle';
   }
   const beastBackground = awakening === 'quiet' ? 'phase1'
     : music === 'phase1' || music === 'phase2' ? music : undefined;

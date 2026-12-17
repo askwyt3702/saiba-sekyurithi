@@ -18,8 +18,21 @@ export const BGM_TRACKS = {
   title: 'audio/bgm/title_theme.mp3',
   map: 'audio/bgm/map_theme.mp3',
   elite: 'audio/bgm/elite_theme.m4a',
+  battle: 'audio/bgm/battle_theme.mp3',
   gameover: 'audio/bgm/gameover_theme.mp3',
 } as const;
+type TrackKey = keyof typeof BGM_TRACKS;
+
+// 曲の途中でループさせる位置(秒)。曲の頭の無音と最後の締めくくりを飛ばし、つなぎ目で音が途切れないようにする。
+// end は start と同じフレーズが始まる位置を波形から探して決めた(通常戦闘曲:約133BPMで79小節)
+export const BGM_LOOP_POINTS: Partial<Record<TrackKey, { start: number; end: number }>> = {
+  battle: { start: 0.56, end: 142.55 },
+};
+
+// 曲ごとの音量(BGM音量の設定に掛ける)。指定がない曲は 0.55。
+// 通常戦闘曲は元の音源が小さいため、マップ曲とほぼ同じ大きさに聞こえるよう上げている
+const DEFAULT_TRACK_LEVEL = 0.55;
+export const BGM_TRACK_LEVEL: Partial<Record<TrackKey, number>> = { battle: 1 };
 
 export type BgmScene = 'ambient' | 'silent' | keyof typeof BGM_TRACKS;
 
@@ -106,6 +119,7 @@ class BgmEngine {
   private trackGain = 1;
   private pending: Promise<void> | undefined;
   private fading: GainNode | undefined;
+  private loopTimer: ReturnType<typeof setInterval> | undefined;
 
   private readonly onVisibility = () => {
     if (!this.ctx) return;
@@ -166,6 +180,7 @@ class BgmEngine {
     this.active = undefined;
     this.pending = undefined;
     this.trackGain = 1;
+    this.stopLoopWatch();
     this.scene = scene;
     if (scene !== 'ambient') this.stopSynth(scene !== 'silent');
     this.refresh();
@@ -176,6 +191,7 @@ class BgmEngine {
       this.active?.pause();
       this.pending = undefined;
       this.stopSynth(true);
+      this.stopLoopWatch();
       return;
     }
     if (this.scene === 'ambient') this.startSynth();
@@ -185,12 +201,30 @@ class BgmEngine {
       this.bindGestures();
       this.refreshVolume();
       this.playTrack();
+      this.watchLoop();
     }
+  }
+
+  /** ループ位置が決まっている曲は、終わりの位置に来たら start へ戻す */
+  private watchLoop(): void {
+    if (this.loopTimer || !BGM_LOOP_POINTS[this.scene as TrackKey] || typeof setInterval !== 'function') return;
+    this.loopTimer = setInterval(() => {
+      const points = BGM_LOOP_POINTS[this.scene as TrackKey];
+      const track = this.active;
+      if (!points || !track || track.paused) return;
+      if (track.currentTime >= points.end) track.currentTime = points.start + (track.currentTime - points.end);
+    }, 20);
+  }
+
+  private stopLoopWatch(): void {
+    if (this.loopTimer) clearInterval(this.loopTimer);
+    this.loopTimer = undefined;
   }
 
   refreshVolume(): void {
     const volume = getBgmVolume();
-    if (this.active) this.active.volume = volume * 0.55 * this.trackGain;
+    const level = BGM_TRACK_LEVEL[this.scene as TrackKey] ?? DEFAULT_TRACK_LEVEL;
+    if (this.active) this.active.volume = Math.min(1, volume * level * this.trackGain);
     if (this.master && this.ctx) {
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
       this.master.gain.setTargetAtTime(MASTER_VOLUME * volume, this.ctx.currentTime, 0.04);
