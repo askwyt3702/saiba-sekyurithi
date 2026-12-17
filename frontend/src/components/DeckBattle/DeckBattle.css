@@ -238,6 +238,7 @@
   align-items: flex-start;
   gap: 36px;
   min-width: 0;
+  contain: layout style;
 }
 
 .db-fighter {
@@ -2201,6 +2202,7 @@
 
 .db-enemy--targetable .db-enemy__stage::before {
   border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.5);
   animation: db-target-pulse 1.1s ease-in-out infinite;
 }
 
@@ -2796,6 +2798,7 @@
   flex: 1;
   min-width: 0;
   overflow: visible;
+  contain: layout style;
 }
 
 .db-btn--end {
@@ -2825,6 +2828,7 @@
   font-family: inherit;
   text-align: center;
   cursor: pointer;
+  contain: layout style;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -3220,8 +3224,8 @@
 }
 
 @keyframes db-target-pulse {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25); }
-  50% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.55); }
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

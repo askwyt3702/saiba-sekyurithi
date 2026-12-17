@@ -299,6 +299,15 @@ code {
 :root[data-lite-mode='true'] .db-enemy-art__pulse,
 :root[data-lite-mode='true'] .db-energy,
 :root[data-lite-mode='true'] .db-energy::after,
+:root[data-lite-mode='true'] .db-energy__core,
+:root[data-lite-mode='true'] .db-energy__halo,
+:root[data-lite-mode='true'] .db-end-turn__core,
+:root[data-lite-mode='true'] .db-end-turn__core::after,
+:root[data-lite-mode='true'] .db-end-turn__halo,
+:root[data-lite-mode='true'] .db-end-turn__pip,
+:root[data-lite-mode='true'] .rm-edge--next,
+:root[data-lite-mode='true'] .rm-edge--preview,
+:root[data-lite-mode='true'] .rm-node--next,
 :root[data-lite-mode='true'] .db-intent--attack,
 :root[data-lite-mode='true'] .ms-scan-beam,
 :root[data-lite-mode='true'] .ms-status-dot,
@@ -311,7 +320,9 @@ code {
 
 :root[data-lite-mode='true'] .db-fighter__poses--human,
 :root[data-lite-mode='true'] .db-fighter__avatar--seq-glow-attack,
-:root[data-lite-mode='true'] .db-fighter__avatar--seq-glow-guard {
+:root[data-lite-mode='true'] .db-fighter__avatar--seq-glow-guard,
+:root[data-lite-mode='true'] .db-shell .db-energy,
+:root[data-lite-mode='true'] .db-shell .db-end-turn {
   filter: none !important;
 }
 

@@ -29,7 +29,8 @@ export default defineConfig({
     host: true,
     port: 5173,
     watch: {
-      usePolling: true,
+      // ネイティブWindowsではOS監視を使いCPU負荷を抑える（Docker/WSLのみ環境変数でポーリング有効化）
+      usePolling: process.env.CHOKIDAR_USEPOLLING === 'true',
     },
   },
 })
