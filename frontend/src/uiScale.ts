@@ -21,11 +21,67 @@ export function computeUiScale(viewportWidth: number, viewportHeight: number): n
   return Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, fit));
 }
 
-export function isPortraitBlocked(viewportWidth: number, viewportHeight: number): boolean {
+export interface DeviceCapabilities {
+  coarsePointer?: boolean;
+  hoverNone?: boolean;
+  maxTouchPoints?: number;
+  userAgent?: string;
+}
+
+/**
+ * 縦画面ガード（「スマホを横画面にしてください」）やスマホ横画面レイアウトの対象となる
+ * モバイル／タッチ主体端末かを判定する。
+ * Mac / Windows / Linux などのPCブラウザでは、ウィンドウが縦長・半画面でもスマホ扱いしない。
+ */
+export function isMobilePortraitDevice(caps: DeviceCapabilities): boolean {
+  const ua = caps.userAgent ?? '';
+  const touchPoints = caps.maxTouchPoints ?? 0;
+
+  // 1. 明示的なスマホ／タブレット UA（アプリ内ブラウザ含む）
+  if (/iPhone|iPod|iPad|Android|Mobile|Windows Phone/i.test(ua)) {
+    return true;
+  }
+
+  // 2. macOS（Mac）は非タッチ (maxTouchPoints === 0) かつマウス／トラックパッド主体。
+  //    iPadOS 13+ のデスクトップ表示は UA が Macintosh になるが、タッチ対応かつ coarse/hover:none になる。
+  if (/Macintosh|Mac OS X/i.test(ua)) {
+    return touchPoints > 0 && Boolean(caps.coarsePointer || caps.hoverNone);
+  }
+
+  // 3. Windows / Linux 等のデスクトップ OS は、縦長ウィンドウやタッチ対応ノートPCでもスマホ扱いしない
+  if (/Windows NT|X11;|Linux/i.test(ua) && !/Android/i.test(ua)) {
+    return false;
+  }
+
+  // 4. その他の環境（テスト環境や未知のタッチ端末）はポインタ特性で判定
+  return Boolean(caps.coarsePointer || caps.hoverNone);
+}
+
+export function detectMobilePortraitDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const coarsePointer = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(pointer: coarse)').matches
+    : false;
+  const hoverNone = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(hover: none)').matches
+    : false;
+  const maxTouchPoints = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints ?? 0) : 0;
+  const userAgent = typeof navigator !== 'undefined' ? (navigator.userAgent ?? '') : '';
+  return isMobilePortraitDevice({ coarsePointer, hoverNone, maxTouchPoints, userAgent });
+}
+
+export function isPortraitBlocked(viewportWidth: number, viewportHeight: number, isMobile = true): boolean {
+  if (!isMobile) return false;
   return viewportHeight > viewportWidth && viewportWidth < PORTRAIT_BLOCK_MAX_WIDTH;
 }
 
-export function isCompactLandscape(viewportWidth: number, viewportHeight: number, scale: number): boolean {
+export function isCompactLandscape(
+  viewportWidth: number,
+  viewportHeight: number,
+  scale: number,
+  isMobile = true,
+): boolean {
+  if (!isMobile) return false;
   return viewportWidth >= viewportHeight && (scale < COMPACT_LANDSCAPE_SCALE || viewportHeight <= 520);
 }
 
@@ -161,18 +217,19 @@ export interface UiLayout {
 export function resolveUiLayout(
   viewport: { width: number; height: number },
   virtualLandscape: VirtualLandscapeMode = null,
+  isMobile = true,
 ): UiLayout {
   const width = Math.max(1, viewport.width);
   const height = Math.max(1, viewport.height);
 
-  if (!isPortraitBlocked(width, height)) {
+  if (!isPortraitBlocked(width, height, isMobile)) {
     const scale = computeUiScale(width, height);
     return {
       mode: 'native',
       scale,
       appWidth: width / scale,
       appHeight: height / scale,
-      compactLandscape: isCompactLandscape(width, height, scale),
+      compactLandscape: isCompactLandscape(width, height, scale, isMobile),
     };
   }
 
@@ -182,7 +239,7 @@ export function resolveUiLayout(
   const landscapeScale = computeUiScale(landscapeWidth, landscapeHeight);
   const appWidth = landscapeWidth / landscapeScale;
   const appHeight = landscapeHeight / landscapeScale;
-  const compactLandscape = isCompactLandscape(landscapeWidth, landscapeHeight, landscapeScale);
+  const compactLandscape = isCompactLandscape(landscapeWidth, landscapeHeight, landscapeScale, isMobile);
 
   if (virtualLandscape) {
     return { mode: 'virtual-landscape', scale: landscapeScale, appWidth, appHeight, compactLandscape };
@@ -240,6 +297,7 @@ export function getViewportSize(): { width: number; height: number } {
 
 export function detectTouchUi(): boolean {
   if (typeof window === 'undefined') return false;
+  if (!detectMobilePortraitDevice()) return false;
   const coarse = typeof window.matchMedia === 'function' &&
     (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches);
   if (coarse) return true;
@@ -358,12 +416,13 @@ function applyUiScale(): void {
   const prevTouch = currentTouchUi;
   const prevVirtual = currentVirtualLandscape;
 
-  if (!isPortraitBlocked(raw.width, raw.height)) {
-    // ブラウザ自体が横画面（またはPC幅）になった瞬間に仮想回転を自動解除してネイティブ表示へ戻す
+  const mobileDevice = detectMobilePortraitDevice();
+  if (!isPortraitBlocked(raw.width, raw.height, mobileDevice)) {
+    // ブラウザ自体が横画面（またはPC幅・PCブラウザ）になった瞬間に仮想回転を自動解除してネイティブ表示へ戻す
     manualVirtualLandscape = null;
   }
   // 向きの判定と倍率は、どちらも実際の表示領域(raw)だけから決める(端末の角度・傾きでは回さない)
-  const layout = resolveUiLayout(raw, manualVirtualLandscape);
+  const layout = resolveUiLayout(raw, manualVirtualLandscape, mobileDevice);
   currentScale = layout.scale;
   currentPortraitBlocked = layout.mode === 'portrait-blocked';
   currentVirtualLandscape = layout.mode === 'virtual-landscape' ? manualVirtualLandscape : null;
@@ -422,7 +481,7 @@ function handleDeviceOrientation(event: DeviceOrientationEvent): void {
     return;
   }
   const raw = getViewportSize();
-  if (!isPortraitBlocked(raw.width, raw.height)) {
+  if (!isPortraitBlocked(raw.width, raw.height, detectMobilePortraitDevice())) {
     pendingTiltMode = null;
     pendingTiltSince = 0;
     return;

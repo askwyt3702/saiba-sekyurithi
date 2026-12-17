@@ -19,6 +19,7 @@ const {
   resolveViewportSize,
   detectVirtualLandscapeFromTilt,
   detectVirtualLandscapeFromScreenAngle,
+  isMobilePortraitDevice,
   MIN_UI_SCALE,
   MAX_UI_SCALE,
 } = module.exports;
@@ -206,7 +207,17 @@ test('resolveUiLayout only rotates into virtual landscape when it was chosen, an
 });
 
 /** uiScale.ts を、寸法や向きを差し替えられる偽のブラウザの中で読み込む */
-function loadInFakeBrowser({ width, height, landscapeMedia, angle = 0, legacyOrientation = 0 }) {
+function loadInFakeBrowser({
+  width,
+  height,
+  landscapeMedia,
+  angle = 0,
+  legacyOrientation = 0,
+  userAgent = 'test',
+  maxTouchPoints = 5,
+  coarsePointer = true,
+  hoverNone = true,
+}) {
   const listeners = new Map();
   const add = (target) => (type, fn) => {
     const key = `${target}:${type}`;
@@ -237,7 +248,9 @@ function loadInFakeBrowser({ width, height, landscapeMedia, angle = 0, legacyOri
     matchMedia: (query) => ({
       get matches() {
         if (query === '(orientation: landscape)') return state.landscapeMedia;
-        return query === '(pointer: coarse)' || query === '(hover: none)';
+        if (query === '(pointer: coarse)') return coarsePointer;
+        if (query === '(hover: none)') return hoverNone;
+        return false;
       },
       addEventListener: add(`mql${query}`),
     }),
@@ -253,7 +266,7 @@ function loadInFakeBrowser({ width, height, landscapeMedia, angle = 0, legacyOri
   class Event {
     constructor(type) { this.type = type; }
   }
-  const sandbox = { window, document, navigator: { maxTouchPoints: 5, userAgent: 'test' }, Event, Date };
+  const sandbox = { window, document, navigator: { maxTouchPoints, userAgent }, Event, Date };
   const mod = { exports: {} };
   runInNewContext('(function(module, exports) {' + outputText + '\n})', sandbox)(mod, mod.exports);
   const resize = (w, h, media = w >= h) => {
@@ -403,4 +416,64 @@ test('Virtual landscape survives the keyboard opening and closing around the upr
   env.fire('window', 'resize');
   assert.equal(env.api.getVirtualLandscape(), null);
   assert.equal(env.api.getPortraitBlocked(), false);
+});
+
+test('isMobilePortraitDevice excludes macOS/Windows/Linux PCs while keeping phones and iPadOS', () => {
+  const macUa = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+  assert.equal(isMobilePortraitDevice({ userAgent: macUa, maxTouchPoints: 0, coarsePointer: false, hoverNone: false }), false);
+  assert.equal(isMobilePortraitDevice({ userAgent: macUa, maxTouchPoints: 0, coarsePointer: false, hoverNone: true }), false);
+  assert.equal(isMobilePortraitDevice({ userAgent: macUa, maxTouchPoints: 5, coarsePointer: false, hoverNone: false }), false);
+
+  const winUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36';
+  assert.equal(isMobilePortraitDevice({ userAgent: winUa, maxTouchPoints: 10, coarsePointer: true, hoverNone: false }), false);
+
+  const linuxUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36';
+  assert.equal(isMobilePortraitDevice({ userAgent: linuxUa, maxTouchPoints: 0, coarsePointer: false, hoverNone: false }), false);
+
+  const iphoneUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
+  assert.equal(isMobilePortraitDevice({ userAgent: iphoneUa, maxTouchPoints: 5, coarsePointer: true, hoverNone: true }), true);
+
+  const androidUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36';
+  assert.equal(isMobilePortraitDevice({ userAgent: androidUa, maxTouchPoints: 5, coarsePointer: true, hoverNone: true }), true);
+
+  // iPadOS 13+ のデスクトップ表示 (UA は Macintosh だがタッチ主体)
+  assert.equal(isMobilePortraitDevice({ userAgent: macUa, maxTouchPoints: 5, coarsePointer: true, hoverNone: true }), true);
+
+  // PC では縦長・半画面でもブロックされず native レイアウトのままになる
+  assert.equal(isPortraitBlocked(720, 900, false), false);
+  const desktopPortraitLayout = resolveUiLayout({ width: 720, height: 900 }, null, false);
+  assert.equal(desktopPortraitLayout.mode, 'native');
+  assert.equal(desktopPortraitLayout.compactLandscape, false);
+});
+
+test('Mac browser in narrow, half-screen, or portrait window never triggers mobile portrait guard', () => {
+  const macUa = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+  const env = loadInFakeBrowser({
+    width: 720,
+    height: 900,
+    userAgent: macUa,
+    maxTouchPoints: 0,
+    coarsePointer: false,
+    hoverNone: false,
+  });
+  env.api.startUiScaling();
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getCompactLandscape(), false);
+  assert.equal(env.api.isTouchUi(), false);
+  assert.equal(env.api.getVirtualLandscape(), null);
+  assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
+  assert.equal(env.documentElement.dataset.compactLandscape, undefined);
+  assert.equal(env.documentElement.dataset.touchUi, undefined);
+
+  env.resize(800, 920);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
+
+  env.resize(860, 500);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getCompactLandscape(), false);
+  assert.equal(env.api.isTouchUi(), false);
+  assert.equal(env.documentElement.dataset.compactLandscape, undefined);
 });
