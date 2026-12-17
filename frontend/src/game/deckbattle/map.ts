@@ -24,12 +24,43 @@ export interface FloorPlan {
   eventId?: RunEventId;
 }
 
-const EARLY_BATTLES = [['scanner_bot'], ['ids_sensor', 'ids_sensor']];
-const MID_BATTLES = [['scanner_bot', 'ids_sensor'], ['firewall_ai']];
-const LATE_BATTLES = [['firewall_ai', 'scanner_bot'], ['firewall_ai', 'ids_sensor'], ['ids_sensor', 'scanner_bot', 'ids_sensor']];
+const OPENING_BATTLES = [
+  ['scanner_bot'],
+  ['packet_jammer'],
+  ['brute_rusher'],
+];
+const EARLY_BATTLES = [
+  ['scanner_bot'],
+  ['ids_sensor', 'ids_sensor'],
+  ['packet_jammer', 'scanner_bot'],
+  ['brute_rusher'],
+  ['scanner_bot', 'patch_drone'],
+  ['proxy_wall'],
+];
+const MID_BATTLES = [
+  ['scanner_bot', 'ids_sensor'],
+  ['firewall_ai'],
+  ['brute_rusher', 'patch_drone'],
+  ['proxy_wall', 'packet_jammer'],
+  ['ids_sensor', 'packet_jammer'],
+  ['brute_rusher', 'scanner_bot'],
+  ['proxy_wall', 'patch_drone'],
+];
+const LATE_BATTLES = [
+  ['firewall_ai', 'scanner_bot'],
+  ['firewall_ai', 'ids_sensor'],
+  ['firewall_ai', 'patch_drone'],
+  ['proxy_wall', 'brute_rusher'],
+  ['brute_rusher', 'packet_jammer', 'patch_drone'],
+  ['ids_sensor', 'scanner_bot', 'ids_sensor'],
+  ['proxy_wall', 'packet_jammer', 'ids_sensor'],
+];
 const CLIMAX_BATTLES = [
   ['firewall_ai', 'scanner_bot'],
   ['firewall_ai', 'ids_sensor'],
+  ['firewall_ai', 'patch_drone'],
+  ['firewall_ai', 'packet_jammer'],
+  ['proxy_wall', 'brute_rusher', 'patch_drone'],
   ['ids_sensor', 'scanner_bot', 'ids_sensor'],
   ['firewall_ai', 'firewall_ai'],
 ];
@@ -39,7 +70,7 @@ const LATE_ELITES = [['zero_trust_gate', 'scanner_bot'], ['zero_trust_gate', 'id
 /** 段の役割(下から、計15段＋16段目にボス)。数値の調整はここで行う */
 export const FLOOR_PLAN: FloorPlan[] = [
   { name: 'BOOT', fixed: 'start' },
-  { name: 'EARLY', weights: { battle: 70, event: 30 }, battles: [['scanner_bot']], eventId: 'vuln_check' },
+  { name: 'EARLY', weights: { battle: 70, event: 30 }, battles: OPENING_BATTLES, eventId: 'vuln_check' },
   { name: 'EARLY', weights: { battle: 55, event: 25, mystery: 20 }, battles: EARLY_BATTLES, eventId: 'vuln_check' },
   { name: 'EARLY', weights: { battle: 55, event: 25, mystery: 20 }, battles: EARLY_BATTLES, eventId: 'vuln_check' },
   { name: 'MID', weights: { battle: 45, event: 15, mystery: 15, elite: 12, rest: 13 }, battles: MID_BATTLES, elites: MID_ELITES, eventId: 'vuln_check' },
@@ -184,8 +215,10 @@ export function generateRunMap(seed: number, act: Exclude<Act, 4> = 1): RunMap {
   // 種類を決める(下の段から順に)。どの道を通っても守られるように、
   // 道ごとの「戦闘の連続数(多い方)」と「クイズの回数(少ない方)」を持ち回る
   const streak: Record<string, number> = {};
+  const recentBattle: Record<string, Set<string>> = {};
   const recentElite: Record<string, Set<string>> = {};
   const quizMin: Record<string, number> = {};
+  let placedAct1OpeningScanner = false;
   const order = Object.values(nodes)
     .filter((n) => n.id !== boss.id)
     .sort((a, b) => a.floor - b.floor || a.col - b.col);
@@ -211,7 +244,23 @@ export function generateRunMap(seed: number, act: Exclude<Act, 4> = 1): RunMap {
       let x = rand() * total;
       n.kind = (weights.find(([, w]) => (x -= w) < 0) ?? weights[0])[0];
     }
-    if (n.kind === 'battle') n.enemyIds = [...pick(plan.battles ?? EARLY_BATTLES)];
+    {
+      const prevBattles = new Set(parents.flatMap((parent) => [...(recentBattle[parent.id] ?? [])]));
+      if (n.kind === 'battle') {
+        const pool = plan.battles ?? EARLY_BATTLES;
+        const fresh = pool.filter((ids) => !prevBattles.has(ids.join('+')));
+        let picked = pick(fresh.length ? fresh : pool);
+        // ACT 1 の序盤レーンのうち1つは定番のスキャナーbot単体を必ず用意し、他レーンで新敵を広く展開する
+        if (act === 1 && !placedAct1OpeningScanner && n.floor <= 3) {
+          picked = ['scanner_bot'];
+          placedAct1OpeningScanner = true;
+        }
+        n.enemyIds = [...picked];
+        recentBattle[n.id] = new Set([picked.join('+')]);
+      } else {
+        recentBattle[n.id] = prevBattles;
+      }
+    }
     {
       const previous = new Set(parents.flatMap((parent) => [...(recentElite[parent.id] ?? [])]));
       if (n.kind === 'elite') {

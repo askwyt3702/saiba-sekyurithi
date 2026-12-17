@@ -264,3 +264,36 @@ test('固定階(7F闇市・11Fキャッシュ・15F休憩・16Fボス)と8F・12
     assert.ok(kinds13.has(expected), `13Fに ${expected} が出現しない`);
   }
 });
+
+test('ACT1に新通常敵4種が登場し、全ACTで直前の通常戦と同じ編成が連続しにくい', () => {
+  const seenAct1 = new Set();
+  for (const seed of SEEDS.slice(0, 60)) {
+    const map = generateRunMap(seed, 1);
+    for (const n of nodesOf(map)) {
+      if (n.kind === 'battle') for (const id of n.enemyIds) seenAct1.add(id);
+    }
+  }
+  for (const id of ['packet_jammer', 'patch_drone', 'brute_rusher', 'proxy_wall']) {
+    assert.ok(seenAct1.has(id), `ACT1通常戦に ${id} が出現すること`);
+  }
+  for (const act of [1, 2, 3]) {
+    let consecutivePairs = 0;
+    let sameFormation = 0;
+    for (const seed of SEEDS.slice(0, 40)) {
+      for (const path of allPaths(generateRunMap(seed, act))) {
+        let prevKey = null;
+        for (const node of path) {
+          if (node.kind !== 'battle') continue;
+          const key = node.enemyIds.join('+');
+          if (prevKey !== null) {
+            consecutivePairs++;
+            if (prevKey === key) sameFormation++;
+          }
+          prevKey = key;
+        }
+      }
+    }
+    assert.ok(consecutivePairs > 0);
+    assert.ok(sameFormation / consecutivePairs < 0.05, `ACT${act}の通常戦連続重複率が高すぎる: ${sameFormation}/${consecutivePairs}`);
+  }
+});
