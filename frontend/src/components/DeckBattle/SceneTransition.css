@@ -1,0 +1,363 @@
+/* ==========================================================================
+   SceneTransition.css
+   1. マップから次のマスへ進むときの 16-bit ドット調デジタルシャッター切り替え演出
+   2. クイズ正解・不正解時の明快なドット調判定カットイン＆解説強調
+   すべて角丸 0px・斜体なし・skew なし・blur なし・vh/vw なしで 2px ドット基準に統一。
+   ========================================================================== */
+
+/* ---------- 1. マップ進行時のセクター切り替えトランジション ---------- */
+.db-node-transition {
+  --nt-accent: #5ef5c2;
+  --nt-accent-rgb: 94, 245, 194;
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  contain: layout paint style;
+  pointer-events: auto;
+}
+
+.db-node-transition--opening {
+  pointer-events: none;
+}
+
+.db-node-transition--battle { --nt-accent: #5ef5ff; --nt-accent-rgb: 94, 245, 255; }
+.db-node-transition--elite { --nt-accent: #fbbf24; --nt-accent-rgb: 251, 191, 36; }
+.db-node-transition--boss { --nt-accent: #ff5c77; --nt-accent-rgb: 255, 92, 119; }
+.db-node-transition--event { --nt-accent: #22f29c; --nt-accent-rgb: 34, 242, 156; }
+.db-node-transition--shop { --nt-accent: #fde047; --nt-accent-rgb: 253, 224, 71; }
+.db-node-transition--rest { --nt-accent: #6ee7b7; --nt-accent-rgb: 110, 231, 183; }
+.db-node-transition--cache { --nt-accent: #38bdf8; --nt-accent-rgb: 56, 189, 248; }
+.db-node-transition--mystery { --nt-accent: #c084fc; --nt-accent-rgb: 192, 132, 252; }
+.db-node-transition--return { --nt-accent: #5ef5c2; --nt-accent-rgb: 94, 245, 194; }
+
+.db-node-transition__shutter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 52%;
+  background: #040c18;
+  contain: layout paint style;
+  will-change: transform;
+}
+
+.db-node-transition__shutter--top {
+  top: 0;
+  border-bottom: 2px solid var(--nt-accent);
+}
+
+.db-node-transition__shutter--bottom {
+  bottom: 0;
+  border-top: 2px solid var(--nt-accent);
+}
+
+.db-node-transition--closing .db-node-transition__shutter--top {
+  animation: db-nt-top-in 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.db-node-transition--closing .db-node-transition__shutter--bottom {
+  animation: db-nt-bottom-in 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.db-node-transition--hold .db-node-transition__shutter--top,
+.db-node-transition--hold .db-node-transition__shutter--bottom {
+  transform: translateY(0);
+}
+
+.db-node-transition--hold {
+  cursor: pointer;
+}
+
+.db-node-transition--opening .db-node-transition__shutter--top {
+  animation: db-nt-top-out 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.db-node-transition--opening .db-node-transition__shutter--bottom {
+  animation: db-nt-bottom-out 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.db-node-transition__plate {
+  position: relative;
+  z-index: 2;
+  min-width: 300px;
+  max-width: 520px;
+  padding: 16px 28px 14px;
+  border: 2px solid var(--nt-accent);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(var(--nt-accent-rgb), 0.05) 0 2px, transparent 2px 4px),
+    rgba(6, 18, 34, 0.96);
+  box-shadow:
+    inset 0 0 0 2px #020810,
+    0 0 0 2px #020810,
+    0 0 28px rgba(var(--nt-accent-rgb), 0.42);
+  text-align: center;
+  color: #f2faff;
+  will-change: transform, opacity;
+}
+
+.db-node-transition--closing .db-node-transition__plate {
+  animation: db-nt-plate-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.db-node-transition--opening .db-node-transition__plate {
+  animation: db-nt-plate-out 240ms ease-out forwards;
+}
+
+.db-node-transition__kicker {
+  display: block;
+  color: var(--nt-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+
+.db-node-transition__title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(var(--nt-accent-rgb), 0.65);
+}
+
+.db-node-transition__title .game-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--nt-accent);
+}
+
+.db-node-transition__sub {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #cbe4f8;
+  letter-spacing: 1px;
+}
+
+.db-node-transition__bar {
+  margin: 10px auto 0;
+  width: 100%;
+  height: 4px;
+  background: rgba(var(--nt-accent-rgb), 0.18);
+  overflow: hidden;
+}
+
+.db-node-transition__bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--nt-accent);
+  transform-origin: left center;
+  will-change: transform;
+  animation: db-nt-bar 780ms linear forwards;
+}
+
+.db-node-transition__hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 10px;
+  color: #9dc6e4;
+  letter-spacing: 1px;
+}
+
+@keyframes db-nt-top-in {
+  from { transform: translate3d(0, -100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes db-nt-bottom-in {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes db-nt-top-out {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -105%, 0); }
+}
+
+@keyframes db-nt-bottom-out {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 105%, 0); }
+}
+
+@keyframes db-nt-plate-in {
+  from { opacity: 0; transform: translate3d(0, 0, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes db-nt-plate-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 0, 0) scale(1.03); }
+}
+
+@keyframes db-nt-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* ---------- 2. クイズ正解・不正解カットインバナー ---------- */
+.db-quiz-verdict {
+  --qv-accent: #22f29c;
+  --qv-accent-rgb: 34, 242, 156;
+  --qv-bg: rgba(4, 34, 26, 0.96);
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 10, 20, 0.62);
+  cursor: pointer;
+  animation: db-qv-backdrop 160ms ease-out forwards;
+}
+
+.db-quiz-verdict--ng {
+  --qv-accent: #ff5c77;
+  --qv-accent-rgb: 255, 92, 119;
+  --qv-bg: rgba(42, 8, 18, 0.96);
+}
+
+.db-quiz-verdict__card {
+  position: relative;
+  min-width: 320px;
+  max-width: 520px;
+  padding: 20px 32px 16px;
+  border: 2px solid var(--qv-accent);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(var(--qv-accent-rgb), 0.08) 0 2px, transparent 2px 4px),
+    var(--qv-bg);
+  box-shadow:
+    inset 0 0 0 2px #020a10,
+    0 0 0 3px #020a10,
+    0 0 36px rgba(var(--qv-accent-rgb), 0.55);
+  text-align: center;
+  animation: db-qv-pop 220ms steps(5, end) forwards;
+}
+
+.db-quiz-verdict__kicker {
+  display: block;
+  color: var(--qv-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  margin-bottom: 6px;
+}
+
+.db-quiz-verdict__headline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #ffffff;
+  text-shadow:
+    0 2px 0 #020810,
+    0 0 18px rgba(var(--qv-accent-rgb), 0.9);
+}
+
+.db-quiz-verdict__headline .game-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--qv-accent);
+}
+
+.db-quiz-verdict__reward {
+  margin: 10px 0 0;
+  padding: 5px 12px;
+  border: 1px solid rgba(var(--qv-accent-rgb), 0.65);
+  background: rgba(2, 10, 18, 0.72);
+  color: #ecfdf5;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.db-quiz-verdict--ng .db-quiz-verdict__reward {
+  color: #ffe4e6;
+}
+
+.db-quiz-verdict__hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 10px;
+  color: #b7d5ec;
+  letter-spacing: 1px;
+}
+
+@keyframes db-qv-backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes db-qv-pop {
+  0% { opacity: 0; transform: scale(0.84); }
+  70% { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* クイズ解説ボックスの正解強調 */
+.db-event-wrap .db-event-feedback--ok {
+  background:
+    repeating-linear-gradient(180deg, rgba(34, 242, 156, 0.06) 0 2px, transparent 2px 4px),
+    rgba(6, 54, 42, 0.88);
+  border: 2px solid #22f29c;
+  box-shadow: 0 0 20px rgba(34, 242, 156, 0.25);
+}
+
+.db-event-wrap .db-event-feedback--ok .db-event-feedback__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #22f29c;
+  background: rgba(34, 242, 156, 0.18);
+  color: #a7f3d0;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.db-event-wrap .db-event-feedback--ng {
+  border: 2px solid #ff5c77;
+  background: rgba(58, 12, 24, 0.86);
+}
+
+.db-event-wrap .db-event-feedback--ng .db-event-feedback__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #ff5c77;
+  background: rgba(255, 92, 119, 0.18);
+  color: #fecdd3;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+/* 省モーション・軽量モード対応 */
+html[data-lite-mode="true"] .db-node-transition__shutter,
+html[data-lite-mode="true"] .db-node-transition__plate,
+html[data-lite-mode="true"] .db-node-transition__bar-fill,
+html[data-lite-mode="true"] .db-quiz-verdict,
+html[data-lite-mode="true"] .db-quiz-verdict__card {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-node-transition__shutter,
+  .db-node-transition__plate,
+  .db-node-transition__bar-fill,
+  .db-quiz-verdict,
+  .db-quiz-verdict__card {
+    animation: none;
+  }
+}

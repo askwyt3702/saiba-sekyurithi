@@ -1,0 +1,82 @@
+/* レッドチームの権限昇格の表示(PrivilegePrompt.tsx)。大きさは 1280×720 の画面で見たときの px。
+   段階ごとの色:user$ は灰、admin# は黄、root# は赤く光る。 */
+.db-privilege {
+  --priv: #9fb3c8;
+  --priv-rgb: 159, 179, 200;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 6px;
+  border: 2px solid rgba(var(--priv-rgb), 0.75);
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(var(--priv-rgb), 0.06) 0 2px, transparent 2px 4px),
+    #050b14;
+  box-shadow: 2px 2px 0 #02060c;
+  color: var(--priv);
+  font-family: var(--mono, inherit);
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.db-privilege--admin { --priv: #ffc04d; --priv-rgb: 255, 192, 77; }
+.db-privilege--root {
+  --priv: #ff5c77;
+  --priv-rgb: 255, 92, 119;
+  box-shadow: 0 0 10px rgba(255, 92, 119, 0.45), inset 0 0 8px rgba(255, 92, 119, 0.18);
+}
+
+.db-privilege__prompt {
+  min-width: 52px;
+  text-shadow: 0 0 6px rgba(var(--priv-rgb), 0.55);
+}
+.db-privilege__prompt::after {
+  content: '_';
+  margin-left: 1px;
+  animation: db-privilege-cursor 1s steps(1) infinite;
+}
+
+.db-privilege__gauge { display: inline-flex; gap: 2px; }
+.db-privilege__seg {
+  width: 7px;
+  height: 8px;
+  border: 1px solid rgba(var(--priv-rgb), 0.45);
+  background: transparent;
+}
+.db-privilege__seg.is-step { margin-right: 3px; }
+.db-privilege__seg:last-child { margin-right: 0; }
+.db-privilege__seg.is-on {
+  border-color: var(--priv);
+  background: var(--priv);
+  box-shadow: 0 0 4px rgba(var(--priv-rgb), 0.7);
+}
+
+.db-privilege__bonus { color: #fff; font-size: 12px; }
+
+/* 検知されて段階が下がったターン */
+.db-privilege--detected { border-color: #ff5c77; }
+.db-privilege__detected {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border: 1px solid #ff5c77;
+  background: #2a0710;
+  color: #ffd1da;
+  font-size: 12px;
+  letter-spacing: 1px;
+  animation: db-privilege-detected 1.6s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes db-privilege-cursor { 50% { opacity: 0; } }
+@keyframes db-privilege-detected {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-privilege__prompt::after, .db-privilege__detected { animation: none; }
+}

@@ -8,8 +8,9 @@ SQLALCHEMY_DATABASE_URL = os.getenv(
     "postgresql://detective:secretpassword@db:5432/cyber_mystery"
 )
 
-# データベースエンジンの作成
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
+# データベースエンジンの作成(SQLite 利用時はマルチスレッドの FastAPI から安全に読める設定を付ける)
+_connect_args = {"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=_connect_args)
 
 # セッション（DBとのやり取りの窓口）の作成
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
