@@ -13,8 +13,6 @@
   color: #e9efff;
   background: radial-gradient(ellipse at 50% 26%, #45328c91, transparent 59%),
     linear-gradient(145deg, #140721dd, #0e1323ec), url('/game-bg.webp') center / cover;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .echo-skip { position: absolute; top: 14px; right: 20px; }
 .echo-stage { display: contents; }
