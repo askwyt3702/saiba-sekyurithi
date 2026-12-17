@@ -16,6 +16,7 @@ export const BGM_TRACKS = {
   ...BEAST_BGM,
   title: 'audio/bgm/title_theme.mp3',
   map: 'audio/bgm/map_theme.mp3',
+  elite: 'audio/bgm/elite_theme.m4a',
   gameover: 'audio/bgm/gameover_theme.mp3',
 } as const;
 

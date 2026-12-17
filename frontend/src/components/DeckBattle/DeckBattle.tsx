@@ -3304,11 +3304,13 @@ export function DeckBattle({
   else if (phase === 'battle' && battleBeast) {
     music = awakening === 'quiet' || shownBeast?.hp === 0 || shown.player.hp === 0 || battle.status !== 'playing'
       ? 'silent' : beastCrimson ? 'phase2' : 'phase1';
+  } else if (phase === 'battle' && isElite && !isBoss) {
+    music = 'elite';
   }
   const beastBackground = awakening === 'quiet' ? 'phase1'
     : music === 'phase1' || music === 'phase2' ? music : undefined;
   useEffect(() => {
-    if (phase === 'map' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
+    if (phase === 'map' || phase === 'battle' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
       bgm.preloadBeast(import.meta.env.BASE_URL);
     }
   }, [phase, run.act, forbiddenPreview]);
