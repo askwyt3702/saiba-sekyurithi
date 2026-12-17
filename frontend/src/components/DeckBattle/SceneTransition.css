@@ -15,6 +15,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
+  contain: layout paint style;
   pointer-events: auto;
 }
 
@@ -37,26 +38,19 @@
   left: 0;
   right: 0;
   height: 52%;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      rgba(var(--nt-accent-rgb), 0.06) 0 2px,
-      transparent 2px 6px
-    ),
-    #040c18;
+  background: #040c18;
+  contain: layout paint style;
   will-change: transform;
 }
 
 .db-node-transition__shutter--top {
   top: 0;
   border-bottom: 2px solid var(--nt-accent);
-  box-shadow: 0 4px 18px rgba(var(--nt-accent-rgb), 0.45);
 }
 
 .db-node-transition__shutter--bottom {
   bottom: 0;
   border-top: 2px solid var(--nt-accent);
-  box-shadow: 0 -4px 18px rgba(var(--nt-accent-rgb), 0.45);
 }
 
 .db-node-transition--closing .db-node-transition__shutter--top {
@@ -101,10 +95,11 @@
     0 0 28px rgba(var(--nt-accent-rgb), 0.42);
   text-align: center;
   color: #f2faff;
+  will-change: transform, opacity;
 }
 
 .db-node-transition--closing .db-node-transition__plate {
-  animation: db-nt-plate-in 220ms steps(6, end) forwards;
+  animation: db-nt-plate-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .db-node-transition--opening .db-node-transition__plate {
@@ -159,9 +154,9 @@
   width: 100%;
   height: 100%;
   background: var(--nt-accent);
-  box-shadow: 0 0 10px rgba(var(--nt-accent-rgb), 0.85);
   transform-origin: left center;
-  animation: db-nt-bar 780ms steps(12, end) forwards;
+  will-change: transform;
+  animation: db-nt-bar 780ms linear forwards;
 }
 
 .db-node-transition__hint {
@@ -173,33 +168,33 @@
 }
 
 @keyframes db-nt-top-in {
-  from { transform: translateY(-100%); }
-  to { transform: translateY(0); }
+  from { transform: translate3d(0, -100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes db-nt-bottom-in {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes db-nt-top-out {
-  from { transform: translateY(0); }
-  to { transform: translateY(-105%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -105%, 0); }
 }
 
 @keyframes db-nt-bottom-out {
-  from { transform: translateY(0); }
-  to { transform: translateY(105%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 105%, 0); }
 }
 
 @keyframes db-nt-plate-in {
-  from { opacity: 0; transform: scale(0.92); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translate3d(0, 0, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes db-nt-plate-out {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(1.04); }
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 0, 0) scale(1.03); }
 }
 
 @keyframes db-nt-bar {

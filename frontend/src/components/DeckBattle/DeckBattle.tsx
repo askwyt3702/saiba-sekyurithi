@@ -1465,14 +1465,20 @@ export function DeckBattle({
       return;
     }
     pendingCheckpointRef.current = payload;
+    // カード使用・攻撃演出（約400〜600ms）の途中で重い JSON.stringify / localStorage 書込が走らないよう演出終了後に保存する
     pendingCheckpointTimerRef.current = window.setTimeout(() => {
       pendingCheckpointTimerRef.current = null;
-      if (pendingCheckpointRef.current !== undefined) {
-        const latest = pendingCheckpointRef.current;
-        pendingCheckpointRef.current = undefined;
-        saveRunCheckpoint(latest);
-      }
-    }, 120);
+      const commit = () => {
+        if (pendingCheckpointRef.current !== undefined) {
+          const latest = pendingCheckpointRef.current;
+          pendingCheckpointRef.current = undefined;
+          saveRunCheckpoint(latest);
+        }
+      };
+      const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number };
+      if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(commit, { timeout: 500 });
+      else commit();
+    }, 650);
   }, [forbiddenPreview, tutorialOnly, startFresh, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation]);
 
   useEffect(() => {
@@ -2619,7 +2625,15 @@ export function DeckBattle({
       phase: 'closing',
     });
 
+    let committed = false;
+    const commitOnce = () => {
+      if (committed) return;
+      committed = true;
+      onCommit();
+    };
+
     const startOpening = () => {
+      commitOnce();
       for (const id of nodeTransitionTimersRef.current) window.clearTimeout(id);
       nodeTransitionOpenRef.current = null;
       setNodeTransition((prev) => (prev ? { ...prev, phase: 'opening' } : null));
@@ -2630,14 +2644,15 @@ export function DeckBattle({
       nodeTransitionTimersRef.current = [tEnd];
     };
 
-    const tCommit = window.setTimeout(() => {
-      onCommit();
+    const tHold = window.setTimeout(() => {
+      // まずシャッターが完全に閉じきって静止したフレームを確定してから、裏でマップ⇔戦闘の重いDOM切替を実行する
       setNodeTransition((prev) => (prev ? { ...prev, phase: 'hold' } : null));
       nodeTransitionOpenRef.current = startOpening;
+      const tCommit = window.setTimeout(commitOnce, 36);
       const tOpen = window.setTimeout(startOpening, holdMs);
-      nodeTransitionTimersRef.current = [tOpen];
+      nodeTransitionTimersRef.current = [tCommit, tOpen];
     }, closeMs);
-    nodeTransitionTimersRef.current = [tCommit];
+    nodeTransitionTimersRef.current = [tHold];
   };
 
   /** マスを終えたら切り替え演出をはさんでマップに戻り、次のマスを選んでもらう */

@@ -98,12 +98,6 @@ function nodeDetail(node: RunNode) {
   return '';
 }
 
-function syncParallax(box: HTMLDivElement) {
-  const max = Math.max(0, box.scrollHeight - box.clientHeight);
-  const ratio = max > 0 ? box.scrollTop / max : 0.5;
-  box.style.setProperty('--rm-parallax-y', `${(20 + ratio * 60).toFixed(1)}%`);
-}
-
 function revealFloor(box: HTMLDivElement, floorCount: number, floor: number, smooth = false) {
   const top = yAt(floorCount, floor) - box.clientHeight * .69;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -254,7 +248,6 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
       box.scrollTop = saved.top;
       box.scrollLeft = saved.left;
     }
-    syncParallax(box);
     return () => { positions.set(scrollKey, { top: box.scrollTop, left: box.scrollLeft }); };
   }, [map, scrollKey, current.floor, floorCount]);
 
@@ -271,6 +264,11 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     if (!box) return;
     let remX = 0;
     let remY = 0;
+    let cachedScaleX = 1;
+    let cachedScaleY = 1;
+    let scaleDirty = true;
+    const markScaleDirty = () => { scaleDirty = true; };
+    window.addEventListener('resize', markScaleDirty, { passive: true });
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return;
       const maxTop = Math.max(0, box.scrollHeight - box.clientHeight);
@@ -279,12 +277,15 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
 
       const unitY = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? box.clientHeight : 1;
       const unitX = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? box.clientWidth : 1;
-      const rect = box.getBoundingClientRect();
-      const scaleX = box.clientWidth > 0 && rect.width > 0 ? rect.width / box.clientWidth : 1;
-      const scaleY = box.clientHeight > 0 && rect.height > 0 ? rect.height / box.clientHeight : 1;
+      if (scaleDirty) {
+        const rect = box.getBoundingClientRect();
+        cachedScaleX = box.clientWidth > 0 && rect.width > 0 ? rect.width / box.clientWidth : 1;
+        cachedScaleY = box.clientHeight > 0 && rect.height > 0 ? rect.height / box.clientHeight : 1;
+        scaleDirty = false;
+      }
 
-      const dx = (event.deltaX * unitX) / scaleX;
-      const dy = (event.deltaY * unitY) / scaleY;
+      const dx = (event.deltaX * unitX) / cachedScaleX;
+      const dy = (event.deltaY * unitY) / cachedScaleY;
       if (dx === 0 && dy === 0) return;
 
       event.preventDefault();
@@ -305,10 +306,12 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
         if (nextTop === box.scrollTop) remY = 0;
         box.scrollTop = nextTop;
       }
-      syncParallax(box);
     };
     box.addEventListener('wheel', onWheel, { passive: false });
-    return () => box.removeEventListener('wheel', onWheel);
+    return () => {
+      box.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', markScaleDirty);
+    };
   }, []);
 
   const clearPanState = () => {
@@ -385,7 +388,6 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
     const maxTop = Math.max(0, box.scrollHeight - box.clientHeight);
     box.scrollLeft = Math.min(maxLeft, Math.max(0, pan.startScrollLeft - dx / pan.scaleX));
     box.scrollTop = Math.min(maxTop, Math.max(0, pan.startScrollTop - dy / pan.scaleY));
-    syncParallax(box);
   };
 
   const onMapClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -486,14 +488,36 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
   };
 
   const hoveredNextId = !drawMode && hoveredId && reachable.has(hoveredId) ? hoveredId : null;
-  const nodes = Object.values(map.nodes).sort((a, b) => a.floor - b.floor || a.col - b.col);
-  const edges = nodes.flatMap((from) => from.next.map((nextId) => {
-    const to = map.nodes[nextId];
-    const id = `${from.id}>${to.id}`;
-    const isTaken = taken.has(id);
-    const isNext = from.id === current.id && reachable.has(nextId);
-    const isReachableEdge = forwardReachable.has(from.id) && forwardReachable.has(to.id);
-    const isPreview = !isTaken && previewEdgeIds.has(id);
+  const nodes = useMemo(
+    () => Object.values(map.nodes).sort((a, b) => a.floor - b.floor || a.col - b.col),
+    [map],
+  );
+  const baseEdges = useMemo(
+    () => nodes.flatMap((from) => from.next.map((nextId) => {
+      const to = map.nodes[nextId];
+      const start = yAt(floorCount, from.floor) - NODE_HALF_HEIGHT;
+      const endBase = yAt(floorCount, to.floor) + NODE_HALF_HEIGHT;
+      const makeD = (endOffset: number) => {
+        const end = endBase + endOffset;
+        const mid = (start + end) / 2;
+        return `M ${x(from)} ${start} C ${x(from)} ${mid}, ${x(to)} ${mid}, ${x(to)} ${end}`;
+      };
+      return {
+        id: `${from.id}>${to.id}`,
+        fromId: from.id,
+        toId: nextId,
+        dDefault: makeD(0),
+        dPreview: makeD(2),
+        dNext: makeD(5),
+      };
+    })),
+    [nodes, map, floorCount],
+  );
+  const edges = useMemo(() => baseEdges.map((edge) => {
+    const isTaken = taken.has(edge.id);
+    const isNext = edge.fromId === current.id && reachable.has(edge.toId);
+    const isReachableEdge = forwardReachable.has(edge.fromId) && forwardReachable.has(edge.toId);
+    const isPreview = !isTaken && previewEdgeIds.has(edge.id);
     const style = isTaken
       ? 'taken'
       : isNext
@@ -503,20 +527,17 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           : isReachableEdge
             ? 'future'
             : 'unreachable';
-    const focus = isNext && hoveredNextId === nextId;
-    const dim = isNext && hoveredNextId !== null && hoveredNextId !== nextId;
-    const start = y(from.floor) - NODE_HALF_HEIGHT;
-    const end = y(to.floor) + NODE_HALF_HEIGHT + (style === 'next' ? 5 : style === 'preview' ? 2 : 0);
-    const mid = (start + end) / 2;
+    const focus = isNext && hoveredNextId === edge.toId;
+    const dim = isNext && hoveredNextId !== null && hoveredNextId !== edge.toId;
     return {
-      id,
+      id: edge.id,
       style,
       focus,
       dim,
-      moving: from.id === current.id && moving?.id === to.id,
-      d: `M ${x(from)} ${start} C ${x(from)} ${mid}, ${x(to)} ${mid}, ${x(to)} ${end}`,
+      moving: edge.fromId === current.id && moving?.id === edge.toId,
+      d: style === 'next' ? edge.dNext : style === 'preview' ? edge.dPreview : edge.dDefault,
     };
-  }));
+  }), [baseEdges, taken, current.id, reachable, forwardReachable, previewEdgeIds, hoveredNextId, moving?.id]);
 
   return (
     <main className={`rm-wrap${infoOpen ? ' rm-wrap--sidebar' : ''}`} data-team={run.loadoutId ?? 'balanced'} aria-label="分岐マップ"
@@ -687,7 +708,6 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
           className={`rm-box${isDragging ? ' rm-box--dragging' : ''}${drawMode ? ' rm-box--drawing' : ''}`}
           ref={boxRef}
           aria-label="階層マップ"
-          onScroll={(event) => syncParallax(event.currentTarget)}
           onPointerDown={onMapPointerDown}
           onPointerMove={onMapPointerMove}
           onPointerUp={endMapPan}

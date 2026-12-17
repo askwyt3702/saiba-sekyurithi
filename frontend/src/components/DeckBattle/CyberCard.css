@@ -38,11 +38,6 @@
       rgba(2, 10, 24, 0.22) 0 2px,
       transparent 2px 4px
     ),
-    /* 4px ピクセルディザ */
-    repeating-conic-gradient(
-      rgba(255, 255, 255, 0.025) 0% 25%,
-      transparent 0% 50%
-    ) 0 0 / 4px 4px,
     /* ハード 3 階調ピクセル台紙 */
     linear-gradient(
       180deg,
@@ -63,10 +58,8 @@
   text-align: center;
   cursor: pointer;
   transition:
-    transform 120ms steps(3, end),
-    margin 120ms steps(3, end),
-    border-color 100ms steps(2, end),
-    box-shadow 100ms steps(2, end);
+    transform 110ms ease-out,
+    border-color 100ms ease-out;
 }
 
 /* 内周 2px ピクセル L 字ブラケット（カードの四隅をドット枠化） */

@@ -401,8 +401,7 @@
   height: clamp(190px, calc(var(--app-h) * 0.34), 252px);
   transform-origin: center bottom;
   transform: translateY(0);
-  /* 呼吸アニメと同じコンポジット層に1段だけリム光を載せ、毎フレームのフィルタ再描画を防ぐ */
-  filter: drop-shadow(0 0 9px var(--fighter-rim));
+  /* 背景側の .db-fighter::before でリム光を描画し、毎フレーム呼吸アニメ上の blur drop-shadow を回避 */
   will-change: transform;
   animation: db-fighter-breathe-human 3.2s cubic-bezier(0.42, 0, 0.28, 1) infinite;
 }
@@ -2549,9 +2548,7 @@
   font-size: 18px;
   line-height: 1;
   color: var(--intent-accent);
-  filter:
-    drop-shadow(0 0 5px var(--intent-glow))
-    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
+  filter: drop-shadow(1px 1px 0 rgba(2, 8, 20, 0.95));
 }
 
 .db-intent__text {

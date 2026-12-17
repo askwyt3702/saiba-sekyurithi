@@ -96,7 +96,6 @@
     linear-gradient(var(--corner), var(--corner)) bottom left / 4px 18px no-repeat,
     linear-gradient(var(--corner), var(--corner)) bottom right / 18px 4px no-repeat,
     linear-gradient(var(--corner), var(--corner)) bottom right / 4px 18px no-repeat;
-  filter: drop-shadow(0 0 4px rgba(127, 216, 242, 0.8));
 }
 
 /* 中身がスクロールするパネルは、外にはみ出した角飾りが切れるので枠の内側に置く */

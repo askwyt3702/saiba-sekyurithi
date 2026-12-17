@@ -538,6 +538,7 @@ export const EnemyArtwork = memo(function EnemyArtwork({ defId, phase = 1, dead 
         <img
           src={imageUrl}
           alt=""
+          decoding="async"
           draggable={false}
           className="db-enemy-art__img"
         />
