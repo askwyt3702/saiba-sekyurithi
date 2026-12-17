@@ -7,7 +7,8 @@ import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
 import { CardUpgradePicker } from './CardUpgradePicker';
-import { TypewriterLine, useTypewriter } from './TypewriterText';
+import { TypewriterLine } from './TypewriterText';
+import { useTypewriter } from './useTypewriter';
 import './EchoEncounter.css';
 
 const LINES = getChapterLines('act2_echo');

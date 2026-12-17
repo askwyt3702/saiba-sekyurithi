@@ -159,8 +159,8 @@ test('ドット調の即効整合ルール（フォント漏れゼロ・OS絵文
     }
   }
 
-  const enemyArtwork = readFileSync(join(SRC_DIR, 'components/DeckBattle/EnemyArtwork.tsx'), 'utf8');
-  assert.match(enemyArtwork, /scanner_tutorial[\s\S]*scanner_bot/, 'scanner_tutorial が scanner_bot 画像へ対応していること');
+  const enemyArtworkMeta = readFileSync(join(SRC_DIR, 'components/DeckBattle/enemyArtworkMeta.ts'), 'utf8');
+  assert.match(enemyArtworkMeta, /scanner_tutorial[\s\S]*scanner_bot/, 'scanner_tutorial が scanner_bot 画像へ対応していること');
 
   const tutorialTs = readFileSync(join(SRC_DIR, 'game/deckbattle/tutorial.ts'), 'utf8');
   assert.equal(tutorialTs.includes('青い球'), false, 'tutorial.ts に旧UI文言「青い球」が残っていないこと');

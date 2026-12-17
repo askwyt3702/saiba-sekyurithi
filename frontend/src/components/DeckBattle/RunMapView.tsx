@@ -10,7 +10,8 @@ import { playSound } from '../../game/sound/soundEffects';
 import { getVirtualLandscape } from '../../uiScale';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { BossCore } from './BossCore';
-import { EnemyArtwork, hasEnemyArtwork } from './EnemyArtwork';
+import { EnemyArtwork } from './EnemyArtwork';
+import { hasEnemyArtwork } from './enemyArtworkMeta';
 import { TutorialSlideGuide } from './TutorialStepperModal';
 import './RunMap.css';
 

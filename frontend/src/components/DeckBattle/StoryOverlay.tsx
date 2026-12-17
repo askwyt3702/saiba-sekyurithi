@@ -9,7 +9,8 @@ import {
 } from '../../game/deckbattle/story';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
-import { TypewriterLine, useTypewriter } from './TypewriterText';
+import { TypewriterLine } from './TypewriterText';
+import { useTypewriter } from './useTypewriter';
 import './StoryOverlay.css';
 
 interface StoryOverlayProps {

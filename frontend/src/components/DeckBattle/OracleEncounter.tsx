@@ -6,7 +6,8 @@ import { getChapterLines, markStorySeen } from '../../game/deckbattle/story';
 import { playSound } from '../../game/sound/soundEffects';
 import type { StartBonusId } from '../../game/deckbattle/types';
 import { GameIcon } from '../GameIcon/GameIcon';
-import { TypewriterLine, useTypewriter } from './TypewriterText';
+import { TypewriterLine } from './TypewriterText';
+import { useTypewriter } from './useTypewriter';
 import './OracleEncounter.css';
 
 const ORACLE_LINES = getChapterLines('act1_oracle');

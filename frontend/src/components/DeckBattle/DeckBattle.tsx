@@ -195,7 +195,8 @@ import { BEAST_MOTION_TIMING, beastMotionKind, type BeastMotionFrame } from './b
 import { BeastDefeatSequence } from './BeastDefeatSequence';
 import { GameOverSequence } from './GameOverSequence';
 import { isGameOverIntro, showsGameOver, type GameOverStage } from './gameOver';
-import { EnemyArtwork, getEnemyVisualTier, hasEnemyArtwork } from './EnemyArtwork';
+import { EnemyArtwork } from './EnemyArtwork';
+import { getEnemyVisualTier, hasEnemyArtwork } from './enemyArtworkMeta';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
@@ -1520,8 +1521,11 @@ export function DeckBattle({
   }, []);
 
   useEffect(() => {
-    if (phase !== 'battle') clearVictoryCue();
-  }, [phase, clearVictoryCue]);
+    if (phase !== 'battle' && victoryTimerRef.current !== null) {
+      window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = null;
+    }
+  }, [phase]);
 
   useEffect(() => () => {
     if (victoryTimerRef.current !== null) window.clearTimeout(victoryTimerRef.current);
@@ -1840,7 +1844,8 @@ export function DeckBattle({
   const beastFrame = beastPending ?? beastImpact;
   const beastPose = beastFrame?.stage === 'release' || (beastFrame?.kind !== 'roar' &&
     (beastFrame?.stage === 'impact' && !beastFrame.last || beastFrame?.stage === 'windup' && beastFrame.hit > 1));
-  const busy = playback !== null || awakening !== null || victoryCue !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
+  const activeVictoryCue = phase === 'battle' && victoryCue?.finishedBattle === battle ? victoryCue : null;
+  const busy = playback !== null || awakening !== null || activeVictoryCue !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
   const enemyTurnCue = playback?.actor === 'enemy' && playback.index < 0;
 
@@ -1967,7 +1972,7 @@ export function DeckBattle({
       });
       setPhase('post_battle');
     },
-    [isolatedElitePreview, run, runNumber, setRun, setGameOverStage, showLevelUps],
+    [isolatedElitePreview, run, runNumber, setRun, setGameOverStage, setPhase, showLevelUps],
   );
 
   const triggerBattleEnd = useCallback(
@@ -2000,11 +2005,11 @@ export function DeckBattle({
   );
 
   const skipVictoryCue = useCallback(() => {
-    if (!victoryCue) return;
-    const finished = victoryCue.finishedBattle;
+    if (!activeVictoryCue) return;
+    const finished = activeVictoryCue.finishedBattle;
     clearVictoryCue();
     handleBattleFinished(finished);
-  }, [clearVictoryCue, handleBattleFinished, victoryCue]);
+  }, [activeVictoryCue, clearVictoryCue, handleBattleFinished]);
 
   useLayoutEffect(() => {
     if (phase !== 'battle' || run.status !== 'playing' || battle.status === 'playing' ||
@@ -2478,9 +2483,9 @@ export function DeckBattle({
     setPhase('battle');
   };
 
-  const finishBeastDefeat = useCallback(() => setPhase('ending'), []);
-  const finishAct4Ending = useCallback(() => setPhase('run_result'), []);
-  const exitBeastDefeatPreview = useCallback(() => setPhase('setup'), []);
+  const finishBeastDefeat = useCallback(() => setPhase('ending'), [setPhase]);
+  const finishAct4Ending = useCallback(() => setPhase('run_result'), [setPhase]);
+  const exitBeastDefeatPreview = useCallback(() => setPhase('setup'), [setPhase]);
   const canSaveActiveRun = !forbiddenPreview && !tutorialOnly && !run.tutorial && shouldKeepRunCheckpoint(phase, run);
 
   const handleSaveNow = () => {
@@ -3840,11 +3845,11 @@ export function DeckBattle({
                   ? 'db-arena--targeting'
                   : '',
                 banner?.power === 'crit' ? 'db-arena--shake-crit' : banner?.power === 'heavy' ? 'db-arena--shake-heavy' : '',
-                victoryCue ? `db-arena--victory-spot db-arena--victory-${victoryCue.tier} db-arena--victory-${run.loadoutId}` : '',
+                activeVictoryCue ? `db-arena--victory-spot db-arena--victory-${activeVictoryCue.tier} db-arena--victory-${run.loadoutId}` : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
-              style={victoryCue ? ({ '--spot-ms': `${victoryCue.duration}ms` } as CSSProperties) : undefined}
+              style={activeVictoryCue ? ({ '--spot-ms': `${activeVictoryCue.duration}ms` } as CSSProperties) : undefined}
             >
               {beastFrame && <BeastAttackEffects key={`${beastFrame.id}-${beastFrame.stage}`} frame={beastFrame} />}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
@@ -3927,28 +3932,28 @@ export function DeckBattle({
                   <div className="db-phase2-cutin__stripe" aria-hidden="true" />
                 </div>
               )}
-              {victoryCue && (
+              {activeVictoryCue && (
                 <>
-                  <div key={`spot-shade-${victoryCue.id}`} className="db-victory-spot__shade" aria-hidden="true" />
+                  <div key={`spot-shade-${activeVictoryCue.id}`} className="db-victory-spot__shade" aria-hidden="true" />
                   <button
-                    key={`victory-${victoryCue.id}`}
+                    key={`victory-${activeVictoryCue.id}`}
                     type="button"
-                    className={`db-victory-spot db-victory-spot--${victoryCue.tier}`}
+                    className={`db-victory-spot db-victory-spot--${activeVictoryCue.tier}`}
                     onClick={skipVictoryCue}
                     aria-label="戦闘勝利（クリックで次へ進む）"
                   >
                     <span className="db-victory-spot__label">
                       <span className="db-victory-spot__tag">
-                        {victoryCue.tier === 'boss'
+                        {activeVictoryCue.tier === 'boss'
                           ? 'SECTOR BREACHED'
-                          : victoryCue.tier === 'elite'
+                          : activeVictoryCue.tier === 'elite'
                             ? 'ELITE NEUTRALIZED'
                             : 'OPERATION CLEAR'}
                       </span>
                       <strong className="db-victory-spot__title">
-                        {victoryCue.tier === 'boss'
+                        {activeVictoryCue.tier === 'boss'
                           ? 'BOSS CLEAR!'
-                          : victoryCue.tier === 'elite'
+                          : activeVictoryCue.tier === 'elite'
                             ? 'ELITE CLEAR!'
                             : 'CLEAR!'}
                       </strong>
@@ -3966,14 +3971,14 @@ export function DeckBattle({
                     modifiers.nextAttackBonus > 0 || modifiers.repeatNextAttack || modifiers.reconCombo === 'ready'
                       ? 'db-fighter--charged'
                       : '',
-                    victoryCue ? 'db-fighter--victory' : '',
+                    activeVictoryCue ? 'db-fighter--victory' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   data-battle-anchor="player"
                   aria-hidden="true"
                 >
-                  {victoryCue && (
+                  {activeVictoryCue && (
                     <span className="db-fighter__victory-aura" aria-hidden="true">
                       <span className="db-fighter__spotlight" />
                       <span className="db-fighter__aura-ring" />
