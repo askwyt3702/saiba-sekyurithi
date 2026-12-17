@@ -1,7 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { achievementNotifier } from './game/deckbattle/achievementNotifications';
-import { ClassifiedArchive } from './components/DeckBattle/ClassifiedArchive';
-import { DeckBattle } from './components/DeckBattle/DeckBattle';
 import { MissionScreen } from './components/MissionScreen/MissionScreen';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard/MobileLandscapeGuard';
 import { StoryIntro } from './components/StoryIntro/StoryIntro';
@@ -21,6 +19,31 @@ import {
 } from './game/story/storySettings';
 
 type Screen = 'story' | 'mission' | 'deckbattle' | 'tutorial' | 'new';
+
+// バトル本体・図鑑は初期表示（ストーリー／タイトル）では遅延読み込みし、待機中に裏で先読みする
+const loadDeckBattleModule = () => import('./components/DeckBattle/DeckBattle');
+const DeckBattle = lazy(() => loadDeckBattleModule().then((m) => ({ default: m.DeckBattle })));
+const ClassifiedArchive = lazy(() =>
+  import('./components/DeckBattle/ClassifiedArchive').then((m) => ({ default: m.ClassifiedArchive })),
+);
+
+const ROUTE_FALLBACK = (
+  <div
+    aria-busy="true"
+    style={{
+      width: '100%',
+      minHeight: '100%',
+      display: 'grid',
+      placeItems: 'center',
+      background: '#020612',
+      color: '#38bdf8',
+      letterSpacing: '0.18em',
+      fontSize: '14px',
+    }}
+  >
+    LOADING...
+  </div>
+);
 
 // 開発用:実績の一覧と解除通知の見本(?dev=achievements)。本番のビルドには含めない
 const AchievementPreview = import.meta.env.DEV
@@ -76,6 +99,24 @@ function App() {
   useEffect(() => {
     achievementNotifier.setHold('story', storyPlaying);
   }, [storyPlaying]);
+
+  // タイトル画面にいる間にバトル画面のチャンクを裏で先読みし、遷移を瞬時にする
+  useEffect(() => {
+    if (screen !== 'mission') return;
+    const prefetch = () => {
+      void loadDeckBattleModule();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, { timeout: 1200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 350);
+    return () => window.clearTimeout(timer);
+  }, [screen]);
 
   const openStoryReplay = () => {
     saveIntroResume({ scene: 0, next: 'mission' });
@@ -138,13 +179,24 @@ function App() {
     };
     return (
       <>
-        <DeckBattle forbiddenPreview={preview === 'act4'} elitePreviewAct={preview === 'act4-elites' ? 4 : preview === 'act3-elites' ? 3 : preview === 'act2-elites' ? 2 : preview === 'act1-elites' ? 1 : undefined} onBackToMissions={exitPreview} />
+        <Suspense fallback={ROUTE_FALLBACK}>
+          <DeckBattle forbiddenPreview={preview === 'act4'} elitePreviewAct={preview === 'act4-elites' ? 4 : preview === 'act3-elites' ? 3 : preview === 'act2-elites' ? 2 : preview === 'act1-elites' ? 1 : undefined} onBackToMissions={exitPreview} />
+        </Suspense>
         <MobileLandscapeGuard />
       </>
     );
   }
 
-  if (screen === 'mission' && archiveOpen) return <><ClassifiedArchive onClose={() => setArchiveOpen(false)} /><MobileLandscapeGuard /></>;
+  if (screen === 'mission' && archiveOpen) {
+    return (
+      <>
+        <Suspense fallback={ROUTE_FALLBACK}>
+          <ClassifiedArchive onClose={() => setArchiveOpen(false)} />
+        </Suspense>
+        <MobileLandscapeGuard />
+      </>
+    );
+  }
 
   if (screen === 'story' && story) {
     return (
@@ -182,14 +234,16 @@ function App() {
 
   return (
     <>
-      <DeckBattle
-        key={screen}
-        tutorialOnly={screen === 'tutorial'}
-        startFresh={screen === 'new'}
-        onBackToMissions={() => setScreen('mission')}
-        onBackToTitle={() => setScreen('mission')}
-        onOpenAct4Dev={openAct4Dev}
-      />
+      <Suspense fallback={ROUTE_FALLBACK}>
+        <DeckBattle
+          key={screen}
+          tutorialOnly={screen === 'tutorial'}
+          startFresh={screen === 'new'}
+          onBackToMissions={() => setScreen('mission')}
+          onBackToTitle={() => setScreen('mission')}
+          onOpenAct4Dev={openAct4Dev}
+        />
+      </Suspense>
       <MobileLandscapeGuard />
     </>
   );

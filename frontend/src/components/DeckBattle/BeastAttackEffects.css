@@ -82,8 +82,6 @@
   width: 330px;
   height: 350px;
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .db-beast-preview__target {
   width: 120px;

@@ -106,3 +106,42 @@ test('BEAST tracks loop, keep their position, switch exclusively, and end once',
   assert.doesNotThrow(() => bgm.setScene('phase2'));
   assert.ok(phase2.paused);
 });
+
+test('Elite battle BGM track loops, respects volume/mute, and resets when leaving elite battle', async () => {
+  const tracks = [];
+  const listeners = new Map();
+  const storage = new Map();
+  class Audio {
+    paused = true;
+    currentTime = 0;
+    loop = false;
+    src = '';
+    volume = 1;
+    constructor() { tracks.push(this); }
+    async play() { this.paused = false; }
+    pause() { this.paused = true; }
+  }
+  const window = {
+    Audio,
+    addEventListener: (name, listener) => listeners.set(name, listener),
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+  };
+  const { bgm, BGM_TRACKS, setBgmEnabled, setBgmVolume } = load({ window });
+  assert.ok(BGM_TRACKS.elite, 'elite BGM track path is registered');
+  bgm.preloadBeast('/');
+  const eliteTrack = tracks.find((t) => t.src.endsWith(BGM_TRACKS.elite));
+  assert.ok(eliteTrack, 'elite audio element is preloaded');
+  assert.equal(eliteTrack.loop, true);
+  setBgmVolume(0.5);
+  bgm.setScene('elite');
+  assert.equal(eliteTrack.paused, false);
+  assert.equal(eliteTrack.volume, 0.5 * 0.55);
+  eliteTrack.currentTime = 42;
+  setBgmEnabled(false);
+  assert.equal(eliteTrack.paused, true);
+  setBgmEnabled(true);
+  assert.equal(eliteTrack.paused, false);
+  bgm.setScene('map');
+  assert.equal(eliteTrack.paused, true);
+  assert.equal(eliteTrack.currentTime, 0);
+});

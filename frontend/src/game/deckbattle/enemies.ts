@@ -101,6 +101,53 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
       { type: 'attack', amount: 20 },
     ],
   },
+  packet_jammer: {
+    id: 'packet_jammer',
+    name: 'パケットジャマー',
+    icon: 'idsSensor',
+    maxHp: 42,
+    weakness: 'all',
+    pattern: [
+      { type: 'noise', count: 1 },
+      { type: 'attack', amount: 10 },
+      { type: 'blockAttack', block: 8, amount: 7 },
+    ],
+  },
+  patch_drone: {
+    id: 'patch_drone',
+    name: 'パッチドローン',
+    icon: 'idsSensor',
+    maxHp: 34,
+    weakness: 'all',
+    pattern: [
+      { type: 'support', heal: 6, block: 5, buff: 1 },
+      { type: 'attack', amount: 7 },
+    ],
+  },
+  brute_rusher: {
+    id: 'brute_rusher',
+    name: 'ブルートラッシャー',
+    icon: 'scannerBot',
+    maxHp: 56,
+    weakness: 'multi',
+    pattern: [
+      { type: 'attack', amount: 5, hits: 2 },
+      { type: 'buff', amount: 2 },
+      { type: 'attack', amount: 6, hits: 2 },
+    ],
+  },
+  proxy_wall: {
+    id: 'proxy_wall',
+    name: 'プロキシウォール',
+    icon: 'firewallAi',
+    maxHp: 64,
+    weakness: 'pierce',
+    pattern: [
+      { type: 'block', amount: 18 },
+      { type: 'blockAttack', block: 12, amount: 10 },
+      { type: 'attack', amount: 15 },
+    ],
+  },
   argus: {
     id: 'argus',
     name: '監視AI ARGUS',

@@ -146,6 +146,7 @@ import type {
   QuizDifficultyMode,
   RelicId,
   RunEventId,
+  RunNodeKind,
   RunState,
   StartBonusId,
   ToolId,
@@ -194,7 +195,8 @@ import { BEAST_MOTION_TIMING, beastMotionKind, type BeastMotionFrame } from './b
 import { BeastDefeatSequence } from './BeastDefeatSequence';
 import { GameOverSequence } from './GameOverSequence';
 import { isGameOverIntro, showsGameOver, type GameOverStage } from './gameOver';
-import { EnemyArtwork, getEnemyVisualTier, hasEnemyArtwork } from './EnemyArtwork';
+import { EnemyArtwork } from './EnemyArtwork';
+import { getEnemyVisualTier, hasEnemyArtwork } from './enemyArtworkMeta';
 import { BossCore } from './BossCore';
 import { GameIcon } from '../GameIcon/GameIcon';
 import { RelicIcon } from './RelicIcon';
@@ -557,7 +559,21 @@ import './BattleMotion.css';
 import './ForbiddenRoot.css';
 import './CyberCard.css';
 import './PixelDock.css';
+import './SceneTransition.css';
+import { isLiteModeEnabled } from '../../game/performanceMode';
 import { CardName } from './CardName';
+
+const NODE_TRANSITION_META: Record<RunNodeKind, { kicker: string; title: string; icon: GameIconName }> = {
+  start: { kicker: 'BOOT SECTOR', title: '起動エリア', icon: 'start' },
+  battle: { kicker: 'ENGAGE // COMBAT', title: '戦闘エリアへ突入', icon: 'battle' },
+  elite: { kicker: 'WARNING // ELITE', title: '強敵エリアへ突入', icon: 'elite' },
+  boss: { kicker: 'CRITICAL // BOSS', title: 'ボス領域へ突入', icon: 'boss' },
+  event: { kicker: 'DIAGNOSTIC // QUIZ', title: 'セキュリティクイズ', icon: 'quiz' },
+  shop: { kicker: 'BLACK MARKET', title: '闇市へ接続', icon: 'shop' },
+  rest: { kicker: 'SAFE NODE // REST', title: '休憩エリア', icon: 'rest' },
+  cache: { kicker: 'DATA CACHE', title: 'データキャッシュ', icon: 'cache' },
+  mystery: { kicker: 'ANOMALY // EVENT', title: 'ハプニング発生', icon: 'mystery' },
+};
 
 const TURN_CUE_MS = 750;
 const ENEMY_STEP_MS = 420;
@@ -1288,6 +1304,25 @@ export function DeckBattle({
   }, []);
   const { hoverProps, previewCard, clearPreview, hasHovered, hoverStore } = useCardHoverPreview();
   const [runNumber, setRunNumber] = useState(0);
+  const [nodeTransition, setNodeTransition] = useState<{
+    variant: RunNodeKind | 'return';
+    act: number;
+    floor: number;
+    floorCount: number;
+    kicker: string;
+    title: string;
+    sub?: string;
+    icon: GameIconName;
+    phase: 'closing' | 'hold' | 'opening';
+  } | null>(null);
+  const nodeTransitionTimersRef = useRef<number[]>([]);
+  const nodeTransitionOpenRef = useRef<(() => void) | null>(null);
+  const clearNodeTransitionTimers = useCallback(() => {
+    for (const id of nodeTransitionTimersRef.current) window.clearTimeout(id);
+    nodeTransitionTimersRef.current = [];
+    nodeTransitionOpenRef.current = null;
+  }, []);
+  useEffect(() => () => clearNodeTransitionTimers(), [clearNodeTransitionTimers]);
   // 開始コインは新しいランの出撃時に消費する。保存済みのランを開くときは読み込むだけ。
   const [run, setRun] = useState<RunState>(
     () => checkpoint?.run ?? initialTutorial?.run ?? (forbiddenPreview ? createRun() : createInitialRun()),
@@ -1431,14 +1466,20 @@ export function DeckBattle({
       return;
     }
     pendingCheckpointRef.current = payload;
+    // カード使用・攻撃演出（約400〜600ms）の途中で重い JSON.stringify / localStorage 書込が走らないよう演出終了後に保存する
     pendingCheckpointTimerRef.current = window.setTimeout(() => {
       pendingCheckpointTimerRef.current = null;
-      if (pendingCheckpointRef.current !== undefined) {
-        const latest = pendingCheckpointRef.current;
-        pendingCheckpointRef.current = undefined;
-        saveRunCheckpoint(latest);
-      }
-    }, 120);
+      const commit = () => {
+        if (pendingCheckpointRef.current !== undefined) {
+          const latest = pendingCheckpointRef.current;
+          pendingCheckpointRef.current = undefined;
+          saveRunCheckpoint(latest);
+        }
+      };
+      const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number };
+      if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(commit, { timeout: 500 });
+      else commit();
+    }, 650);
   }, [forbiddenPreview, tutorialOnly, startFresh, run, battleToSave, phase, postBattle, evolveOrigin, eventView, mysteryView, restSummary, endingPresentation]);
 
   useEffect(() => {
@@ -1480,8 +1521,11 @@ export function DeckBattle({
   }, []);
 
   useEffect(() => {
-    if (phase !== 'battle') clearVictoryCue();
-  }, [phase, clearVictoryCue]);
+    if (phase !== 'battle' && victoryTimerRef.current !== null) {
+      window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = null;
+    }
+  }, [phase]);
 
   useEffect(() => () => {
     if (victoryTimerRef.current !== null) window.clearTimeout(victoryTimerRef.current);
@@ -1800,7 +1844,8 @@ export function DeckBattle({
   const beastFrame = beastPending ?? beastImpact;
   const beastPose = beastFrame?.stage === 'release' || (beastFrame?.kind !== 'roar' &&
     (beastFrame?.stage === 'impact' && !beastFrame.last || beastFrame?.stage === 'windup' && beastFrame.hit > 1));
-  const busy = playback !== null || awakening !== null || victoryCue !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
+  const activeVictoryCue = phase === 'battle' && victoryCue?.finishedBattle === battle ? victoryCue : null;
+  const busy = playback !== null || awakening !== null || activeVictoryCue !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
   const enemyTurnCue = playback?.actor === 'enemy' && playback.index < 0;
 
@@ -1927,7 +1972,7 @@ export function DeckBattle({
       });
       setPhase('post_battle');
     },
-    [isolatedElitePreview, run, runNumber, setRun, setGameOverStage, showLevelUps],
+    [isolatedElitePreview, run, runNumber, setRun, setGameOverStage, setPhase, showLevelUps],
   );
 
   const triggerBattleEnd = useCallback(
@@ -1960,11 +2005,11 @@ export function DeckBattle({
   );
 
   const skipVictoryCue = useCallback(() => {
-    if (!victoryCue) return;
-    const finished = victoryCue.finishedBattle;
+    if (!activeVictoryCue) return;
+    const finished = activeVictoryCue.finishedBattle;
     clearVictoryCue();
     handleBattleFinished(finished);
-  }, [clearVictoryCue, handleBattleFinished, victoryCue]);
+  }, [activeVictoryCue, clearVictoryCue, handleBattleFinished]);
 
   useLayoutEffect(() => {
     if (phase !== 'battle' || run.status !== 'playing' || battle.status === 'playing' ||
@@ -2438,9 +2483,9 @@ export function DeckBattle({
     setPhase('battle');
   };
 
-  const finishBeastDefeat = useCallback(() => setPhase('ending'), []);
-  const finishAct4Ending = useCallback(() => setPhase('run_result'), []);
-  const exitBeastDefeatPreview = useCallback(() => setPhase('setup'), []);
+  const finishBeastDefeat = useCallback(() => setPhase('ending'), [setPhase]);
+  const finishAct4Ending = useCallback(() => setPhase('run_result'), [setPhase]);
+  const exitBeastDefeatPreview = useCallback(() => setPhase('setup'), [setPhase]);
   const canSaveActiveRun = !forbiddenPreview && !tutorialOnly && !run.tutorial && shouldKeepRunCheckpoint(phase, run);
 
   const handleSaveNow = () => {
@@ -2551,25 +2596,146 @@ export function DeckBattle({
     setPhase('battle');
   };
 
-  /** マスを終えたらマップに戻り、次のマスを選んでもらう */
+  const runSceneTransition = (
+    spec: {
+      variant: RunNodeKind | 'return';
+      act: number;
+      floor: number;
+      floorCount: number;
+      kicker: string;
+      title: string;
+      sub?: string;
+      icon: GameIconName;
+      closeMs: number;
+      holdMs: number;
+      openMs: number;
+    },
+    onCommit: () => void,
+  ) => {
+    const reduceMotion = isLiteModeEnabled() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const closeMs = reduceMotion ? 90 : spec.closeMs;
+    const holdMs = reduceMotion ? 160 : spec.holdMs;
+    const openMs = reduceMotion ? 120 : spec.openMs;
+
+    clearNodeTransitionTimers();
+    setNodeTransition({
+      variant: spec.variant,
+      act: spec.act,
+      floor: spec.floor,
+      floorCount: spec.floorCount,
+      kicker: spec.kicker,
+      title: spec.title,
+      sub: spec.sub,
+      icon: spec.icon,
+      phase: 'closing',
+    });
+
+    let committed = false;
+    const commitOnce = () => {
+      if (committed) return;
+      committed = true;
+      onCommit();
+    };
+
+    const startOpening = () => {
+      commitOnce();
+      for (const id of nodeTransitionTimersRef.current) window.clearTimeout(id);
+      nodeTransitionOpenRef.current = null;
+      setNodeTransition((prev) => (prev ? { ...prev, phase: 'opening' } : null));
+      const tEnd = window.setTimeout(() => {
+        setNodeTransition(null);
+        nodeTransitionTimersRef.current = [];
+      }, openMs);
+      nodeTransitionTimersRef.current = [tEnd];
+    };
+
+    const tHold = window.setTimeout(() => {
+      // まずシャッターが完全に閉じきって静止したフレームを確定してから、裏でマップ⇔戦闘の重いDOM切替を実行する
+      setNodeTransition((prev) => (prev ? { ...prev, phase: 'hold' } : null));
+      nodeTransitionOpenRef.current = startOpening;
+      const tCommit = window.setTimeout(commitOnce, 36);
+      const tOpen = window.setTimeout(startOpening, holdMs);
+      nodeTransitionTimersRef.current = [tCommit, tOpen];
+    }, closeMs);
+    nodeTransitionTimersRef.current = [tHold];
+  };
+
+  /** マスを終えたら切り替え演出をはさんでマップに戻り、次のマスを選んでもらう */
   const goToMap = (nextRun: RunState) => {
-    stopAttackVideo();
-    stopSpriteSeq();
-    setRun(nextRun);
-    setSelectedUid(null);
-    setDeckView(null);
-    setNotice(null);
-    setPlayback(null);
-    setFx([]);
-    setBanner(null);
-    setPhase(awaitingIntermission(nextRun) && nextRun.intermission?.step === 'cleared' ? 'act_clear' : 'map');
+    if (nodeTransition) return;
+    const nextPhase = awaitingIntermission(nextRun) && nextRun.intermission?.step === 'cleared' ? 'act_clear' : 'map';
+    const isActClear = nextPhase === 'act_clear';
+    playSound('scan');
+    runSceneTransition(
+      {
+        variant: 'return',
+        act: nextRun.act ?? 1,
+        floor: getCurrentFloor(nextRun),
+        floorCount: nextRun.map.floorCount,
+        kicker: isActClear ? 'ACT CLEARED // NEXT LAYER' : 'SECTOR CLEARED // ROUTE MAP',
+        title: isActClear ? '次フェーズへ移行' : 'マップへ帰還',
+        sub: isActClear ? 'インターミッションへ進みます' : '次の進行ルートを選択してください',
+        icon: 'map',
+        closeMs: 260,
+        holdMs: 480,
+        openMs: 320,
+      },
+      () => {
+        stopAttackVideo();
+        stopSpriteSeq();
+        setPostBattle(null);
+        setEventView(null);
+        setMysteryView(null);
+        setRestSummary(null);
+        setRun(nextRun);
+        setSelectedUid(null);
+        setDeckView(null);
+        setNotice(null);
+        setPlayback(null);
+        setFx([]);
+        setBanner(null);
+        setPhase(nextPhase);
+      },
+    );
   };
 
   const onChooseMapNode = (nodeId: string) => {
-    playSound('click');
+    if (nodeTransition) return;
     const nextRun = moveToNode(run, nodeId);
-    enterNode(nextRun);
-    setRun(nextRun);
+    const targetNode = getCurrentNode(nextRun);
+    if (!targetNode) {
+      playSound('click');
+      enterNode(nextRun);
+      setRun(nextRun);
+      return;
+    }
+    const meta = NODE_TRANSITION_META[targetNode.kind];
+    const sub = targetNode.enemyIds?.length
+      ? describeEnemyGroup(targetNode.enemyIds)
+      : targetNode.kind === 'event'
+        ? (targetNode.eventId === 'patch' ? 'パッチ適用（修正プログラム）' : '脆弱性診断（弱点の見つけ方）')
+        : undefined;
+
+    playSound(targetNode.kind === 'boss' ? 'alert' : 'scan');
+    runSceneTransition(
+      {
+        variant: targetNode.kind,
+        act: nextRun.act ?? 1,
+        floor: getCurrentFloor(nextRun),
+        floorCount: nextRun.map.floorCount,
+        kicker: meta.kicker,
+        title: meta.title,
+        sub,
+        icon: meta.icon,
+        closeMs: 280,
+        holdMs: 580,
+        openMs: 320,
+      },
+      () => {
+        enterNode(nextRun);
+        setRun(nextRun);
+      },
+    );
   };
 
   const onChooseStartBonus = (bonusId: StartBonusId) => {
@@ -2605,7 +2771,6 @@ export function DeckBattle({
 
   const onFinishMystery = () => {
     playSound('click');
-    setMysteryView(null);
     goToMap(run);
   };
 
@@ -2624,7 +2789,6 @@ export function DeckBattle({
 
   const onFinishRest = () => {
     playSound('click');
-    setRestSummary(null);
     goToMap(run);
   };
 
@@ -2955,7 +3119,6 @@ export function DeckBattle({
     const withReward = pickRewardCard(run, defId);
     playSound('click');
     if (defId) updateProfileForRun(run, (p) => recordDiscovery(p, [defId], []));
-    setPostBattle(null);
     goToMap(recordResources(run, withReward));
   };
 
@@ -2963,7 +3126,6 @@ export function DeckBattle({
     playSound('recover');
     const compressed = removeCardFromDeck(run, cardUid);
     if (compressed === run) return;
-    setPostBattle(null);
     goToMap(compressed);
   };
 
@@ -3058,7 +3220,6 @@ export function DeckBattle({
 
   const onFinishEvent = () => {
     playSound('click');
-    setEventView(null);
     goToMap(run);
   };
 
@@ -3143,11 +3304,13 @@ export function DeckBattle({
   else if (phase === 'battle' && battleBeast) {
     music = awakening === 'quiet' || shownBeast?.hp === 0 || shown.player.hp === 0 || battle.status !== 'playing'
       ? 'silent' : beastCrimson ? 'phase2' : 'phase1';
+  } else if (phase === 'battle' && isElite && !isBoss) {
+    music = 'elite';
   }
   const beastBackground = awakening === 'quiet' ? 'phase1'
     : music === 'phase1' || music === 'phase2' ? music : undefined;
   useEffect(() => {
-    if (phase === 'map' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
+    if (phase === 'map' || phase === 'battle' || run.act === FORBIDDEN_ROOT_ACT || forbiddenPreview) {
       bgm.preloadBeast(import.meta.env.BASE_URL);
     }
   }, [phase, run.act, forbiddenPreview]);
@@ -3686,11 +3849,11 @@ export function DeckBattle({
                   ? 'db-arena--targeting'
                   : '',
                 banner?.power === 'crit' ? 'db-arena--shake-crit' : banner?.power === 'heavy' ? 'db-arena--shake-heavy' : '',
-                victoryCue ? `db-arena--victory-spot db-arena--victory-${victoryCue.tier} db-arena--victory-${run.loadoutId}` : '',
+                activeVictoryCue ? `db-arena--victory-spot db-arena--victory-${activeVictoryCue.tier} db-arena--victory-${run.loadoutId}` : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
-              style={victoryCue ? ({ '--spot-ms': `${victoryCue.duration}ms` } as CSSProperties) : undefined}
+              style={activeVictoryCue ? ({ '--spot-ms': `${activeVictoryCue.duration}ms` } as CSSProperties) : undefined}
             >
               {beastFrame && <BeastAttackEffects key={`${beastFrame.id}-${beastFrame.stage}`} frame={beastFrame} />}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
@@ -3773,28 +3936,28 @@ export function DeckBattle({
                   <div className="db-phase2-cutin__stripe" aria-hidden="true" />
                 </div>
               )}
-              {victoryCue && (
+              {activeVictoryCue && (
                 <>
-                  <div key={`spot-shade-${victoryCue.id}`} className="db-victory-spot__shade" aria-hidden="true" />
+                  <div key={`spot-shade-${activeVictoryCue.id}`} className="db-victory-spot__shade" aria-hidden="true" />
                   <button
-                    key={`victory-${victoryCue.id}`}
+                    key={`victory-${activeVictoryCue.id}`}
                     type="button"
-                    className={`db-victory-spot db-victory-spot--${victoryCue.tier}`}
+                    className={`db-victory-spot db-victory-spot--${activeVictoryCue.tier}`}
                     onClick={skipVictoryCue}
                     aria-label="戦闘勝利（クリックで次へ進む）"
                   >
                     <span className="db-victory-spot__label">
                       <span className="db-victory-spot__tag">
-                        {victoryCue.tier === 'boss'
+                        {activeVictoryCue.tier === 'boss'
                           ? 'SECTOR BREACHED'
-                          : victoryCue.tier === 'elite'
+                          : activeVictoryCue.tier === 'elite'
                             ? 'ELITE NEUTRALIZED'
                             : 'OPERATION CLEAR'}
                       </span>
                       <strong className="db-victory-spot__title">
-                        {victoryCue.tier === 'boss'
+                        {activeVictoryCue.tier === 'boss'
                           ? 'BOSS CLEAR!'
-                          : victoryCue.tier === 'elite'
+                          : activeVictoryCue.tier === 'elite'
                             ? 'ELITE CLEAR!'
                             : 'CLEAR!'}
                       </strong>
@@ -3812,14 +3975,14 @@ export function DeckBattle({
                     modifiers.nextAttackBonus > 0 || modifiers.repeatNextAttack || modifiers.reconCombo === 'ready'
                       ? 'db-fighter--charged'
                       : '',
-                    victoryCue ? 'db-fighter--victory' : '',
+                    activeVictoryCue ? 'db-fighter--victory' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   data-battle-anchor="player"
                   aria-hidden="true"
                 >
-                  {victoryCue && (
+                  {activeVictoryCue && (
                     <span className="db-fighter__victory-aura" aria-hidden="true">
                       <span className="db-fighter__spotlight" />
                       <span className="db-fighter__aura-ring" />
@@ -4949,6 +5112,31 @@ export function DeckBattle({
       {phase === 'battle' && awakening !== null && (
         <BeastAwakeningOverlay onStage={setAwakening} onFinish={finishAwakening} />
       )}
+      {nodeTransition && (
+        <div
+          className={`db-node-transition db-node-transition--${nodeTransition.variant} db-node-transition--${nodeTransition.phase}`}
+          aria-hidden="true"
+          onClick={() => nodeTransitionOpenRef.current?.()}
+        >
+          <div className="db-node-transition__shutter db-node-transition__shutter--top" />
+          <div className="db-node-transition__shutter db-node-transition__shutter--bottom" />
+          <div className="db-node-transition__plate">
+            <span className="db-node-transition__kicker">
+              ACT {nodeTransition.act} // FLOOR {nodeTransition.floor}/{nodeTransition.floorCount} · {nodeTransition.kicker}
+            </span>
+            <h2 className="db-node-transition__title">
+              <GameIcon name={nodeTransition.icon} /> {nodeTransition.title}
+            </h2>
+            {nodeTransition.sub && <p className="db-node-transition__sub">{nodeTransition.sub}</p>}
+            <div className="db-node-transition__bar">
+              <span className="db-node-transition__bar-fill" />
+            </div>
+            {nodeTransition.phase === 'hold' && (
+              <span className="db-node-transition__hint">クリックでスキップ</span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -5449,8 +5637,29 @@ function EventScreen({
   const selectedChoice = question.choices.find((c) => c.id === selectedChoiceId);
   const correctChoice = question.choices.find((c) => c.isCorrect);
   const filteredOutChoiceId = reconUsed ? getFilteredOutQuizChoiceId(question) : null;
-  // 1問目の報酬(経験値を渡すカード)は、カード一覧を画面いっぱいに重ねて選ぶ(CardUpgradePicker)。目のボタンで隠すと後ろの解説が見える
-  const choosingXp = isCorrect === true && !stepRewardDone && step === 1;
+  const verdictKey = selectedChoiceId !== null ? `${eventId}-${step}-${question.id}-${selectedChoiceId}` : null;
+  const [dismissedVerdictKey, setDismissedVerdictKey] = useState<string | null>(null);
+  const showVerdict = verdictKey !== null && dismissedVerdictKey !== verdictKey && !stepRewardDone && xpGain === null;
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showVerdict || !verdictKey) return;
+    const reduceMotion = isLiteModeEnabled() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => {
+      setDismissedVerdictKey(verdictKey);
+    }, reduceMotion ? 750 : 1500);
+    return () => window.clearTimeout(timer);
+  }, [showVerdict, verdictKey]);
+
+  useEffect(() => {
+    if (selectedChoiceId === null || showVerdict) return;
+    if (isCorrect === true && step === 1 && !stepRewardDone) return;
+    const reduceMotion = isLiteModeEnabled() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    feedbackRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  }, [selectedChoiceId, showVerdict, isCorrect, step, stepRewardDone]);
+
+  // 1問目の報酬(経験値を渡すカード)は、正解カットインを見せてからカード一覧を画面いっぱいに重ねて選ぶ(CardUpgradePicker)
+  const choosingXp = isCorrect === true && !stepRewardDone && step === 1 && !showVerdict;
   const [xpListHidden, setXpListHidden] = useState(false);
   const stage = useRef<HTMLElement>(null);
   const covered = choosingXp && !xpListHidden;
@@ -5602,7 +5811,7 @@ function EventScreen({
           </div>
         )}
         {selectedChoice && (
-          <div className={`db-event-feedback ${isCorrect ? 'db-event-feedback--ok' : 'db-event-feedback--ng'}`}>
+          <div ref={feedbackRef} className={`db-event-feedback ${isCorrect ? 'db-event-feedback--ok' : 'db-event-feedback--ng'}`}>
             <div className="db-event-feedback__badge">
               {isCorrect
                 ? <><GameIcon name="check" /> {step}問目 正解！</>
@@ -5763,10 +5972,40 @@ function EventScreen({
       </section>
       {previewNode}
     </main>
+    {showVerdict && verdictKey && isCorrect !== null && (
+      <div
+        className={`db-quiz-verdict ${isCorrect ? 'db-quiz-verdict--ok' : 'db-quiz-verdict--ng'}`}
+        role="status"
+        aria-live="assertive"
+        onClick={() => setDismissedVerdictKey(verdictKey)}
+      >
+        <div className="db-quiz-verdict__card">
+          <span className="db-quiz-verdict__kicker">
+            {isCorrect ? '// ACCESS GRANTED' : '// ACCESS DENIED'}
+          </span>
+          <h2 className="db-quiz-verdict__headline">
+            <GameIcon name={isCorrect ? 'check' : 'cross'} />
+            {isCorrect ? (step === 3 ? 'PERFECT!!' : 'CORRECT!!') : 'MISS'}
+          </h2>
+          <p className="db-quiz-verdict__reward">
+            {isCorrect
+              ? step === 1
+                ? `1問目 正解！ → 経験値 +${getQuizXpReward(run)} 獲得`
+                : step === 2
+                  ? '2問目 連続正解！ → ボーナス選択'
+                  : '3問目 パーフェクト達成！ → 特賞獲得'
+              : hpLost > 0
+                ? `不正解（HP -${hpLost}）`
+                : '不正解（ペナルティなし）'}
+          </p>
+          <span className="db-quiz-verdict__hint">クリックでスキップ</span>
+        </div>
+      </div>
+    )}
     {choosingXp && (
       <div className="db-event-xp-layer">
         <CardUpgradePicker
-          title={<><GameIcon name="levelUp" /> 経験値 +{getQuizXpReward(run)} を与える</>}
+          title={<><GameIcon name="check" /> 正解！経験値 +{getQuizXpReward(run)} を与える</>}
           description="1問目報酬: 経験値を与えるカードを1枚選んでください。"
           cards={battleXpCandidates(run)}
           getPreview={(uid) => quizXpPreview(run, uid)}

@@ -19,8 +19,6 @@
     var(--beast-background) var(--beast-background-position) / cover no-repeat,
     radial-gradient(ellipse at 68% 42%, #520e24 0%, transparent 54%),
     linear-gradient(130deg, #040206, #150710 55%, #060307);
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 
 .db-shell--forbidden .db-main[data-beast-background="phase2"] {
@@ -106,9 +104,7 @@
   height: 100%;
   min-height: 0;
   object-fit: contain;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  mix-blend-mode: normal;
+  mix-blend-mode: screen;
 }
 
 .db-forbidden-avatar[data-crimson="true"] { mix-blend-mode: normal; }
