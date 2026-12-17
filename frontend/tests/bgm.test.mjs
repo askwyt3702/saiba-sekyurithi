@@ -35,6 +35,11 @@ test('BGM on/off setting is remembered in localStorage', () => {
   assert.equal(load({ window: { localStorage } }).isBgmEnabled(), false);
 });
 
+test('ACT 1〜3 boss BGM is registered as a looping track', () => {
+  const { BGM_TRACKS } = load();
+  assert.equal(BGM_TRACKS.actBoss, 'audio/bgm/boss_theme.mp3');
+});
+
 test('BGM does nothing and never throws outside a browser', () => {
   const { bgm, isBgmEnabled } = load();
   assert.equal(isBgmEnabled(), true);

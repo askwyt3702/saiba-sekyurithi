@@ -3306,6 +3306,8 @@ export function DeckBattle({
       ? 'silent' : beastCrimson ? 'phase2' : 'phase1';
   } else if (phase === 'battle' && isElite && !isBoss) {
     music = 'elite';
+  } else if (phase === 'battle' && isBoss && run.act >= 1 && run.act <= 3) {
+    music = 'actBoss';
   }
   const beastBackground = awakening === 'quiet' ? 'phase1'
     : music === 'phase1' || music === 'phase2' ? music : undefined;
