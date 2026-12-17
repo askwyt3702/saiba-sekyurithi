@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .netlify/
+.cloudflare/
 
 # Python (Backend & Desktop App)
 __pycache__/
