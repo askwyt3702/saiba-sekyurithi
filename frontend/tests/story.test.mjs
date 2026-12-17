@@ -122,11 +122,11 @@ test('自動送りの設定は保存され、保存先が使えなくても例�
   assert.doesNotThrow(() => settings.markIntroSeen(broken));
 });
 
-test('オープニングスキップは2回目以降のみ許可され、名前設定モーダルは初回未登録時だけ表示される', () => {
+test('オープニングスキップは初回から許可され、名前設定モーダルは初回未登録時だけ表示される', () => {
   const storage = memoryStorage();
-  assert.equal(settings.canSkipIntro(storage), false, '1回目はスキップ不可');
+  assert.equal(settings.canSkipIntro(storage), true, '1回目からスキップ可能');
   settings.markIntroSeen(storage);
-  assert.equal(settings.canSkipIntro(storage), true, '2回目以降はスキップ可能');
+  assert.equal(settings.canSkipIntro(storage), true, '2回目以降もスキップ可能');
 
   assert.equal(settings.shouldPromptPlayerName({ hasRegisteredPlayer: false, storage }), true, '初回未登録時は名前入力を表示');
   assert.equal(settings.shouldPromptPlayerName({ hasRegisteredPlayer: true, storage }), false, '登録済みなら名前入力を出さない');

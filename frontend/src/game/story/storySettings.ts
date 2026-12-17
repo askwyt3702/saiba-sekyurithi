@@ -66,9 +66,10 @@ export function shouldPlayIntroOnNewRun(storage: StorageLike | null = localStore
   return !hasSeenIntro(storage);
 }
 
-/** 2回目以降の起動時のみオープニングのスキップを許可する(1回目はスキップ不可) */
-export function canSkipIntro(storage: StorageLike | null = localStore()): boolean {
-  return hasSeenIntro(storage);
+/** 初回起動時を含め、いつでもオープニングのスキップを許可する */
+export function canSkipIntro(_storage: StorageLike | null = localStore()): boolean {
+  void _storage;
+  return true;
 }
 
 export function hasCompletedNameSetup(storage: StorageLike | null = localStore()): boolean {
