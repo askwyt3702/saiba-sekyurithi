@@ -6101,12 +6101,15 @@
   z-index: auto;
 }
 
-/* 重要: .db-hand(z-index: 4) と .db-player(z-index: 3) がスタッキングコンテキストを作ると
-   内側のハイライトカード/ツールが .db-tutorial-dim(z-index: 15) の裏に沈んで暗転するため、
-   チュートリアル暗転中のみ z-index: auto にして個別要素を暗転より前面(z-index: 34〜40)へ出す */
+/* 重要: .db-hand(z-index: 4 / contain: layout style)・.db-enemies(contain: layout style)・
+   .db-player(z-index: 3) がスタッキングコンテキストを作ると
+   内側のハイライトカード/敵予告/ツールが .db-tutorial-dim(z-index: 15) の裏に沈んで暗転するため、
+   チュートリアル暗転中のみ z-index: auto と contain: none にして個別要素を暗転より前面(z-index: 34〜42)へ出す */
 .db-left--tutorial .db-hand,
-.db-left--tutorial .db-player {
+.db-left--tutorial .db-player,
+.db-left--tutorial .db-enemies {
   z-index: auto;
+  contain: none;
   overflow: visible;
 }
 
@@ -6117,6 +6120,8 @@
   z-index: 36;
   opacity: 1;
   filter: none;
+  transform: translate3d(0, -12px, 0) scale(1.02) rotate(0deg);
+  animation: db-coach-card-glow 1.3s ease-in-out infinite;
   border-color: #fde047;
   box-shadow:
     0 0 0 3px #fde047,
@@ -6127,6 +6132,7 @@
 .db-left--tutorial .db-hand .db-card--coach:hover:not(:disabled),
 .db-left--tutorial .db-hand [data-growth-card].db-card--coach:hover:not(:disabled),
 .db-left--tutorial .db-hand [data-growth-card].db-card--coach.db-card--selected:hover:not(:disabled) {
+  animation: none;
   transform: translate3d(0, -22px, 0) scale(1.07) rotate(0deg);
   z-index: 40;
 }
@@ -6840,6 +6846,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .db-card--coach,
+  .db-left--tutorial .db-hand .db-card--coach,
+  .db-left--tutorial .db-hand [data-growth-card].db-card--coach,
+  .db-left--tutorial .db-hand [data-growth-card].db-card--coach.db-card--selected,
   .db-btn--coach-pulse,
   .db-card__coach-tag,
   .db-btn__coach-tag,
