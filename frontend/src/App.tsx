@@ -74,7 +74,7 @@ function resolvePostStoryScreen(next: IntroNext): Exclude<Screen, 'story'> {
 
 function App() {
   // ゲーム起動時は毎回オープニングストーリーから開始する。
-  // 初回からスキップ可能。1回目は終盤の「作戦開始」で名前登録、2回目以降は名前登録なし。
+  // 1回目はスキップ不可＋終盤の「作戦開始」で名前登録、2回目以降はスキップ可＋名前登録なし。
   const [story, setStory] = useState<StoryState | null>(() => {
     const resume = readIntroResume(INTRO_STORY.scenes.length);
     const hasPlayer = Boolean(playerSync.getState().player);
