@@ -1,5 +1,6 @@
 // カード基地をバックエンドに保存する仕組み。
 // - ブラウザ(localStorage)にも今までどおり保存し、サーバーにつながらないときはブラウザの分だけで遊べる
+// - 登録時にサーバーへつながらない場合は、名前だけをブラウザに保存するローカルプレイヤーとして扱う
 // - プレイヤー登録済みなら、カード基地を保存するたびにサーバーへも送る(送る順番は守り、最後の内容が残る)
 // - 起動時はサーバーの内容を読み込む。ただし送れていない変更が残っていれば、先にそれを送る
 import { ApiError, createPlayer, getPlayer, saveProfile, type ApiOptions } from './api';
@@ -12,6 +13,8 @@ export const SYNC_PENDING_KEY = 'cyber_mystery_deck_sync_pending_v1';
 export interface RegisteredPlayer {
   playerId: string;
   name: string;
+  /** サーバー未登録で、このブラウザの中だけで使うプレイヤー */
+  local?: boolean;
 }
 
 /**
@@ -20,8 +23,9 @@ export interface RegisteredPlayer {
  * - synced: サーバーに保存済み
  * - saving: サーバーへ送っている途中
  * - offline: 登録済みだがサーバーにつながらない(ブラウザに保存し、つながったら送る)
+ * - local: サーバー未登録で、名前とカード基地をこのブラウザだけに保存している
  */
-export type SyncStatus = 'unregistered' | 'connecting' | 'synced' | 'saving' | 'offline';
+export type SyncStatus = 'unregistered' | 'connecting' | 'synced' | 'saving' | 'offline' | 'local';
 
 export interface SyncState {
   player: RegisteredPlayer | null;
@@ -38,7 +42,7 @@ export interface PlayerSync {
   subscribe(listener: () => void): () => void;
   /** 起動時に1回呼ぶ(2回目以降は何もしない) */
   start(): Promise<void>;
-  /** 名前を登録する。失敗したら ApiError を投げる */
+  /** 名前を登録する。サーバーにつながらない場合はローカルプレイヤーとして保存する */
   register(name: string): Promise<void>;
   /** カード基地が保存されたときに呼ぶ(profile.ts の保存の通知から呼ばれる) */
   onProfileSaved(profile: DeckProfile): void;
@@ -52,7 +56,7 @@ function readPlayer(storage: StorageLike | null): RegisteredPlayer | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<RegisteredPlayer>;
     if (typeof parsed.playerId === 'string' && parsed.playerId && typeof parsed.name === 'string') {
-      return { playerId: parsed.playerId, name: parsed.name };
+      return { playerId: parsed.playerId, name: parsed.name, ...(parsed.local ? { local: true } : {}) };
     }
   } catch {
     // 壊れていたら未登録として扱う
@@ -70,7 +74,7 @@ function writeItem(storage: StorageLike | null, key: string, value: string): voi
 
 export function createPlayerSync({ api, storage }: PlayerSyncDeps): PlayerSync {
   let state: SyncState = { player: readPlayer(storage), status: 'unregistered' };
-  state = { ...state, status: state.player ? 'connecting' : 'unregistered' };
+  state = { ...state, status: state.player?.local ? 'local' : state.player ? 'connecting' : 'unregistered' };
   const listeners = new Set<() => void>();
   let started = false;
   let sending: Promise<void> | null = null;
@@ -137,6 +141,10 @@ export function createPlayerSync({ api, storage }: PlayerSyncDeps): PlayerSync {
       started = true;
       const player = state.player;
       if (!player) return;
+      if (player.local) {
+        setState({ status: 'local' });
+        return;
+      }
       setState({ status: 'connecting' });
       if (isPending()) {
         // つながらなかった間の変更を先に送る(サーバーの古い内容で上書きしない)
@@ -155,15 +163,28 @@ export function createPlayerSync({ api, storage }: PlayerSyncDeps): PlayerSync {
       }
     },
     async register(name) {
-      const created = await createPlayer(api, name, loadDeckProfile(storage));
-      const player = { playerId: created.playerId, name: created.name };
-      writeItem(storage, PLAYER_STORAGE_KEY, JSON.stringify(player));
-      saveDeckProfile(created.profile, storage, { silent: true });
-      setPending(false);
-      setState({ player, status: 'synced' });
+      try {
+        const created = await createPlayer(api, name, loadDeckProfile(storage));
+        const player = { playerId: created.playerId, name: created.name };
+        writeItem(storage, PLAYER_STORAGE_KEY, JSON.stringify(player));
+        saveDeckProfile(created.profile, storage, { silent: true });
+        setPending(false);
+        setState({ player, status: 'synced' });
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 0) throw error;
+        // 公開版のように保存サーバーがない環境でも、名前だけは付けられるようにする
+        const player: RegisteredPlayer = {
+          playerId: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+          name: name.trim(),
+          local: true,
+        };
+        writeItem(storage, PLAYER_STORAGE_KEY, JSON.stringify(player));
+        setPending(false);
+        setState({ player, status: 'local' });
+      }
     },
     onProfileSaved(profile) {
-      if (!state.player) return;
+      if (!state.player || state.player.local) return;
       setPending(true);
       queued = profile;
       void flush();

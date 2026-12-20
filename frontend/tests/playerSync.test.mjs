@@ -187,11 +187,31 @@ test('サーバーにプレイヤーがいなければ未登録に戻り、ブ�
   assert.equal(profileMod.loadDeckProfile(storage).bonusStartCoins, 2);
 });
 
-test('登録の失敗は ApiError で知らせる(つながらない=0、名前が不正=422)', async () => {
+test('名前が不正なら ApiError(422)で知らせる', async () => {
   const server = fakeServer();
   const { ps } = setup({ server });
   await assert.rejects(() => ps.register('x'.repeat(21)), (e) => e.status === 422);
-  server.down = true;
-  await assert.rejects(() => ps.register('ok'), (e) => e.status === 0);
   assert.equal(ps.getState().status, 'unregistered');
+});
+
+test('サーバーにつながらないときは、名前だけをブラウザに保存するローカルプレイヤーになる', async () => {
+  const server = fakeServer();
+  server.down = true;
+  const storage = memoryStorage();
+  const { ps } = setup({ storage, server });
+  await ps.register('  ローカル太郎 ');
+  assert.equal(ps.getState().status, 'local');
+  assert.equal(ps.getState().player.name, 'ローカル太郎');
+  assert.equal(ps.getState().player.local, true);
+  assert.ok(storage.getItem(sync.PLAYER_STORAGE_KEY).includes('"local":true'));
+
+  // 次回起動時もサーバーへ問い合わせず、保存のたびに送ろうとしない
+  const requestsBefore = server.requests.length;
+  const again = setup({ storage, server });
+  assert.equal(again.ps.getState().status, 'local');
+  await again.ps.start();
+  profileMod.saveDeckProfile({ ...profileMod.createEmptyProfile(), bonusStartCoins: 1 }, storage);
+  await again.ps.idle();
+  assert.equal(again.ps.getState().status, 'local');
+  assert.equal(server.requests.length, requestsBefore);
 });

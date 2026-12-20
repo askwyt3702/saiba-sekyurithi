@@ -14,6 +14,7 @@ const STATUS_LABEL: Record<SyncStatus, string> = {
   synced: 'サーバーに保存済み',
   saving: 'サーバーに保存中…',
   offline: 'サーバーにつながりません(ブラウザに保存し、つながったら送ります)',
+  local: 'このブラウザに保存中',
 };
 
 function errorMessage(error: unknown): string {
@@ -58,7 +59,7 @@ export function PlayerPanel() {
       {player ? (
         <span className={`ms-player ms-player--${status}`} title={STATUS_LABEL[status]}>
           <span className="ms-player__name"><GameIcon name="user" /> {player.name}</span>
-          <span className="ms-player__status">{status === 'synced' ? <><GameIcon name="cloud" /> 保存済み</> : status === 'offline' ? <><GameIcon name="cloudOff" /> オフライン</> : '…'}</span>
+          <span className="ms-player__status">{status === 'synced' ? <><GameIcon name="cloud" /> 保存済み</> : status === 'local' ? 'ブラウザに保存中' : status === 'offline' ? <><GameIcon name="cloudOff" /> オフライン</> : '…'}</span>
         </span>
       ) : (
         <button
@@ -80,7 +81,7 @@ export function PlayerPanel() {
           <form className="ms-modal__box db-frame" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
             <h2 id="ms-register-title" className="ms-modal__title db-frame-head db-frame-title">プレイヤー登録</h2>
             <p className="ms-modal__text">
-              名前を登録すると、カード基地(図鑑・弱点ノート・戦績・実績)がサーバーに保存されます。今までこのブラウザで遊んだ分も引き継ぎます。パスワードは使わず、このブラウザが登録を覚えておきます。
+              名前を登録すると、カード基地(図鑑・弱点ノート・戦績・実績)が保存されます。サーバーにつながらない場合は、このブラウザの中だけに保存します。今までこのブラウザで遊んだ分も引き継ぎます。パスワードは使わず、このブラウザが登録を覚えておきます。
             </p>
             <label className="ms-modal__label">
               名前(1〜{MAX_PLAYER_NAME_LENGTH}文字)

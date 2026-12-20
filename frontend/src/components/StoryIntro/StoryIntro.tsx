@@ -483,7 +483,7 @@ function StoryFinale({
             <span className="si-name-kicker">OPERATOR REGISTRATION // 初回登録</span>
             <h2 id="si-name-title" className="si-name-title">オペレーター名を決めてください</h2>
             <p className="si-name-desc">
-              作戦記録やカード基地（図鑑・戦績・実績）の保存に使う名前を登録します（次回以降は表示されません）。
+              作戦記録やカード基地（図鑑・戦績・実績）の保存に使う名前を登録します（次回以降は表示されません）。サーバーにつながらない場合は、このブラウザの中だけに保存します。
             </p>
             <label className="si-name-label">
               名前（1〜{MAX_PLAYER_NAME_LENGTH}文字）
