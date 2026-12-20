@@ -15,6 +15,7 @@ import {
   createBattle,
   doesCardHitWeakness,
   endTurn,
+  previewCardCombatNumbers,
   previewDelayedDamage,
   summarizeDelayedDamage,
   getCardDefinition,
@@ -4710,6 +4711,7 @@ export function DeckBattle({
                     const card = shown.cards[uid];
                     const def = getCardDefinition(card.defId);
                     const stats = getCardStats(card);
+                    const combatPreview = previewCardCombatNumbers(shown, uid);
                     const cost = getPlayCost(shown, uid);
                     const unplayable = !!def.unplayable;
                     const turnLimit = hasReachedCardTurnLimit(shown, card);
@@ -4742,6 +4744,8 @@ export function DeckBattle({
                           isCoachCard ? 'db-card--coach' : '',
                           lockedByCoach ? 'db-card--coach-locked' : '',
                           !affordable ? 'db-card--unaffordable' : '',
+                          combatPreview.damageDelta === 'up' || combatPreview.blockDelta === 'up' ? 'db-card--calc-up' : '',
+                          combatPreview.damageDelta === 'down' || combatPreview.blockDelta === 'down' ? 'db-card--calc-down' : '',
                         ]
                           .filter(Boolean)
                           .join(' ')}
@@ -4782,7 +4786,7 @@ export function DeckBattle({
                         </span>
                         <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
                         <CardName className="db-card__name" name={stats.name} />
-                        <span className="db-card__desc"><EffectText text={stats.text} /></span>
+                        <span className="db-card__desc"><EffectText text={combatPreview.displayText} /></span>
                         {!unplayable && <span className="db-card__level">{xpProg.label}</span>}
                       </button>
                     );
@@ -4861,7 +4865,7 @@ export function DeckBattle({
             </div>
           </section>
 
-          <CardHoverPreviewOutlet store={hoverStore} active={phase === 'battle' && !busy} validUids={shown.hand} />
+          <CardHoverPreviewOutlet store={hoverStore} active={phase === 'battle' && !busy} validUids={shown.hand} battleState={shown} />
         </div>
       )}
 
@@ -5358,14 +5362,17 @@ function PostBattleOverlay({
 function CardPreviewPanel({
   card,
   cost,
+  battleState,
   className = '',
 }: {
   card: CardInstance;
   cost?: number;
+  battleState?: BattleState;
   className?: string;
 }) {
   const def = getCardDefinition(card.defId);
   const stats = getCardStats(card);
+  const combatPreview = battleState ? previewCardCombatNumbers(battleState, card.uid) : null;
   const xpProg = getXpProgress(card);
   const telemetry = getCardTelemetry(card.defId);
 
@@ -5381,10 +5388,17 @@ function CardPreviewPanel({
         <span className="db-card__band">{KIND_LABEL[getCardKind(card)]}</span>
         <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
         <CardName className="db-card__name" name={stats.name} />
-        <span className="db-card__desc"><EffectText text={stats.text} /></span>
+        <span className="db-card__desc"><EffectText text={combatPreview?.displayText ?? stats.text} /></span>
         <span className="db-card__lore">{def.lore}</span>
         <span className="db-card__level">{xpProg.label}</span>
       </div>
+      {combatPreview && combatPreview.notes.length > 0 && (
+        <div className="db-card-preview-float__calc">
+          {combatPreview.notes.map((note) => (
+            <span key={note}>{note}</span>
+          ))}
+        </div>
+      )}
       <div className="db-card-preview-float__cmd" title="実行される攻撃・防御コマンドの例">
         <span>$</span> {telemetry.command}
       </div>
@@ -5416,8 +5430,18 @@ function CardPreviewPanel({
   );
 }
 
-function FloatingCardPreview({ card, side, cost }: { card: CardInstance; side: 'left' | 'right'; cost?: number }) {
-  return <CardPreviewPanel card={card} cost={cost} className={`db-card-preview-float db-card-preview-float--${side}`} />;
+function FloatingCardPreview({
+  card,
+  side,
+  cost,
+  battleState,
+}: {
+  card: CardInstance;
+  side: 'left' | 'right';
+  cost?: number;
+  battleState?: BattleState;
+}) {
+  return <CardPreviewPanel card={card} cost={cost} battleState={battleState} className={`db-card-preview-float db-card-preview-float--${side}`} />;
 }
 
 function previewSideForElement(target: HTMLElement | null): 'left' | 'right' {
@@ -5475,18 +5499,20 @@ const CardHoverPreviewOutlet = memo(function CardHoverPreviewOutlet({
   resetKey,
   active = true,
   validUids,
+  battleState,
 }: {
   store: CardHoverStore;
   resetKey?: string | number | boolean;
   active?: boolean;
   validUids?: readonly string[];
+  battleState?: BattleState;
 }) {
   const hovered = useSyncExternalStore(store.subscribe, store.get, store.get);
   if (!active || !hovered) return null;
   if (hovered.key !== resetKey) return null;
   if (hovered.target && !hovered.target.isConnected) return null;
   if (validUids && !validUids.includes(hovered.card.uid)) return null;
-  return <FloatingCardPreview card={hovered.card} side={hovered.side} cost={hovered.cost} />;
+  return <FloatingCardPreview card={hovered.card} side={hovered.side} cost={hovered.cost} battleState={battleState} />;
 });
 
 function useCardHoverPreview(resetKey?: string | number | boolean) {

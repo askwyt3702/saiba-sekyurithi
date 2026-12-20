@@ -2834,6 +2834,149 @@ export function activateBattleTool(prev: BattleState, toolIndex: number): PlayRe
   return { state, accepted: true };
 }
 
+export interface CardCombatPreview {
+  displayText: string;
+  damageDelta: 'up' | 'down' | 'same';
+  blockDelta: 'up' | 'down' | 'same';
+  notes: string[];
+}
+
+/**
+ * 現在の戦闘状態(モード補正・バフ・弱点・脆弱・デバフ)を反映した、手札カードの最終ダメージ/FWと計算内訳を返す。
+ * 実際の playCard の計算式と一致させ、カード面とホバー詳細で「なぜその数値になるか」を可視化する。
+ */
+export function previewCardCombatNumbers(
+  state: BattleState,
+  uid: string,
+  targetEnemyUid?: string,
+): CardCombatPreview {
+  const card = state.cards[uid];
+  if (!card) return { displayText: '', damageDelta: 'same', blockDelta: 'same', notes: [] };
+  const stats = getCardStats(card);
+  const kind = getCardKind(card);
+  const isAttack = kind === 'attack';
+  let displayText = stats.text;
+  let damageDelta: 'up' | 'down' | 'same' = 'same';
+  let blockDelta: 'up' | 'down' | 'same' = 'same';
+  const notes: string[] = [];
+
+  const setProtocol = stats.effects.find((e) => e.type === 'setProtocol');
+  const effectiveProtocol = setProtocol && state.player.protocol ? setProtocol.mode : state.player.protocol;
+  const living = livingEnemies(state);
+
+  // 1. 攻撃ダメージの最終値と内訳
+  const dmgEffect = stats.effects.find((e) => e.type === 'damage');
+  if (dmgEffect && isAttack) {
+    const nextBonus = state.modifiers.nextAttackBonus;
+    const strikeChip = state.relics.includes('strike_chip') && !state.relicActivations?.strike_chip ? 3 : 0;
+    const genesisBoost = state.relics.includes('genesis_forbidden') && !state.attacksThisTurn ? 5 : 0;
+    const privBonus = privilegeAttackBonus(state.player.intrusion);
+    const protoAtk = protocolAttackBonus(effectiveProtocol, state.player.protocolOverride);
+    const totalBonus = nextBonus + strikeChip + genesisBoost + privBonus + protoAtk;
+    const tagged = hasInHand(state, 'surveillance_tag') ? 2 : 0;
+    const doubled = Boolean(state.modifiers.doubleNextAttack);
+
+    const rawAmount = dmgEffect.amount;
+    const hits = dmgEffect.hits ?? 1;
+    const afterBase = Math.max(0, rawAmount - tagged) * (doubled ? 2 : 1);
+    const firstBase = afterBase + totalBonus;
+    const restBase = afterBase;
+
+    const targetEnemy =
+      dmgEffect.target === 'all'
+        ? living.length === 1
+          ? living[0]
+          : undefined
+        : targetEnemyUid
+          ? living.find((e) => e.uid === targetEnemyUid)
+          : living.length === 1
+            ? living[0]
+            : undefined;
+
+    const allWeak =
+      dmgEffect.target === 'all' && living.length > 1 && living.every((e) => doesCardHitWeakness(stats, e));
+    const allVuln =
+      dmgEffect.target === 'all' &&
+      living.length > 1 &&
+      living.every((e) => (e.vulnerable ?? 0) > 0 || isIdentified(e));
+
+    const isWeak = targetEnemy ? doesCardHitWeakness(stats, targetEnemy) : allWeak;
+    const isVuln = targetEnemy ? (targetEnemy.vulnerable ?? 0) > 0 || isIdentified(targetEnemy) : allVuln;
+
+    const applyMultipliers = (val: number) => {
+      const afterWeak = isWeak ? Math.floor(val * 1.5) : val;
+      return isVuln ? Math.floor(afterWeak * 1.5) : afterWeak;
+    };
+
+    const firstFinal = applyMultipliers(firstBase);
+    const restFinal = applyMultipliers(restBase);
+
+    if (firstFinal !== rawAmount || restFinal !== rawAmount) {
+      damageDelta = firstFinal > rawAmount ? 'up' : 'down';
+      const parts: string[] = [`基本${rawAmount}`];
+      if (tagged > 0) parts.push(`監視タグ-${tagged}`);
+      if (doubled) parts.push('2倍');
+      if (protoAtk > 0) parts.push(`攻撃モード+${protoAtk}`);
+      if (privBonus > 0) parts.push(`権限+${privBonus}`);
+      if (nextBonus > 0) parts.push(`次攻撃+${nextBonus}`);
+      if (strikeChip > 0) parts.push(`強襲チップ+${strikeChip}`);
+      if (genesisBoost > 0) parts.push(`禁域+${genesisBoost}`);
+      const mults: string[] = [];
+      if (isWeak) mults.push('弱点×1.5');
+      if (isVuln) mults.push('脆弱×1.5');
+
+      if (hits === 1 || firstFinal === restFinal) {
+        displayText = displayText.replace(new RegExp(`${rawAmount}(?=ダメージ)`), String(firstFinal));
+        const total = firstFinal * hits;
+        const resultLabel = hits > 1 ? `${firstFinal}×${hits}(計${total})` : `${firstFinal}`;
+        notes.push(
+          `実ダメージ ${resultLabel}（${parts.join(' ')}${mults.length ? ` → ${mults.join('・')}` : ''}）`,
+        );
+      } else {
+        const hitSummary = hits === 2 ? `${firstFinal}+${restFinal}` : `${firstFinal}+${restFinal}×${hits - 1}`;
+        const total = firstFinal + restFinal * (hits - 1);
+        const multiRe = new RegExp(`${rawAmount}ダメージ(?:×${hits}|を${hits}回)?`);
+        displayText = displayText.replace(multiRe, `${hitSummary}ダメージ`);
+        notes.push(
+          `実ダメージ 計${total}（1撃目${firstFinal} / 以降${restFinal}：${parts.join(' ')}${mults.length ? ` → ${mults.join('・')}` : ''}）`,
+        );
+      }
+    }
+  }
+
+  // 2. 防御FWの最終値と内訳
+  const blockEffects = stats.effects.filter((e) => e.type === 'block');
+  if (blockEffects.length === 1) {
+    const rawFw = blockEffects[0].amount;
+    const collapse = state.player.conditions?.collapse ? 0.65 : 1;
+    const curse = hasInHand(state, 'lost_privilege') ? 0.75 : 1;
+    const shift = cardNeedsProtocolChoice(stats, state);
+    const bonusMode = shift ? state.player.protocol : effectiveProtocol;
+    const protoFw = kind === 'defense' && bonusMode === 'defense' ? PROTOCOL_DEFENSE_FW : 0;
+    const disruptFw =
+      kind === 'defense' && (state.player.disruptFw ?? 0) > 0
+        ? disruptionFw(state.player.disruptFw ?? 0, living.filter(isDisrupted).length)
+        : 0;
+    const finalFw =
+      Math.floor(Math.max(0, rawFw) * collapse * curse) +
+      Math.floor(protoFw * collapse * curse) +
+      Math.floor(disruptFw * collapse * curse);
+
+    if (finalFw !== rawFw) {
+      blockDelta = finalFw > rawFw ? 'up' : 'down';
+      displayText = displayText.replace(new RegExp(`FW(\\+?)${rawFw}(?!\\d)`), `FW$1${finalFw}`);
+      const parts: string[] = [`基本${rawFw}`];
+      if (protoFw > 0) parts.push(`防御モード+${protoFw}`);
+      if (disruptFw > 0) parts.push(`攪乱+${disruptFw}`);
+      if (collapse < 1) parts.push('崩壊×0.65');
+      if (curse < 1) parts.push('権限喪失×0.75');
+      notes.push(`実FW ${finalFw}（${parts.join(' ')}）`);
+    }
+  }
+
+  return { displayText, damageDelta, blockDelta, notes };
+}
+
 /** 戦闘が終わった後のデッキ(戦闘中に入ったノイズは消える) */
 export function deckAfterBattle(state: BattleState): CardInstance[] {
   return Object.values(state.cards).filter((c) => c.defId !== 'noise' && !isWormCopy(c.uid));

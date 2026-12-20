@@ -9325,3 +9325,31 @@ html[data-compact-landscape="true"] .db-energy__label {
     animation: none;
   }
 }
+
+/* ---------- 戦闘中の実ダメージ・FW補正表示＆ホバー計算内訳 ---------- */
+.db-card-preview-float__calc {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid #34d399;
+  border-radius: 0;
+  background: #05231b;
+  color: #a7f3d0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.db-card--calc-up .fx-n--damage,
+.db-card--calc-up .fx-n--block {
+  color: #6ee7b7;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.db-card--calc-down .fx-n--damage,
+.db-card--calc-down .fx-n--block {
+  color: #fda4af;
+}
