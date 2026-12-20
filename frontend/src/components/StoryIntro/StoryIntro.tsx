@@ -104,7 +104,7 @@ export function StoryIntro({
         <div className="si-controls">
           <FullscreenToggleButton />
           <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
-            AUTO
+            自動送り {auto ? 'ON' : 'OFF'}
           </button>
           {canSkip && (
             <button type="button" className="si-control" onClick={skip}>スキップ ▶▶</button>
