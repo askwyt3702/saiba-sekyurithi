@@ -1234,7 +1234,10 @@ function TutorialHintBanner({
     restHealPercent: Math.round(REST_HEAL_RATIO * 100),
     maxQuizStreak: MAX_EVENT_STREAK,
   });
-  const guideKey = `${kind}:${nodeId ?? 'tutorial'}:${cacheOpened ? 'opened' : 'closed'}`;
+  const guideKey =
+    kind === 'post_battle'
+      ? 'post_battle:tutorial'
+      : `${kind}:${nodeId ?? 'tutorial'}:${cacheOpened ? 'opened' : 'closed'}`;
   return <TutorialSlideGuide guideKey={guideKey} deck={deck} />;
 }
 
@@ -5291,13 +5294,13 @@ function PostBattleOverlay({
           {summary.coinsDropped > 0 && <> <GameIcon name="coin" /> 解析コイン +{summary.coinsDropped} ドロップ！</>}
         </p>
 
-        {run.tutorial && !choosing && <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} />}
+        {run.tutorial && !choosing && run.status !== 'won' && <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} />}
 
         {choosing && (
           <p className="db-xp-pick-note">経験値 +{run.pendingBattleXp} を渡すカードを1枚選んでください。左の目のボタンでカード一覧に戻れます。</p>
         )}
 
-        {run.tutorial && <p>勝利後は1枚を選んで経験値を渡します。累計XP {XP_TO_LV2}でLv.2、{XP_TO_LV3}でLv.3です。最初にLv.2へ上げたカードを次の休憩マスで強化すると、分岐を試せます。</p>}
+        {run.tutorial && run.status !== 'won' && <p>勝利後は1枚を選んで経験値を渡します。累計XP {XP_TO_LV2}でLv.2、{XP_TO_LV3}でLv.3です。最初にLv.2へ上げたカードを次の休憩マスで強化すると、分岐を試せます。</p>}
         {summary.xpGains.length > 0 && (
           <div className="db-result__used">
             <div className="db-result__used-title">カードの成長(EXP)</div>
@@ -5305,11 +5308,12 @@ function PostBattleOverlay({
               {summary.xpGains.map((g) => {
                 const card = run.deck.find((c) => c.uid === g.uid);
                 const def = getCardDefinition(g.defId);
+                const cardName = card ? getCardStats(card).name : def.name;
                 const leveled = g.newLevel > g.previousLevel;
                 return (
                   <div key={g.uid} className={`db-xp-row ${leveled ? 'db-xp-row--levelup' : ''}`}>
                     <span>
-                      <GameIcon name={KIND_ICON[def.kind]} /> <CardName inline name={def.name} /> ({g.uid})
+                      <GameIcon name={KIND_ICON[def.kind]} /> <CardName inline name={cardName} />
                     </span>
                     <span>+{g.xpAdded} EXP</span>
                     <span className="db-xp-row__lv">
@@ -5345,7 +5349,7 @@ function PostBattleOverlay({
         onConfirm={onPickXp}
         cardNote={(card) => battleXpNote(run, card.uid)}
         isCardDisabled={(card) => battleXpNote(run, card.uid).tone === 'max'}
-        extra={run.tutorial ? <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} /> : undefined}
+        extra={run.tutorial && run.status !== 'won' ? <TutorialHintBanner kind="post_battle" nodeId={run.currentNodeId} /> : undefined}
         hidden={listHidden} onToggleHidden={() => setListHidden((value) => !value)} />}
     </div>
   );
@@ -5368,7 +5372,7 @@ function CardPreviewPanel({
   return (
     <aside className={`db-card-preview-panel ${className}`.trim()} aria-label="カードプレビュー">
       <div className="db-card-preview-float__tag">
-        {telemetry.tag} // {card.uid}
+        {telemetry.tag} // Lv.{card.level}
       </div>
       <div className={`db-card db-card--${getCardKind(card)} db-card--${def.rarity} db-card--preview-large`}>
         <span className={`db-card__cost ${cost !== undefined && cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>
@@ -5842,14 +5846,19 @@ function EventScreen({
           </div>
         )}
 
-        {xpGain && (
+        {xpGain && (() => {
+          const xpCard = run.deck.find((c) => c.uid === xpGain.uid);
+          const xpDef = getCardDefinition(xpGain.defId);
+          const xpName = xpCard ? getCardStats(xpCard).name : xpDef.name;
+          return (
           <div className="db-xp-row db-xp-row--levelup" style={{ marginTop: 10 }}>
             <span>
-              <GameIcon name={KIND_ICON[getCardDefinition(xpGain.defId).kind]} /> {getCardDefinition(xpGain.defId).name} ({xpGain.uid}) に +{xpGain.xpAdded} EXP!
+              <GameIcon name={KIND_ICON[xpDef.kind]} /> {xpName} に +{xpGain.xpAdded} EXP!
             </span>
             <span>{xpGain.newLevel > xpGain.previousLevel && <><GameIcon name="levelUp" /> Lv.{xpGain.previousLevel} → Lv.{xpGain.newLevel}</>}</span>
           </div>
-        )}
+          );
+        })()}
 
         {isCorrect === true && !stepRewardDone && step === 2 && (
           <div className="db-event-reward-box">

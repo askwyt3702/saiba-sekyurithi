@@ -348,7 +348,7 @@ export function getTutorialFacilitySlides(
           {
             title: '迷ったら右上の「事前調査」',
             body: '解析コイン1枚で不正解を1つ消してヒントを表示できます！',
-            highlight: '※この練習問題（パッチ適用）は間違えてもノーリスクです',
+            highlight: '※この練習問題は間違えてもノーリスクです（ログや説明を読んで選んでみよう）',
           },
         ],
       };

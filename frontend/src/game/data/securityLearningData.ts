@@ -50,7 +50,16 @@ interface ChallengeGroupDef {
   questions: RawQuestion[];
 }
 
+function labeledOrderKey(title: string): string | null {
+  const m = title.match(/^(?:Record|レコード|パターン|案|選択肢)\s*([A-Z])(?:\b|[:：])/i);
+  return m ? m[1].toUpperCase() : null;
+}
+
 function rotateChoices(choices: RawChoice[], seedStr: string): ExploitChoice[] {
+  const keys = choices.map((c) => labeledOrderKey(c.title));
+  if (keys.every((k): k is string => k !== null) && new Set(keys).size === choices.length) {
+    return [...choices].sort((a, b) => labeledOrderKey(a.title)!.localeCompare(labeledOrderKey(b.title)!));
+  }
   const shift = seedStr.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % choices.length;
   return [...choices.slice(shift), ...choices.slice(0, shift)];
 }
