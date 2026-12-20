@@ -1,0 +1,25 @@
+{
+  "background_color": "#030a0f",
+  "description": "デッキ構築ローグライト「DECK BREACH」",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "256x256",
+      "src": "/icon.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "/",
+  "lang": "ja",
+  "name": "DECK BREACH",
+  "orientation": "landscape",
+  "scope": "/",
+  "short_name": "DECK BREACH",
+  "start_url": "/",
+  "theme_color": "#030a0f"
+}
