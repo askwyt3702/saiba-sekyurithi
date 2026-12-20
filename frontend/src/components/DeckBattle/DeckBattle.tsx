@@ -4397,8 +4397,6 @@ export function DeckBattle({
                     intent.text = `${beastMove.name} ${details}`;
                     intent.title = intent.text;
                   }
-                  if (move.type === 'swarm') intent.text = String(move.amount + 2 * Math.max(0, shown.enemies.filter((ally) => ally.hp > 0).length - 1));
-                  if (move.type === 'pollutionStrike') intent.text = String(move.amount + (shown.generatedPollution ?? 0));
                   if (move.type === 'watch' && move.boost) intent.title += `。条件達成で攻撃力+ ${move.boost}`;
                   const enemyFx = fxAt(enemy.uid);
                   const hpImpact = enemyFx.filter((f) => f.damaging).at(-1);
