@@ -120,7 +120,7 @@
 }
 
 .rm-wrap--sidebar {
-  grid-template-columns: minmax(0, 1fr) 244px;
+  grid-template-columns: minmax(0, 1fr) 268px;
 }
 
 .rm-overlay {
@@ -352,7 +352,8 @@
 .rm-box {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
   cursor: grab;
@@ -412,7 +413,8 @@
 
 .rm-graph {
   position: relative;
-  min-width: 760px;
+  width: 100%;
+  min-width: 0;
   contain: layout style;
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' shape-rendering='crispEdges'%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M24 36 L112 84 L208 44 L292 102 L244 196 L140 168 L56 228 L24 36 Z'/%3E%3Cpath d='M112 84 L140 168 L208 44 M244 196 L284 282 L168 268 L140 168 M56 228 L168 268 L92 308'/%3E%3C/g%3E%3Cg fill='%237dd3fc' fill-opacity='0.22'%3E%3Crect x='22' y='34' width='4' height='4'/%3E%3Crect x='110' y='82' width='4' height='4'/%3E%3Crect x='206' y='42' width='4' height='4'/%3E%3Crect x='290' y='100' width='4' height='4'/%3E%3Crect x='242' y='194' width='4' height='4'/%3E%3Crect x='138' y='166' width='4' height='4'/%3E%3Crect x='54' y='226' width='4' height='4'/%3E%3Crect x='166' y='266' width='4' height='4'/%3E%3Crect x='282' y='280' width='4' height='4'/%3E%3C/g%3E%3C/svg%3E"),
@@ -590,7 +592,7 @@
 .rm-node {
   position: absolute;
   z-index: 2;
-  width: min(110px, 12%);
+  width: min(134px, 15.2%);
   height: 58px;
   box-sizing: border-box;
   display: grid;
@@ -617,9 +619,16 @@
   white-space: nowrap;
 }
 
-.rm-node__type { font-size: 16px; font-weight: 400; line-height: 20px; }
-.rm-node__type .game-icon { color: var(--k); width: 16px; height: 16px; }
-.rm-node__status { color: #cbdcf0; font-size: 14px; line-height: 16px; }
+.rm-node__type {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 17px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rm-node__type .game-icon { color: var(--k); width: 14px; height: 14px; flex-shrink: 0; }
+.rm-node__status { color: #cbdcf0; font-size: 12px; line-height: 15px; }
 .rm-node__status .game-icon { width: 13px; height: 13px; }
 /* Z軸レイヤー立体化：奥に沈むマス → 中層プレート → 最前面に浮遊する現在地・次ルート */
 .rm-node--future {
@@ -810,16 +819,16 @@
 .rm-focus {
   margin-top: 12px;
   color: #dcebf9;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .rm-badge {
   display: inline-block;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border: 1px solid currentColor;
   color: #a6c3b5;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -838,7 +847,7 @@
 
 .rm-focus p { margin: 3px 0 8px; }
 .rm-focus__detail { color: #e5fff1; font-weight: 700; }
-.rm-focus h4 { margin: 8px 0 0; color: var(--rm-green); font-size: 12px; }
+.rm-focus h4 { margin: 10px 0 0; color: var(--rm-green); font-size: 13px; }
 
 .rm-head .rm-inspect-toggle[aria-pressed='true'] {
   border-color: var(--rm-cyan);
@@ -877,14 +886,15 @@
   right: 25px;
   bottom: 43px;
   display: grid;
-  gap: 4px;
-  width: min(310px, 45%);
-  padding: 9px 12px;
+  gap: 5px;
+  width: min(360px, 48%);
+  padding: 11px 14px;
   border: 1px solid var(--rm-peek-border);
   background: var(--rm-peek-bg);
   box-shadow: 0 8px 20px rgba(4, 12, 26, 0.55);
   color: #f0f8ff;
-  font-size: 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
   pointer-events: none;
 }
 

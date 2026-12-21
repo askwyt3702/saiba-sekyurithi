@@ -99,7 +99,7 @@ export function BattleHealthBar({ hp, maxHp, block, delayedDamage = 0, delayedHi
 
   return <span className="db-health db-health--slash" data-protected={block > 0 || undefined} data-player={player || undefined} data-hp-state={hpState}>
     <span className={`db-bar db-slash__wrap${player ? ' db-bar--player' : ''}`}
-      {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '自分のターンの始めに0に戻る。' : ''}` : undefined, `FW ${block}`, 'info', 'shield')}>
+      {...tip(block > 0 ? `受けるダメージはFW ${block}から先に減る。${player ? '次の自分のターン開始時に0に戻る。' : '次の敵ターン開始時に0に戻る。'}` : undefined, `FW ${block}`, 'info', 'shield')}>
       <span className="db-bar__text db-slash__head" aria-label={`HP ${current} / ${maxHp}、FW ${block}`}>
         <span className="db-slash__tags">
           <span className="db-slash__hp-tag"><em>HP</em></span>

@@ -1744,7 +1744,7 @@ export function playCard(prev: BattleState, uid: string, targetUid?: string, opt
   const card = prev.cards[uid];
   const def = getCardDefinition(card.defId);
   if (def.unplayable) return { state: prev, accepted: false, reason: `${def.name} は使えません。` };
-  if (hasReachedCardTurnLimit(prev, card)) return { state: prev, accepted: false, reason: 'このカードは同じターンに1回までです。' };
+  if (hasReachedCardTurnLimit(prev, card)) return { state: prev, accepted: false, reason: 'このカードは同じターンに1回までです（別の同名カードは使用可）。' };
   const stats = getCardStats(card);
   const requiredFw = requiredCardFw(stats);
   if (requiredFw > prev.player.block) return { state: prev, accepted: false, reason: `FWが足りません(必要 ${requiredFw} / 残り ${prev.player.block})。` };

@@ -3448,7 +3448,7 @@ export function DeckBattle({
           <span
             className="db-chip db-chip--buff db-chip--coin"
             aria-label={`解析コイン ${run.reconCoins}枚`}
-            {...tip('闇市でのカード購入・削除や、クイズのヒントに使う。', '解析コイン', 'buff', 'coin')}
+            {...tip('闇市での購入・削除やクイズの事前調査に使う。入手：戦闘ドロップ・強敵撃破(+1)・宝箱・弱点ノート復習。', '解析コイン', 'buff', 'coin')}
           >
             <GameIcon name="coin" /> {run.reconCoins}
           </span>
@@ -4650,7 +4650,7 @@ export function DeckBattle({
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    {...tip(`カードを使うのに必要(マナ/EN)。自分のターンの始めに${maxEnergy}に戻る。`, '帯域', 'info', 'energy', { terms: false })}
+                    {...tip(`カードを使うコスト（帯域＝EN）。毎ターン開始時に${maxEnergy}へ全回復し、余りは持ち越さない。`, '帯域 (EN)', 'info', 'energy', { terms: false })}
                   >
                     {isGuidedCoach && coachSpotlights.has('energy') && (
                       <span className="db-spotlight-tag">▼ 帯域(マナ)</span>
@@ -4724,7 +4724,7 @@ export function DeckBattle({
                     const centerOffset = handIndex - (shown.hand.length - 1) / 2;
                     const maxTilt = shown.hand.length <= 3 ? 1.4 : shown.hand.length <= 5 ? 1.8 : 1.5;
                     const tiltDeg = Number((centerOffset * maxTilt).toFixed(2));
-                    const arcY = Number((Math.abs(centerOffset) * Math.abs(centerOffset) * 1.4).toFixed(1));
+                    const arcY = Math.min(8, Number((Math.abs(centerOffset) * Math.abs(centerOffset) * 1.1).toFixed(1)));
                     return (
                       <button
                         type="button"
@@ -4764,8 +4764,8 @@ export function DeckBattle({
                             : !affordable
                               ? unplayable
                                 ? 'このカードは使えない。'
-                                : turnLimit ? '同じカードは1ターンに1回まで。次のターンにまた使える。'
-                                  : missingFw ? `FW不足（必要 ${requiredFw} / 残り ${player.block}）。` : '帯域が足りない。'
+                                : turnLimit ? 'このカードは1ターンに1回まで（手札にある別の同名カードは使用可）。次のターンにまた使える。'
+                                  : missingFw ? `FW不足（必要 ${requiredFw} / 残り ${player.block}）。` : '帯域(EN)が足りない。'
                               : undefined,
                           lockedByCoach ? undefined : '使用できない', 'bad',
                         )}
@@ -5403,7 +5403,7 @@ function CardPreviewPanel({
         <span>$</span> {telemetry.command}
       </div>
       <div className="db-card-preview-float__next">
-        <span>{CARD_AFFILIATION_LABEL[def.affiliation]}{def.oncePerTurn && ' · このカードは1ターン1回'}</span>
+        <span>{CARD_AFFILIATION_LABEL[def.affiliation]}{def.oncePerTurn && ' · この1枚は1ターン1回（別カードは可）'}</span>
         {card.level === 1 && (
           <span>
             <strong>Lv.2 強化後:</strong> {def.levels[2].cost}EN / <EffectText text={def.levels[2].text} />
@@ -5769,7 +5769,7 @@ function EventScreen({
         {reconUsed && (
           <div className="db-event-recon db-event-recon--done">
             <span className="db-event-recon__badge">事前調査済</span>
-            <span className="db-event-recon__text">ダミー1択を除外しました — ヒント: {question.whyDangerous}</span>
+            <span className="db-event-recon__text">ダミー1択を除外しました — 着眼点（分野）: {question.category}</span>
           </div>
         )}
 
@@ -5894,8 +5894,15 @@ function EventScreen({
           <div className="db-event-reward-box">
             <h3>2問目連続正解ボーナス！以下から1つ選んでください</h3>
             <div className="db-result__actions" style={{ justifyContent: 'flex-start', marginBottom: 10 }}>
-              <button type="button" className="db-btn db-btn--end" onClick={() => onStep2Reward({ type: 'heal' })}>
-                HP を 10 回復 ({run.hp} → {Math.min(run.maxHp, run.hp + 10)})
+              <button
+                type="button"
+                className="db-btn db-btn--end"
+                disabled={run.hp >= run.maxHp}
+                onClick={() => onStep2Reward({ type: 'heal' })}
+              >
+                {run.hp >= run.maxHp
+                  ? `HP満タンのため回復不可 (${run.hp}/${run.maxHp})`
+                  : `HP を 10 回復 (${run.hp} → ${Math.min(run.maxHp, run.hp + 10)})`}
               </button>
             </div>
             <div className="db-muted" style={{ marginBottom: 6 }}>
@@ -6096,7 +6103,7 @@ function CoinShopScreen({
           <div>
             <h2 className="db-result__title">闇市</h2>
             <p className="db-muted" style={{ margin: '2px 0 0' }}>
-              所持コイン: <GameIcon name="coin" /> {run.reconCoins} 枚
+              所持コイン: <GameIcon name="coin" /> {run.reconCoins} 枚（入手：戦闘ドロップ・強敵撃破+1・データキャッシュ・弱点ノート復習）
             </p>
           </div>
           <button type="button" className="db-btn db-btn--end" onClick={onContinue}>
@@ -6695,11 +6702,13 @@ function RestScreen({
               >
                 <div className="db-evo-card__head">
                   <span className="db-evo-card__icon"><GameIcon name="heal" /></span>
-                  <span className="db-evo-card__cost">HP +{healAmt}</span>
+                  <span className="db-evo-card__cost">{run.hp >= run.maxHp ? 'HP満タン' : `HP +${healAmt}`}</span>
                 </div>
                 <div className="db-evo-card__name">回線メンテ（大幅回復）</div>
                 <div className="db-evo-card__text">
-                  最大HPの35%を回復する（{run.hp} → {Math.min(run.maxHp, run.hp + healAmt)}）。
+                  {run.hp >= run.maxHp
+                    ? `HPはすでに満タンです（${run.hp}/${run.maxHp}）。別のメンテナンスを選んでください。`
+                    : `最大HPの35%を回復する（${run.hp} → ${Math.min(run.maxHp, run.hp + healAmt)}）。`}
                 </div>
               </button>
 

@@ -3428,9 +3428,20 @@
   transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
-.db-evo-card:hover {
+.db-evo-card:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: #fbbf24;
+}
+
+.db-evo-card:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.55);
+  border-color: #334155;
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .db-evo-card__head {
@@ -9496,4 +9507,13 @@ html[data-tall-window="true"] .db-event-wrap {
 .db-event-hp {
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* ---------- 手札過密時の下部切れ＆戦闘ログ重なり対策 ---------- */
+.db-hand__cards--crowded {
+  padding: 8px 8px 10px;
+}
+
+.db-hand__cards--crowded .db-card {
+  height: 182px;
 }

@@ -157,7 +157,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
 
   const [selectedId, setSelectedId] = useState(current.id);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [infoOpen, setInfoOpen] = useState(true);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [inspectOnly, setInspectOnly] = useState(false);
   const [drawMode, setDrawMode] = useState(false);
   const [penColor, setPenColor] = useState<string>(PEN_COLORS[0].hex);
@@ -702,7 +702,7 @@ export function RunMapView({ run, onChoose, onClose }: RunMapViewProps) {
               </li>
             ))}
           </ol>
-          <span className="rm-direction">↕ スクロール / 左ドラッグで移動 · {floorCount}Fがボス</span>
+          <span className="rm-direction">↕ 上の階層番号 / ホイール・ドラッグで移動 · {floorCount}Fがボス</span>
         </div>
 
         <div

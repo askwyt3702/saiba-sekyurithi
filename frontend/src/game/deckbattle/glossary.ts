@@ -43,8 +43,8 @@ export interface GlossaryEntry {
 }
 
 export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
-  fw: { term: 'FW(ファイアウォール)', text: '敵の攻撃を先に受け止める壁。HPより先に減る。自分のターンの始めに0に戻る。' },
-  energy: { term: '帯域', text: 'カードを使うためのコスト(EN)。毎ターンの始めに元の量に戻る。' },
+  fw: { term: 'FW(ファイアウォール)', text: '敵の攻撃を先に受け止める壁。HPより先に減る。次の自分のターン開始時に0に戻る。' },
+  energy: { term: '帯域 (EN)', text: 'カードを使うためのコスト(帯域＝EN)。毎ターン開始時に全回復し、余りは持ち越さない。' },
   burn: { term: 'ウイルス', text: `自分のターンが終わったとき、敵が行動する前にダメージ(FWを無視)。${BURN_TURNS}ターン続き、重ねると量が増える。` },
   vulnerable: { term: '脆弱', text: '敵が受けるダメージが1.5倍になる。「2T」なら2ターン続く。' },
   jam: { term: 'ジャミング', text: '敵の攻撃ダメージが30%下がる(予告の数字も下がる)。' },

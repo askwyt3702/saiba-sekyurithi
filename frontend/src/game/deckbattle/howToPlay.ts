@@ -76,7 +76,7 @@ export function buildHowToPlayPages(): HowToPlayPage[] {
     {
       title: 'このゲームの目的',
       icon: 'target',
-      lead: `分岐マップは各ACT ${MAP_TOTAL_FLOORS}段。ACT 1突破後はECHO、深層ネットワークのボス撃破後はGENESISに遭遇する。ACT 3の最終ボスを倒すと作戦完了。`,
+      lead: `分岐マップは各ACT ${MAP_TOTAL_FLOORS}段。ACT 1突破後は強化イベント「ECHO」、ACT 2(深層ネットワークのボス撃破後)は「GENESIS」に遭遇する。ACT 3の最終ボスを倒すと作戦完了。`,
       items: [
         { term: 'マップ', text: `マスを終えるたびにマップが出て、線でつながった次のマスから行き先を選ぶ。マップは毎回ランダムに作られるが、段ごとの役割は決まっている(${describeFloorPlan()})。全部の道が最後は1体のボスに集まる。` },
         { term: '起動ノード', text: `スタート地点。出発前の強化を${START_BONUS_CHOICES}つから1つ選ぶ(${bonusNames}のどれかが出る)。` },
@@ -144,9 +144,10 @@ export function buildHowToPlayPages(): HowToPlayPage[] {
       lead: '戦闘以外のマスを活用して、HP回復・デッキ圧縮・レリック収集を進めよう。',
       items: [
         { term: 'クイズのマス', text: `セキュリティの3択クイズ。正解すると次の問題に挑める(最大${MAX_EVENT_STREAK}問)。1問目:経験値+${QUIZ_XP_REWARD} → 2問目:回復・カード追加・削除 → 3問目:レリックかレアカード。脆弱性診断の不正解はHP−${VULN_EVENT_FAIL_DAMAGE}。` },
-        { term: '解析コイン', text: `${STARTING_RECON_COINS}枚で始まり、倒した敵から${Math.round(RECON_COIN_DROP_RATE * 100)}%でドロップ。クイズの「事前調査」(不正解を1つ除外＋ヒント開示)と闇市で使う。` },
+        { term: '解析コイン', text: `${STARTING_RECON_COINS}枚で始まり、通常敵から${Math.round(RECON_COIN_DROP_RATE * 100)}%でドロップ・強敵撃破で確定+1・データキャッシュや弱点ノート復習でも入手できる。クイズの「事前調査」と闇市で使う。` },
         { term: '闇市', text: '解析コインでHP回復・常備ツール補充・カード購入/変換・不要カード削除・レリック購入ができる重要補給マス。' },
         { term: '休憩・保守', text: `道中とボス直前にある整備マス。HPを最大の${Math.round(REST_HEAL_RATIO * 100)}%回復する・カードを1つ上のレベルに強化・不要カードを1枚削除、から1つ選ぶ。` },
+        { term: 'ECHO / GENESIS', text: 'ACT 1突破後に遭遇する「ECHO」では特殊権限やレリックを獲得でき、ACT 2ボス撃破後の「GENESIS」ではカードの改造・再構築を行える。' },
         { term: 'ハプニング・キャッシュ', text: 'ハプニングはHPと引き換えに大きな見返りを狙う選択マス。データキャッシュはレリック等を回収できる保管領域(呪い付き封印取引が出ることもある)。' },
         { term: '呪いカード', text: '封印取引などで入るマイナス効果カード。戦闘後もデッキに残り続けるが、闇市で削除(浄化)できる。' },
       ],

@@ -1,5 +1,5 @@
 // 遊び方の説明画面。内容は game/deckbattle/howToPlay.ts。
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildHowToPlayPages } from '../../game/deckbattle/howToPlay';
 import { playSound } from '../../game/sound/soundEffects';
 import { GameIcon } from '../GameIcon/GameIcon';
@@ -13,8 +13,13 @@ interface HowToPlayModalProps {
 export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
   const [pages] = useState(buildHowToPlayPages);
   const [index, setIndex] = useState(0);
+  const bodyRef = useRef<HTMLElement>(null);
   const page = pages[index];
   const isLast = index === pages.length - 1;
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [index]);
 
   const handleClose = useCallback(() => {
     playSound('uiCancel');
@@ -67,7 +72,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           ))}
         </nav>
 
-        <section className="htp-body">
+        <section ref={bodyRef} className="htp-body">
           <h2 id="htp-title" className="htp-title">
             <GameIcon name={page.icon} /> {page.title}
           </h2>
