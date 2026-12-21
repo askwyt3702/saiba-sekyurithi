@@ -7754,14 +7754,19 @@ html[data-compact-landscape="true"] .db-tutorial-modal__btn {
   height: 3px;
 }
 
-/* 回答を確定／次のマスへ進む：左右の回路レールと繋がる六角サイバー起動スイッチ */
+/* 回答を確定／次のマスへ進む：左右の回路レールと繋がる六角サイバー起動スイッチ。
+   画面が縦に長いときもスクロールせず押せるよう、表示領域の下端に貼り付ける */
 .db-event-submit-wrap {
-  position: relative;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
   margin-top: 18px;
+  padding: 12px 0 6px;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 17, 29, 0.96) 35%);
 }
 
 .db-event-submit-wrap--multi {

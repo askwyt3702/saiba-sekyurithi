@@ -176,6 +176,11 @@
   width: 100%;
   margin-top: auto;
   padding: 8px 8px 2px;
+  /* 強化内容が縦に長いときも、確定ボタンがスクロールせず押せるよう下端に貼り付ける */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, transparent 0%, rgba(5, 11, 20, 0.97) 35%);
 }
 
 .upgrade-skew {

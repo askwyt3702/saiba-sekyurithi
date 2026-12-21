@@ -5694,6 +5694,10 @@ function EventScreen({
   const choosingXp = isCorrect === true && !stepRewardDone && step === 1 && !showVerdict;
   const [xpListHidden, setXpListHidden] = useState(false);
   const stage = useRef<HTMLElement>(null);
+  // 次の問題へ進んだら、前の問題でスクロールした位置を引き継がず先頭から表示する
+  useEffect(() => {
+    stage.current?.scrollTo({ top: 0 });
+  }, [step, question.id]);
   const covered = choosingXp && !xpListHidden;
   useLayoutEffect(() => {
     if (stage.current) stage.current.inert = covered;
