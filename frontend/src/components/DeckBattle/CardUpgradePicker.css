@@ -169,6 +169,7 @@
 
 /* 16-bit ドット調コマンド確定バー */
 .upgrade-skew-bar {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;

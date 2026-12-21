@@ -9394,3 +9394,106 @@ html[data-compact-landscape="true"] .db-btn--end {
 html[data-compact-landscape="true"] .db-hand .db-card__desc { font-size: 15px; }
 html[data-compact-landscape="true"] .db-event-prompt { font-size: 16px; }
 html[data-compact-landscape="true"] .db-event-choice { min-height: 64px; }
+
+/* ==========================================================================
+   半画面・縦長ウィンドウ（data-tall-window）専用レイアウト
+   デザイン高さ(--app-h)が900pxを超える縦長画面でも間延びせず画面いっぱいに展開する
+   ========================================================================== */
+html[data-tall-window="true"] .db-arena {
+  align-items: center;
+  padding-top: calc(var(--app-h) * 0.04);
+}
+
+html[data-tall-window="true"] .db-player-side {
+  align-self: center;
+  width: clamp(290px, calc(var(--app-h) * 0.34), 440px);
+  margin-left: 16px;
+}
+
+html[data-tall-window="true"] .db-fighter {
+  width: clamp(236px, calc(var(--app-h) * 0.30), 400px);
+}
+
+html[data-tall-window="true"] .db-player-side > .db-fighter {
+  flex: 0 1 clamp(192px, calc(var(--app-h) * 0.28), 360px);
+}
+
+html[data-tall-window="true"] .db-player-side .db-fighter__poses,
+html[data-tall-window="true"] .db-player-side .db-fighter__poses--human {
+  width: 100%;
+}
+
+html[data-tall-window="true"] .db-enemies {
+  align-self: center;
+  flex: 1 1 auto;
+  gap: 20px;
+}
+
+html[data-tall-window="true"] .db-enemy {
+  flex: 0 1 clamp(224px, calc(var(--app-h) * 0.24), 320px);
+  width: clamp(224px, calc(var(--app-h) * 0.24), 320px);
+  min-width: 168px;
+}
+
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="elite"],
+html[data-tall-window="true"] .db-enemy--boss {
+  flex-basis: clamp(256px, calc(var(--app-h) * 0.27), 360px);
+  width: clamp(256px, calc(var(--app-h) * 0.27), 360px);
+}
+
+html[data-tall-window="true"] .db-enemy__stage {
+  height: clamp(224px, calc(var(--app-h) * 0.26), 340px);
+}
+
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="elite"] .db-enemy__stage {
+  height: clamp(236px, calc(var(--app-h) * 0.28), 360px);
+}
+
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="boss"] .db-enemy__stage {
+  height: clamp(258px, calc(var(--app-h) * 0.30), 380px);
+}
+
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="normal"] .db-enemy__model--art,
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="elite"] .db-enemy__model--art,
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="boss"] .db-enemy__model--art {
+  width: min(100%, 320px);
+  height: 96%;
+}
+
+html[data-tall-window="true"] .db-enemy[data-enemy-tier="minion"] .db-enemy__model--art {
+  width: min(76%, 220px);
+  height: 76%;
+}
+
+html[data-tall-window="true"] .db-table {
+  height: clamp(218px, calc(var(--app-h) * 0.26), 360px);
+}
+
+html[data-tall-window="true"] .db-shell .db-hand .db-card {
+  flex: 0 1 clamp(148px, calc(var(--app-h) * 0.125), 178px);
+  width: clamp(148px, calc(var(--app-h) * 0.125), 178px);
+  height: clamp(172px, calc(var(--app-h) * 0.21), 300px);
+}
+
+html[data-tall-window="true"] .db-shell .db-hand .db-card .db-art-box--image {
+  max-height: none;
+}
+
+html[data-tall-window="true"] .db-shell .db-hand .db-card__name {
+  font-size: 15.5px;
+}
+
+html[data-tall-window="true"] .db-shell .db-hand .db-card__desc {
+  font-size: 13.5px;
+  line-height: 1.32;
+  -webkit-line-clamp: 5;
+}
+
+html[data-tall-window="true"] .db-event-wrap {
+  padding-top: calc(var(--app-h) * 0.05);
+}
+
+.db-event-hp {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

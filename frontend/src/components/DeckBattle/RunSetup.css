@@ -504,3 +504,11 @@ html[data-compact-landscape="true"] .db-setup__inner {
 }
 html[data-compact-landscape="true"] .db-setup__sub { display: none; }
 html[data-compact-landscape="true"] .db-setup-op__portrait { height: 104px; }
+
+/* 半画面・縦長ウィンドウ: 出撃前画面が上端に偏って下半分が空かないよう縦方向を中央寄せにする */
+html[data-tall-window="true"] .db-setup__inner {
+  min-height: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  gap: 16px;
+}

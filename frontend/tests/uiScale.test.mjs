@@ -20,6 +20,7 @@ const {
   detectVirtualLandscapeFromTilt,
   detectVirtualLandscapeFromScreenAngle,
   isMobilePortraitDevice,
+  TALL_WINDOW_APP_HEIGHT,
   MIN_UI_SCALE,
   MAX_UI_SCALE,
 } = module.exports;
@@ -58,9 +59,10 @@ test('Portrait orientation lock activates on mobile portrait and clears on lands
   assert.equal(isPortraitBlocked(1080, 1920), false);
 });
 
-test('Compact landscape detection targets phones in landscape and leaves desktop untouched', () => {
+test('Compact landscape detection targets small landscape viewports on both phones and PCs while leaving full desktop untouched', () => {
   assert.equal(isCompactLandscape(844, 390, computeUiScale(844, 390)), true);
   assert.equal(isCompactLandscape(667, 375, computeUiScale(667, 375)), true);
+  assert.equal(isCompactLandscape(860, 500, computeUiScale(860, 500)), true);
   assert.equal(isCompactLandscape(1280, 720, computeUiScale(1280, 720)), false);
   assert.equal(isCompactLandscape(390, 844, computeUiScale(390, 844)), false);
 });
@@ -172,9 +174,30 @@ test('resolveUiLayout draws every landscape size natively, filling the viewport 
   }
   // PCの表示はこれまでと同じ(1280×720で等倍、1920×1080で1.5倍)
   assert.deepEqual({ ...resolveUiLayout({ width: 1280, height: 720 }) }, {
-    mode: 'native', scale: 1, appWidth: 1280, appHeight: 720, compactLandscape: false,
+    mode: 'native', scale: 1, appWidth: 1280, appHeight: 720, compactLandscape: false, tallWindow: false,
   });
-  assert.equal(resolveUiLayout({ width: 1920, height: 1080 }).scale, 1.5);
+  const fullHd = resolveUiLayout({ width: 1920, height: 1080 }, null, false);
+  assert.equal(fullHd.scale, 1.5);
+  assert.equal(fullHd.tallWindow, false);
+  assert.equal(fullHd.compactLandscape, false);
+});
+
+test('resolveUiLayout activates tallWindow on half-screen portrait PC windows and keeps it false on full-screen and portrait-blocked/virtual-landscape', () => {
+  assert.equal(TALL_WINDOW_APP_HEIGHT, 900);
+  const halfScreen = resolveUiLayout({ width: 960, height: 1080 }, null, false);
+  assert.equal(halfScreen.mode, 'native');
+  assert.equal(halfScreen.scale, 0.75);
+  assert.equal(halfScreen.appWidth, 1280);
+  assert.equal(halfScreen.appHeight, 1440);
+  assert.equal(halfScreen.tallWindow, true);
+  assert.equal(halfScreen.compactLandscape, false);
+
+  const fullScreen = resolveUiLayout({ width: 1920, height: 1080 }, null, false);
+  assert.equal(fullScreen.tallWindow, false);
+
+  // portrait-blocked / virtual-landscape では常に tallWindow: false
+  assert.equal(resolveUiLayout({ width: 390, height: 844 }, null, true).tallWindow, false);
+  assert.equal(resolveUiLayout({ width: 390, height: 844 }, 'cw', true).tallWindow, false);
 });
 
 test('resolveUiLayout keeps the game a landscape canvas behind the portrait guard, so rotating does not relayout it as portrait', () => {
@@ -444,9 +467,10 @@ test('isMobilePortraitDevice excludes macOS/Windows/Linux PCs while keeping phon
   const desktopPortraitLayout = resolveUiLayout({ width: 720, height: 900 }, null, false);
   assert.equal(desktopPortraitLayout.mode, 'native');
   assert.equal(desktopPortraitLayout.compactLandscape, false);
+  assert.equal(desktopPortraitLayout.tallWindow, true);
 });
 
-test('Mac browser in narrow, half-screen, or portrait window never triggers mobile portrait guard', () => {
+test('Mac browser in narrow, half-screen, or portrait window never triggers mobile portrait guard and enables compactLandscape/tallWindow as appropriate', () => {
   const macUa = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
   const env = loadInFakeBrowser({
     width: 720,
@@ -459,21 +483,36 @@ test('Mac browser in narrow, half-screen, or portrait window never triggers mobi
   env.api.startUiScaling();
   assert.equal(env.api.getPortraitBlocked(), false);
   assert.equal(env.api.getCompactLandscape(), false);
+  assert.equal(env.api.getTallWindow(), true);
   assert.equal(env.api.isTouchUi(), false);
   assert.equal(env.api.getVirtualLandscape(), null);
   assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
   assert.equal(env.documentElement.dataset.compactLandscape, undefined);
+  assert.equal(env.documentElement.dataset.tallWindow, 'true');
   assert.equal(env.documentElement.dataset.touchUi, undefined);
+
+  env.resize(960, 1080);
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getTallWindow(), true);
+  assert.equal(env.documentElement.dataset.tallWindow, 'true');
+  assert.equal(env.props.get('--app-w'), '1280px');
+  assert.equal(env.props.get('--app-h'), '1440px');
 
   env.resize(800, 920);
   env.fire('window', 'resize');
   assert.equal(env.api.getPortraitBlocked(), false);
   assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
+  assert.equal(env.api.getTallWindow(), true);
+  assert.equal(env.documentElement.dataset.tallWindow, 'true');
 
   env.resize(860, 500);
   env.fire('window', 'resize');
   assert.equal(env.api.getPortraitBlocked(), false);
-  assert.equal(env.api.getCompactLandscape(), false);
+  assert.equal(env.api.getCompactLandscape(), true);
+  assert.equal(env.api.getTallWindow(), false);
   assert.equal(env.api.isTouchUi(), false);
-  assert.equal(env.documentElement.dataset.compactLandscape, undefined);
+  assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
+  assert.equal(env.documentElement.dataset.compactLandscape, 'true');
+  assert.equal(env.documentElement.dataset.tallWindow, undefined);
 });

@@ -10,8 +10,10 @@ export const DESIGN_HEIGHT = 720;
 // スマホ横画面(高さ320〜430px)でも1280×720の全要素が収まるよう下限を0.35に設定する
 export const MIN_UI_SCALE = 0.35;
 export const MAX_UI_SCALE = 2;
-// この倍率未満、または高さ520px以下の横画面をスマホ横画面モードとして視認性・タップ領域を最適化する
+// この倍率未満、または高さ520px以下の横画面をコンパクト横画面モードとして視認性・操作領域を最適化する
 export const COMPACT_LANDSCAPE_SCALE = 0.72;
+// デザイン高さ(height / scale)がこの値を超える半画面・縦長ウィンドウでは専用レイアウトへ切り替える
+export const TALL_WINDOW_APP_HEIGHT = 900;
 export const PORTRAIT_BLOCK_MAX_WIDTH = 1024;
 
 export function computeUiScale(viewportWidth: number, viewportHeight: number): number {
@@ -79,9 +81,7 @@ export function isCompactLandscape(
   viewportWidth: number,
   viewportHeight: number,
   scale: number,
-  isMobile = true,
 ): boolean {
-  if (!isMobile) return false;
   return viewportWidth >= viewportHeight && (scale < COMPACT_LANDSCAPE_SCALE || viewportHeight <= 520);
 }
 
@@ -203,6 +203,7 @@ export interface UiLayout {
   appWidth: number;
   appHeight: number;
   compactLandscape: boolean;
+  tallWindow: boolean;
 }
 
 /**
@@ -224,12 +225,15 @@ export function resolveUiLayout(
 
   if (!isPortraitBlocked(width, height, isMobile)) {
     const scale = computeUiScale(width, height);
+    const appWidth = width / scale;
+    const appHeight = height / scale;
     return {
       mode: 'native',
       scale,
-      appWidth: width / scale,
-      appHeight: height / scale,
-      compactLandscape: isCompactLandscape(width, height, scale, isMobile),
+      appWidth,
+      appHeight,
+      compactLandscape: isCompactLandscape(width, height, scale),
+      tallWindow: appHeight > TALL_WINDOW_APP_HEIGHT,
     };
   }
 
@@ -239,10 +243,10 @@ export function resolveUiLayout(
   const landscapeScale = computeUiScale(landscapeWidth, landscapeHeight);
   const appWidth = landscapeWidth / landscapeScale;
   const appHeight = landscapeHeight / landscapeScale;
-  const compactLandscape = isCompactLandscape(landscapeWidth, landscapeHeight, landscapeScale, isMobile);
+  const compactLandscape = isCompactLandscape(landscapeWidth, landscapeHeight, landscapeScale);
 
   if (virtualLandscape) {
-    return { mode: 'virtual-landscape', scale: landscapeScale, appWidth, appHeight, compactLandscape };
+    return { mode: 'virtual-landscape', scale: landscapeScale, appWidth, appHeight, compactLandscape, tallWindow: false };
   }
   return {
     mode: 'portrait-blocked',
@@ -250,6 +254,7 @@ export function resolveUiLayout(
     appWidth,
     appHeight,
     compactLandscape,
+    tallWindow: false,
   };
 }
 
@@ -308,6 +313,7 @@ export function detectTouchUi(): boolean {
 let currentScale = 1;
 let currentPortraitBlocked = false;
 let currentCompactLandscape = false;
+let currentTallWindow = false;
 let currentTouchUi = false;
 let currentVirtualLandscape: VirtualLandscapeMode = null;
 let manualVirtualLandscape: VirtualLandscapeMode = null;
@@ -329,6 +335,10 @@ export function getPortraitBlocked(): boolean {
 
 export function getCompactLandscape(): boolean {
   return currentCompactLandscape;
+}
+
+export function getTallWindow(): boolean {
+  return currentTallWindow;
 }
 
 export function isTouchUi(): boolean {
@@ -413,6 +423,7 @@ function applyUiScale(): void {
   const prevScale = currentScale;
   const prevPortrait = currentPortraitBlocked;
   const prevCompact = currentCompactLandscape;
+  const prevTallWindow = currentTallWindow;
   const prevTouch = currentTouchUi;
   const prevVirtual = currentVirtualLandscape;
 
@@ -427,9 +438,10 @@ function applyUiScale(): void {
   currentPortraitBlocked = layout.mode === 'portrait-blocked';
   currentVirtualLandscape = layout.mode === 'virtual-landscape' ? manualVirtualLandscape : null;
   currentCompactLandscape = layout.compactLandscape;
+  currentTallWindow = layout.tallWindow;
   currentTouchUi = detectTouchUi() || currentVirtualLandscape !== null;
 
-  const applyKey = `${raw.width}x${raw.height}|${layout.appWidth}x${layout.appHeight}|${currentScale}|${currentPortraitBlocked}|${currentCompactLandscape}|${currentTouchUi}|${currentVirtualLandscape}`;
+  const applyKey = `${raw.width}x${raw.height}|${layout.appWidth}x${layout.appHeight}|${currentScale}|${currentPortraitBlocked}|${currentCompactLandscape}|${currentTallWindow}|${currentTouchUi}|${currentVirtualLandscape}`;
   if (applyKey !== lastAppliedKey) {
     lastAppliedKey = applyKey;
     const root = document.documentElement;
@@ -451,6 +463,9 @@ function applyUiScale(): void {
     if (currentCompactLandscape) root.dataset.compactLandscape = 'true';
     else delete root.dataset.compactLandscape;
 
+    if (currentTallWindow) root.dataset.tallWindow = 'true';
+    else delete root.dataset.tallWindow;
+
     if (currentTouchUi) root.dataset.touchUi = 'true';
     else delete root.dataset.touchUi;
 
@@ -464,6 +479,7 @@ function applyUiScale(): void {
     prevScale !== currentScale ||
     prevPortrait !== currentPortraitBlocked ||
     prevCompact !== currentCompactLandscape ||
+    prevTallWindow !== currentTallWindow ||
     prevTouch !== currentTouchUi ||
     prevVirtual !== currentVirtualLandscape
   ) {

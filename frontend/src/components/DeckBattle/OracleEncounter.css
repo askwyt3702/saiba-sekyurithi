@@ -524,35 +524,77 @@
   animation: none;
 }
 
-@media (max-width: 760px) {
-  .oracle-content {
-    grid-template-rows: 196px auto auto;
-  }
+html[data-compact-landscape="true"] .oracle-scene {
+  padding: 4px 24px 10px;
+}
 
-  .oracle-hologram {
-    width: 192px;
-    height: 192px;
-  }
+html[data-compact-landscape="true"] .oracle-content {
+  grid-template-rows: 168px auto auto;
+  gap: 6px;
+}
 
-  .oracle-core-art {
-    width: 186px;
-    height: 186px;
-  }
+html[data-compact-landscape="true"] .oracle-hologram {
+  width: 166px;
+  height: 166px;
+}
 
-  .db-shell .oracle-ring--outer {
-    width: 180px;
-    height: 180px;
-  }
+html[data-compact-landscape="true"] .oracle-core-art {
+  width: 160px;
+  height: 160px;
+}
 
-  .db-shell .oracle-ring--inner {
-    width: 148px;
-    height: 148px;
-  }
+html[data-compact-landscape="true"] .db-shell .oracle-ring--outer {
+  width: 156px;
+  height: 156px;
+}
 
-  .oracle-choices {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
+html[data-compact-landscape="true"] .db-shell .oracle-ring--inner {
+  width: 128px;
+  height: 128px;
+}
+
+html[data-compact-landscape="true"] .oracle-dialogue {
+  padding: 2px 18px 10px;
+}
+
+html[data-compact-landscape="true"] .oracle-choices {
+  gap: 14px;
+  padding-top: 2px;
+}
+
+html[data-compact-landscape="true"] .oracle-choice {
+  gap: 6px;
+  padding: 6px 10px;
+}
+
+html[data-compact-landscape="true"] .oracle-orb {
+  width: 72px;
+  height: 72px;
+}
+
+html[data-compact-landscape="true"] .db-shell .oracle-orb__ring--outer {
+  width: 70px;
+  height: 70px;
+}
+
+html[data-compact-landscape="true"] .db-shell .oracle-orb__ring--inner {
+  width: 58px;
+  height: 58px;
+}
+
+html[data-compact-landscape="true"] .db-shell .oracle-orb__core {
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+}
+
+html[data-tall-window="true"] .oracle-content {
+  grid-template-rows: clamp(238px, calc(var(--app-h) * 0.34), 460px) auto auto;
+  align-content: center;
+}
+
+html[data-tall-window="true"] .oracle-choice {
+  min-height: clamp(180px, calc(var(--app-h) * 0.24), 330px);
 }
 
 @keyframes oracle-reveal {
