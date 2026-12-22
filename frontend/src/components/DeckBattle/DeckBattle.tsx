@@ -564,7 +564,7 @@ import './CyberCard.css';
 import './PixelDock.css';
 import './SceneTransition.css';
 import './EnemyMotion.css';
-import { enemyActionMotionClass, enemyAttackMotion } from './enemyMotion';
+import { enemyActionMotionClass } from './enemyMotion';
 import { isLiteModeEnabled } from '../../game/performanceMode';
 import { CardName } from './CardName';
 
@@ -4586,13 +4586,8 @@ export function DeckBattle({
                             `db-enemy__model--${enemy.defId === 'nexus' ? 'nexus' : def.phase2 ? 'argus' : enemy.defId}`,
                             enemy.phase >= 2 ? 'db-enemy__model--phase2' : '',
                             attacking ? 'db-enemy__model--attack' : '',
-                            // 攻撃の動きは敵ごとに変える(突進・射撃・叩きつけ・波動・瞬間移動)。連続攻撃の2発目以降は短く速く
-                            attacking && !enemy.beast && !activeMotion ? `db-enemy__model--motion-${enemyAttackMotion(enemy.defId)}` : '',
-                            attacking && !enemy.beast && !activeMotion && activeEnemyAction?.kind === 'attack' && activeEnemyAction.hit > 1
-                              ? 'db-enemy__model--motion-quick' : '',
                             hpImpact && !attacking ? `db-enemy__model--hit${powerClass(hpImpact, 'db-enemy__model--hit')}` : '',
-                            // 攻撃以外の行動にも体の動きを付ける(防御は構える、強化は伸び上がる、妨害はプレイヤーへ電波を飛ばす)。
-                            // 妨害に EnemyAttackEffects の演出(稲妻・重力)が付くときは、そちらに任せて重ねない
+                            // 防御と強化にも体の動きを付ける(防御は構える、強化は伸び上がる)
                             !enemy.beast && !hpImpact && !activeMotion && actingUid === enemy.uid
                               ? enemyActionMotionClass(activeEnemyAction?.kind) : '',
                           ]
