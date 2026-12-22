@@ -69,6 +69,15 @@ class StoryAudioEngine {
     }
   };
 
+  private readonly onVisibility = () => {
+    const ctx = this.ctx;
+    if (!ctx || typeof document === 'undefined') return;
+    if (!document.hidden && ctx.state !== 'running') {
+      if (this.mood === 3) this.stopSustained(0);
+      void ctx.resume().catch(() => {});
+    }
+  };
+
   /** 音を出す準備をする。ユーザーの操作(クリック)の中で呼ぶと、ブラウザの自動再生制限に引っかからない */
   start(allowMusic = true, endingScore = false): void {
     if (this.ctx || typeof window === 'undefined') return;
@@ -89,6 +98,9 @@ class StoryAudioEngine {
     void ctx.resume().catch(() => {});
     for (const ev of UNLOCK_EVENTS) {
       window.addEventListener(ev, this.unlock, { capture: true, passive: true });
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibility);
     }
     this.listening = true;
 
@@ -135,11 +147,15 @@ class StoryAudioEngine {
       for (const ev of UNLOCK_EVENTS) {
         window.removeEventListener(ev, this.unlock, true);
       }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.onVisibility);
+      }
       this.listening = false;
     }
     const t = ctx.currentTime;
     const running = ctx.state === 'running';
-    for (const node of [this.music, this.sfx]) {
+    const nodes = [this.music, this.sfx];
+    for (const node of nodes) {
       if (!node) continue;
       node.gain.cancelScheduledValues(t);
       if (running) {
@@ -147,10 +163,17 @@ class StoryAudioEngine {
         node.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
       } else {
         node.gain.setValueAtTime(0, t);
+        try { node.disconnect(); } catch { /* ignore */ }
       }
     }
     this.music = this.sfx = this.echo = null;
-    setTimeout(() => { void ctx.close().catch(() => {}); }, running ? 250 : 0);
+    setTimeout(() => {
+      for (const node of nodes) {
+        if (!node) continue;
+        try { node.disconnect(); } catch { /* ignore */ }
+      }
+      void ctx.close().catch(() => {});
+    }, running ? 220 : 0);
   }
 
   get active(): boolean {
@@ -170,16 +193,9 @@ class StoryAudioEngine {
       if (rising && ctx.state === 'running') this.swell(t + 0.05);
       return;
     }
-    if (this.drone) {
-      this.drone.gain.gain.cancelScheduledValues(t);
-      this.drone.gain.gain.setTargetAtTime([0, 0.025, 0.04][mood], t, 1.2);
-    }
-    if (this.pad) {
-      this.pad.filter.frequency.cancelScheduledValues(t);
-      this.pad.filter.frequency.setTargetAtTime([900, 700, 520][mood], t, 0.8);
-      this.pad.gain.gain.cancelScheduledValues(t);
-      this.pad.gain.gain.setTargetAtTime([0.05, 0.045, 0.04][mood], t, 1);
-    }
+    this.drone?.gain.gain.setTargetAtTime([0, 0.025, 0.04][mood], t, 1.2);
+    this.pad?.filter.frequency.setTargetAtTime([900, 700, 520][mood], t, 0.8);
+    this.pad?.gain.gain.setTargetAtTime([0.05, 0.045, 0.04][mood], t, 1);
   }
 
   /** 持続音(drone / pad)をフェードアウトしてオシレーター自体を止める */
@@ -199,8 +215,12 @@ class StoryAudioEngine {
       if (running && fadeSec > 0) {
         part.gain.gain.setValueAtTime(Math.max(part.gain.gain.value, 0.0001), t);
         part.gain.gain.exponentialRampToValueAtTime(0.0001, t + fadeSec);
+        setTimeout(() => {
+          try { part.gain.disconnect(); } catch { /* ignore */ }
+        }, Math.ceil((fadeSec + 0.08) * 1000));
       } else {
         part.gain.gain.setValueAtTime(0, t);
+        try { part.gain.disconnect(); } catch { /* ignore */ }
       }
       part.oscs.forEach((osc) => {
         try {
