@@ -369,6 +369,10 @@ function StoryFinale({
   }, [titled]);
 
   useEffect(() => {
+    if (nameModalOpen) storyAudio.stop();
+  }, [nameModalOpen]);
+
+  useEffect(() => {
     if (!auto || !titled) return;
     const timer = setTimeout(onNext, finale.holdMs);
     return () => clearTimeout(timer);
