@@ -218,7 +218,7 @@ export function TitleScreen({ onStart, onHistory, onContinue, onTutorial, onStor
               <div className="ts-modal-section">
                 <div className="ts-section-head">// CREDITS</div>
                 <div className="ts-credit-box">
-                  <p>TITLE : CYBER LABYRINTH — DECK BREACH</p>
+                  <p>TITLE : DECK BREACH</p>
                   <p>DEVELOPED BY : CYBER MYSTERY PROJECT TEAM</p>
                   <p>BUILD : VERSION 1.0.0</p>
                 </div>

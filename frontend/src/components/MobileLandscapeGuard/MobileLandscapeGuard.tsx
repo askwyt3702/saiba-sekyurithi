@@ -248,7 +248,7 @@ export function MobileLandscapeGuard() {
         <span className="mlg-corner mlg-corner--bl" aria-hidden="true" />
         <span className="mlg-corner mlg-corner--br" aria-hidden="true" />
 
-        <div className="mlg-tag">CYBER LABYRINTH // LANDSCAPE ONLY</div>
+        <div className="mlg-tag">DECK BREACH // LANDSCAPE ONLY</div>
 
         <div className="mlg-phone-stage" aria-hidden="true">
           <div className="mlg-phone-ring" />
