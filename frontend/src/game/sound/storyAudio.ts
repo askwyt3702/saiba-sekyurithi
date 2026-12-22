@@ -51,7 +51,10 @@ class StoryAudioEngine {
   private endingScore = false;
 
   private readonly unlock = () => {
-    if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {});
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'suspended') return;
+    if (this.mood === 3) this.stopSustained(0);
+    void ctx.resume().catch(() => {});
   };
 
   /** 音を出す準備をする。ユーザーの操作(クリック)の中で呼ぶと、ブラウザの自動再生制限に引っかからない */
@@ -111,6 +114,7 @@ class StoryAudioEngine {
   stop(): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    this.stopSustained(0.08);
     this.ctx = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -120,15 +124,19 @@ class StoryAudioEngine {
       this.listening = false;
     }
     const t = ctx.currentTime;
+    const running = ctx.state === 'running';
     for (const node of [this.music, this.sfx]) {
       if (!node) continue;
       node.gain.cancelScheduledValues(t);
-      node.gain.setValueAtTime(Math.max(node.gain.value, 0.0001), t);
-      node.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      if (running) {
+        node.gain.setValueAtTime(Math.max(node.gain.value, 0.0001), t);
+        node.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      } else {
+        node.gain.setValueAtTime(0, t);
+      }
     }
     this.music = this.sfx = this.echo = null;
-    this.pad = this.drone = null;
-    setTimeout(() => { void ctx.close().catch(() => {}); }, 650);
+    setTimeout(() => { void ctx.close().catch(() => {}); }, running ? 250 : 0);
   }
 
   get active(): boolean {
@@ -142,11 +150,52 @@ class StoryAudioEngine {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    // 低い持続音は不穏な場面だけで小さく鳴らす。タイトル・名前入力(mood 3)では鳴らさない(長く聞くと不快なため)
-    this.drone?.gain.gain.setTargetAtTime([0, 0.025, 0.04, 0][mood], t, 1.2);
-    this.pad?.filter.frequency.setTargetAtTime([900, 700, 520, 1700][mood], t, 1);
-    this.pad?.gain.gain.setTargetAtTime([0.05, 0.045, 0.04, 0.08][mood], t, 1);
-    if (rising) this.swell(t + 0.05);
+    if (mood === 3) {
+      // タイトル・名前入力では持続オシレーター(drone / pad)を完全に停止して、スマホで「ぶー」と鳴り続けないようにする
+      this.stopSustained(0.45);
+      if (rising && ctx.state === 'running') this.swell(t + 0.05);
+      return;
+    }
+    if (this.drone) {
+      this.drone.gain.gain.cancelScheduledValues(t);
+      this.drone.gain.gain.setTargetAtTime([0, 0.025, 0.04][mood], t, 1.2);
+    }
+    if (this.pad) {
+      this.pad.filter.frequency.cancelScheduledValues(t);
+      this.pad.filter.frequency.setTargetAtTime([900, 700, 520][mood], t, 0.8);
+      this.pad.gain.gain.cancelScheduledValues(t);
+      this.pad.gain.gain.setTargetAtTime([0.05, 0.045, 0.04][mood], t, 1);
+    }
+  }
+
+  /** 持続音(drone / pad)をフェードアウトしてオシレーター自体を止める */
+  private stopSustained(fadeSec = 0.08): void {
+    const ctx = this.ctx;
+    const pad = this.pad;
+    const drone = this.drone;
+    this.pad = null;
+    this.drone = null;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const running = ctx.state === 'running';
+    const stopAt = running && fadeSec > 0 ? t + fadeSec + 0.05 : t;
+    for (const part of [pad, drone]) {
+      if (!part) continue;
+      part.gain.gain.cancelScheduledValues(t);
+      if (running && fadeSec > 0) {
+        part.gain.gain.setValueAtTime(Math.max(part.gain.gain.value, 0.0001), t);
+        part.gain.gain.exponentialRampToValueAtTime(0.0001, t + fadeSec);
+      } else {
+        part.gain.gain.setValueAtTime(0, t);
+      }
+      part.oscs.forEach((osc) => {
+        try {
+          osc.stop(stopAt);
+        } catch {
+          // すでに停止済みなら何もしない
+        }
+      });
+    }
   }
 
   /** 通信途絶のときなどに、BGMを一時的に小さくする */
@@ -163,7 +212,8 @@ class StoryAudioEngine {
   /** 文字送りの音。「ダダダ」と低く短く打ち込む音(高いピコピコ音にしない)。1文字ごとに鳴らす */
   tick(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfx || !isSoundEnabled()) return;
+    // スマホの自動再生制限で一時停止中(suspended)に音を溜め込むと、タップ時に一斉に「ぶー」と鳴るため鳴らさない
+    if (!ctx || ctx.state !== 'running' || !this.sfx || !isSoundEnabled()) return;
     const now = performance.now();
     if (now - this.lastTick < 40) return;
     this.lastTick = now;
@@ -185,7 +235,7 @@ class StoryAudioEngine {
 
   play(effect: StorySfx): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfx || !isSoundEnabled()) return;
+    if (!ctx || ctx.state !== 'running' || !this.sfx || !isSoundEnabled()) return;
     const t = ctx.currentTime + 0.02;
     if (effect === 'sealDoor') this.sealDoor(ctx, t);
     else if (effect === 'signalLost') this.signalLost(ctx, t);
@@ -195,7 +245,7 @@ class StoryAudioEngine {
 
   playCoreCollapse(cue: 'fracture' | 'arc' | 'cascade' | 'rupture' | 'residue'): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfx || !isSoundEnabled()) return;
+    if (!ctx || ctx.state !== 'running' || !this.sfx || !isSoundEnabled()) return;
     const time = ctx.currentTime + .015;
     if (cue === 'rupture') {
       this.sealDoor(ctx, time);
@@ -212,7 +262,7 @@ class StoryAudioEngine {
 
   chargeCore(): (() => void) | undefined {
     const ctx = this.ctx;
-    if (!ctx || !this.sfx || !isSoundEnabled()) return;
+    if (!ctx || ctx.state !== 'running' || !this.sfx || !isSoundEnabled()) return;
     const oscillator = ctx.createOscillator();
     const gain = ctx.createGain();
     const time = ctx.currentTime;

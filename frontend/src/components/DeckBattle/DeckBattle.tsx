@@ -493,7 +493,7 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
     attack: { src: operatorRedAttack03, mode: 'alpha', className: 'db-fighter__human-img--red-attack-seq' },
     attackFrames: {
       frames: [operatorRedAttack01, operatorRedAttack02, operatorRedAttack03, operatorRedAttack04],
-      frameDurationsMs: [70, 130, 300, 180],
+      frameDurationsMs: [80, 135, 260, 220],
       stepMotions: ['blend', 'charge', 'lunge', 'recover'],
       outroMs: 90,
       outroMotion: 'settle',
@@ -502,7 +502,7 @@ const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
     guard: { src: operatorRedGuard03, mode: 'alpha', className: 'db-fighter__human-img--red-guard-seq' },
     guardFrames: {
       frames: [operatorRedGuard01, operatorRedGuard02, operatorRedGuard03, operatorRedGuard04],
-      frameDurationsMs: [75, 130, 260, 215],
+      frameDurationsMs: [80, 135, 265, 200],
       stepMotions: ['blend', 'crouch', 'barrier', 'spark'],
       outroMs: 95,
       outroMotion: 'standup',

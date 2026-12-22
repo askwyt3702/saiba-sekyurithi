@@ -602,21 +602,21 @@
 .db-fighter__poses .db-fighter__human-img--red-attack-seq {
   flex-shrink: 0;
   width: auto;
-  height: 118.2%;
+  height: 129%;
   max-width: none;
   object-fit: contain;
   object-position: center bottom;
-  transform: translate3d(3.1%, 1.1%, 0);
+  transform: translate3d(0, 0.2%, 0);
 }
 
 .db-fighter__poses .db-fighter__human-img--red-guard-seq {
   flex-shrink: 0;
   width: auto;
-  height: 114%;
+  height: 129%;
   max-width: none;
   object-fit: contain;
   object-position: center bottom;
-  transform: translate3d(3%, 0, 0);
+  transform: translate3d(0, 0.2%, 0);
 }
 
 .db-fighter__poses .db-fighter__human-img--blue-attack-seq {
@@ -667,6 +667,7 @@
 
 /* 立ち姿が連番1コマ目と一致するビルドは極短クロスディゾルブで初動を滑らかに繋ぐ */
 .db-fighter--loadout-balanced .db-fighter__human-img--seq-base-hidden,
+.db-fighter--loadout-red_team .db-fighter__human-img--seq-base-hidden,
 .db-fighter--loadout-thermal_ops .db-fighter__human-img--seq-base-hidden {
   opacity: 0;
   transition: opacity 42ms ease-out 10ms;
@@ -874,27 +875,27 @@
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-charge {
-  animation: db-seq-red-in-charge 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: db-seq-red-in-charge 135ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-lunge {
-  animation: db-seq-red-in-lunge 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: db-seq-red-in-lunge 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-recover {
-  animation: db-seq-red-in-recover 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: db-seq-red-in-recover 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-crouch {
-  animation: db-seq-red-in-crouch 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: db-seq-red-in-crouch 135ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-barrier {
-  animation: db-seq-red-in-barrier 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: db-seq-red-in-barrier 265ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-spark {
-  animation: db-seq-red-in-spark 215ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: db-seq-red-in-spark 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .db-fighter--loadout-red_team .db-fighter__seq-slot--in-deflect {
@@ -1787,15 +1788,15 @@
 @keyframes db-seq-red-in-lunge {
   0% {
     opacity: 1;
-    transform: translate3d(-18px, -4px, 0) scale(0.97, 1.03);
+    transform: translate3d(-10px, -2px, 0) scale(0.98, 1.02);
   }
   20% {
     opacity: 1;
-    transform: translate3d(6px, 0, 0) scale(1.035, 0.975);
+    transform: translate3d(4px, 0, 0) scale(1.025, 0.982);
   }
   52% {
     opacity: 1;
-    transform: translate3d(2px, -1px, 0) scale(1.015, 0.99);
+    transform: translate3d(2px, 0, 0) scale(1.01, 0.992);
   }
   100% {
     opacity: 1;
@@ -1806,11 +1807,11 @@
 @keyframes db-seq-red-in-recover {
   0% {
     opacity: 1;
-    transform: translate3d(12px, 3px, 0) scale(1.02, 0.98);
+    transform: translate3d(6px, 2px, 0) scale(1.015, 0.988);
   }
   58% {
     opacity: 1;
-    transform: translate3d(2px, 1px, 0) scale(1.005, 0.995);
+    transform: translate3d(1px, 0, 0) scale(1.004, 0.996);
   }
   100% {
     opacity: 1;
@@ -1821,11 +1822,11 @@
 @keyframes db-seq-red-in-crouch {
   0% {
     opacity: 1;
-    transform: translate3d(0, -10px, 0) scale(0.985, 1.035);
+    transform: translate3d(0, -3px, 0) scale(0.992, 1.015);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, 2px, 0) scale(1.018, 0.975);
+    transform: translate3d(0, 1px, 0) scale(1.01, 0.988);
   }
   100% {
     opacity: 1;
@@ -1890,7 +1891,7 @@
 @keyframes db-seq-red-base-return-settle {
   0% {
     opacity: 1;
-    transform: translate3d(3px, 5px, 0) scale(1.012, 0.985);
+    transform: translate3d(2px, 3px, 0) scale(1.008, 0.99);
   }
   100% {
     opacity: 1;
@@ -1901,7 +1902,7 @@
 @keyframes db-seq-red-base-return-standup {
   0% {
     opacity: 1;
-    transform: translate3d(0, 8px, 0) scale(1.016, 0.972);
+    transform: translate3d(0, 4px, 0) scale(1.008, 0.988);
   }
   100% {
     opacity: 1;
