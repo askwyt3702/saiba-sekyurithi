@@ -561,6 +561,8 @@ import './ForbiddenRoot.css';
 import './CyberCard.css';
 import './PixelDock.css';
 import './SceneTransition.css';
+import './EnemyMotion.css';
+import { enemyAttackMotion } from './enemyMotion';
 import { isLiteModeEnabled } from '../../game/performanceMode';
 import { CardName } from './CardName';
 
@@ -4476,6 +4478,10 @@ export function DeckBattle({
                             `db-enemy__model--${enemy.defId === 'nexus' ? 'nexus' : def.phase2 ? 'argus' : enemy.defId}`,
                             enemy.phase >= 2 ? 'db-enemy__model--phase2' : '',
                             attacking ? 'db-enemy__model--attack' : '',
+                            // 攻撃の動きは敵ごとに変える(突進・射撃・叩きつけ・波動・瞬間移動)。連続攻撃の2発目以降は短く速く
+                            attacking && !enemy.beast ? `db-enemy__model--motion-${enemyAttackMotion(enemy.defId)}` : '',
+                            attacking && !enemy.beast && activeEnemyAction?.kind === 'attack' && activeEnemyAction.hit > 1
+                              ? 'db-enemy__model--motion-quick' : '',
                             hpImpact && !attacking ? `db-enemy__model--hit${powerClass(hpImpact, 'db-enemy__model--hit')}` : '',
                           ]
                             .filter(Boolean)
