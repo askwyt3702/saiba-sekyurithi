@@ -33,6 +33,8 @@ const ENDING_HARMONY = [chord(48), chord(55), chord(57, true), chord(53)];
 const ENDING_MELODY = [72, 76, 79, 74, 76, 81, 77, 76];
 const MELODY = [76, 72, 77, 76, 72, 67, 74, 71];
 
+const UNLOCK_EVENTS = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'] as const;
+
 class StoryAudioEngine {
   private ctx: AudioContext | null = null;
   private music: GainNode | null = null;
@@ -52,9 +54,19 @@ class StoryAudioEngine {
 
   private readonly unlock = () => {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'suspended') return;
+    if (!ctx || ctx.state === 'running') return;
     if (this.mood === 3) this.stopSustained(0);
     void ctx.resume().catch(() => {});
+    // iOS Safari 対策: タップ操作の中で無音バッファを1フレーム再生し、Web Audio の出力を確実に解放する
+    try {
+      const silent = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
   };
 
   /** 音を出す準備をする。ユーザーの操作(クリック)の中で呼ぶと、ブラウザの自動再生制限に引っかからない */
@@ -75,8 +87,9 @@ class StoryAudioEngine {
     this.mood = 0;
     this.endingScore = endingScore;
     void ctx.resume().catch(() => {});
-    window.addEventListener('pointerdown', this.unlock, { passive: true });
-    window.addEventListener('keydown', this.unlock, { passive: true });
+    for (const ev of UNLOCK_EVENTS) {
+      window.addEventListener(ev, this.unlock, { capture: true, passive: true });
+    }
     this.listening = true;
 
     this.sfx = ctx.createGain();
@@ -119,8 +132,9 @@ class StoryAudioEngine {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.listening) {
-      window.removeEventListener('pointerdown', this.unlock);
-      window.removeEventListener('keydown', this.unlock);
+      for (const ev of UNLOCK_EVENTS) {
+        window.removeEventListener(ev, this.unlock, true);
+      }
       this.listening = false;
     }
     const t = ctx.currentTime;

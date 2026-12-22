@@ -451,12 +451,22 @@ function bindGestureUnlock(): void {
   unlockBound = true;
   const unlock = () => {
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
+    if (ctx && ctx.state !== 'running') {
       void ctx.resume().catch(() => {});
+      try {
+        const silent = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // ignore
+      }
     }
   };
-  window.addEventListener('pointerdown', unlock, { passive: true });
-  window.addEventListener('keydown', unlock, { passive: true });
+  for (const ev of ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'] as const) {
+    window.addEventListener(ev, unlock, { capture: true, passive: true });
+  }
 }
 
 function getAudioContext(): AudioContext | null {
@@ -474,7 +484,7 @@ function getAudioContext(): AudioContext | null {
       return null;
     }
   }
-  if (audioCtx.state === 'suspended') {
+  if (audioCtx.state !== 'running') {
     void audioCtx.resume().catch(() => {});
   }
   preloadAllLabSamples(audioCtx);
@@ -1799,7 +1809,7 @@ export function playSound(effect: SoundEffectType, delaySec = 0): void {
   if (!ctx) return;
 
   try {
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
       void ctx
         .resume()
         .then(() => {
