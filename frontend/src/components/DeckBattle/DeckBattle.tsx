@@ -153,7 +153,7 @@ import type {
   ToolId,
   XpGainEntry,
 } from '../../game/deckbattle/types';
-import { bgm, isBgmEnabled, setBgmEnabled, type BgmScene } from '../../game/sound/bgm';
+import { bgm, isBgmEnabled, pickBattleBgm, setBgmEnabled, type BgmScene } from '../../game/sound/bgm';
 import {
   getPostAttackDelaySec,
   isSoundEnabled,
@@ -3291,6 +3291,8 @@ export function DeckBattle({
 
   const battleBeast = battle.enemies.find(enemy => enemy.beast);
   const shownBeast = shown.enemies.find(enemy => enemy.beast);
+  // ACT2 以降の通常戦闘・強敵戦の曲は、この戦闘(マップ・ACT・マス)ごとに決まる
+  const battleBgmKey = `${run.mapSeed ?? 0}:${run.act ?? 1}:${run.currentNodeId}`;
   let music: BgmScene = phase === 'map' ? 'map' : 'ambient';
   // 敗北演出(CRITICAL FAILURE〜SYSTEM SHUTDOWN)の間は戦闘BGMを止め、GAME OVER の表示から既存の敗北画面のBGMへ
   if (gameOverIntro) {
@@ -3309,11 +3311,11 @@ export function DeckBattle({
     music = awakening === 'quiet' || shownBeast?.hp === 0 || shown.player.hp === 0 || battle.status !== 'playing'
       ? 'silent' : beastCrimson ? 'phase2' : 'phase1';
   } else if (phase === 'battle' && isElite && !isBoss) {
-    music = 'elite';
+    music = pickBattleBgm('elite', run.act ?? 1, battleBgmKey);
   } else if (phase === 'battle' && isBoss && run.act >= 1 && run.act <= 3) {
     music = 'actBoss';
   } else if (phase === 'battle') {
-    music = 'battle';
+    music = pickBattleBgm('normal', run.act ?? 1, battleBgmKey);
   }
   const beastBackground = awakening === 'quiet' ? 'phase1'
     : music === 'phase1' || music === 'phase2' ? music : undefined;

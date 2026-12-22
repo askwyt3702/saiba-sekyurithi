@@ -131,7 +131,7 @@ test('Elite battle BGM track loops, respects volume/mute, and resets when leavin
     addEventListener: (name, listener) => listeners.set(name, listener),
     localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
   };
-  const { bgm, BGM_TRACKS, setBgmEnabled, setBgmVolume } = load({ window });
+  const { bgm, BGM_TRACKS, BGM_TRACK_LEVEL, setBgmEnabled, setBgmVolume } = load({ window });
   assert.ok(BGM_TRACKS.elite, 'elite BGM track path is registered');
   bgm.preloadBeast('/');
   const eliteTrack = tracks.find((t) => t.src.endsWith(BGM_TRACKS.elite));
@@ -140,7 +140,7 @@ test('Elite battle BGM track loops, respects volume/mute, and resets when leavin
   setBgmVolume(0.5);
   bgm.setScene('elite');
   assert.equal(eliteTrack.paused, false);
-  assert.equal(eliteTrack.volume, 0.5 * 0.55);
+  assert.equal(eliteTrack.volume, Math.min(1, 0.5 * (BGM_TRACK_LEVEL.elite ?? 0.55)));
   eliteTrack.currentTime = 42;
   setBgmEnabled(false);
   assert.equal(eliteTrack.paused, true);
@@ -274,4 +274,23 @@ test('Turning BGM off and on continues the track from where it stopped, even if 
   bgm.setScene('title');
   setBgmEnabled(true);
   assert.equal(title.currentTime, 0);
+});
+
+test('Battle BGM: ACT 1 always uses the light tracks, later ACTs mix light and heavy, and one battle always gets the same track', () => {
+  const { pickBattleBgm, BGM_TRACKS } = load({});
+  const keys = Array.from({ length: 40 }, (_, i) => `1234:${i % 3 + 1}:node-${i}`);
+  for (const key of keys) {
+    assert.equal(pickBattleBgm('normal', 1, key), 'battle');
+    assert.equal(pickBattleBgm('elite', 1, key), 'elite');
+  }
+  for (const act of [2, 3]) {
+    const normal = new Set(keys.map((key) => pickBattleBgm('normal', act, `${key}:${act}`)));
+    const elite = new Set(keys.map((key) => pickBattleBgm('elite', act, `${key}:${act}`)));
+    assert.deepEqual([...normal].sort(), ['battle', 'battleHeavy']);
+    assert.deepEqual([...elite].sort(), ['elite', 'eliteHeavy']);
+  }
+  for (const key of keys) {
+    assert.equal(pickBattleBgm('normal', 2, key), pickBattleBgm('normal', 2, key));
+  }
+  for (const name of ['battle', 'battleHeavy', 'elite', 'eliteHeavy']) assert.ok(BGM_TRACKS[name], `${name} track is registered`);
 });

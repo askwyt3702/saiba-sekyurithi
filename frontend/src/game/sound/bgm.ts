@@ -17,22 +17,44 @@ export const BGM_TRACKS = {
   actBoss: 'audio/bgm/boss_theme.mp3',
   title: 'audio/bgm/title_theme.mp3',
   map: 'audio/bgm/map_theme.mp3',
-  elite: 'audio/bgm/elite_theme.m4a',
-  battle: 'audio/bgm/battle_theme.mp3',
+  // 通常戦闘・強敵戦は、軽い曲と重い曲の2曲ずつ。どちらを流すかは pickBattleBgm で決める
+  elite: 'audio/bgm/elite_theme_alert.mp3',
+  eliteHeavy: 'audio/bgm/elite_theme_heavy.mp3',
+  battle: 'audio/bgm/battle_theme_cold.mp3',
+  battleHeavy: 'audio/bgm/battle_theme_heavy.mp3',
   gameover: 'audio/bgm/gameover_theme.mp3',
 } as const;
 type TrackKey = keyof typeof BGM_TRACKS;
 
 // 曲の途中でループさせる位置(秒)。曲の頭の無音と最後の締めくくりを飛ばし、つなぎ目で音が途切れないようにする。
-// end は start と同じフレーズが始まる位置を波形から探して決めた(通常戦闘曲:約133BPMで79小節)
+// end は start と同じフレーズが始まる位置を波形から探して決めた(通常戦闘の軽い曲:静かな前奏を飛ばして本編だけを繰り返す)。
+// 指定のない曲は、曲の中で同じフレーズを繰り返さないため、最後(余韻1〜3秒)まで流して頭に戻す
 export const BGM_LOOP_POINTS: Partial<Record<TrackKey, { start: number; end: number }>> = {
-  battle: { start: 0.56, end: 142.55 },
+  battle: { start: 22.64, end: 200.65 },
 };
 
 // 曲ごとの音量(BGM音量の設定に掛ける)。指定がない曲は 0.55。
-// 通常戦闘曲は元の音源が小さいため、マップ曲とほぼ同じ大きさに聞こえるよう上げている
+// 通常戦闘・強敵戦の曲は元の音源が小さい(平均 -24dB 前後)ため、マップ曲に近い大きさに聞こえるよう上げている
 const DEFAULT_TRACK_LEVEL = 0.55;
-export const BGM_TRACK_LEVEL: Partial<Record<TrackKey, number>> = { battle: 1 };
+export const BGM_TRACK_LEVEL: Partial<Record<TrackKey, number>> = { battle: 1, battleHeavy: 1, elite: 1, eliteHeavy: 1 };
+
+export type BattleBgmKind = 'normal' | 'elite';
+
+/**
+ * 通常戦闘・強敵戦で流す曲を選ぶ。ACT1 は軽い曲だけ。ACT2 以降は戦闘ごとに軽い曲・重い曲のどちらかを選ぶ。
+ * battleKey(マップのシード・ACT・マス)から決めるので、同じ戦闘なら描き直しや再読み込みでも曲は変わらない。
+ */
+export function pickBattleBgm(kind: BattleBgmKind, act: number, battleKey: string): TrackKey {
+  const light: TrackKey = kind === 'elite' ? 'elite' : 'battle';
+  const heavy: TrackKey = kind === 'elite' ? 'eliteHeavy' : 'battleHeavy';
+  if (act <= 1) return light;
+  let hash = 2166136261;
+  for (let i = 0; i < battleKey.length; i++) {
+    hash ^= battleKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2 === 0 ? light : heavy;
+}
 
 export type BgmScene = 'ambient' | 'silent' | keyof typeof BGM_TRACKS;
 
