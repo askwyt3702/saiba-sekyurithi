@@ -4,10 +4,12 @@
 // 設定画面の「BGM」「効果音」のON/OFFに従う。stop() で音を止めて AudioContext を閉じるので、ゲーム開始後に音は残らない。
 // これは仮の BGM。完成した曲ができたら、この中身を音声ファイルの再生に差し替える(画面側は start/stop/setMood だけを使う)。
 import type { StoryMood, StorySfx } from '../story/storyScript';
-import { isBgmEnabled } from './bgm';
+import { getBgmVolume, isBgmEnabled } from './bgm';
 import { isSoundEnabled, soundOutput } from './soundEffects';
 
-const MUSIC_VOLUME = 0.16;
+// ゲーム中の BGM(曲ファイル)とほぼ同じ大きさに聞こえるよう合わせた値。設定の「BGM音量」も掛ける
+const MUSIC_VOLUME = 0.64;
+const musicLevel = () => MUSIC_VOLUME * getBgmVolume();
 const SFX_VOLUME = 0.42;
 const BEAT_SEC = 60 / 62;
 const EIGHTH_SEC = BEAT_SEC / 2;
@@ -82,7 +84,7 @@ class StoryAudioEngine {
 
     const music = ctx.createGain();
     music.gain.setValueAtTime(0.0001, ctx.currentTime);
-    music.gain.exponentialRampToValueAtTime(MUSIC_VOLUME, ctx.currentTime + 3);
+    music.gain.exponentialRampToValueAtTime(Math.max(0.0001, musicLevel()), ctx.currentTime + 3);
     music.connect(ctx.destination);
     this.music = music;
     // ピアノの音に薄く残響(こだま)をつける
@@ -140,7 +142,8 @@ class StoryAudioEngine {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    this.drone?.gain.gain.setTargetAtTime([0, 0.1, 0.17, 0.08][mood], t, 1.2);
+    // 低い持続音は不穏な場面だけで小さく鳴らす。タイトル・名前入力(mood 3)では鳴らさない(長く聞くと不快なため)
+    this.drone?.gain.gain.setTargetAtTime([0, 0.025, 0.04, 0][mood], t, 1.2);
     this.pad?.filter.frequency.setTargetAtTime([900, 700, 520, 1700][mood], t, 1);
     this.pad?.gain.gain.setTargetAtTime([0.05, 0.045, 0.04, 0.08][mood], t, 1);
     if (rising) this.swell(t + 0.05);
@@ -153,8 +156,8 @@ class StoryAudioEngine {
     const t = ctx.currentTime;
     this.music.gain.cancelScheduledValues(t);
     this.music.gain.setValueAtTime(Math.max(this.music.gain.value, 0.0001), t);
-    this.music.gain.linearRampToValueAtTime(MUSIC_VOLUME * 0.2, t + 0.15);
-    this.music.gain.linearRampToValueAtTime(MUSIC_VOLUME, t + 3.2);
+    this.music.gain.linearRampToValueAtTime(musicLevel() * 0.2, t + 0.15);
+    this.music.gain.linearRampToValueAtTime(musicLevel(), t + 3.2);
   }
 
   /** 文字送りの音。「ダダダ」と低く短く打ち込む音(高いピコピコ音にしない)。1文字ごとに鳴らす */

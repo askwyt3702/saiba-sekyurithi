@@ -120,6 +120,19 @@ export function detectVirtualLandscapeFromTilt(m: PhysicalTiltMetrics): VirtualL
 }
 
 /**
+ * 傾きセンサーの値から「スマホを縦に立てて持っているか」を判定する。
+ * 自動で入った仮想横画面を、縦持ちに戻したときに解除するために使う。
+ */
+export function isUprightPortraitTilt(m: PhysicalTiltMetrics): boolean {
+  if (typeof m.gamma !== 'number' || !Number.isFinite(m.gamma)) return false;
+  if (typeof m.beta !== 'number' || !Number.isFinite(m.beta)) return false;
+  return Math.abs(m.beta) >= 60 && Math.abs(m.gamma) <= 30;
+}
+
+/** 横持ち・縦持ちがこの時間続いたら、仮想横画面を自動で入れる/外す(OSの回転が終わるのを待つ) */
+export const AUTO_VIRTUAL_DELAY_MS = 1000;
+
+/**
  * screen.orientation.angle / window.orientation が ±90°（横持ち）を返しているときの回転方向を返す。
  * ※ 表示の判定(縦画面ガード・仮想横画面の自動ON)には使わない。
  *   角度だけ横でビューポートが縦なのは、iOS Safari などで orientationchange が古い縦の寸法のまま届く
@@ -208,7 +221,7 @@ export interface UiLayout {
 
 /**
  * 実際の表示領域(resolveViewportSize の結果)だけから、#root の倍率と大きさを決める。
- * 端末の物理的な向き(角度・傾きセンサー)は使わない。仮想横画面は、ユーザーがボタンで選んだときだけ。
+ * 端末の物理的な向き(角度・傾きセンサー)は使わない。仮想横画面にするかどうかは呼ぶ側が決めて渡す。
  *
  * 縦画面ガードの裏でも、ゲームは「同じ画面を横にした大きさ」の横長キャンバスのまま描き、
  * 表示領域に収まるよう縮めるだけにする。こうすると、
@@ -319,6 +332,11 @@ let currentVirtualLandscape: VirtualLandscapeMode = null;
 let manualVirtualLandscape: VirtualLandscapeMode = null;
 let pendingTiltMode: VirtualLandscapeMode = null;
 let pendingTiltSince = 0;
+// ガードのボタンで一度でも仮想横画面を選んだか。選んだ人だけ、回転ロック中の横持ちで自動的に仮想横画面へ戻す
+let virtualOptedIn = false;
+// 傾きで自動的に入った仮想横画面か(縦持ちに戻したら自動で解除する)
+let autoVirtual = false;
+let pendingUprightSince = 0;
 let lastAppliedKey = '';
 let lastRawViewport: { width: number; height: number } | null = null;
 let heldViewport: { width: number; height: number } | null = null;
@@ -355,8 +373,11 @@ export function getVirtualLandscape(): VirtualLandscapeMode {
  */
 export function setVirtualLandscape(mode: VirtualLandscapeMode): void {
   manualVirtualLandscape = mode;
+  if (mode) virtualOptedIn = true;
+  autoVirtual = false;
   pendingTiltMode = null;
   pendingTiltSince = 0;
+  pendingUprightSince = 0;
   applyUiScale();
 }
 
@@ -431,6 +452,7 @@ function applyUiScale(): void {
   if (!isPortraitBlocked(raw.width, raw.height, mobileDevice)) {
     // ブラウザ自体が横画面（またはPC幅・PCブラウザ）になった瞬間に仮想回転を自動解除してネイティブ表示へ戻す
     manualVirtualLandscape = null;
+    autoVirtual = false;
   }
   // 向きの判定と倍率は、どちらも実際の表示領域(raw)だけから決める(端末の角度・傾きでは回さない)
   const layout = resolveUiLayout(raw, manualVirtualLandscape, mobileDevice);
@@ -487,28 +509,68 @@ function applyUiScale(): void {
   }
 }
 
+function resetTiltPending(): void {
+  pendingTiltMode = null;
+  pendingTiltSince = 0;
+  pendingUprightSince = 0;
+}
+
 function handleDeviceOrientation(event: DeviceOrientationEvent): void {
-  // 傾きセンサーは「仮想横画面をユーザーが自分でONにしている間」の左右の向き合わせにだけ使う。
-  // 自動でONにすると、回転ロックOFFの端末ではOSの回転が終わる前に画面を90°回してしまい、
-  // 横向きになった画面に縦の絵が出る(縦持ちに戻しても解除されない)ため。
-  if (manualVirtualLandscape === null) {
-    pendingTiltMode = null;
-    pendingTiltSince = 0;
-    return;
-  }
+  // 傾きセンサーは、ガードのボタンで仮想横画面を選んだことがある人にだけ使う。
+  // 一度も選んでいない人に自動でONにすると、回転ロックOFFの端末ではOSの回転が終わる前に画面を90°回してしまうため。
+  // 選んだことがある人は、回転ロックで縦に固定されたまま横持ちしている(=OSが回らない)と分かるまで
+  // AUTO_VIRTUAL_DELAY_MS 待ってから自動で仮想横画面に戻す。縦持ちに戻したら自動で解除する。
   const raw = getViewportSize();
-  if (!isPortraitBlocked(raw.width, raw.height, detectMobilePortraitDevice())) {
-    pendingTiltMode = null;
-    pendingTiltSince = 0;
+  if (!virtualOptedIn || !isPortraitBlocked(raw.width, raw.height, detectMobilePortraitDevice())) {
+    resetTiltPending();
     return;
   }
-  const detected = detectVirtualLandscapeFromTilt({ gamma: event.gamma, beta: event.beta });
+  const tilt = { gamma: event.gamma, beta: event.beta };
+  const detected = detectVirtualLandscapeFromTilt(tilt);
+  const now = Date.now();
+
+  if (manualVirtualLandscape === null) {
+    pendingUprightSince = 0;
+    if (detected === null) {
+      pendingTiltMode = null;
+      pendingTiltSince = 0;
+      return;
+    }
+    if (pendingTiltMode !== detected) {
+      pendingTiltMode = detected;
+      pendingTiltSince = now;
+      return;
+    }
+    if (now - pendingTiltSince < AUTO_VIRTUAL_DELAY_MS) return;
+    manualVirtualLandscape = detected;
+    autoVirtual = true;
+    resetTiltPending();
+    applyUiScale();
+    return;
+  }
+
+  // 自動で入った仮想横画面は、縦持ちに戻したら解除する(文字入力中は解除しない)
+  if (autoVirtual && heldViewport === null && isUprightPortraitTilt(tilt)) {
+    pendingTiltMode = null;
+    pendingTiltSince = 0;
+    if (pendingUprightSince === 0) {
+      pendingUprightSince = now;
+      return;
+    }
+    if (now - pendingUprightSince < AUTO_VIRTUAL_DELAY_MS) return;
+    manualVirtualLandscape = null;
+    autoVirtual = false;
+    resetTiltPending();
+    applyUiScale();
+    return;
+  }
+  pendingUprightSince = 0;
+
   if (detected === null) {
     pendingTiltMode = null;
     pendingTiltSince = 0;
     return;
   }
-  const now = Date.now();
   if (pendingTiltMode !== detected) {
     pendingTiltMode = detected;
     pendingTiltSince = now;

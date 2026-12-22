@@ -336,7 +336,7 @@ test('startUiScaling trusts the landscape media query when JS sizes lag behind i
   assert.equal(env.props.get('--app-h'), '720px');
 });
 
-test('Tilt sensor never turns on the 90deg virtual landscape by itself, only steers it after the player opts in', () => {
+test('Tilt sensor never turns on the 90deg virtual landscape before the player opts in, and steers it after', () => {
   const env = loadInFakeBrowser({ width: 390, height: 844 });
   env.api.startUiScaling();
   const realNow = Date.now;
@@ -370,6 +370,62 @@ test('Tilt sensor never turns on the 90deg virtual landscape by itself, only ste
   } finally {
     Date.now = realNow;
   }
+});
+
+test('After opting in once, holding the phone sideways under rotation lock re-enters virtual landscape and holding it upright leaves it', () => {
+  const env = loadInFakeBrowser({ width: 390, height: 844 });
+  env.api.startUiScaling();
+  const { AUTO_VIRTUAL_DELAY_MS } = env.api;
+  const realNow = Date.now;
+  let now = 2_000_000;
+  Date.now = () => now;
+  try {
+    const hold = (gamma, beta, ms) => {
+      env.fire('window', 'deviceorientation', { gamma, beta });
+      now += ms;
+      env.fire('window', 'deviceorientation', { gamma, beta });
+    };
+    // 一度も選んでいなければ、どれだけ横持ちしても自動では回さない
+    hold(-72, 8, AUTO_VIRTUAL_DELAY_MS * 3);
+    assert.equal(env.api.getVirtualLandscape(), null);
+
+    // ボタンで選んだあと、OSが本当に横画面になって解除され、回転ロックで縦に戻された
+    env.api.setVirtualLandscape('cw');
+    env.resize(844, 390);
+    env.fire('window', 'resize');
+    env.resize(390, 844);
+    env.fire('window', 'resize');
+    assert.equal(env.api.getPortraitBlocked(), true);
+
+    // OSの回転が終わるのを待つ間は回さない
+    hold(68, -12, AUTO_VIRTUAL_DELAY_MS - 100);
+    assert.equal(env.api.getVirtualLandscape(), null);
+    // 横持ちが続いたら、持っている向きで仮想横画面に戻る
+    now += 200;
+    env.fire('window', 'deviceorientation', { gamma: 68, beta: -12 });
+    assert.equal(env.api.getVirtualLandscape(), 'ccw');
+    assert.equal(env.documentElement.dataset.virtualLandscape, 'ccw');
+
+    // 縦に立てて持ち直したら、少し待ってから解除してガードに戻る
+    hold(5, 80, AUTO_VIRTUAL_DELAY_MS - 100);
+    assert.equal(env.api.getVirtualLandscape(), 'ccw');
+    now += 200;
+    env.fire('window', 'deviceorientation', { gamma: 5, beta: 80 });
+    assert.equal(env.api.getVirtualLandscape(), null);
+    assert.equal(env.api.getPortraitBlocked(), true);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('isUprightPortraitTilt only matches a phone held upright', () => {
+  const env = loadInFakeBrowser({ width: 390, height: 844 });
+  const { isUprightPortraitTilt } = env.api;
+  assert.equal(isUprightPortraitTilt({ gamma: 5, beta: 80 }), true);
+  assert.equal(isUprightPortraitTilt({ gamma: -10, beta: -75 }), true);
+  assert.equal(isUprightPortraitTilt({ gamma: -72, beta: 8 }), false);
+  assert.equal(isUprightPortraitTilt({ gamma: 0, beta: 10 }), false, 'lying flat is not upright');
+  assert.equal(isUprightPortraitTilt({ gamma: null, beta: 80 }), false);
 });
 
 test('startUiScaling registers each listener once and re-measures on fullscreen, visibility and pageshow', () => {
@@ -515,4 +571,14 @@ test('Mac browser in narrow, half-screen, or portrait window never triggers mobi
   assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
   assert.equal(env.documentElement.dataset.compactLandscape, 'true');
   assert.equal(env.documentElement.dataset.tallWindow, undefined);
+});
+
+test('Virtual landscape maps the notch-side safe area to the side of the game that lies over it', () => {
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const block = (mode) => css.match(new RegExp(`:root\\[data-virtual-landscape='${mode}'\\] \\{([^}]*)\\}`))[1];
+  const side = (mode, name) => block(mode).match(new RegExp(`--safe-${name}: calc\\(env\\(safe-area-inset-(\\w+)`))[1];
+  // cw: ゲームの左端 = 端末の上端(ノッチ側)、上端 = 端末の右端
+  assert.deepEqual(['l', 'r', 't', 'b'].map((s) => side('cw', s)), ['top', 'bottom', 'right', 'left']);
+  // ccw: ゲームの左端 = 端末の下端、上端 = 端末の左端
+  assert.deepEqual(['l', 'r', 't', 'b'].map((s) => side('ccw', s)), ['bottom', 'top', 'left', 'right']);
 });

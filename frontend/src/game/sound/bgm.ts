@@ -120,16 +120,23 @@ class BgmEngine {
   private pending: Promise<void> | undefined;
   private fading: GainNode | undefined;
   private loopTimer: ReturnType<typeof setInterval> | undefined;
+  // 曲の音量は Web Audio の GainNode で変える。iPhone の Safari は <audio> の volume を無視して常に最大音量で鳴らすため
+  private trackGains = new Map<HTMLAudioElement, GainNode | null>();
+  // BGM を OFF にしたときの再生位置。ON に戻したら、ここから続きを鳴らす(端末が位置を 0 に戻しても頭から鳴らさない)
+  private resumeAt = new Map<HTMLAudioElement, number>();
+  private visibilityBound = false;
+  private synthMuted = false;
 
   private readonly onVisibility = () => {
     if (!this.ctx) return;
     if (typeof document !== 'undefined' && document.hidden) void this.ctx.suspend();
-    else if (this.playing) void this.ctx.resume();
+    else if ((this.playing && !this.synthMuted) || (this.active && isBgmEnabled())) void this.ctx.resume();
   };
 
   private readonly onUserGesture = () => {
     this.playTrack();
     if (!this.ctx) return;
+    if (this.ctx.state === 'suspended' && this.active && isBgmEnabled()) void this.ctx.resume().catch(() => {});
     if (this.ctx.state === 'suspended' && this.playing) {
       void this.ctx.resume().then(() => {
         if (this.ctx && this.playing) {
@@ -175,6 +182,7 @@ class BgmEngine {
       this.active.pause();
       if (this.scene !== 'map') {
         this.active.currentTime = 0;
+        this.resumeAt.delete(this.active);
       }
     }
     this.active = undefined;
@@ -188,21 +196,77 @@ class BgmEngine {
 
   refresh(): void {
     if (!isBgmEnabled()) {
+      if (this.active && !this.active.paused) this.resumeAt.set(this.active, this.active.currentTime);
       this.active?.pause();
       this.pending = undefined;
-      this.stopSynth(true);
+      // シンセは止めずに一時停止する(ON に戻したとき、頭から鳴り直さない)
+      if (this.scene === 'ambient' && this.playing) this.muteSynth();
+      else this.stopSynth(true);
       this.stopLoopWatch();
       return;
     }
-    if (this.scene === 'ambient') this.startSynth();
-    else if (this.scene !== 'silent') {
+    if (this.scene === 'ambient') {
+      if (this.synthMuted) this.unmuteSynth();
+      else this.startSynth();
+    } else if (this.scene !== 'silent') {
       this.preloadBeast();
       this.active = this.tracks.get(this.scene);
       this.bindGestures();
+      if (this.active) this.routeTrack(this.active);
+      this.restorePosition();
       this.refreshVolume();
       this.playTrack();
       this.watchLoop();
     }
+  }
+
+  /** OFF にする前の位置より手前に戻っていたら(端末が勝手に頭へ戻した場合)、元の位置へ戻す */
+  private restorePosition(): void {
+    const track = this.active;
+    if (!track) return;
+    const saved = this.resumeAt.get(track);
+    this.resumeAt.delete(track);
+    if (saved === undefined || !track.paused) return;
+    if (track.currentTime < saved - 0.5) {
+      try { track.currentTime = saved; } catch { /* 読み込み前は位置を変えられない */ }
+    }
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (this.ctx) return this.ctx;
+    if (typeof window === 'undefined') return null;
+    const Ctx = window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      this.ctx = new Ctx();
+    } catch {
+      return null;
+    }
+    if (!this.visibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this.visibilityBound = true;
+      document.addEventListener('visibilitychange', this.onVisibility);
+    }
+    return this.ctx;
+  }
+
+  /** 曲を GainNode につなぐ(1つの曲につき1回だけ)。つなげない環境では <audio> の volume で音量を変える */
+  private routeTrack(track: HTMLAudioElement): void {
+    if (!this.trackGains.has(track)) {
+      const ctx = this.ensureContext();
+      let gain: GainNode | null = null;
+      if (ctx && typeof ctx.createMediaElementSource === 'function') {
+        try {
+          const source = ctx.createMediaElementSource(track);
+          gain = ctx.createGain();
+          source.connect(gain).connect(ctx.destination);
+        } catch {
+          gain = null;
+        }
+      }
+      this.trackGains.set(track, gain);
+    }
+    if (this.trackGains.get(track) && this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {});
   }
 
   /** ループ位置が決まっている曲は、終わりの位置に来たら start へ戻す */
@@ -224,8 +288,18 @@ class BgmEngine {
   refreshVolume(): void {
     const volume = getBgmVolume();
     const level = BGM_TRACK_LEVEL[this.scene as TrackKey] ?? DEFAULT_TRACK_LEVEL;
-    if (this.active) this.active.volume = Math.min(1, volume * level * this.trackGain);
-    if (this.master && this.ctx) {
+    if (this.active) {
+      const target = Math.min(1, volume * level * this.trackGain);
+      const gain = this.trackGains.get(this.active);
+      if (gain && this.ctx) {
+        this.active.volume = 1;
+        gain.gain.cancelScheduledValues(this.ctx.currentTime);
+        gain.gain.setValueAtTime(target, this.ctx.currentTime);
+      } else {
+        this.active.volume = target;
+      }
+    }
+    if (this.master && this.ctx && !this.synthMuted) {
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
       this.master.gain.setTargetAtTime(MASTER_VOLUME * volume, this.ctx.currentTime, 0.04);
     }
@@ -258,15 +332,8 @@ class BgmEngine {
 
   private startSynth(): void {
     if (this.playing || typeof window === 'undefined' || !isBgmEnabled()) return;
-    const Ctx = window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    try {
-      this.ctx ??= new Ctx();
-    } catch {
-      return;
-    }
-    const ctx = this.ctx;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
     void ctx.resume().catch(() => {});
 
     this.bindGestures();
@@ -283,9 +350,30 @@ class BgmEngine {
     this.step = 0;
     this.nextTime = ctx.currentTime + 0.08;
     this.timer = setInterval(() => this.schedule(), TICK_MS);
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('visibilitychange', this.onVisibility);
-    }
+  }
+
+  /** BGM を OFF にしたとき:シンセを消音して AudioContext を一時停止する(並びの位置はそのまま) */
+  private muteSynth(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || this.synthMuted) return;
+    this.synthMuted = true;
+    this.master.gain.cancelScheduledValues(ctx.currentTime);
+    this.master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
+    setTimeout(() => {
+      if (this.synthMuted && this.ctx === ctx) void ctx.suspend().catch(() => {});
+    }, 150);
+  }
+
+  /** BGM を ON に戻したとき:止めた位置からシンセを鳴らし直す */
+  private unmuteSynth(): void {
+    const ctx = this.ctx;
+    this.synthMuted = false;
+    if (!ctx || !this.master) return;
+    void ctx.resume().then(() => {
+      if (this.ctx === ctx && this.playing) this.nextTime = Math.max(this.nextTime, ctx.currentTime + 0.05);
+    }).catch(() => {});
+    this.master.gain.cancelScheduledValues(ctx.currentTime);
+    this.master.gain.setTargetAtTime(MASTER_VOLUME * getBgmVolume(), ctx.currentTime, 0.15);
   }
 
   stop(): void { this.setScene('silent'); }
@@ -293,6 +381,8 @@ class BgmEngine {
   private stopSynth(immediate: boolean): void {
     this.fading?.disconnect();
     this.fading = undefined;
+    const wasMuted = this.synthMuted;
+    this.synthMuted = false;
     if (!this.playing || !this.ctx || !this.master) return;
     const ctx = this.ctx;
     const master = this.master;
@@ -300,9 +390,8 @@ class BgmEngine {
     this.playing = false;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-      document.removeEventListener('visibilitychange', this.onVisibility);
-    }
+    // 一時停止していた AudioContext は、次の曲(GainNode 経由)のために動かしておく
+    if (wasMuted && isBgmEnabled()) void ctx.resume().catch(() => {});
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), ctx.currentTime);
     if (immediate) master.disconnect();

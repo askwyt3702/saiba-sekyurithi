@@ -277,6 +277,7 @@ export function MobileLandscapeGuard() {
 
         <ul className="mlg-tips">
           <li>端末の「画面の向きをロック」がOFFなら、横に倒すと自動で切り替わります</li>
+          <li>ロック中でも、一度下のボタンで横画面モードにすると、次からは横に持つだけで切り替わります</li>
           <li>
             {inApp
               ? 'アプリ内ブラウザは横回転が無効なため、下のボタン（画面を90°回転）か Safari / Chrome をお使いください'

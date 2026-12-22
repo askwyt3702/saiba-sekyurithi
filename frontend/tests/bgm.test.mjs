@@ -202,3 +202,76 @@ test('Normal battle BGM jumps from its loop end back to its loop start, and stop
   assert.equal(battleTrack.paused, true);
   assert.equal(battleTrack.currentTime, 0);
 });
+
+function fakeAudioWorld() {
+  const tracks = [];
+  const storage = new Map();
+  class Audio {
+    paused = true;
+    currentTime = 0;
+    loop = false;
+    src = '';
+    volume = 1;
+    constructor() { tracks.push(this); }
+    async play() { this.paused = false; }
+    pause() { this.paused = true; }
+  }
+  const gains = [];
+  const param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; } });
+  class AudioContext {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    createMediaElementSource(element) { return { element, connect: (node) => node }; }
+    createGain() { const g = { gain: param(), connect: (node) => node }; gains.push(g); return g; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+  }
+  const window = {
+    Audio,
+    addEventListener: () => {},
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+  };
+  return { tracks, gains, window, AudioContext };
+}
+
+test('Track volume goes through a GainNode when Web Audio is available (iPhone ignores <audio>.volume)', () => {
+  const world = fakeAudioWorld();
+  world.window.AudioContext = world.AudioContext;
+  const { bgm, BGM_TRACKS, setBgmVolume } = load({ window: world.window, setTimeout: () => 0 });
+  bgm.preloadBeast('/');
+  const title = world.tracks.find((t) => t.src.endsWith(BGM_TRACKS.title));
+  setBgmVolume(0.5);
+  bgm.setScene('title');
+  assert.equal(title.paused, false);
+  assert.equal(title.volume, 1, 'element stays at full volume so the gain alone sets the level');
+  assert.equal(world.gains.length, 1, 'one gain per track');
+  assert.equal(world.gains[0].gain.value, 0.5 * 0.55);
+  setBgmVolume(0.2);
+  assert.equal(world.gains[0].gain.value, 0.2 * 0.55);
+  bgm.setScene('map');
+  bgm.setScene('title');
+  assert.equal(world.gains.length, 2, 'a track is connected only once (title + map)');
+});
+
+test('Turning BGM off and on continues the track from where it stopped, even if the device rewound it', () => {
+  const world = fakeAudioWorld();
+  const { bgm, BGM_TRACKS, setBgmEnabled } = load({ window: world.window, setTimeout: () => 0 });
+  bgm.preloadBeast('/');
+  const title = world.tracks.find((t) => t.src.endsWith(BGM_TRACKS.title));
+  bgm.setScene('title');
+  title.currentTime = 42;
+  setBgmEnabled(false);
+  assert.equal(title.paused, true);
+  title.currentTime = 0;
+  setBgmEnabled(true);
+  assert.equal(title.paused, false);
+  assert.equal(title.currentTime, 42);
+
+  // 曲が切り替わったら、前の曲の位置は覚えておかない
+  setBgmEnabled(false);
+  bgm.setScene('battle');
+  bgm.setScene('title');
+  setBgmEnabled(true);
+  assert.equal(title.currentTime, 0);
+});

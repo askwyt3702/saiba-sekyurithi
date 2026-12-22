@@ -122,18 +122,20 @@ svg text {
   overflow: hidden;
 }
 
+/* 時計回り(cw)に90°回すと、ゲームの左端が端末の上端(ノッチ側)、右端が下端、上端が右端、下端が左端に来る */
 :root[data-virtual-landscape='cw'] {
-  --safe-l: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
-  --safe-r: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
-  --safe-t: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
-  --safe-b: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
-}
-
-:root[data-virtual-landscape='ccw'] {
   --safe-l: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
   --safe-r: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
   --safe-t: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
   --safe-b: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+}
+
+/* 反時計回り(ccw)では、ゲームの左端が端末の下端、右端が上端(ノッチ側)、上端が左端、下端が右端に来る */
+:root[data-virtual-landscape='ccw'] {
+  --safe-l: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+  --safe-r: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
+  --safe-t: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+  --safe-b: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
 }
 
 :root[data-virtual-landscape='cw'] #viewport-stage {
