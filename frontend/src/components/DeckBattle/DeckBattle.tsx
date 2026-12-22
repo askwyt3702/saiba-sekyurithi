@@ -5702,6 +5702,10 @@ function EventScreen({
   useLayoutEffect(() => {
     if (stage.current) stage.current.inert = covered;
   }, [covered]);
+  // 2問目以降に進んだとき、前の問題のスクロール位置を引き継がず問題文の先頭から見せる
+  useEffect(() => {
+    if (stage.current) stage.current.scrollTop = 0;
+  }, [step, question.id]);
   const canChallengeMore = isCorrect === true && stepRewardDone && step < MAX_EVENT_STREAK && run.status === 'playing' && !finished;
   const canLeave = (selectedChoiceId !== null && !isCorrect && run.status === 'playing') || (isCorrect === true && stepRewardDone && run.status === 'playing');
   const { hoverProps, clearPreview, previewNode } = useCardHoverPreview(
@@ -5833,7 +5837,7 @@ function EventScreen({
         </div>
 
         {selectedChoiceId === null && (
-          <div className={`db-event-submit-wrap${pendingChoiceId && pendingChoiceId !== filteredOutChoiceId ? ' db-event-submit-wrap--ready' : ''}`}>
+          <div className={`db-event-submit-wrap db-event-submit-wrap--sticky${pendingChoiceId && pendingChoiceId !== filteredOutChoiceId ? ' db-event-submit-wrap--ready' : ''}`}>
             <button
               type="button"
               className="db-event-submit"
@@ -5998,7 +6002,7 @@ function EventScreen({
         )}
 
         {(canChallengeMore || canLeave) && (
-          <div className="db-event-submit-wrap db-event-submit-wrap--ready db-event-submit-wrap--multi">
+          <div className="db-event-submit-wrap db-event-submit-wrap--sticky db-event-submit-wrap--ready db-event-submit-wrap--multi">
             {canChallengeMore && (
               <button type="button" className="db-event-submit" onClick={onNextQuestion}>
                 <span className="db-event-submit__label">▶ 次の問題に挑戦 ({step + 1}/{MAX_EVENT_STREAK}問目)</span>

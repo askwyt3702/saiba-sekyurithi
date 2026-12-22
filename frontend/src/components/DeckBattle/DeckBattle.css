@@ -9517,3 +9517,14 @@ html[data-tall-window="true"] .db-event-wrap {
 .db-hand__cards--crowded .db-card {
   height: 182px;
 }
+
+/* ---------- クイズの確定・進行ボタンを画面下部へ常時固定 ---------- */
+.db-event-submit-wrap--sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 14px;
+  padding: 10px 12px 12px;
+  background: #071324;
+  border-top: 2px solid rgba(56, 189, 248, 0.35);
+}
