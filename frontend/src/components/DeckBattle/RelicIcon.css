@@ -1,0 +1,7 @@
+/* レリックのドット絵。縮小・拡大してもドットがにじまないようにする */
+.relic-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
