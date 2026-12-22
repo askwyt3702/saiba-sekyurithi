@@ -158,8 +158,8 @@ class BgmEngine {
   private readonly onUserGesture = () => {
     this.playTrack();
     if (!this.ctx) return;
-    if (this.ctx.state === 'suspended' && this.active && isBgmEnabled()) void this.ctx.resume().catch(() => {});
-    if (this.ctx.state === 'suspended' && this.playing) {
+    if (this.ctx.state !== 'running' && this.active && isBgmEnabled()) void this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running' && this.playing) {
       void this.ctx.resume().then(() => {
         if (this.ctx && this.playing) {
           this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.05);
@@ -288,7 +288,7 @@ class BgmEngine {
       }
       this.trackGains.set(track, gain);
     }
-    if (this.trackGains.get(track) && this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {});
+    if (this.trackGains.get(track) && this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
   }
 
   /** ループ位置が決まっている曲は、終わりの位置に来たら start へ戻す */
@@ -346,8 +346,9 @@ class BgmEngine {
   private bindGestures(): void {
     if (this.unlockBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     this.unlockBound = true;
-    window.addEventListener('pointerdown', this.onUserGesture, { passive: true });
-    window.addEventListener('keydown', this.onUserGesture, { passive: true });
+    for (const ev of ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'] as const) {
+      window.addEventListener(ev, this.onUserGesture, { capture: true, passive: true });
+    }
   }
 
   start(): void { this.setScene('ambient'); }

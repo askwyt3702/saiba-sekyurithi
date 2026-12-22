@@ -292,6 +292,10 @@ import operatorVirusGuard01 from '../../assets/operator-virus-guard-01.webp';
 import operatorVirusGuard02 from '../../assets/operator-virus-guard-02.webp';
 import operatorVirusGuard03 from '../../assets/operator-virus-guard-03.webp';
 import operatorVirusGuard04 from '../../assets/operator-virus-guard-04.webp';
+import operatorSelectBalancedImg from '../../assets/operator-select-balanced.webp';
+import operatorSelectRedImg from '../../assets/operator-select-red.webp';
+import operatorSelectBlueImg from '../../assets/operator-select-blue.webp';
+import operatorSelectVirusImg from '../../assets/operator-select-virus.webp';
 
 /** 敵の弱点の種類ごとのアイコン(弱点はアイコンだけで見分ける) */
 const WEAKNESS_ICON: Record<keyof typeof WEAKNESS_LABEL, StatusIconId> = {
@@ -299,21 +303,17 @@ const WEAKNESS_ICON: Record<keyof typeof WEAKNESS_LABEL, StatusIconId> = {
 };
 
 const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
-  balanced: operatorBalancedImg,
-  red_team: operatorRedImg,
-  blue_team: operatorBlueImg,
-  thermal_ops: operatorVirusImg,
+  balanced: operatorSelectBalancedImg,
+  red_team: operatorSelectRedImg,
+  blue_team: operatorSelectBlueImg,
+  thermal_ops: operatorSelectVirusImg,
 };
-// 初期ビルド選択の顔写真の縦位置(object-position の Y)。絵ごとに頭の高さが違うので、
-// 頭の上に少し余白があり、頭から胸までバランスよく入る位置を1枚ずつ決めている
+// 初期ビルド選択の横長専用バナーの縦位置(object-position の Y)
 const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
-  balanced: '1%',
-  red_team: '10%',
-  blue_team: '2%',
-  thermal_ops: '2%',
-};
-const LOADOUT_PORTRAIT_SCALE: Partial<Record<LoadoutId, { scale: number; origin: string }>> = {
-  red_team: { scale: 1.26, origin: '44% 12%' },
+  balanced: '50%',
+  red_team: '50%',
+  blue_team: '50%',
+  thermal_ops: '50%',
 };
 
 type BattleSpriteMode =
@@ -6379,16 +6379,11 @@ function RunSetupScreen({
                   <img
                     src={LOADOUT_PORTRAIT[id]}
                     alt={def.name}
+                    width={768}
+                    height={330}
+                    decoding="async"
                     draggable={false}
-                    style={{
-                      objectPosition: `center ${LOADOUT_PORTRAIT_Y[id]}`,
-                      ...(LOADOUT_PORTRAIT_SCALE[id]
-                        ? {
-                            '--portrait-scale': LOADOUT_PORTRAIT_SCALE[id].scale,
-                            '--portrait-origin': LOADOUT_PORTRAIT_SCALE[id].origin,
-                          }
-                        : {}),
-                    } as CSSProperties}
+                    style={{ objectPosition: `center ${LOADOUT_PORTRAIT_Y[id]}` }}
                   />
                 </span>
                 <span className="db-setup-op__body">
