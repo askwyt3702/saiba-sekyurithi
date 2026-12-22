@@ -100,30 +100,31 @@
   .db-protocol__mode--coach { animation: none; }
 }
 
-/* スマホ横画面・小横長画面ではプレイヤー側エリア幅(290px)に収まる実寸サイズへ調整する
-   (目安実寸: 高さ30px・文字11px・アイコン12px。「切替」ラベルは横幅圧迫を避けるため非表示) */
+/* スマホ横画面・小横長画面ではデザインpx基準でコンパクトに収める
+   (3ボタン合計幅は最大240px・ボタン高さ38px・文字/アイコン16px。「切替」ラベルは非表示) */
 html[data-compact-landscape="true"] .db-protocol:not(.db-protocol-choice__modes) {
-  display: flex;
-  width: 100%;
-  max-width: 100%;
+  display: inline-flex;
+  width: auto;
+  max-width: 240px;
   box-sizing: border-box;
   gap: 4px;
-  padding: 3px;
-  font-size: min(calc(11px / var(--ui-scale, 1)), 22px);
+  padding: 2px;
+  font-size: 16px;
   line-height: 1.2;
 }
 html[data-compact-landscape="true"] .db-protocol__mode:not(.db-protocol-choice__mode) {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
+  box-sizing: border-box;
   justify-content: center;
   gap: 3px;
-  min-height: min(calc(30px / var(--ui-scale, 1)), 56px);
-  padding: 3px 4px;
+  min-block-size: 38px;
+  padding: 4px 8px;
 }
 html[data-compact-landscape="true"] .db-protocol__mode:not(.db-protocol-choice__mode) svg {
   flex-shrink: 0;
-  width: min(calc(12px / var(--ui-scale, 1)), 24px);
-  height: min(calc(12px / var(--ui-scale, 1)), 24px);
+  width: 16px;
+  height: 16px;
 }
 html[data-compact-landscape="true"] .db-protocol__left {
   display: none;
