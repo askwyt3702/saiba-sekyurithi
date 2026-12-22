@@ -100,11 +100,14 @@ function App() {
     achievementNotifier.setHold('story', storyPlaying);
   }, [storyPlaying]);
 
-  // タイトル画面にいる間にバトル画面のチャンクを裏で先読みし、遷移を瞬時にする
+  // タイトル画面にいる間にバトル画面のチャンクと主要画像を裏で先読みし、遷移・再開時の黒抜けを防ぐ
   useEffect(() => {
     if (screen !== 'mission') return;
     const prefetch = () => {
       void loadDeckBattleModule();
+      void import('./components/DeckBattle/spritePreload').then((m) => {
+        m.preloadDeckBattleAssets(readRunCheckpoint());
+      });
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;

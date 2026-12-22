@@ -444,11 +444,22 @@
   margin: 4px auto 0;
   border-radius: 0 !important;
   border: 2px solid color-mix(in srgb, var(--card-frame) 66%, #1e293b);
-  background: #040a16;
+  background:
+    repeating-linear-gradient(90deg, rgba(103, 215, 255, 0.06) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(0deg, rgba(103, 215, 255, 0.06) 0 1px, transparent 1px 10px),
+    linear-gradient(135deg, #0c1d34 0%, #071222 100%);
   box-shadow:
     inset 0 0 0 2px #02060c,
     0 2px 0 #02060c;
   overflow: hidden;
+}
+
+.db-art-box--loading .db-art-img {
+  opacity: 0;
+}
+
+.db-art-box--image .db-art-img {
+  transition: opacity 90ms ease-out;
 }
 
 .db-shell .db-card .db-art-box--image,
@@ -617,8 +628,8 @@
 
 .db-hand .db-card .db-art-box--image {
   flex: 0 1 auto;
-  min-height: 46px;
-  max-height: 78px;
+  min-height: 40px;
+  max-height: 68px;
 }
 
 .db-hand .db-card__cost {
@@ -630,28 +641,36 @@
 }
 
 .db-hand .db-card__name {
-  font-size: 14px;
-  line-height: 1.18;
+  font-size: 13.5px;
+  line-height: 1.16;
 }
 
 .db-hand .db-card__band {
-  padding: 3px 7px 3px 28px;
+  gap: 2px;
+  padding: 2px 5px 2px 24px;
+  letter-spacing: 0.4px;
 }
 
 .db-hand .db-card__band,
 .db-hand .db-card__level {
-  font-size: 10.5px;
+  font-size: 10px;
+}
+
+.db-hand .db-card__injection {
+  font-size: 9px;
+  letter-spacing: 0;
 }
 
 .db-hand .db-card__desc {
   display: -webkit-box;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-height: 0;
-  padding: 4px 6px;
-  font-size: 12px;
-  line-height: 1.26;
+  padding: 3px 5px;
+  font-size: 11px;
+  line-height: 1.22;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
 }
 
 .db-hand .db-card:not(:disabled):not(.db-card--unaffordable) {
@@ -851,16 +870,29 @@ html[data-compact-landscape="true"] .db-hand .db-card__desc {
 .db-overlay .db-card--reward {
   width: 100%;
   min-height: 244px;
-  height: auto;
+  height: 100%;
+  align-self: stretch;
   padding: 0 0 8px;
 }
 
-.db-card--reward .db-art-box {
+.db-shell .db-card--reward:hover:not(:disabled),
+.db-overlay .db-card--reward:hover:not(:disabled),
+.db-shell .db-card--reward:focus-visible:not(:disabled),
+.db-overlay .db-card--reward:focus-visible:not(:disabled) {
+  transform: translateY(-4px);
+  z-index: 2;
+}
+
+.db-shell .db-card--reward .db-art-box,
+.db-overlay .db-card--reward .db-art-box,
+.db-shell .db-card--reward .db-art-box--image,
+.db-overlay .db-card--reward .db-art-box--image {
   flex: 0 0 auto;
   width: calc(100% - 14px);
   height: auto;
   aspect-ratio: 16 / 9;
-  max-height: 104px;
+  min-height: 68px;
+  max-height: 92px;
 }
 
 .db-card--reward .db-card__desc {
@@ -871,7 +903,8 @@ html[data-compact-landscape="true"] .db-hand .db-card__desc {
 .db-shell .upgrade-pick-card.db-card,
 .db-ux-dialog .upgrade-pick-card.db-card {
   width: 100%;
-  height: 222px;
+  min-height: 222px;
+  height: auto;
 }
 
 .db-shell .upgrade-pick-card--selected.db-card,
@@ -927,7 +960,8 @@ html[data-compact-landscape="true"] .db-hand .db-card__desc {
 .db-ux-dialog .upgrade-compare--levelup .db-card,
 .db-ux-dialog .upgrade-compare--xp .db-card {
   width: 164px;
-  height: 246px;
+  min-height: 246px;
+  height: auto;
 }
 
 .db-ux-dialog .pile-detail .upgrade-branches figure[data-current] .db-card,

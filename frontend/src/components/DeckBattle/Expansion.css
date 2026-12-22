@@ -17,23 +17,24 @@
   color: #f4faff;
 }
 .db-expansion footer { display: flex; gap: 12px; margin-top: 18px; }
-/* 改造チャンス:画面下の中央に、改造の名前・効果・選ぶボタンをまとめて出す */
+/* 改造チャンス:画面下の中央に通常フローで配置し、闇市・イベントのカード領域と干渉させない */
 .db-injection-offer {
-  position: fixed;
-  left: 50%;
-  bottom: calc(14px + var(--safe-b, 0px));
-  z-index: 120;
+  position: relative;
+  flex: 0 0 auto;
+  align-self: center;
+  z-index: var(--z-offer-banner, 120);
   display: flex;
   align-items: center;
   gap: 14px;
   width: min(620px, calc(var(--app-w) - 40px));
+  box-sizing: border-box;
+  margin: 4px auto calc(10px + var(--safe-b, 0px));
   padding: 10px 12px 10px 16px;
   color: #eafcff;
   background: linear-gradient(180deg, #123a52 0%, #0c2639 100%);
   border: 1.5px solid #64dfed;
   border-radius: 8px;
   box-shadow: 0 10px 28px rgba(2, 10, 20, 0.6), 0 0 0 1px rgba(100, 223, 237, 0.18);
-  transform: translateX(-50%);
   animation: injection-offer-in 520ms ease-out both, injection-offer-glow 1.6s ease-out 520ms 1;
 }
 .db-injection-offer__icon {
@@ -68,12 +69,12 @@
 .db-injection-offer__go.db-btn:hover:not(:disabled) { box-shadow: 0 0 14px rgba(100, 223, 237, 0.7); }
 .db-injection-offer__go.db-btn small { font-size: 11px; font-weight: 500; }
 .db-injection-offer__go.db-btn:disabled { color: #b9cfd8; background: #2a4152; border-color: #4f6a7c; }
-/* 闇市・ハプニング・データキャッシュの画面が改造チャンスの下に隠れないよう、その分だけ下を空ける */
-.db-shell:has(.db-injection-offer) .db-event-wrap { padding-bottom: 104px; }
-.db-shell:has(.db-injection-offer) .db-expansion { max-height: calc(var(--app-h) - 190px); margin-bottom: 96px; }
+/* 通常フローのバナー表示時はイベント領域の余白をコンパクトに保ち、パネル最大高さを収める */
+.db-shell:has(.db-injection-offer) .db-event-wrap { padding-bottom: 10px; }
+.db-shell:has(.db-injection-offer) .db-expansion { max-height: 100%; margin-bottom: 0; }
 @keyframes injection-offer-in {
-  from { transform: translate(-50%, 28px); opacity: 0; }
-  to { transform: translate(-50%, 0); opacity: 1; }
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 @keyframes injection-offer-glow {
   0% { box-shadow: 0 10px 28px rgba(2, 10, 20, 0.6), 0 0 26px rgba(100, 223, 237, 0.85); }

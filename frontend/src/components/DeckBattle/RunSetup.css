@@ -20,9 +20,9 @@
 
 .db-setup {
   --setup-cyan: #8cf6ff;
-  --setup-line: rgba(79, 195, 232, 0.35);
-  --setup-text: #d6e8f7;
-  --setup-muted: #9fc6d8;
+  --setup-line: rgba(108, 212, 245, 0.52);
+  --setup-text: #e4f3ff;
+  --setup-muted: #cbe4f2;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -158,10 +158,10 @@
   border: 2px solid var(--setup-line);
   border-radius: 0;
   background:
-    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.04) 0 2px, transparent 2px 4px),
-    linear-gradient(180deg, #0d2033 0% 34%, #07111d 34% 76%, #050b14 76% 100%);
+    repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.05) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #132c45 0% 34%, #0c1d30 34% 76%, #091524 76% 100%);
   box-shadow:
-    inset 2px 2px 0 rgba(191, 243, 255, 0.08),
+    inset 2px 2px 0 rgba(191, 243, 255, 0.12),
     0 4px 0 #02060c;
   color: inherit;
   font-family: var(--font-dot);
@@ -192,10 +192,10 @@
 /* 選んでいるオペレーター:タイトルの作戦開始ボタンと同じシアンの光る枠 */
 .db-setup-op--selected,
 .db-setup-op--selected:hover {
-  border: 1px solid var(--setup-cyan);
+  border: 2px solid var(--setup-cyan);
   box-shadow:
     inset 0 0 0 1px rgba(140, 246, 255, 0.35),
-    0 0 22px rgba(140, 246, 255, 0.32);
+    0 0 22px rgba(140, 246, 255, 0.36);
 }
 
 /* 4隅の L 字は、選んでいるときだけ出す(ダイアログの枠と同じ) */
@@ -245,8 +245,11 @@
   width: 100%;
   height: 110px;
   overflow: hidden;
-  border: 1px solid rgba(var(--acc-rgb), 0.45);
-  background: radial-gradient(circle at 50% 34%, rgba(var(--acc-rgb), 0.2) 0%, #07111d 68%, #03070d 100%);
+  border: 1px solid rgba(var(--acc-rgb), 0.55);
+  background:
+    repeating-linear-gradient(90deg, rgba(var(--acc-rgb), 0.08) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(0deg, rgba(var(--acc-rgb), 0.08) 0 1px, transparent 1px 12px),
+    radial-gradient(circle at 50% 34%, rgba(var(--acc-rgb), 0.24) 0%, #0b1b2e 68%, #06101d 100%);
 }
 
 .db-setup-op__portrait img {
@@ -260,7 +263,7 @@
   object-position: center center;
   transform-origin: center center;
   transform: scale(1);
-  filter: saturate(0.88) brightness(0.92);
+  filter: saturate(0.95) brightness(1);
   transition: transform 0.25s ease, filter 0.25s ease;
 }
 
@@ -300,8 +303,8 @@
 
 .db-setup-op__desc {
   font-size: 14px;
-  line-height: 1.45;
-  color: var(--setup-muted);
+  line-height: 1.48;
+  color: #d4ecf8;
 }
 
 .db-setup-op__meta {
@@ -309,7 +312,7 @@
   flex-direction: column;
   gap: 2px;
   padding-top: 6px;
-  border-top: 1px dashed rgba(79, 195, 232, 0.3);
+  border-top: 1px dashed rgba(108, 212, 245, 0.44);
 }
 
 .db-setup-op__row {
@@ -323,13 +326,13 @@
 .db-setup-op__key {
   flex-shrink: 0;
   letter-spacing: 0.08em;
-  color: rgba(var(--acc-rgb), 0.85);
+  color: var(--acc);
 }
 
 .db-setup-op__val {
   min-width: 0;
   text-align: right;
-  color: #e6fbff;
+  color: #f2fcff;
 }
 
 /* ---- セキュリティレベルと問題の難易度(横並び2列) ---- */

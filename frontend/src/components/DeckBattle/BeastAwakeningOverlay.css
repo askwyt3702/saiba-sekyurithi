@@ -1,7 +1,7 @@
 .beast-awakening {
   position: fixed;
   inset: 0;
-  z-index: 2500;
+  z-index: var(--z-awakening, 2500);
   width: var(--app-w);
   height: var(--app-h);
   overflow: hidden;

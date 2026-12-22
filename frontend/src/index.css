@@ -26,6 +26,19 @@
   --safe-t: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
   --safe-b: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
 
+  /* 画面全体の z-index 階層（戦闘HUD < オーバーレイ < 改造バナー < 演出 < システムメニュー < 用語ガイド < ツールチップ < 通知） */
+  --z-battle-main: 1;
+  --z-battle-hud: 40;
+  --z-overlay: 10;
+  --z-offer-banner: 120;
+  --z-cinematic: 200;
+  --z-modal-menu: 400;
+  --z-modal-guide: 420;
+  --z-tooltip: 2000;
+  --z-awakening: 2500;
+  --z-toast: 10000;
+  --z-guard: 99999;
+
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;
   color-scheme: light dark;
@@ -93,6 +106,7 @@ svg text {
 }
 
 #root {
+  position: relative;
   zoom: var(--ui-scale, 1);
   width: var(--app-w, 100vw);
   height: var(--app-h, 100vh);

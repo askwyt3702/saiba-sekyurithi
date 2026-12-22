@@ -96,9 +96,10 @@
     linear-gradient(var(--corner), var(--corner)) bottom right / 4px 18px no-repeat;
 }
 
-/* 中身がスクロールするパネルは、外にはみ出した角飾りが切れるので枠の内側に置く */
+/* 中身がスクロールするパネルは、外にはみ出した角飾りが切れる・横スクロール原因になるため枠の内側に置く */
 .db-overlay .db-result--wide::after,
-.db-overlay .db-result--deck::after {
+.db-overlay .db-result--deck::after,
+.db-event-wrap .db-result--wide::after {
   inset: 0;
 }
 

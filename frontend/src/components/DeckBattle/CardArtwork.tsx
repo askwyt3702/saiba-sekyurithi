@@ -1,18 +1,8 @@
 // カードの専用ベクターアートワーク描画コンポーネント。
 // OS標準の絵文字ではなく、デッキ構築カードゲーム風のフレーム付きSVGサイバーイラストを描画する。
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { CardKind, CardLevel, CardRarity } from '../../game/deckbattle/types';
-
-const CARD_ART_MODULES = import.meta.glob<string>('../../assets/cards/*.{webp,jpg,png}', {
-  eager: true,
-  import: 'default',
-});
-
-const CARD_ART_BY_ID: Record<string, string> = {};
-for (const [filePath, url] of Object.entries(CARD_ART_MODULES)) {
-  const match = /\/([^/]+)\.(?:webp|jpg|png)$/i.exec(filePath);
-  if (match) CARD_ART_BY_ID[match[1]] = url;
-}
+import { getCardArtUrl, isCardArtDecoded, markCardArtDecoded } from './cardArtworkCache';
 
 interface CardArtworkProps {
   defId: string;
@@ -20,6 +10,8 @@ interface CardArtworkProps {
   rarity: CardRarity;
   level?: CardLevel;
   branchId?: string;
+  /** 200枚以上の図鑑一覧など大量描画時のみ遅延読込を有効にする */
+  lazy?: boolean;
 }
 
 interface Palette {
@@ -227,15 +219,46 @@ function resolveMotif(defId: string, kind: CardKind): Motif {
   }
 }
 
-export const CardArtwork = memo(function CardArtwork({ defId, kind, rarity, level = 1, branchId }: CardArtworkProps) {
-  const customArtUrl = (branchId && CARD_ART_BY_ID[branchId]) || CARD_ART_BY_ID[defId];
+export const CardArtwork = memo(function CardArtwork({ defId, kind, rarity, level = 1, branchId, lazy = false }: CardArtworkProps) {
+  const customArtUrl = getCardArtUrl(defId, branchId);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(() =>
+    customArtUrl && isCardArtDecoded(customArtUrl) ? customArtUrl : null,
+  );
+
+  useEffect(() => {
+    if (!customArtUrl) return;
+    if (isCardArtDecoded(customArtUrl)) {
+      setLoadedUrl(customArtUrl);
+      return;
+    }
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      markCardArtDecoded(customArtUrl);
+      setLoadedUrl(customArtUrl);
+    }
+  }, [customArtUrl]);
+
   if (customArtUrl) {
+    const isLoaded = loadedUrl === customArtUrl || isCardArtDecoded(customArtUrl);
     return (
       <span
-        className={`db-art-box db-art-box--image db-art-box--${kind} db-art-box--${rarity} db-art-box--lv${level}${branchId ? ' db-art-box--evolved' : ''}`}
+        className={`db-art-box db-art-box--image db-art-box--${kind} db-art-box--${rarity} db-art-box--lv${level}${branchId ? ' db-art-box--evolved' : ''}${isLoaded ? '' : ' db-art-box--loading'}`}
         aria-hidden="true"
       >
-        <img src={customArtUrl} alt="" className="db-art-img" loading="lazy" decoding="async" draggable={false} />
+        <img
+          ref={imgRef}
+          src={customArtUrl}
+          alt=""
+          className="db-art-img"
+          loading={lazy ? 'lazy' : 'eager'}
+          decoding={lazy ? 'async' : 'sync'}
+          draggable={false}
+          onLoad={() => {
+            markCardArtDecoded(customArtUrl);
+            setLoadedUrl(customArtUrl);
+          }}
+        />
       </span>
     );
   }

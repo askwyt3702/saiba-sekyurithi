@@ -2,10 +2,14 @@
 .htp-overlay {
   position: fixed;
   inset: 0;
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 60;
+  z-index: var(--z-modal-guide, 420);
+  isolation: isolate;
 }
 
 /* 枠・背景・角飾り・開くときの動きは DialogFrame.css の .db-frame */

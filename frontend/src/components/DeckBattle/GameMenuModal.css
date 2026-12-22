@@ -6,11 +6,16 @@
 .gm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+  box-sizing: border-box;
+  z-index: var(--z-modal-menu, 400);
+  isolation: isolate;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
 }
 
 .gm-panel {

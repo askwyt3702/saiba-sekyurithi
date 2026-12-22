@@ -141,6 +141,7 @@
 .db-main {
   --battle-background: url('../../assets/battle-background.webp');
   position: relative;
+  z-index: var(--z-battle-main, 1);
   isolation: isolate;
   overflow: hidden;
   flex: 1;
@@ -3030,7 +3031,7 @@
 .db-battle-status--enemy { color: #fda4af; }
 
 .db-log {
-  position: relative;
+  position: static;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -3084,10 +3085,12 @@
 .db-log__list--full {
   position: absolute;
   z-index: 30;
-  bottom: calc(100% + 9px);
-  right: 0;
-  width: min(520px, 100%);
-  max-height: 320px;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 48px));
+  max-height: min(260px, calc(var(--app-h, 720px) * 0.36));
   padding: 10px 12px;
   box-sizing: border-box;
   overflow: auto;
@@ -3179,6 +3182,8 @@
 .db-result__title {
   color: #6ee7b7;
   font-size: 28px;
+  line-height: 1.3;
+  margin-bottom: 10px;
   font-weight: 900;
   letter-spacing: 4px;
 }
@@ -3393,7 +3398,9 @@
 .db-result--wide {
   max-width: 760px;
   width: 92%;
-  max-height: 90%;
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -3513,9 +3520,11 @@
 .db-reward-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin: 14px 0 18px;
-  justify-items: center;
+  padding: 8px 6px 4px;
+  align-items: stretch;
+  justify-items: stretch;
 }
 
 .db-card--reward {
@@ -3532,6 +3541,7 @@
 
 .db-event-wrap {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   justify-content: center;
@@ -3996,6 +4006,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 10px;
+}
+
+.db-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .db-codex-card {
@@ -6675,7 +6692,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  margin: 0 0 10px;
+  margin: 4px 0 12px;
   padding: 6px 12px;
   border-radius: 8px;
   border: 1.5px solid rgba(253, 224, 71, 0.75);

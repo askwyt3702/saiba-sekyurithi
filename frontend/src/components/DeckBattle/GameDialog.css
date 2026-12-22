@@ -16,7 +16,7 @@
 .db-ux-dialog--wide { width: min(calc(var(--app-w) - 64px), 960px); }
 
 .db-ux-dialog::backdrop {
-  background: radial-gradient(ellipse at 50% 45%, rgba(4, 16, 30, 0.78), rgba(1, 4, 10, 0.94));
+  background: radial-gradient(ellipse at 50% 45%, rgba(3, 11, 22, 0.94), rgba(1, 4, 10, 0.98));
 }
 @media (prefers-reduced-motion: no-preference) {
   .db-ux-dialog[open]::backdrop { animation: db-frame-backdrop-in 0.18s ease-out; }

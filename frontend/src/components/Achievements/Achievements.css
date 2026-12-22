@@ -110,19 +110,22 @@
 
 /* ---------- 解除通知 ---------- */
 .ach-toast-layer {
-  position: fixed;
-  top: calc(14px + var(--safe-t, 0px));
-  right: calc(14px + var(--safe-r, 0px));
-  z-index: 10000;
+  position: absolute;
+  top: calc(90px + var(--safe-t, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  z-index: var(--z-toast, 10000);
   pointer-events: none;
 }
 .ach-toast {
   --ach-c: var(--ach-silver);
   position: relative;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 340px;
+  width: min(340px, 100%);
   padding: 11px 14px 13px 12px;
   overflow: hidden;
   color: #e2e8f0;
@@ -145,7 +148,7 @@
 }
 .ach-toast--legendary {
   --ach-c: var(--ach-legendary);
-  width: 372px;
+  width: min(372px, 100%);
   padding: 13px 16px 15px 14px;
   background: linear-gradient(135deg, rgba(20, 3, 10, 0.97), rgba(46, 6, 18, 0.96) 55%, rgba(8, 4, 18, 0.97));
   border: 1.5px solid var(--ach-legendary);
@@ -209,12 +212,12 @@
 }
 
 @keyframes ach-toast-in {
-  from { transform: translateX(calc(100% + 24px)); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateY(-18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 @keyframes ach-toast-out {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(calc(100% + 24px)); opacity: 0; }
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-14px); opacity: 0; }
 }
 @keyframes ach-toast-timer {
   from { transform: scaleX(1); }

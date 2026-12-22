@@ -55,18 +55,23 @@
 
 .db-privilege__bonus { color: #fff; font-size: 12px; }
 
-/* 検知されて段階が下がったターン */
+/* 検知されて段階が下がったターン(HPバーや権限枠と重ならないよう下段に独立配置) */
+.db-privilege-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
 .db-privilege--detected { border-color: #ff5c77; }
 .db-privilege__detected {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 2px);
-  transform: translateX(-50%);
+  display: inline-block;
   padding: 0 6px;
   border: 1px solid #ff5c77;
+  border-radius: 0;
   background: #2a0710;
   color: #ffd1da;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 16px;
   letter-spacing: 1px;
   animation: db-privilege-detected 1.6s ease-out forwards;
   pointer-events: none;

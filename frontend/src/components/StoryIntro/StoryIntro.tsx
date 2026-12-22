@@ -98,15 +98,19 @@ export function StoryIntro({
     else setScene(scene + 1);
   }, [scene, lastScene, finish]);
 
+  const isIntroTitleScreen = script.id === 'intro' && scene >= lastScene;
+
   return (
     <main className="si-root" data-ending={script.id !== 'intro' || undefined} data-story={script.id} aria-label={label}>
       {!nameModalOpen && (
         <div className="si-controls">
           <FullscreenToggleButton />
-          <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
-            自動送り {auto ? 'ON' : 'OFF'}
-          </button>
-          {canSkip && (
+          {!isIntroTitleScreen && (
+            <button type="button" className={`si-control${auto ? ' is-on' : ''}`} aria-pressed={auto} onClick={toggleAuto}>
+              自動送り {auto ? 'ON' : 'OFF'}
+            </button>
+          )}
+          {canSkip && !isIntroTitleScreen && (
             <button type="button" className="si-control" onClick={skip}>スキップ ▶▶</button>
           )}
         </div>
@@ -431,7 +435,7 @@ function StoryFinale({
   }, !titled && !nameModalOpen);
 
   return (
-    <section className={`si-finale${titled ? ' is-titled' : ''}`}>
+    <section className={`si-finale${titled ? ' is-titled' : ''}${nameModalOpen ? ' is-name-modal' : ''}`}>
       <div className="si-stage">
         <p className="si-finale__line" aria-live="polite">
           <span>{chars.slice(0, shown).join('')}</span>

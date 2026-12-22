@@ -162,6 +162,8 @@ import {
   type SoundEffectType,
 } from '../../game/sound/soundEffects';
 import { CardArtwork } from './CardArtwork';
+import { preloadCardArtwork } from './cardArtworkCache';
+import { isSpriteReady, LOADOUT_PORTRAIT, preloadSpriteSrc, resolveSpriteSrc } from './spritePreload';
 import { CardFace } from './CardFace';
 import { cardTileClass } from './cardTile';
 import { RunMapView } from './RunMapView';
@@ -294,22 +296,12 @@ import operatorVirusGuard01 from '../../assets/operator-virus-guard-01.webp';
 import operatorVirusGuard02 from '../../assets/operator-virus-guard-02.webp';
 import operatorVirusGuard03 from '../../assets/operator-virus-guard-03.webp';
 import operatorVirusGuard04 from '../../assets/operator-virus-guard-04.webp';
-import operatorSelectBalancedImg from '../../assets/operator-select-balanced.webp';
-import operatorSelectRedImg from '../../assets/operator-select-red.webp';
-import operatorSelectBlueImg from '../../assets/operator-select-blue.webp';
-import operatorSelectVirusImg from '../../assets/operator-select-virus.webp';
 
 /** 敵の弱点の種類ごとのアイコン(弱点はアイコンだけで見分ける) */
 const WEAKNESS_ICON: Record<keyof typeof WEAKNESS_LABEL, StatusIconId> = {
   multi: 'weakMulti', pierce: 'weakPierce', burn: 'weakBurn', all: 'weakAll',
 };
 
-const LOADOUT_PORTRAIT: Record<LoadoutId, string> = {
-  balanced: operatorSelectBalancedImg,
-  red_team: operatorSelectRedImg,
-  blue_team: operatorSelectBlueImg,
-  thermal_ops: operatorSelectVirusImg,
-};
 // 初期ビルド選択の横長専用バナーの縦位置(object-position の Y)
 const LOADOUT_PORTRAIT_Y: Record<LoadoutId, string> = {
   balanced: '50%',
@@ -375,70 +367,6 @@ function selectAttackSeq(set: LoadoutBattleSprites, protocol?: ProtocolMode): Sp
 
 function selectGuardSeq(set: LoadoutBattleSprites, protocol?: ProtocolMode): SpriteFrameSequence | undefined {
   return protocol === 'defense' && set.guardModeFrames ? set.guardModeFrames : set.guardFrames;
-}
-
-// 連番スプライトをblob URL＋デコード済みImageとしてメモリ常駐させ、
-// 開発サーバーのno-cache再検証やコマ切替時の再デコードによる一瞬の消失を完全に防ぐ
-const spriteBlobUrlCache = new Map<string, string>();
-const spriteDecodedCache = new Map<string, HTMLImageElement>();
-const spritePreloadInflight = new Map<string, Promise<void>>();
-
-function resolveSpriteSrc(src: string): string {
-  return spriteBlobUrlCache.get(src) ?? src;
-}
-
-function isSpriteReady(src: string): boolean {
-  const img = spriteDecodedCache.get(src);
-  return Boolean(img && img.complete && img.naturalWidth > 0);
-}
-
-function preloadSpriteSrc(src: string): Promise<void> {
-  if (isSpriteReady(src)) return Promise.resolve();
-  const existing = spritePreloadInflight.get(src);
-  if (existing) return existing;
-  if (typeof window === 'undefined' || typeof Image === 'undefined') return Promise.resolve();
-
-  const task = (async () => {
-    let resolvedUrl = spriteBlobUrlCache.get(src) ?? src;
-    if (
-      !spriteBlobUrlCache.has(src) &&
-      typeof fetch === 'function' &&
-      typeof URL !== 'undefined' &&
-      typeof URL.createObjectURL === 'function'
-    ) {
-      try {
-        const res = await fetch(src);
-        if (res.ok) {
-          const blob = await res.blob();
-          resolvedUrl = URL.createObjectURL(blob);
-          spriteBlobUrlCache.set(src, resolvedUrl);
-        }
-      } catch {
-        // 取得に失敗した場合は元URLのままデコードする
-      }
-    }
-    const img = new Image();
-    img.decoding = 'sync';
-    img.src = resolvedUrl;
-    try {
-      await img.decode();
-    } catch {
-      if (!img.complete) {
-        await new Promise<void>((resolve) => {
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-        });
-      }
-    }
-    if (img.naturalWidth > 0) {
-      spriteDecodedCache.set(src, img);
-    }
-  })().finally(() => {
-    spritePreloadInflight.delete(src);
-  });
-
-  spritePreloadInflight.set(src, task);
-  return task;
 }
 
 const LOADOUT_BATTLE_SPRITE: Record<LoadoutId, LoadoutBattleSprites> = {
@@ -1778,14 +1706,20 @@ export function DeckBattle({
     : playback.index >= 0 ? snapshotState(playback.base, playback.events[playback.index]) : playback.base
     : battle, [battle, playback, settling]);
   const { layer: motionLayer, launch: launchCard, discard: animateDiscard, clear: clearMotion, drawing, isDrawing } =
-    useBattleMotion(shown.hand, shown.turn, `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`, phase === 'battle' && shown.status === 'playing');
+    useBattleMotion(
+      shown.hand,
+      shown.turn,
+      `${runNumber}-${run.act ?? 1}-${run.currentNodeId}`,
+      phase === 'battle' && shown.status === 'playing',
+      Boolean(checkpoint && checkpoint.view.phase === 'battle'),
+    );
   const act = run.act;
   const loadoutId = run.loadoutId;
   useEffect(() => {
     let cancelled = false;
     const set = LOADOUT_BATTLE_SPRITE[loadoutId];
-    const frames = Array.from(new Set([
-      set.idle.src,
+    const idleSrc = set.idle.src;
+    const restFrames = Array.from(new Set([
       ...(set.attack ? [set.attack.src] : []),
       ...(set.guard ? [set.guard.src] : []),
       ...(set.hurt ? [set.hurt.src] : []),
@@ -1794,14 +1728,31 @@ export function DeckBattle({
       ...(set.guardFrames?.frames ?? []),
       ...(set.guardModeFrames?.frames ?? []),
       ...(set.utilityFrames?.frames ?? []),
-    ]));
-    void Promise.all(frames.map((src) => preloadSpriteSrc(src))).then(() => {
-      if (!cancelled) setSpriteCacheVersion((v) => v + 1);
+    ])).filter((src) => src !== idleSrc);
+    // 待機立ち絵を最優先でデコード・反映し、中断再開直後の非表示を防ぐ
+    void preloadSpriteSrc(idleSrc).then(() => {
+      if (cancelled) return;
+      setSpriteCacheVersion((v) => v + 1);
+      return Promise.all(restFrames.map((src) => preloadSpriteSrc(src))).then(() => {
+        if (!cancelled) setSpriteCacheVersion((v) => v + 1);
+      });
     });
     return () => {
       cancelled = true;
     };
   }, [loadoutId]);
+  useEffect(() => {
+    if (phase !== 'setup') return;
+    void Promise.all(Object.values(LOADOUT_PORTRAIT).map((src) => preloadSpriteSrc(src)));
+  }, [phase]);
+  useEffect(() => {
+    preloadCardArtwork(run.deck.flatMap((c) => [c.defId, c.branchId]));
+  }, [run.deck]);
+  useEffect(() => {
+    if (postBattle?.rewardChoices.length) {
+      preloadCardArtwork(postBattle.rewardChoices);
+    }
+  }, [postBattle]);
   const preloadedBeastSprites = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
     if (act !== FORBIDDEN_ROOT_ACT && !previewRequested) return;
@@ -4231,7 +4182,9 @@ export function DeckBattle({
                               ]
                                 .filter(Boolean)
                                 .join(' ')}
+                              loading="eager"
                               decoding="sync"
+                              fetchPriority="high"
                               draggable={false}
                             />
                             {showSpriteSeq && activeSeqDef && seqCurrSrc && spriteSeq && (
@@ -4904,7 +4857,7 @@ export function DeckBattle({
                         )}
                         <span className={`db-card__cost ${cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>{unplayable ? '×' : cost}</span>
                         <span className="db-card__band">{isCurse(card.defId) ? <><GameIcon name="warning" /> 呪い</> : unplayable ? 'NOISE' : KIND_LABEL[getCardKind(card)]}
-                          {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> · ◆ {INJECTIONS[card.injection][0]}</span>}
+                          {card.injection && <span className="db-card__injection" {...tip(INJECTIONS[card.injection][1], `改造:${INJECTIONS[card.injection][0]}`, 'buff')}> ◆{INJECTIONS[card.injection][0]}</span>}
                         </span>
                         <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
                         <CardName className="db-card__name" name={stats.name} />
@@ -4987,12 +4940,12 @@ export function DeckBattle({
             </div>
           </section>
 
-          <CardHoverPreviewOutlet store={hoverStore} active={phase === 'battle' && !busy} validUids={shown.hand} battleState={shown} />
+          <CardHoverPreviewOutlet store={hoverStore} active={phase === 'battle' && !busy && !showMenu && !showHowToPlay} validUids={shown.hand} battleState={shown} />
         </div>
       )}
 
 
-      {!playback && phase === 'post_battle' && postBattle && (
+      {!playback && levelUps.length === 0 && phase === 'post_battle' && postBattle && (
         <PostBattleOverlay run={run} summary={postBattle} onPickXp={onPickBattleXpCard} onProceed={proceedAfterPostBattle} />
       )}
 
@@ -5214,7 +5167,6 @@ export function DeckBattle({
         <InjectionDialog run={run} offer={selectedInjection.id} onClose={() => setSelectedInjection(undefined)}
           onConfirm={(uid) => setRun((previous) => recordResources(previous, claimInjection(previous, selectedInjection.source, uid)))} />
       )}
-      {showHowToPlay && <HowToPlayModal onClose={closeHowToPlay} />}
       {activeStoryId && (
         <StoryOverlay
           chapterId={activeStoryId}
@@ -5251,6 +5203,7 @@ export function DeckBattle({
           onAudioChanged={(anyEnabled) => setAudioOn(anyEnabled)}
         />
       )}
+      {showHowToPlay && <HowToPlayModal onClose={closeHowToPlay} />}
       {phase === 'battle' && awakening !== null && (
         <BeastAwakeningOverlay onStage={setAwakening} onFinish={finishAwakening} />
       )}
@@ -5518,7 +5471,10 @@ function CardPreviewPanel({
         <span className={`db-card__cost ${cost !== undefined && cost < stats.cost ? 'db-card__cost--discounted' : ''}`}>
           {def.unplayable ? '×' : cost ?? stats.cost}
         </span>
-        <span className="db-card__band">{KIND_LABEL[getCardKind(card)]}</span>
+        <span className="db-card__band">
+          {KIND_LABEL[getCardKind(card)]}
+          {card.injection && <span className="db-card__injection"> ◆{INJECTIONS[card.injection][0]}</span>}
+        </span>
         <CardArtwork defId={def.id} kind={getCardKind(card)} rarity={def.rarity} level={card.level} branchId={card.branchId} />
         <CardName className="db-card__name" name={stats.name} />
         <span className="db-card__desc"><EffectText text={combatPreview?.displayText ?? stats.text} /></span>
@@ -6254,7 +6210,7 @@ function CoinShopScreen({
         {curseReceipt && <p className="db-curse-warning" role="status">{curseReceipt}</p>}
 
         <h3 className="db-hub__sub">回復・ツール・レリック</h3>
-        <div className="db-codex-grid" style={{ marginBottom: 14 }}>
+        <div className="db-shop-grid">
           <button
             type="button"
             className="db-evo-card"
@@ -6491,11 +6447,12 @@ function RunSetupScreen({
                 </span>
                 <span className="db-setup-op__portrait">
                   <img
-                    src={LOADOUT_PORTRAIT[id]}
+                    src={resolveSpriteSrc(LOADOUT_PORTRAIT[id])}
                     alt={def.name}
                     width={768}
                     height={330}
-                    decoding="async"
+                    loading="eager"
+                    decoding="sync"
                     draggable={false}
                     style={{ objectPosition: `center ${LOADOUT_PORTRAIT_Y[id]}` }}
                   />

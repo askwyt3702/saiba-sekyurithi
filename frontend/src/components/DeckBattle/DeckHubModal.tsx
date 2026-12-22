@@ -173,7 +173,7 @@ export function DeckHubModal({ onClose, initialTab = 'codex' }: DeckHubModalProp
                     </div>
                     {seen ? (
                       <>
-                        <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={2} />
+                        <CardArtwork defId={def.id} kind={def.kind} rarity={def.rarity} level={2} lazy />
                         <div className="db-muted" style={{ fontSize: 11 }}>
                           Lv.1: {def.levels[1].cost}EN / <EffectText text={def.levels[1].text} />
                         </div>

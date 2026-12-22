@@ -41,8 +41,8 @@
   text-align: left;
   background:
     repeating-linear-gradient(180deg, rgba(127, 216, 242, 0.03) 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.2), transparent 60%),
-    #050b14f5;
+    radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.16), transparent 60%),
+    #050b14;
   animation: upgrade-picker-in 280ms ease-out both;
 }
 .upgrade-picker--hidden { visibility: hidden; opacity: 0; pointer-events: none; animation: none; }
@@ -79,13 +79,13 @@
   overflow-y: auto;
   border: 2px solid rgba(79, 195, 232, 0.42);
   border-radius: 0;
-  background: #07111dc8;
+  background: #07111d;
   scrollbar-color: #4fc3e8 #0a1626;
 }
 
 .upgrade-picker .db-card { flex-shrink: 0; }
 .upgrade-picker .db-card:hover:not(:disabled) { transform: none; }
-.upgrade-pick-card.db-card { width: 100%; height: 204px; }
+.upgrade-pick-card.db-card { width: 100%; min-height: 204px; height: auto; }
 .upgrade-pick-card.db-card:hover:not(:disabled),
 .upgrade-pick-card.db-card:focus-visible { transform: translateY(-4px); z-index: 1; }
 .upgrade-pick-card.db-card:focus-visible { outline: 2px solid #c3fbff; outline-offset: 3px; }
@@ -145,7 +145,7 @@
   overflow-y: auto;
   border: 2px solid rgba(79, 195, 232, 0.65);
   border-radius: 0;
-  background: linear-gradient(180deg, #0d2033f6 0 42%, #050b14f6 42% 100%);
+  background: linear-gradient(180deg, #0d2033 0 42%, #050b14 42% 100%);
   box-shadow: 0 4px 0 #02060c;
 }
 .upgrade-picker__preview h3 { display: flex; align-items: baseline; gap: 4px; margin: 0; color: #e6fbff; font-size: 16px; }
@@ -158,7 +158,7 @@
 .upgrade-compare { display: flex; align-items: center; justify-content: center; gap: 12px; }
 /* 防衛拡張・レベルアップは比べるカードが2枚だけなので、大きく見せる */
 .upgrade-compare--inject, .upgrade-compare--levelup, .upgrade-compare--xp { flex: 1; }
-.upgrade-compare--inject .db-card, .upgrade-compare--levelup .db-card, .upgrade-compare--xp .db-card { width: 160px; height: 236px; }
+.upgrade-compare--inject .db-card, .upgrade-compare--levelup .db-card, .upgrade-compare--xp .db-card { width: 160px; min-height: 236px; height: auto; }
 .upgrade-compare--inject .db-card__desc, .upgrade-compare--levelup .db-card__desc, .upgrade-compare--xp .db-card__desc { font-size: 12px; }
 .upgrade-picker .db-card__band { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .upgrade-compare__arrow { color: #8cf6ff; font-size: 20px; text-shadow: 0 0 10px rgba(140, 246, 255, 0.9); }
@@ -279,10 +279,11 @@
 .upgrade-picker__empty { margin: auto; color: #9fc6d8; font-size: 13px; line-height: 1.8; text-align: center; }
 
 @keyframes upgrade-picker-in { from { opacity: 0; translate: 0 8px; } }
-/* 休憩マス:一覧を重ねる間は場面のスクロールを止める */
+/* 休憩マス:一覧を重ねる間は場面のスクロールと背後の3択カード表示を止める(目ボタンで解除) */
 .db-rest-stage { display: contents; }
 .db-event-wrap--upgrade { position: relative; }
 .db-event-wrap--picking { overflow: hidden; }
+.db-event-wrap--picking .db-rest-stage .db-event-card { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .upgrade-picker, .upgrade-pick-card.db-card { animation: none; transition: none; }

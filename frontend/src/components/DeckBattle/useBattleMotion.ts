@@ -31,7 +31,13 @@ function mountGhost(overlay: HTMLElement, origin: HTMLElement, stage: DOMRect, s
   return ghost;
 }
 
-export function useBattleMotion(hand: string[], turn: number, battleKey: string, visible: boolean) {
+export function useBattleMotion(
+  hand: string[],
+  turn: number,
+  battleKey: string,
+  visible: boolean,
+  skipInitialDraw = false,
+) {
   const layer = useRef<HTMLDivElement>(null);
   const flight = useRef<{ card: HTMLElement; arrival: string } | null>(null);
   const draws = useRef<Animation[]>([]);
@@ -39,6 +45,7 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
   const drawSoundTimers = useRef<number[]>([]);
   const drawLocked = useRef(false);
   const skipNextDraw = useRef(false);
+  const initialResumeTarget = useRef<string | null>(skipInitialDraw ? `${battleKey}#${turn}` : null);
   const [drawing, setDrawing] = useState(false);
   const previous = useRef({ hand: [] as string[], turn, battleKey: '', visible: false });
 
@@ -116,6 +123,16 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
   useLayoutEffect(() => {
     const old = previous.current;
     previous.current = { hand, turn, battleKey, visible };
+    const resumeSig = `${battleKey}#${turn}`;
+    if (initialResumeTarget.current !== null) {
+      if (visible && !old.visible && resumeSig === initialResumeTarget.current) {
+        // 中断データの戦闘復元直後は初回ドロー演出を再生せず待機状態にする
+        return;
+      }
+      if (visible && resumeSig !== initialResumeTarget.current) {
+        initialResumeTarget.current = null;
+      }
+    }
     if (skipNextDraw.current) {
       skipNextDraw.current = false;
       return;
@@ -177,6 +194,7 @@ export function useBattleMotion(hand: string[], turn: number, battleKey: string,
   useLayoutEffect(() => () => {
     flight.current?.card.remove();
     clearDraws();
+    setDrawing(false);
     previous.current.visible = false;
   }, [clearDraws]);
 
