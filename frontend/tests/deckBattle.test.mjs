@@ -3066,7 +3066,13 @@ test('Lv.5 ending keeps the final memory and dedicated title separate from ordin
   assert.equal(ACT4_STORY.finale.title[0], '禁忌領域 完全攻略');
   const defaults = readEndingPreferences({ getItem: () => '{invalid' });
   assert.equal(defaults.instantErase, false);
-  assert.equal(defaults.skipRepeat, true);
+  assert.equal(defaults.skipRepeat, false);
+  const missing = readEndingPreferences({ getItem: () => null });
+  assert.equal(missing.instantErase, false);
+  assert.equal(missing.skipRepeat, false);
+  const skipEnabled = readEndingPreferences({ getItem: () => '{"instantErase":true,"skipRepeat":true}' });
+  assert.equal(skipEnabled.instantErase, true);
+  assert.equal(skipEnabled.skipRepeat, true);
   const custom = readEndingPreferences({ getItem: () => '{"instantErase":true,"skipRepeat":false}' });
   assert.equal(custom.instantErase, true);
   assert.equal(custom.skipRepeat, false);
@@ -3074,12 +3080,14 @@ test('Lv.5 ending keeps the final memory and dedicated title separate from ordin
 
 test('ACT 04 boss defeat always advances to the ending story across all modes and repeat settings', () => {
   const ending = load(new URL('../src/game/deckbattle/ending.ts', import.meta.url));
+  const defaults = ending.readEndingPreferences({ getItem: () => null });
   const modes = ['first', 'new-level', 'repeat', 'first-max'];
   for (const level of [0, 1, 2, 3, 4, 5]) {
     const expectedStory = level === 5 ? 'epilogue' : 'story';
     assert.equal(ending.endingStoryStage(level), expectedStory);
     assert.equal(ending.stageAfterCoreDeleted(level), expectedStory);
     for (const mode of modes) {
+      assert.equal(ending.initialEndingStage(mode, level, defaults.skipRepeat), 'core');
       for (const skipRepeat of [true, false]) {
         const initial = ending.initialEndingStage(mode, level, skipRepeat);
         if (mode === 'repeat' && skipRepeat) {

@@ -229,6 +229,15 @@ test('resolveUiLayout only rotates into virtual landscape when it was chosen, an
   assert.equal(resolveUiLayout({ width: 844, height: 390 }, 'cw').mode, 'native');
 });
 
+function memorySessionStorage() {
+  const data = new Map();
+  return {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => data.set(key, String(value)),
+    removeItem: (key) => data.delete(key),
+  };
+}
+
 /** uiScale.ts を、寸法や向きを差し替えられる偽のブラウザの中で読み込む */
 function loadInFakeBrowser({
   width,
@@ -240,6 +249,8 @@ function loadInFakeBrowser({
   maxTouchPoints = 5,
   coarsePointer = true,
   hoverNone = true,
+  sessionStorage = memorySessionStorage(),
+  fullscreenElement = null,
 }) {
   const listeners = new Map();
   const add = (target) => (type, fn) => {
@@ -285,11 +296,17 @@ function loadInFakeBrowser({
     clearInterval: () => {},
     requestAnimationFrame: () => 0,
   };
-  const document = { documentElement, visibilityState: 'visible', addEventListener: add('document') };
+  const document = {
+    documentElement,
+    visibilityState: 'visible',
+    fullscreenElement,
+    webkitFullscreenElement: null,
+    addEventListener: add('document'),
+  };
   class Event {
     constructor(type) { this.type = type; }
   }
-  const sandbox = { window, document, navigator: { maxTouchPoints, userAgent }, Event, Date };
+  const sandbox = { window, document, navigator: { maxTouchPoints, userAgent }, sessionStorage, Event, Date };
   const mod = { exports: {} };
   runInNewContext('(function(module, exports) {' + outputText + '\n})', sandbox)(mod, mod.exports);
   const resize = (w, h, media = w >= h) => {
@@ -301,7 +318,7 @@ function loadInFakeBrowser({
     window.visualViewport.height = h;
     state.landscapeMedia = media;
   };
-  return { api: mod.exports, window, documentElement, props, listeners, fire, resize };
+  return { api: mod.exports, window, document, documentElement, sessionStorage, props, listeners, fire, resize };
 }
 
 test('startUiScaling ignores a stale portrait size reported with a landscape screen angle (iOS orientationchange order)', () => {
@@ -581,4 +598,214 @@ test('Virtual landscape maps the notch-side safe area to the side of the game th
   assert.deepEqual(['l', 'r', 't', 'b'].map((s) => side('cw', s)), ['top', 'bottom', 'right', 'left']);
   // ccw: ゲームの左端 = 端末の下端、上端 = 端末の左端
   assert.deepEqual(['l', 'r', 't', 'b'].map((s) => side('ccw', s)), ['bottom', 'top', 'left', 'right']);
+});
+
+test('Unlocking the phone from native landscape preserves landscape and returns to native when OS rotates back', () => {
+  const env = loadInFakeBrowser({ width: 844, height: 390, angle: 270, legacyOrientation: -90 });
+  env.api.startUiScaling();
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getVirtualLandscape(), null);
+
+  // スリープ(画面ロック) → 縦のロック画面を経て解除され、ブラウザが一時/継続的に縦寸法へ戻された
+  env.document.visibilityState = 'hidden';
+  env.fire('document', 'visibilitychange');
+  env.resize(390, 844);
+  env.window.screen.orientation.angle = 0;
+  env.window.orientation = 0;
+  env.document.visibilityState = 'visible';
+  env.fire('document', 'visibilitychange');
+
+  assert.equal(env.api.getPortraitBlocked(), false, 'must not show portrait guard after screen unlock');
+  assert.equal(env.api.getVirtualLandscape(), 'ccw', 'must keep previous landscape direction');
+  assert.equal(env.documentElement.dataset.portraitBlocked, undefined);
+  assert.equal(env.documentElement.dataset.virtualLandscape, 'ccw');
+
+  // OS側が横画面に戻ったら、仮想横画面を自動解除してネイティブ表示へ復帰する
+  env.resize(844, 390);
+  env.window.screen.orientation.angle = 270;
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getVirtualLandscape(), null);
+  assert.equal(env.documentElement.dataset.virtualLandscape, undefined);
+});
+
+test('Android fullscreen landscape exit after screen unlock keeps landscape instead of snapping to portrait guard', () => {
+  const env = loadInFakeBrowser({
+    width: 844,
+    height: 390,
+    angle: 90,
+    legacyOrientation: 90,
+    fullscreenElement: {},
+  });
+  const realNow = Date.now;
+  let now = 5_000_000;
+  Date.now = () => now;
+  try {
+    env.api.startUiScaling();
+    assert.equal(env.api.getPortraitBlocked(), false);
+
+    // 画面ロックで数秒経過した後に全画面が解除され、そのまま縦寸法へ戻されるケース
+    env.document.visibilityState = 'hidden';
+    env.fire('document', 'visibilitychange');
+    now += 5000;
+    env.document.visibilityState = 'visible';
+    env.fire('document', 'visibilitychange');
+
+    now += 2000;
+    env.document.fullscreenElement = null;
+    env.fire('document', 'fullscreenchange');
+    env.resize(390, 844);
+    env.fire('window', 'resize');
+
+    assert.equal(env.api.getPortraitBlocked(), false, 'must not drop back to portrait guard on fullscreen exit');
+    assert.equal(env.api.getVirtualLandscape(), 'cw');
+    assert.equal(env.documentElement.dataset.virtualLandscape, 'cw');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('Auto-virtual landscape resets tilt timers across sleep so waking does not immediately drop to portrait', () => {
+  const env = loadInFakeBrowser({ width: 390, height: 844 });
+  const { AUTO_VIRTUAL_DELAY_MS } = env.api;
+  const realNow = Date.now;
+  let now = 6_000_000;
+  Date.now = () => now;
+  try {
+    env.api.startUiScaling();
+    // 一度仮想横画面を選び、横画面化 → 縦固定に戻ってから傾きで自動再突入させる
+    env.api.setVirtualLandscape('cw');
+    env.resize(844, 390);
+    env.fire('window', 'resize');
+    env.resize(390, 844);
+    env.fire('window', 'resize');
+    env.fire('window', 'deviceorientation', { gamma: -72, beta: 8 });
+    now += AUTO_VIRTUAL_DELAY_MS + 100;
+    env.fire('window', 'deviceorientation', { gamma: -72, beta: 8 });
+    assert.equal(env.api.getVirtualLandscape(), 'cw');
+
+    // スリープ直前に縦傾きを一瞬検知 → 60秒スリープ → 解除直後の縦傾きでも即座には解除されない
+    env.fire('window', 'deviceorientation', { gamma: 5, beta: 80 });
+    env.document.visibilityState = 'hidden';
+    env.fire('document', 'visibilitychange');
+    now += 60_000;
+    env.document.visibilityState = 'visible';
+    env.fire('document', 'visibilitychange');
+    env.fire('window', 'deviceorientation', { gamma: 5, beta: 80 });
+
+    assert.equal(env.api.getVirtualLandscape(), 'cw', 'tilt timer must reset across sleep');
+    assert.equal(env.api.getPortraitBlocked(), false);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('Same-tab reload after screen lock restores landscape via sessionStorage while a fresh tab still shows the guard', () => {
+  const sharedSession = memorySessionStorage();
+  const beforeLock = loadInFakeBrowser({ width: 844, height: 390, angle: 90, sessionStorage: sharedSession });
+  beforeLock.api.startUiScaling();
+  beforeLock.document.visibilityState = 'hidden';
+  beforeLock.fire('window', 'pagehide');
+
+  // 同じタブがロック解除後に縦寸法で再読み込みされたケース
+  const reloaded = loadInFakeBrowser({ width: 390, height: 844, sessionStorage: sharedSession });
+  reloaded.api.startUiScaling();
+  assert.equal(reloaded.api.getPortraitBlocked(), false);
+  assert.equal(reloaded.api.getVirtualLandscape(), 'cw');
+  assert.equal(reloaded.documentElement.dataset.virtualLandscape, 'cw');
+
+  // セッション保存がない新規タブの縦画面では従来どおり縦画面ガードを出す
+  const freshTab = loadInFakeBrowser({ width: 390, height: 844 });
+  freshTab.api.startUiScaling();
+  assert.equal(freshTab.api.getPortraitBlocked(), true);
+  assert.equal(freshTab.api.getVirtualLandscape(), null);
+});
+
+test('Desktop browser stays native when hiding and resuming in a portrait window', () => {
+  const macUa = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+  const env = loadInFakeBrowser({
+    width: 1280,
+    height: 720,
+    userAgent: macUa,
+    maxTouchPoints: 0,
+    coarsePointer: false,
+    hoverNone: false,
+  });
+  env.api.startUiScaling();
+  env.document.visibilityState = 'hidden';
+  env.fire('document', 'visibilitychange');
+  env.resize(720, 900);
+  env.document.visibilityState = 'visible';
+  env.fire('document', 'visibilitychange');
+
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getVirtualLandscape(), null);
+  assert.equal(env.documentElement.dataset.virtualLandscape, undefined);
+  assert.equal(env.documentElement.dataset.tallWindow, 'true');
+});
+
+test('iOS Control Center rotation lock ON keeps landscape even before focus returns, and returns to native when unlocked', () => {
+  const env = loadInFakeBrowser({ width: 844, height: 390, angle: 90, legacyOrientation: 90 });
+  env.api.startUiScaling();
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getVirtualLandscape(), null);
+
+  // コントロールセンターを開くと blur が飛び、閉じ切る前に OS が強制的に縦寸法(390×844)へ戻す
+  env.fire('window', 'blur');
+  env.resize(390, 844);
+  env.window.screen.orientation.angle = 0;
+  env.window.orientation = 0;
+  env.fire('window', 'orientationchange');
+  env.fire('window', 'resize');
+
+  assert.equal(env.api.getPortraitBlocked(), false, 'must stay in landscape while Control Center is still open');
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+  assert.equal(env.documentElement.dataset.virtualLandscape, 'cw');
+
+  // コントロールセンターを閉じて focus が戻っても横画面を維持する
+  env.fire('window', 'focus');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getVirtualLandscape(), 'cw');
+
+  // 後から回転ロックをOFFにして OS が本当に横画面へ戻ったらネイティブ横画面に戻る
+  env.resize(844, 390);
+  env.window.screen.orientation.angle = 90;
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), false);
+  assert.equal(env.api.getVirtualLandscape(), null);
+  assert.equal(env.documentElement.dataset.virtualLandscape, undefined);
+});
+
+test('Android Quick Settings rotation lock ON without blur keeps landscape while held sideways or flat', () => {
+  const sideways = loadInFakeBrowser({ width: 844, height: 390, angle: 90, legacyOrientation: 90 });
+  sideways.api.startUiScaling();
+  sideways.fire('window', 'deviceorientation', { gamma: -72, beta: 8 });
+  sideways.resize(390, 844);
+  sideways.window.screen.orientation.angle = 0;
+  sideways.window.orientation = 0;
+  sideways.fire('window', 'resize');
+  assert.equal(sideways.api.getPortraitBlocked(), false);
+  assert.equal(sideways.api.getVirtualLandscape(), 'cw');
+
+  const flat = loadInFakeBrowser({ width: 844, height: 390, angle: 270, legacyOrientation: -90 });
+  flat.api.startUiScaling();
+  flat.fire('window', 'deviceorientation', { gamma: 5, beta: 10 });
+  flat.resize(390, 844);
+  flat.window.screen.orientation.angle = 0;
+  flat.window.orientation = 0;
+  flat.fire('window', 'resize');
+  assert.equal(flat.api.getPortraitBlocked(), false);
+  assert.equal(flat.api.getVirtualLandscape(), 'ccw');
+});
+
+test('Intentionally rotating the phone upright from native landscape still shows the portrait guard', () => {
+  const env = loadInFakeBrowser({ width: 844, height: 390, angle: 90, legacyOrientation: 90 });
+  env.api.startUiScaling();
+  env.fire('window', 'deviceorientation', { gamma: 5, beta: 80 });
+  env.resize(390, 844);
+  env.window.screen.orientation.angle = 0;
+  env.window.orientation = 0;
+  env.fire('window', 'resize');
+  assert.equal(env.api.getPortraitBlocked(), true);
+  assert.equal(env.api.getVirtualLandscape(), null);
 });

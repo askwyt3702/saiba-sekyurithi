@@ -193,6 +193,8 @@ import beastCrimsonAttack from '../../assets/beast-crimson-attack.webp';
 import beastCrimsonHurt from '../../assets/beast-crimson-hurt.webp';
 import { BeastAttackEffects, BeastMotionPreview } from './BeastAttackEffects';
 import { BEAST_MOTION_TIMING, beastMotionKind, type BeastMotionFrame } from './beastMotion';
+import { EnemyAttackEffects } from './EnemyAttackEffects';
+import { classifyEnemyMotion, ENEMY_MOTION_TIMING, type EnemyMotionFrame } from './enemyMotion';
 import { BeastDefeatSequence } from './BeastDefeatSequence';
 import { GameOverSequence } from './GameOverSequence';
 import { isGameOverIntro, showsGameOver, type GameOverStage } from './gameOver';
@@ -1821,6 +1823,7 @@ export function DeckBattle({
   }, [act, previewRequested]);
 
   const [beastPending, setBeastPending] = useState<BeastMotionFrame>();
+  const [enemyPending, setEnemyPending] = useState<EnemyMotionFrame>();
   const predictiveState = playback?.actor === 'enemy' && !settling ? undefined : shown;
   const predictedTurn = useMemo(() => predictiveState && previewDelayedDamage(predictiveState), [predictiveState]);
   const delayedDamage = predictedTurn ?? summarizeDelayedDamage(playback?.actor === 'enemy'
@@ -1850,6 +1853,35 @@ export function DeckBattle({
   const beastFrame = beastPending ?? beastImpact;
   const beastPose = beastFrame?.stage === 'release' || (beastFrame?.kind !== 'roar' &&
     (beastFrame?.stage === 'impact' && !beastFrame.last || beastFrame?.stage === 'windup' && beastFrame.hit > 1));
+
+  const enemyPlayback = playback?.actor === 'enemy' ? playback : undefined;
+  const actingRegularEnemy = enemyPlayback && actingUid
+    ? enemyPlayback.base.enemies.find((enemy) => enemy.uid === actingUid && !enemy.beast) ??
+      enemyPlayback.events
+        .slice(0, Math.max(0, enemyPlayback.index))
+        .flatMap((ev) => ev.after.enemies.map((snap) => snap.summoned))
+        .find((summoned) => summoned && summoned.uid === actingUid && !summoned.beast)
+    : undefined;
+  const enemyImpactSpec = actingRegularEnemy && activeEnemyAction
+    ? classifyEnemyMotion(actingRegularEnemy, activeEnemyAction, { loadoutId: run?.loadoutId })
+    : undefined;
+  const enemyImpact: EnemyMotionFrame | undefined = enemyImpactSpec && actingRegularEnemy && activeEnemyAction && enemyPlayback
+    ? {
+        id: enemyPlayback.index,
+        enemyUid: actingRegularEnemy.uid,
+        kind: enemyImpactSpec.kind,
+        variant: enemyImpactSpec.variant,
+        stage: 'impact',
+        hit: activeEnemyAction.kind === 'attack' ? activeEnemyAction.hit : 1,
+        hits: activeEnemyAction.kind === 'attack' ? activeEnemyAction.hits : 1,
+        last: activeEnemyAction.kind !== 'attack' || activeEnemyAction.hit === activeEnemyAction.hits,
+        heavy: Boolean(enemyPlayback.heavyEnemy || enemyImpactSpec.heavy),
+        blocked: activeEnemyAction.kind === 'attack' && activeEnemyAction.blocked > 0 && activeEnemyAction.damage === 0,
+        palette: enemyImpactSpec.palette,
+      }
+    : undefined;
+  const enemyImpactKind = enemyImpact?.kind;
+  const enemyFrame = enemyPending ?? enemyImpact;
   const activeVictoryCue = phase === 'battle' && victoryCue?.finishedBattle === battle ? victoryCue : null;
   const busy = playback !== null || awakening !== null || activeVictoryCue !== null || drawing || battle.status !== 'playing' || phase !== 'battle';
   const yourTurnCue = settling && playback.actor === 'enemy' && shown.status === 'playing';
@@ -2027,6 +2059,7 @@ export function DeckBattle({
     if (!actionLocked.current) return;
     actionLocked.current = false;
     setBeastPending(undefined);
+    setEnemyPending(undefined);
     const defeated = isBeastDefeated(run, current.final);
     if (skipped || defeated) {
       clearMotion(current.index < current.events.length);
@@ -2067,7 +2100,8 @@ export function DeckBattle({
         else setBanner(null);
         setPlayback({ ...playback, index: next });
       }, actor === 'player' ? (final.status === 'playing' ? 150 : 265)
-        : beastImpactKind ? BEAST_MOTION_TIMING[beastImpactKind].tail : ENEMY_STEP_MS);
+        : beastImpactKind ? BEAST_MOTION_TIMING[beastImpactKind].tail
+          : enemyImpactKind ? ENEMY_MOTION_TIMING[enemyImpactKind].tail : ENEMY_STEP_MS);
     }
 
     if (playback.actor === 'player') {
@@ -2147,13 +2181,14 @@ export function DeckBattle({
     }
 
     const event = playback.events[next];
-    const impact = () => {
+    const impact = (skipPrimarySound = false) => {
       setBeastPending(undefined);
+      setEnemyPending(undefined);
       if (reachedBeastDefeat(event.after)) { completePlayback(playback); return; }
       const previousHp = playback.events[index]?.after.playerHp ?? base.player.hp;
       const ev = event.kind === 'attack' ? { ...event, damage: previousHp - event.after.playerHp } : event;
       if (ev.kind === 'attack') {
-        playSound(playback.heavyEnemy ? 'bossBeam' : 'enemyBeam');
+        if (!skipPrimarySound) playSound(playback.heavyEnemy ? 'bossBeam' : 'enemyBeam');
         if (ev.damage === 0) {
           playSound('recover', 0.08);
           const guardFrames = selectGuardSeq(LOADOUT_BATTLE_SPRITE[run.loadoutId], base.player.protocol);
@@ -2178,7 +2213,9 @@ export function DeckBattle({
       else if (ev.kind === 'hazard') playSound('enemyHit');
       else if (ev.kind === 'burn' || ev.kind === 'erosion') playSound('burn');
       else if (ev.kind === 'retaliate') playSound('retaliate');
-      else if (ev.kind === 'detect' || ev.kind === 'noise') playSound('debuff');
+      else if (ev.kind === 'detect' || ev.kind === 'noise') {
+        if (!skipPrimarySound) playSound('debuff');
+      }
       else if (ev.kind === 'block') playSound('recover');
       else playSound('scan');
       pushFx(fxForEvent(ev));
@@ -2202,8 +2239,52 @@ export function DeckBattle({
         window.clearTimeout(impactTimer);
       };
     }
+    const eventEnemy = base.enemies.find((enemy) => enemy.uid === event.enemyUid) ??
+      events
+        .slice(0, next)
+        .flatMap((ev) => ev.after.enemies.map((snap) => snap.summoned))
+        .find((summoned) => summoned && summoned.uid === event.enemyUid);
+    const enemyMotionSpec = eventEnemy && !eventEnemy.beast
+      ? classifyEnemyMotion(eventEnemy, event, { loadoutId: run.loadoutId })
+      : undefined;
+    if (enemyMotionSpec && !reduced) {
+      const hit = event.kind === 'attack' ? event.hit : 1;
+      const hits = event.kind === 'attack' ? event.hits : 1;
+      const timing = ENEMY_MOTION_TIMING[enemyMotionSpec.kind];
+      const releaseDelay = hits > 1 ? timing.multiRelease : timing.release;
+      const impactDelay = hits > 1 ? releaseDelay + timing.multiFlight : timing.impact;
+      const leadDelay = next === 0 ? Math.max(0, TURN_CUE_MS - impactDelay) : hits > 1 ? 50 : 110;
+      const frame: EnemyMotionFrame = {
+        id: next,
+        enemyUid: event.enemyUid,
+        kind: enemyMotionSpec.kind,
+        variant: enemyMotionSpec.variant,
+        stage: 'windup',
+        hit,
+        hits,
+        last: hit === hits,
+        heavy: Boolean(playback.heavyEnemy || enemyMotionSpec.heavy),
+        blocked: false,
+        palette: enemyMotionSpec.palette,
+      };
+      const windupTimer = window.setTimeout(() => setEnemyPending(frame), leadDelay);
+      const releaseTimer = window.setTimeout(() => {
+        setEnemyPending({ ...frame, stage: 'release' });
+        if (event.kind === 'attack') {
+          playSound(playback.heavyEnemy || enemyMotionSpec.heavy ? 'bossBeam' : 'enemyBeam');
+        } else if (event.kind === 'detect' || event.kind === 'noise') {
+          playSound('debuff');
+        }
+      }, leadDelay + releaseDelay);
+      const impactTimer = window.setTimeout(() => impact(true), leadDelay + impactDelay);
+      return () => {
+        window.clearTimeout(windupTimer);
+        window.clearTimeout(releaseTimer);
+        window.clearTimeout(impactTimer);
+      };
+    }
     return schedule(impact, next === 0 ? TURN_CUE_MS : event.kind === 'attack' && event.hit > 1 ? HIT_STEP_MS : ENEMY_STEP_MS);
-  }, [playback, settling, animateDiscard, completePlayback, pushFx, run, showBanner, beastAttacker, beastKind, beastImpactKind, triggerAttackVideo, triggerSpriteSeq, stopSpriteSeq]);
+  }, [playback, settling, animateDiscard, completePlayback, pushFx, run, showBanner, beastAttacker, beastKind, beastImpactKind, enemyImpactKind, triggerAttackVideo, triggerSpriteSeq, stopSpriteSeq]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -3860,7 +3941,11 @@ export function DeckBattle({
                 selectedUid && (!touchMode || (battle.cards[selectedUid] && cardNeedsTarget(getCardStats(battle.cards[selectedUid]), battle)))
                   ? 'db-arena--targeting'
                   : '',
-                banner?.power === 'crit' ? 'db-arena--shake-crit' : banner?.power === 'heavy' ? 'db-arena--shake-heavy' : '',
+                banner?.power === 'crit'
+                  ? 'db-arena--shake-crit'
+                  : (banner?.power === 'heavy' || (enemyFrame?.stage === 'impact' && enemyFrame.heavy && !enemyFrame.blocked))
+                    ? 'db-arena--shake-heavy'
+                    : '',
                 activeVictoryCue ? `db-arena--victory-spot db-arena--victory-${activeVictoryCue.tier} db-arena--victory-${run.loadoutId}` : '',
               ]
                 .filter(Boolean)
@@ -3868,6 +3953,13 @@ export function DeckBattle({
               style={activeVictoryCue ? ({ '--spot-ms': `${activeVictoryCue.duration}ms` } as CSSProperties) : undefined}
             >
               {beastFrame && <BeastAttackEffects key={`${beastFrame.id}-${beastFrame.stage}`} frame={beastFrame} />}
+              {enemyFrame && (
+                <EnemyAttackEffects
+                  key={`enemy-${enemyFrame.id}-${enemyFrame.stage}`}
+                  frame={enemyFrame}
+                  light={isLiteModeEnabled()}
+                />
+              )}
               {playback?.actor === 'enemy' && (playback.index < 0 || yourTurnCue) && (
                 <div key={yourTurnCue ? `player-${shown.turn}` : `enemy-${shown.turn}`} className={`db-turn-cue${yourTurnCue ? '' : ' db-turn-cue--enemy'}`} role="status">
                   <span className="db-turn-cue__band" aria-hidden="true" />
@@ -3883,18 +3975,20 @@ export function DeckBattle({
               )}
               {banner && (
                 <>
-                  <div
-                    key={`beam-${banner.id}`}
-                    className={[
-                      'db-arena-beam',
-                      `db-arena-beam--${banner.kind}`,
-                      banner.isAoe ? 'db-arena-beam--aoe' : '',
-                      banner.power && banner.power !== 'normal' ? `db-arena-beam--power-${banner.power}` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    aria-hidden="true"
-                  />
+                  {!(banner.actor === 'enemy' && (enemyFrame || beastFrame)) && (
+                    <div
+                      key={`beam-${banner.id}`}
+                      className={[
+                        'db-arena-beam',
+                        `db-arena-beam--${banner.kind}`,
+                        banner.isAoe ? 'db-arena-beam--aoe' : '',
+                        banner.power && banner.power !== 'normal' ? `db-arena-beam--power-${banner.power}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      aria-hidden="true"
+                    />
+                  )}
                   {banner.power && banner.power !== 'normal' && (
                     <div
                       key={`shock-${banner.id}`}
@@ -4467,11 +4561,25 @@ export function DeckBattle({
                       <span className="db-enemy__stage" data-battle-anchor={enemy.uid} aria-hidden="true">
                         {activeEnemyAction?.kind === 'elite' && activeEnemyAction.action === 'absorb' && actingUid === enemy.uid &&
                           <span className="db-act2-energy-path" />}
+                        {(() => {
+                          const activeMotion = !enemy.beast && enemyFrame?.enemyUid === enemy.uid ? enemyFrame : undefined;
+                          const modelKey = enemy.beast
+                            ? 'beast'
+                            : activeMotion
+                              ? `motion-${activeMotion.id}`
+                              : attacking
+                                ? `attack-${playback?.index}`
+                                : impact?.id ?? 'idle';
+                          return (
                         <span
-                          key={enemy.beast ? 'beast' : attacking ? `attack-${playback?.index}` : impact?.id ?? 'idle'}
+                          key={modelKey}
                           data-beast-windup={enemy.beast && beastFrame?.stage === 'windup' || undefined}
                           data-beast-release={enemy.beast && beastPose || undefined}
                           data-beast-react={enemy.beast && (guarding ? 'guard' : beastHurtNow ? 'hurt' : undefined) || undefined}
+                          data-enemy-motion={activeMotion?.kind}
+                          data-enemy-variant={activeMotion?.variant}
+                          data-enemy-stage={activeMotion?.stage}
+                          data-enemy-hit-odd={activeMotion && activeMotion.hit % 2 === 1 ? 'true' : undefined}
                           className={[
                             'db-enemy__model',
                             'db-enemy__model--art',
@@ -4479,12 +4587,13 @@ export function DeckBattle({
                             enemy.phase >= 2 ? 'db-enemy__model--phase2' : '',
                             attacking ? 'db-enemy__model--attack' : '',
                             // 攻撃の動きは敵ごとに変える(突進・射撃・叩きつけ・波動・瞬間移動)。連続攻撃の2発目以降は短く速く
-                            attacking && !enemy.beast ? `db-enemy__model--motion-${enemyAttackMotion(enemy.defId)}` : '',
-                            attacking && !enemy.beast && activeEnemyAction?.kind === 'attack' && activeEnemyAction.hit > 1
+                            attacking && !enemy.beast && !activeMotion ? `db-enemy__model--motion-${enemyAttackMotion(enemy.defId)}` : '',
+                            attacking && !enemy.beast && !activeMotion && activeEnemyAction?.kind === 'attack' && activeEnemyAction.hit > 1
                               ? 'db-enemy__model--motion-quick' : '',
                             hpImpact && !attacking ? `db-enemy__model--hit${powerClass(hpImpact, 'db-enemy__model--hit')}` : '',
-                            // 攻撃以外の行動にも体の動きを付ける(防御は構える、強化は伸び上がる、妨害はプレイヤーへ電波を飛ばす)
-                            !enemy.beast && !hpImpact && actingUid === enemy.uid
+                            // 攻撃以外の行動にも体の動きを付ける(防御は構える、強化は伸び上がる、妨害はプレイヤーへ電波を飛ばす)。
+                            // 妨害に EnemyAttackEffects の演出(稲妻・重力)が付くときは、そちらに任せて重ねない
+                            !enemy.beast && !hpImpact && !activeMotion && actingUid === enemy.uid
                               ? enemyActionMotionClass(activeEnemyAction?.kind) : '',
                           ]
                             .filter(Boolean)
@@ -4504,6 +4613,8 @@ export function DeckBattle({
                               <EnemyArtwork defId={enemy.defId} phase={enemy.phase === 1 ? 1 : 2} dead={dead} eliteState={enemy.act1Elite} act2Elite={elite} loadoutId={run?.loadoutId} securityLevel={run?.securityLevel} />
                           } />}
                         </span>
+                          );
+                        })()}
                         {impact && <span key={`impact-${impact.id}`} className={`db-impact db-impact--${impact.impact}${powerClass(impact, "db-impact--power")}`} />}
                         {dead && <span className="db-enemy-defeat" />}
                       </span>

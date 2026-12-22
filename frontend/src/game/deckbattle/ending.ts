@@ -61,9 +61,9 @@ const PREFERENCES_KEY = 'deck-breach:ending-preferences';
 export function readEndingPreferences(storage?: Pick<Storage, 'getItem'>): { instantErase: boolean; skipRepeat: boolean } {
   try {
     const value = JSON.parse((storage ?? localStorage).getItem(PREFERENCES_KEY) ?? 'null');
-    return { instantErase: value?.instantErase === true, skipRepeat: value?.skipRepeat !== false };
+    return { instantErase: value?.instantErase === true, skipRepeat: value?.skipRepeat === true };
   } catch {
-    return { instantErase: false, skipRepeat: true };
+    return { instantErase: false, skipRepeat: false };
   }
 }
 

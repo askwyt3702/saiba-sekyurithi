@@ -1,0 +1,714 @@
+/* ==========================================================================
+   非ラスボス敵（通常・エリート・ACT1〜3ボス・零域ボス）専用の攻撃モーション＆VFX
+   ※ pixelConsistency.test.mjs 準拠：skew / italic / blur 使用禁止、角丸ゼロ
+   ========================================================================== */
+
+.db-enemy-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.db-enemy-fx[data-blocked='true'] {
+  --enemy-fx-core: #e0f9ff;
+  --enemy-fx-edge: #38bdf8;
+  --enemy-fx-shade: #0c4a6e;
+  --enemy-fx-glow: #7dd3fc;
+}
+
+/* 固有モーション実行中は汎用バウンス・残像を無効化 */
+.db-enemy__model[data-enemy-motion].db-enemy__model--attack {
+  animation: none;
+}
+
+.db-enemy__model[data-enemy-motion].db-enemy__model--attack::after {
+  display: none;
+}
+
+.db-enemy__model[data-enemy-motion] {
+  transition: transform 95ms steps(4, end), filter 95ms steps(3, end), opacity 80ms linear;
+}
+
+/* 1. SHIELD BASH：盾を構えて重く踏み込み＋大質量の体当たり */
+.db-enemy__model[data-enemy-motion='shield_bash'][data-enemy-stage='windup'] {
+  transform: translate(22px, 4px) rotate(6deg) scale(0.95, 1.05);
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.78));
+}
+
+.db-enemy__model[data-enemy-motion='shield_bash'][data-enemy-stage='release'] {
+  transform: translate(-122px, 0) rotate(-6deg) scale(1.14, 0.94);
+  filter: brightness(1.18) drop-shadow(0 0 18px rgba(245, 158, 11, 0.85));
+}
+
+.db-enemy__model[data-enemy-motion='shield_bash'][data-enemy-stage='impact'] {
+  transform: translate(-38px, 2px) scale(1.04);
+}
+
+/* 2. SLASH：素早い前傾突進＋斬撃（phantom は shadow 残像消え込み） */
+.db-enemy__model[data-enemy-motion='slash'][data-enemy-stage='windup'] {
+  transform: translate(20px, 6px) rotate(9deg) scale(0.92, 1.06);
+  filter: drop-shadow(0 0 12px rgba(244, 63, 94, 0.82));
+}
+
+.db-enemy__model[data-enemy-motion='slash'][data-enemy-variant='shadow'][data-enemy-stage='windup'] {
+  opacity: 0.24;
+  transform: translate(26px, -4px) scale(0.9, 1.08);
+  filter: hue-rotate(30deg) drop-shadow(0 0 14px rgba(192, 132, 252, 0.9));
+}
+
+.db-enemy__model[data-enemy-motion='slash'][data-enemy-stage='release'] {
+  transform: translate(-108px, -4px) rotate(-10deg) scale(1.12, 0.93);
+  filter: brightness(1.22) drop-shadow(0 0 18px rgba(255, 77, 109, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='slash'][data-enemy-stage='release'][data-enemy-hit-odd='true'] {
+  transform: translate(-114px, 4px) rotate(-7deg) scale(1.12, 0.93);
+}
+
+.db-enemy__model[data-enemy-motion='slash'][data-enemy-stage='impact'] {
+  transform: translate(-28px, 0) scale(1.03);
+}
+
+/* 3. DRILL SLAM：高く構えて地面ごと叩き潰す */
+.db-enemy__model[data-enemy-motion='drill_slam'][data-enemy-stage='windup'] {
+  transform: translate(16px, -16px) rotate(8deg) scale(0.95, 1.06);
+  filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.88));
+}
+
+.db-enemy__model[data-enemy-motion='drill_slam'][data-enemy-stage='release'] {
+  transform: translate(-96px, 10px) rotate(-12deg) scale(1.13, 0.9);
+  filter: brightness(1.2) drop-shadow(0 0 18px rgba(251, 146, 60, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='drill_slam'][data-enemy-stage='impact'] {
+  transform: translate(-24px, 6px) scale(1.04, 0.96);
+}
+
+/* 4. BITE：低く伏せてから飛び掛かる噛みつき */
+.db-enemy__model[data-enemy-motion='bite'][data-enemy-stage='windup'] {
+  transform: translate(18px, 8px) rotate(7deg) scale(1.06, 0.89);
+  filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.82));
+}
+
+.db-enemy__model[data-enemy-motion='bite'][data-enemy-stage='release'] {
+  transform: translate(-96px, -10px) rotate(-9deg) scale(1.14, 0.94);
+  filter: brightness(1.18) drop-shadow(0 0 16px rgba(45, 212, 191, 0.85));
+}
+
+.db-enemy__model[data-enemy-motion='bite'][data-enemy-stage='impact'] {
+  transform: translate(-26px, 0) scale(1.04);
+}
+
+/* 5. SWOOP：高空へ浮上してから斜め急降下強襲 */
+.db-enemy__model[data-enemy-motion='swoop'][data-enemy-stage='windup'] {
+  transform: translate(24px, -24px) rotate(12deg) scale(0.94);
+  filter: brightness(1.18) drop-shadow(0 0 16px rgba(249, 115, 22, 0.9));
+}
+
+.db-enemy__model[data-enemy-motion='swoop'][data-enemy-stage='release'] {
+  transform: translate(-116px, 12px) rotate(-14deg) scale(1.14, 0.91);
+  filter: brightness(1.26) drop-shadow(0 0 20px rgba(251, 191, 36, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='swoop'][data-enemy-stage='impact'] {
+  transform: translate(-30px, 4px) scale(1.03);
+}
+
+/* 6. LIGHTNING / GRAVITY / CLOCKWORK：高出力詠唱＋放出しなり */
+.db-enemy__model[data-enemy-motion='lightning'][data-enemy-stage='windup'] {
+  animation: db-enemy-glitch 110ms steps(3, end) infinite;
+  filter: drop-shadow(0 0 14px rgba(192, 132, 252, 0.92));
+}
+
+.db-enemy__model[data-enemy-motion='lightning'][data-enemy-stage='release'] {
+  transform: translate(-18px, -2px) scale(1.08, 0.95);
+  filter: brightness(1.25) drop-shadow(0 0 18px rgba(232, 121, 249, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='gravity'][data-enemy-stage='windup'] {
+  transform: translate(12px, -10px) scale(0.9);
+  filter: brightness(1.12) drop-shadow(0 0 18px rgba(168, 85, 247, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='gravity'][data-enemy-stage='release'] {
+  transform: translate(-14px, -4px) scale(1.12);
+  filter: brightness(1.25) drop-shadow(0 0 22px rgba(255, 42, 85, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='clockwork'][data-enemy-stage='windup'] {
+  transform: translate(8px, -6px) rotate(12deg) scale(0.95);
+  filter: drop-shadow(0 0 14px rgba(234, 179, 8, 0.9));
+}
+
+.db-enemy__model[data-enemy-motion='clockwork'][data-enemy-stage='release'] {
+  transform: translate(-16px, 0) rotate(-12deg) scale(1.09);
+  filter: brightness(1.2) drop-shadow(0 0 18px rgba(56, 189, 248, 0.9));
+}
+
+/* 7. SHARDS / NEEDLES / SWARM：構えからの鋭い射出ステップ */
+.db-enemy__model[data-enemy-motion='shards'][data-enemy-stage='windup'],
+.db-enemy__model[data-enemy-motion='needles'][data-enemy-stage='windup'],
+.db-enemy__model[data-enemy-motion='swarm'][data-enemy-stage='windup'] {
+  transform: translate(12px, -2px) scale(0.95);
+  filter: brightness(1.14) drop-shadow(0 0 12px rgba(56, 189, 248, 0.78));
+}
+
+.db-enemy__model[data-enemy-motion='shards'][data-enemy-stage='release'],
+.db-enemy__model[data-enemy-motion='needles'][data-enemy-stage='release'],
+.db-enemy__model[data-enemy-motion='swarm'][data-enemy-stage='release'] {
+  transform: translate(-24px, 0) rotate(-5deg) scale(1.07, 0.95);
+  filter: brightness(1.2) drop-shadow(0 0 15px rgba(74, 222, 128, 0.85));
+}
+
+.db-enemy__model[data-enemy-motion='swarm'][data-enemy-stage='release'][data-enemy-hit-odd='true'] {
+  transform: translate(-26px, -6px) rotate(-8deg) scale(1.08, 0.94);
+}
+
+/* 8. OPTIC BEAM：光学照準からの射撃リコイル */
+.db-enemy__model[data-enemy-motion='optic_beam'][data-enemy-stage='windup'] {
+  transform: translate(12px, -4px) rotate(4deg) scale(0.94);
+  filter: brightness(1.16) drop-shadow(0 0 16px rgba(255, 59, 92, 0.9));
+}
+
+.db-enemy__model[data-enemy-motion='optic_beam'][data-enemy-stage='release'] {
+  transform: translate(22px, 2px) rotate(6deg) scale(1.09, 0.92);
+  filter: brightness(1.26) drop-shadow(0 0 20px rgba(251, 191, 36, 0.95));
+}
+
+.db-enemy__model[data-enemy-motion='optic_beam'][data-enemy-stage='impact'] {
+  transform: translate(6px, 0) scale(1.02);
+}
+
+/* ==================== SVG STYLES ==================== */
+.db-enemy-fx__hexwall {
+  fill: var(--enemy-fx-shade);
+  fill-opacity: 0.6;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2.5;
+}
+
+.db-enemy-fx__shock-crescent {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2.5;
+  opacity: 0.92;
+}
+
+.db-enemy-fx__shock-inner {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 3;
+}
+
+.db-enemy-fx__speedline {
+  fill: var(--enemy-fx-glow);
+  opacity: 0.85;
+}
+
+.db-enemy-fx__glint polygon {
+  fill: var(--enemy-fx-core);
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__slash-edge {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__slash-core {
+  fill: var(--enemy-fx-core);
+}
+
+.db-enemy-fx__drill-spin polygon,
+.db-enemy-fx__drill-spin rect {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__fissure-spikes {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__fissure-base {
+  fill: var(--enemy-fx-shade);
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__fang-outer {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2.2;
+}
+
+.db-enemy-fx__fang-inner {
+  fill: var(--enemy-fx-core);
+}
+
+.db-enemy-fx__wing-flare polygon {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__feather-edge {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 1.5;
+}
+
+.db-enemy-fx__feather-core {
+  fill: var(--enemy-fx-core);
+}
+
+.db-enemy-fx__coil-arc polyline {
+  fill: none;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 3;
+}
+
+.db-enemy-fx__lightning-glow {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 9;
+  opacity: 0.72;
+}
+
+.db-enemy-fx__lightning-core {
+  fill: none;
+  stroke: var(--enemy-fx-core);
+  stroke-width: 3.5;
+}
+
+.db-enemy-fx__lightning-branch {
+  fill: none;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2.5;
+}
+
+.db-enemy-fx__shard-fan polygon {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 1.8;
+}
+
+.db-enemy-fx__shard-tail,
+.db-enemy-fx__needle-tail,
+.db-enemy-fx__drone-tail,
+.db-enemy-fx__shell-tail {
+  fill: var(--enemy-fx-shade);
+  opacity: 0.75;
+}
+
+.db-enemy-fx__shard-body,
+.db-enemy-fx__needle-body,
+.db-enemy-fx__drone-wing,
+.db-enemy-fx__shell-body {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 1.5;
+}
+
+.db-enemy-fx__shard-core,
+.db-enemy-fx__needle-core,
+.db-enemy-fx__drone-core,
+.db-enemy-fx__shell-core {
+  fill: var(--enemy-fx-core);
+}
+
+.db-enemy-fx__bio-ring circle {
+  fill: var(--enemy-fx-shade);
+  fill-opacity: 0.48;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2.5;
+  stroke-dasharray: 10 5;
+}
+
+.db-enemy-fx__bio-ring rect {
+  fill: var(--enemy-fx-core);
+}
+
+.db-enemy-fx__void-core,
+.db-enemy-fx__gravity-void {
+  fill: #05020a;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 3;
+}
+
+.db-enemy-fx__void-ring,
+.db-enemy-fx__gravity-ring {
+  fill: none;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 3;
+  stroke-dasharray: 14 6;
+}
+
+.db-enemy-fx__gravity-halo {
+  fill: var(--enemy-fx-shade);
+  fill-opacity: 0.55;
+}
+
+.db-enemy-fx__gravity-tendril {
+  fill: none;
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2.5;
+}
+
+.db-enemy-fx__gear-windup circle,
+.db-enemy-fx__clock-rim {
+  fill: none;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 3;
+  stroke-dasharray: 12 6;
+}
+
+.db-enemy-fx__gear-windup path,
+.db-enemy-fx__clock-ticks {
+  fill: none;
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2.5;
+}
+
+.db-enemy-fx__clock-inner {
+  fill: rgba(20, 12, 4, 0.45);
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__clock-hand-a,
+.db-enemy-fx__clock-hand-b {
+  fill: var(--enemy-fx-core);
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 1.5;
+}
+
+.db-enemy-fx__swarm-deploy polygon {
+  fill: var(--enemy-fx-edge);
+  stroke: var(--enemy-fx-core);
+  stroke-width: 1.5;
+}
+
+.db-enemy-fx__reticle rect:first-child {
+  fill: none;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2.2;
+}
+
+.db-enemy-fx__reticle path {
+  fill: none;
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__charge-ring {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 2.5;
+  stroke-dasharray: 14 7;
+}
+
+.db-enemy-fx__charge-core {
+  fill: var(--enemy-fx-core);
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__beam {
+  transform-origin: left center;
+}
+
+.db-enemy-fx__cannon-aura {
+  fill: var(--enemy-fx-shade);
+  opacity: 0.6;
+}
+
+.db-enemy-fx__beam-outer {
+  fill: var(--enemy-fx-edge);
+  opacity: 0.85;
+}
+
+.db-enemy-fx__beam-core {
+  fill: var(--enemy-fx-core);
+}
+
+.db-enemy-fx__beam-ticks {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 2.5;
+}
+
+.db-enemy-fx__helix {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 3;
+  stroke-dasharray: 12 4;
+}
+
+/* Impact */
+.db-enemy-fx__impact {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.db-enemy-fx__star {
+  fill: var(--enemy-fx-core);
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2;
+  opacity: 0.9;
+}
+
+.db-enemy-fx__ring {
+  fill: none;
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 3;
+}
+
+.db-enemy-fx__ring-outer {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 2;
+  stroke-dasharray: 12 6;
+}
+
+.db-enemy-fx__impact-hex {
+  fill: none;
+  stroke: var(--enemy-fx-glow);
+  stroke-width: 3;
+}
+
+.db-enemy-fx__shield-hex {
+  fill: rgba(12, 74, 110, 0.42);
+  stroke: #38bdf8;
+  stroke-width: 3;
+}
+
+.db-enemy-fx__shield-inner {
+  fill: none;
+  stroke: #e0f9ff;
+  stroke-width: 2;
+}
+
+.db-enemy-fx__slash-hit polygon {
+  fill: var(--enemy-fx-core);
+  stroke: var(--enemy-fx-edge);
+  stroke-width: 2;
+}
+
+.db-enemy-fx__sparks {
+  stroke: var(--enemy-fx-core);
+  stroke-width: 2.5;
+}
+
+/* ==================== ANIMATIONS ==================== */
+@media (prefers-reduced-motion: no-preference) {
+  .db-enemy-fx__shield-brace,
+  .db-enemy-fx__glint,
+  .db-enemy-fx__drill-spin,
+  .db-enemy-fx__wing-flare,
+  .db-enemy-fx__coil-arc,
+  .db-enemy-fx__shard-fan,
+  .db-enemy-fx__bio-ring,
+  .db-enemy-fx__void-gather,
+  .db-enemy-fx__gear-windup,
+  .db-enemy-fx__swarm-deploy,
+  .db-enemy-fx__reticle {
+    animation: db-enemy-windup 160ms steps(5, end) both;
+  }
+
+  .db-enemy-fx__shield-wave {
+    animation: db-enemy-shield-rush var(--enemy-fx-flight) ease-out both;
+  }
+
+  .db-enemy-fx__slash-sweep {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: db-enemy-slash-arc var(--enemy-fx-flight) steps(4, end) both;
+  }
+
+  .db-enemy-fx__slash-sweep-rev {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: db-enemy-slash-arc-rev var(--enemy-fx-flight) steps(4, end) both;
+  }
+
+  .db-enemy-fx__scythe-arc {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: db-enemy-scythe var(--enemy-fx-flight) steps(5, end) both;
+  }
+
+  .db-enemy-fx__spear-thrust {
+    animation: db-enemy-spear var(--enemy-fx-flight) ease-out both;
+  }
+
+  .db-enemy-fx__ground-fissure {
+    transform-origin: left bottom;
+    animation: db-enemy-beam var(--enemy-fx-flight) steps(5, end) both;
+  }
+
+  .db-enemy-fx__jaw-top {
+    animation: db-enemy-jaw-top var(--enemy-fx-flight) ease-in both;
+  }
+
+  .db-enemy-fx__jaw-bottom {
+    animation: db-enemy-jaw-bottom var(--enemy-fx-flight) ease-in both;
+  }
+
+  .db-enemy-fx__dive-plume {
+    animation: db-enemy-swoop var(--enemy-fx-flight) ease-out both;
+  }
+
+  .db-enemy-fx__bolt-arc,
+  .db-enemy-fx__beam {
+    transform-origin: left center;
+    animation: db-enemy-beam var(--enemy-fx-flight) steps(5, end) both;
+  }
+
+  .db-enemy-fx__proj-lane {
+    transform: translate(0, var(--proj-lane, var(--enemy-fx-lane, 0px)));
+  }
+
+  .db-enemy-fx__projectile {
+    animation: db-enemy-projectile var(--enemy-fx-flight) linear both;
+  }
+
+  .db-enemy-fx__gravity-well {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: db-enemy-implode var(--enemy-fx-flight) ease-in both;
+  }
+
+  .db-enemy-fx__clock-hand-a {
+    transform-origin: 0 0;
+    animation: db-enemy-clock-a var(--enemy-fx-flight) steps(5, end) both;
+  }
+
+  .db-enemy-fx__clock-hand-b {
+    transform-origin: 0 0;
+    animation: db-enemy-clock-b var(--enemy-fx-flight) steps(5, end) both;
+  }
+
+  .db-enemy-fx__impact {
+    animation: db-enemy-impact var(--enemy-fx-tail) steps(6, end) both;
+  }
+
+  .db-enemy-fx__sparks path {
+    animation: db-enemy-spark 200ms steps(4, end) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-enemy__model[data-enemy-motion] {
+    transition: none;
+    transform: none;
+    animation: none;
+  }
+  .db-enemy-fx__impact {
+    opacity: 0.65;
+  }
+}
+
+:root[data-lite-mode='true'] .db-enemy-fx * {
+  filter: none;
+}
+
+@keyframes db-enemy-glitch {
+  0% { transform: translate(-5px, 0); }
+  33% { transform: translate(6px, -2px); }
+  66% { transform: translate(-4px, 2px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes db-enemy-windup {
+  0% { transform: scale(1.4) rotate(-14deg); opacity: 0.25; }
+  100% { transform: scale(0.9) rotate(0deg); opacity: 1; }
+}
+
+@keyframes db-enemy-shield-rush {
+  0% { transform: translateX(0) scale(0.8); opacity: 0.7; }
+  100% { transform: translateX(var(--enemy-fx-dist)) scale(1.25); opacity: 1; }
+}
+
+@keyframes db-enemy-slash-arc {
+  0% { transform: scale(0.55) rotate(-32deg); opacity: 0.4; }
+  65% { transform: scale(1.16) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1.05) rotate(14deg); opacity: 0.9; }
+}
+
+@keyframes db-enemy-slash-arc-rev {
+  0% { transform: scale(0.55, -0.55) rotate(32deg); opacity: 0.4; }
+  65% { transform: scale(1.16, -1.16) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1.05, -1.05) rotate(-14deg); opacity: 0.9; }
+}
+
+@keyframes db-enemy-scythe {
+  0% { transform: scale(0.6) rotate(-42deg); opacity: 0.35; }
+  70% { transform: scale(1.22) rotate(16deg); opacity: 1; }
+  100% { transform: scale(1.08) rotate(24deg); opacity: 0.9; }
+}
+
+@keyframes db-enemy-spear {
+  0% { transform: translateX(52px) scaleX(0.6); opacity: 0.45; }
+  100% { transform: translateX(-14px) scaleX(1.15); opacity: 1; }
+}
+
+@keyframes db-enemy-jaw-top {
+  0% { transform: translateY(-34px); opacity: 0.45; }
+  100% { transform: translateY(4px); opacity: 1; }
+}
+
+@keyframes db-enemy-jaw-bottom {
+  0% { transform: translateY(34px); opacity: 0.45; }
+  100% { transform: translateY(-4px); opacity: 1; }
+}
+
+@keyframes db-enemy-swoop {
+  0% { transform: translate(42px, -38px) scale(0.7); opacity: 0.4; }
+  100% { transform: translate(-18px, 14px) scale(1.12); opacity: 1; }
+}
+
+@keyframes db-enemy-beam {
+  0% { transform: scaleX(0.18); opacity: 0.45; }
+  60% { transform: scaleX(1.02); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0.92; }
+}
+
+@keyframes db-enemy-projectile {
+  0% { transform: translateX(0); opacity: 0.85; }
+  100% { transform: translateX(var(--enemy-fx-dist)); opacity: 1; }
+}
+
+@keyframes db-enemy-implode {
+  0% { transform: scale(1.6) rotate(-30deg); opacity: 0.4; }
+  100% { transform: scale(0.62) rotate(40deg); opacity: 1; }
+}
+
+@keyframes db-enemy-clock-a {
+  0% { transform: rotate(-70deg); }
+  100% { transform: rotate(24deg); }
+}
+
+@keyframes db-enemy-clock-b {
+  0% { transform: rotate(65deg); }
+  100% { transform: rotate(-24deg); }
+}
+
+@keyframes db-enemy-impact {
+  0% { transform: scale(0.55); opacity: 1; }
+  40% { transform: scale(1.16); opacity: 1; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+@keyframes db-enemy-spark {
+  0% { transform: translate(0, 0); opacity: 1; }
+  100% { opacity: 0; }
+}
