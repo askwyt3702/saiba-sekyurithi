@@ -257,17 +257,16 @@
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   /* 縦位置は絵ごとに DeckBattle.tsx の LOADOUT_PORTRAIT_Y で決める */
-  object-position: center 14%;
-  /* 拡大しても頭が切れないよう、上端を基準に拡大する */
-  transform-origin: var(--portrait-origin, center top);
-  transform: scale(var(--portrait-scale, 1));
-  filter: saturate(0.85) brightness(0.92);
+  object-position: center center;
+  transform-origin: center center;
+  transform: scale(1);
+  filter: saturate(0.88) brightness(0.92);
   transition: transform 0.25s ease, filter 0.25s ease;
 }
 
 .db-setup-op:hover .db-setup-op__portrait img,
 .db-setup-op--selected .db-setup-op__portrait img {
-  transform: scale(calc(var(--portrait-scale, 1) * 1.04));
+  transform: scale(1.04);
   filter: none;
 }
 
@@ -277,8 +276,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, transparent 60%, rgba(2, 8, 12, 0.8) 100%);
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, transparent 70%, rgba(2, 8, 12, 0.45) 100%);
 }
 
 .db-setup-op__body {
