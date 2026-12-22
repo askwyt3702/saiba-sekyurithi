@@ -5073,11 +5073,22 @@ export function DeckBattle({
         />
       )}
       {availableInjection && injectionSource && !selectedInjection && (
-        <button className="db-btn db-injection-entry" type="button"
-          disabled={injectionSource === 'shop' && run.reconCoins < SHOP_INJECTION_COST}
-          onClick={() => { playSound('modalOpen'); setSelectedInjection({ id: availableInjection, source: injectionSource }); }}>
-          ◆ {INJECTIONS[availableInjection][0]}{injectionSource === 'shop' && ` · コイン${SHOP_INJECTION_COST}枚`}
-        </button>
+        // 改造チャンスは次のマスへ進むと消えるので、画面下の中央に効果つきで大きく出す
+        <aside className="db-injection-offer" aria-label="改造チャンス" key={`${run.currentNodeId}:${availableInjection}`}>
+          <span className="db-injection-offer__icon" aria-hidden="true">◆</span>
+          <div className="db-injection-offer__body">
+            <small>CODE INJECTION // 改造チャンス · このマスだけ</small>
+            <strong>{INJECTIONS[availableInjection][0]}</strong>
+            <p>{INJECTIONS[availableInjection][1]}</p>
+          </div>
+          <button className="db-btn db-injection-offer__go" type="button"
+            disabled={injectionSource === 'shop' && run.reconCoins < SHOP_INJECTION_COST}
+            onClick={() => { playSound('modalOpen'); setSelectedInjection({ id: availableInjection, source: injectionSource }); }}>
+            {injectionSource === 'shop' && run.reconCoins < SHOP_INJECTION_COST ? 'コイン不足'
+              : 'カードを選ぶ'}
+            {injectionSource === 'shop' && <small>コイン{SHOP_INJECTION_COST}枚</small>}
+          </button>
+        </aside>
       )}
       {selectedInjection && (
         <InjectionDialog run={run} offer={selectedInjection.id} onClose={() => setSelectedInjection(undefined)}
