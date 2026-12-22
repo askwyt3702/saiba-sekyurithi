@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
@@ -251,6 +251,9 @@ function loadInFakeBrowser({
   hoverNone = true,
   sessionStorage = memorySessionStorage(),
   fullscreenElement = null,
+  standalone = false,
+  displayMode = 'browser',
+  orientationLock,
 }) {
   const listeners = new Map();
   const add = (target) => (type, fn) => {
@@ -277,13 +280,21 @@ function loadInFakeBrowser({
     innerWidth: width,
     innerHeight: height,
     orientation: legacyOrientation,
-    screen: { orientation: { angle, addEventListener: add('screen') } },
+    screen: {
+      orientation: {
+        angle,
+        addEventListener: add('screen'),
+        ...(orientationLock ? { lock: orientationLock } : {}),
+      },
+    },
     visualViewport: { width, height, scale: 1, addEventListener: add('vv') },
     matchMedia: (query) => ({
       get matches() {
         if (query === '(orientation: landscape)') return state.landscapeMedia;
         if (query === '(pointer: coarse)') return coarsePointer;
         if (query === '(hover: none)') return hoverNone;
+        if (query === '(display-mode: fullscreen)') return displayMode === 'fullscreen';
+        if (query === '(display-mode: standalone)') return displayMode === 'standalone';
         return false;
       },
       addEventListener: add(`mql${query}`),
@@ -306,7 +317,14 @@ function loadInFakeBrowser({
   class Event {
     constructor(type) { this.type = type; }
   }
-  const sandbox = { window, document, navigator: { maxTouchPoints, userAgent }, sessionStorage, Event, Date };
+  const sandbox = {
+    window,
+    document,
+    navigator: { maxTouchPoints, userAgent, ...(standalone ? { standalone: true } : {}) },
+    sessionStorage,
+    Event,
+    Date,
+  };
   const mod = { exports: {} };
   runInNewContext('(function(module, exports) {' + outputText + '\n})', sandbox)(mod, mod.exports);
   const resize = (w, h, media = w >= h) => {
@@ -808,4 +826,52 @@ test('Intentionally rotating the phone upright from native landscape still shows
   env.fire('window', 'resize');
   assert.equal(env.api.getPortraitBlocked(), true);
   assert.equal(env.api.getVirtualLandscape(), null);
+});
+
+test('PWA manifest specifies landscape fullscreen and includes required icons for Android and iPhone', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.orientation, 'landscape');
+  assert.equal(manifest.display, 'fullscreen');
+  const iconSizes = new Set(manifest.icons.map((icon) => icon.sizes));
+  assert.ok(iconSizes.has('192x192'), 'missing 192x192 icon in manifest');
+  assert.ok(iconSizes.has('512x512'), 'missing 512x512 icon in manifest');
+  for (const icon of manifest.icons) {
+    assert.ok(existsSync(new URL(`../public${icon.src}`, import.meta.url)), `missing icon file ${icon.src}`);
+  }
+  assert.ok(existsSync(new URL('../public/icon-180.png', import.meta.url)), 'missing iOS apple-touch-icon icon-180.png');
+});
+
+test('Home Screen PWA launches directly in landscape on iPhone and Android and calls orientation.lock when supported', () => {
+  const lockCalls = [];
+  const androidPwa = loadInFakeBrowser({
+    width: 390,
+    height: 844,
+    displayMode: 'standalone',
+    orientationLock: (value) => {
+      lockCalls.push(value);
+      return Promise.resolve();
+    },
+  });
+  androidPwa.api.startUiScaling();
+  assert.equal(androidPwa.api.isStandalonePwa(), true);
+  assert.deepEqual(lockCalls, ['landscape']);
+  assert.equal(androidPwa.api.getPortraitBlocked(), false);
+  assert.equal(androidPwa.api.getVirtualLandscape(), 'cw');
+
+  androidPwa.resize(844, 390);
+  androidPwa.fire('window', 'resize');
+  assert.equal(androidPwa.api.getPortraitBlocked(), false);
+  assert.equal(androidPwa.api.getVirtualLandscape(), null);
+
+  const iosPwa = loadInFakeBrowser({ width: 390, height: 844, standalone: true });
+  iosPwa.api.startUiScaling();
+  assert.equal(iosPwa.api.isStandalonePwa(), true);
+  assert.equal(iosPwa.api.getPortraitBlocked(), false);
+  assert.equal(iosPwa.api.getVirtualLandscape(), 'cw');
+
+  const regularTab = loadInFakeBrowser({ width: 390, height: 844, standalone: false, displayMode: 'browser' });
+  regularTab.api.startUiScaling();
+  assert.equal(regularTab.api.isStandalonePwa(), false);
+  assert.equal(regularTab.api.getPortraitBlocked(), true);
+  assert.equal(regularTab.api.getVirtualLandscape(), null);
 });

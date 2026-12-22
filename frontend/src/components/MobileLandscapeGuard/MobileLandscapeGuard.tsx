@@ -63,8 +63,8 @@ async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRo
 
   if (isFullscreen) {
     try {
-      if (doc.exitFullscreen) await withTimeout(doc.exitFullscreen(), 600);
-      else if (doc.webkitExitFullscreen) await withTimeout(doc.webkitExitFullscreen(), 600);
+      if (doc.exitFullscreen) await withTimeout(doc.exitFullscreen(), 1200);
+      else if (doc.webkitExitFullscreen) await withTimeout(doc.webkitExitFullscreen(), 1200);
     } catch {
       // Ignore exit errors
     }
@@ -74,10 +74,10 @@ async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRo
   let entered = false;
   try {
     if (el.requestFullscreen) {
-      await withTimeout(el.requestFullscreen(), 600);
+      await withTimeout(el.requestFullscreen(), 1200);
       entered = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
     } else if (el.webkitRequestFullscreen) {
-      await withTimeout(el.webkitRequestFullscreen(), 600);
+      await withTimeout(el.webkitRequestFullscreen(), 1200);
       entered = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
     }
   } catch {
@@ -88,7 +88,7 @@ async function toggleLandscapeFullscreen(): Promise<{ entered: boolean; manualRo
   try {
     const orientation = window.screen?.orientation as OrientationWithLock | undefined;
     if (orientation?.lock) {
-      await withTimeout(orientation.lock('landscape'), 600);
+      await withTimeout(orientation.lock('landscape'), 1200);
       locked = window.screen?.orientation?.type?.startsWith('landscape') ?? false;
     }
   } catch {
@@ -213,15 +213,15 @@ export function MobileLandscapeGuard() {
     refreshUiScale();
     if (!getPortraitBlocked()) return;
 
-    // まず即座に 90° 仮想横画面モードへ切り替えてゲームを開始する
-    // （WebView等で requestFullscreen / orientation.lock が応答しない環境でも絶対に止まらない）
-    setVirtualLandscape('cw');
-
-    // Fullscreen + 画面向きロック対応ブラウザ（Android Chrome 等）では並行してネイティブ横画面も試みる
+    // Fullscreen + 画面向きロック対応ブラウザ（Android Chrome 等）ではユーザージェスチャ維持のため先に同期呼び出しする
     // 成功すれば applyUiScale() がネイティブ横画面を検知して仮想回転を自動で解除する
     if (supported) {
       void toggleLandscapeFullscreen().then(() => refreshUiScale());
     }
+
+    // 即座に 90° 仮想横画面モードへ切り替えてゲームを開始する
+    // （WebView / iOS Safari 等で requestFullscreen / orientation.lock が応答しない環境でも絶対に止まらない）
+    setVirtualLandscape('cw');
   };
 
   const handleRecheck = () => {

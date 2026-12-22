@@ -362,6 +362,34 @@ function isFullscreenActive(): boolean {
   return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
 }
 
+/** ホーム画面に追加されたアプリ（PWA: standalone / fullscreen）として起動しているか */
+export function isStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = typeof navigator !== 'undefined'
+    ? (navigator as Navigator & { standalone?: boolean })
+    : undefined;
+  if (nav?.standalone === true) return true;
+  if (typeof window.matchMedia !== 'function') return false;
+  return (
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: standalone)').matches
+  );
+}
+
+function tryLockLandscapeOrientation(): void {
+  if (typeof window === 'undefined') return;
+  if (!detectMobilePortraitDevice()) return;
+  if (!isStandalonePwa() && !isFullscreenActive()) return;
+  try {
+    const orientation = window.screen?.orientation as {
+      lock?: (orientation: 'landscape' | 'landscape-primary' | 'landscape-secondary') => Promise<void>;
+    } | undefined;
+    orientation?.lock?.('landscape')?.catch?.(() => {});
+  } catch {
+    // Unsupported environments (e.g. iOS Safari) silently ignore orientation.lock.
+  }
+}
+
 interface LandscapeSession {
   active: boolean;
   direction: Exclude<VirtualLandscapeMode, null>;
@@ -735,6 +763,11 @@ function snapshotLandscapeBeforeLeave(): void {
 
 function handleResumeFromBackground(): void {
   resetTiltPending();
+  const mobileStandalone = detectMobilePortraitDevice() && isStandalonePwa();
+  if (mobileStandalone) {
+    tryLockLandscapeOrientation();
+    resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
+  }
   if (wasLandscapeBeforeHide) {
     wasLandscapeBeforeHide = false;
     resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
@@ -746,6 +779,9 @@ function handleFullscreenChange(): void {
   const active = isFullscreenActive();
   const exited = wasFullscreenActive && !active;
   wasFullscreenActive = active;
+  if (active && detectMobilePortraitDevice()) {
+    tryLockLandscapeOrientation();
+  }
   if (
     exited &&
     detectMobilePortraitDevice() &&
@@ -821,6 +857,12 @@ export function startUiScaling(): void {
       if (saved.active) {
         resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
       }
+    }
+    if (isStandalonePwa()) {
+      // ホーム画面アプリから起動したときは、回転ロックONのiPhoneも含め最初から横画面で開く
+      tryLockLandscapeOrientation();
+      virtualOptedIn = true;
+      resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
     }
   }
   applyUiScale();
