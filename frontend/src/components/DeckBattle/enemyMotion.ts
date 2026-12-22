@@ -28,3 +28,16 @@ export const ENEMY_ATTACK_MOTION: Record<string, EnemyAttackMotion> = {
 export function enemyAttackMotion(defId: string): EnemyAttackMotion {
   return ENEMY_ATTACK_MOTION[defId] ?? 'rush';
 }
+
+/** 攻撃以外の行動の動き。防御は構える、強化は伸び上がる、妨害(検知・ノイズ)はプレイヤーへ電波を飛ばす。全員共通 */
+export const ENEMY_ACTION_MOTION: Record<string, 'guard' | 'buff' | 'jam'> = {
+  block: 'guard',
+  buff: 'buff',
+  detect: 'jam',
+  noise: 'jam',
+};
+
+export function enemyActionMotionClass(kind: string | undefined): string {
+  const motion = kind ? ENEMY_ACTION_MOTION[kind] : undefined;
+  return motion ? `db-enemy__model--${motion}` : '';
+}

@@ -52,3 +52,14 @@ test('突進以外の4種類には、それぞれ CSS の動きがある', () =>
     assert.match(css, new RegExp(`\\.db-enemy__model--motion-${motion}\\s*\\{`));
   }
 });
+
+test('防御・強化・妨害の行動にも、全員共通の動きと CSS がある', async () => {
+  const { enemyActionMotionClass } = load(new URL('../src/components/DeckBattle/enemyMotion.ts', import.meta.url));
+  for (const kind of ['block', 'buff', 'detect', 'noise']) {
+    const className = enemyActionMotionClass(kind);
+    assert.ok(className, `${kind} の動きが無い`);
+    assert.match(css, new RegExp(`\\.${className}\\s*\\{`));
+  }
+  assert.equal(enemyActionMotionClass('attack'), '');
+  assert.equal(enemyActionMotionClass(undefined), '');
+});

@@ -142,12 +142,108 @@
   animation-duration: 260ms;
 }
 
+/* ---------- 攻撃以外の行動(enemyMotion.ts の ENEMY_ACTION_MOTION。全員共通) ---------- */
+.db-enemy__model--guard::after,
+.db-enemy__model--buff::after,
+.db-enemy__model--jam::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+/* 防御:身をかがめて構え、前に盾の板が立つ */
+.db-enemy__model--guard {
+  transform-origin: center bottom;
+  animation: db-enemy-guard 420ms ease-out both;
+}
+.db-enemy__model--guard::after {
+  left: -6%;
+  top: 8%;
+  width: 32%;
+  height: 84%;
+  border: 2px solid #67e8f9;
+  background: repeating-linear-gradient(0deg, rgba(103, 232, 249, 0.3) 0 3px, transparent 3px 7px);
+  box-shadow: 0 0 14px #22d3ee;
+  clip-path: polygon(34% 0, 100% 10%, 100% 90%, 34% 100%, 0 50%);
+  transform-origin: right center;
+  animation: db-enemy-shield 420ms ease-out both;
+}
+@keyframes db-enemy-guard {
+  0%, 100% { transform: none; filter: none; }
+  24% { transform: translateX(8px) scale(0.9, 0.93); }
+  44% { transform: translateX(5px) scale(0.92, 0.95); filter: brightness(1.3) drop-shadow(0 0 10px #67e8f9); }
+  76% { transform: translateX(2px) scale(0.97); filter: drop-shadow(0 0 6px #67e8f9); }
+}
+@keyframes db-enemy-shield {
+  0%, 18% { opacity: 0; transform: scaleX(0.2); }
+  38% { opacity: 1; transform: scaleX(1.08); }
+  50% { transform: scaleX(1); }
+  80% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+/* 強化:伸び上がって光り、光の筋が上へ昇る */
+.db-enemy__model--buff {
+  transform-origin: center bottom;
+  animation: db-enemy-buff 420ms ease-out both;
+}
+.db-enemy__model--buff::after {
+  left: 12%;
+  top: -10%;
+  width: 76%;
+  height: 110%;
+  z-index: -1;
+  background: repeating-linear-gradient(90deg, transparent 0 16px, rgba(253, 224, 71, 0.8) 16px 18px);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 35%, #000 65%, transparent 100%);
+  animation: db-enemy-rise 420ms ease-out both;
+}
+@keyframes db-enemy-buff {
+  0%, 100% { transform: none; filter: none; }
+  20% { transform: scale(0.94, 1.05); }
+  46% { transform: translateY(-10px) scale(1.1); filter: brightness(1.5) drop-shadow(0 0 12px #fde047); }
+  72% { transform: translateY(-4px) scale(1.04); filter: drop-shadow(0 0 6px #fde047); }
+}
+@keyframes db-enemy-rise {
+  0%, 15% { opacity: 0; transform: translateY(30%); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-30%); }
+}
+
+/* 妨害(検知・ノイズ):プレイヤーの方へ身を乗り出し、電波を飛ばす */
+.db-enemy__model--jam {
+  animation: db-enemy-jam 420ms ease-out both;
+}
+.db-enemy__model--jam::after {
+  right: 55%;
+  top: 22%;
+  width: 320px;
+  height: 56%;
+  background: repeating-radial-gradient(circle at 100% 50%, transparent 0 14px, #c084fc 14px 17px, transparent 17px 26px);
+  clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 45%, #000 100%);
+  animation: db-enemy-signal 420ms ease-out both;
+}
+@keyframes db-enemy-jam {
+  0%, 100% { transform: none; filter: none; }
+  20% { transform: translateX(8px) rotate(4deg); }
+  42% { transform: translateX(-12px) rotate(-5deg); filter: brightness(1.3) hue-rotate(40deg); }
+  60% { transform: translateX(-12px) rotate(-4deg); filter: none; }
+  80% { transform: translateX(-4px); }
+}
+@keyframes db-enemy-signal {
+  0%, 25% { opacity: 0; transform: translateX(0); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-90px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .db-enemy__model--attack[class*="db-enemy__model--motion-"],
-  .db-arena:has(.db-enemy__model--attack.db-enemy__model--motion-slam) {
+  .db-arena:has(.db-enemy__model--attack.db-enemy__model--motion-slam),
+  .db-enemy__model--guard, .db-enemy__model--buff, .db-enemy__model--jam {
     animation: none;
   }
-  .db-enemy__model--attack[class*="db-enemy__model--motion-"]::after {
+  .db-enemy__model--attack[class*="db-enemy__model--motion-"]::after,
+  .db-enemy__model--guard::after, .db-enemy__model--buff::after, .db-enemy__model--jam::after {
     display: none;
   }
 }

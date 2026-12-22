@@ -562,7 +562,7 @@ import './CyberCard.css';
 import './PixelDock.css';
 import './SceneTransition.css';
 import './EnemyMotion.css';
-import { enemyAttackMotion } from './enemyMotion';
+import { enemyActionMotionClass, enemyAttackMotion } from './enemyMotion';
 import { isLiteModeEnabled } from '../../game/performanceMode';
 import { CardName } from './CardName';
 
@@ -4483,6 +4483,9 @@ export function DeckBattle({
                             attacking && !enemy.beast && activeEnemyAction?.kind === 'attack' && activeEnemyAction.hit > 1
                               ? 'db-enemy__model--motion-quick' : '',
                             hpImpact && !attacking ? `db-enemy__model--hit${powerClass(hpImpact, 'db-enemy__model--hit')}` : '',
+                            // 攻撃以外の行動にも体の動きを付ける(防御は構える、強化は伸び上がる、妨害はプレイヤーへ電波を飛ばす)
+                            !enemy.beast && !hpImpact && actingUid === enemy.uid
+                              ? enemyActionMotionClass(activeEnemyAction?.kind) : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
