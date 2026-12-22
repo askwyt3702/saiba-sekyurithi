@@ -323,6 +323,12 @@ export function detectTouchUi(): boolean {
   return navigator.maxTouchPoints > 0 && Math.min(width, height) <= 520;
 }
 
+const LANDSCAPE_SESSION_KEY = 'deck-breach:landscape-session';
+/** 画面ロック解除・全画面解除・タブ再読み込み直後に縦画面へ戻されても横画面を維持する猶予時間 */
+export const RESUME_LANDSCAPE_GUARD_MS = 1200;
+const RECENT_LANDSCAPE_MS = 1500;
+const NATIVE_TILT_FRESH_MS = 1500;
+
 let currentScale = 1;
 let currentPortraitBlocked = false;
 let currentCompactLandscape = false;
@@ -337,11 +343,65 @@ let virtualOptedIn = false;
 // 傾きで自動的に入った仮想横画面か(縦持ちに戻したら自動で解除する)
 let autoVirtual = false;
 let pendingUprightSince = 0;
+let lastLandscapeDirection: Exclude<VirtualLandscapeMode, null> = 'cw';
+let lastLandscapeAt = 0;
+let wasLandscapeBeforeHide = false;
+let resumeLandscapeUntil = 0;
+let wasFullscreenActive = false;
+let lastSavedSession = '';
+let lastNativeLandscapeTilt: { gamma: number | null; beta: number | null; at: number } | null = null;
 let lastAppliedKey = '';
 let lastRawViewport: { width: number; height: number } | null = null;
 let heldViewport: { width: number; height: number } | null = null;
 let holdReleasing = false;
 let holdReleaseTimer: number | null = null;
+
+function isFullscreenActive(): boolean {
+  if (typeof document === 'undefined') return false;
+  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+  return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+}
+
+interface LandscapeSession {
+  active: boolean;
+  direction: Exclude<VirtualLandscapeMode, null>;
+  optedIn: boolean;
+}
+
+function readLandscapeSession(): LandscapeSession | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(LANDSCAPE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LandscapeSession> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const direction = parsed.direction === 'ccw' ? 'ccw' : parsed.direction === 'cw' ? 'cw' : null;
+    if (!direction) return null;
+    return {
+      active: parsed.active === true,
+      direction,
+      optedIn: parsed.optedIn === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeLandscapeSession(active: boolean): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    const payload = JSON.stringify({
+      active,
+      direction: lastLandscapeDirection,
+      optedIn: virtualOptedIn,
+    });
+    if (payload === lastSavedSession) return;
+    lastSavedSession = payload;
+    sessionStorage.setItem(LANDSCAPE_SESSION_KEY, payload);
+  } catch {
+    // Private mode / storage quota errors should never interrupt gameplay.
+  }
+}
 
 export function getUiScale(): number {
   return currentScale;
@@ -373,7 +433,15 @@ export function getVirtualLandscape(): VirtualLandscapeMode {
  */
 export function setVirtualLandscape(mode: VirtualLandscapeMode): void {
   manualVirtualLandscape = mode;
-  if (mode) virtualOptedIn = true;
+  if (mode) {
+    virtualOptedIn = true;
+    lastLandscapeDirection = mode;
+  } else {
+    resumeLandscapeUntil = 0;
+    wasLandscapeBeforeHide = false;
+    lastNativeLandscapeTilt = null;
+    writeLandscapeSession(false);
+  }
   autoVirtual = false;
   pendingTiltMode = null;
   pendingTiltSince = 0;
@@ -385,6 +453,7 @@ export function setVirtualLandscape(mode: VirtualLandscapeMode): void {
 export function flipVirtualLandscape(): void {
   const next: VirtualLandscapeMode = currentVirtualLandscape === 'ccw' ? 'cw' : 'ccw';
   manualVirtualLandscape = next;
+  lastLandscapeDirection = next;
   applyUiScale();
 }
 
@@ -449,10 +518,40 @@ function applyUiScale(): void {
   const prevVirtual = currentVirtualLandscape;
 
   const mobileDevice = detectMobilePortraitDevice();
-  if (!isPortraitBlocked(raw.width, raw.height, mobileDevice)) {
+  const portraitBlockedNow = isPortraitBlocked(raw.width, raw.height, mobileDevice);
+  if (!portraitBlockedNow) {
     // ブラウザ自体が横画面（またはPC幅・PCブラウザ）になった瞬間に仮想回転を自動解除してネイティブ表示へ戻す
+    if (mobileDevice) {
+      const angleDir = detectVirtualLandscapeFromScreenAngle(
+        window.screen?.orientation?.angle,
+        (window as Window & { orientation?: number }).orientation,
+      );
+      if (angleDir) lastLandscapeDirection = angleDir;
+      lastLandscapeAt = Date.now();
+    }
     manualVirtualLandscape = null;
     autoVirtual = false;
+  } else {
+    // 画面ロック解除・コントロールセンター／クイック設定の回転ロックON・全画面解除・タブ再読み込みで縦画面へ戻された場合は、横画面を維持する
+    const preserveFromLeave =
+      wasLandscapeBeforeHide || (resumeLandscapeUntil > 0 && Date.now() <= resumeLandscapeUntil);
+    const preserveFromTilt =
+      lastNativeLandscapeTilt !== null &&
+      Date.now() - lastNativeLandscapeTilt.at <= NATIVE_TILT_FRESH_MS &&
+      !isUprightPortraitTilt(lastNativeLandscapeTilt);
+    if (manualVirtualLandscape === null && (preserveFromLeave || preserveFromTilt)) {
+      const tiltDir =
+        preserveFromTilt && lastNativeLandscapeTilt
+          ? detectVirtualLandscapeFromTilt(lastNativeLandscapeTilt)
+          : null;
+      manualVirtualLandscape = tiltDir ?? lastLandscapeDirection;
+      autoVirtual = false;
+      lastNativeLandscapeTilt = null;
+    }
+    if (manualVirtualLandscape !== null) {
+      lastLandscapeDirection = manualVirtualLandscape;
+      lastLandscapeAt = Date.now();
+    }
   }
   // 向きの判定と倍率は、どちらも実際の表示領域(raw)だけから決める(端末の角度・傾きでは回さない)
   const layout = resolveUiLayout(raw, manualVirtualLandscape, mobileDevice);
@@ -462,6 +561,10 @@ function applyUiScale(): void {
   currentCompactLandscape = layout.compactLandscape;
   currentTallWindow = layout.tallWindow;
   currentTouchUi = detectTouchUi() || currentVirtualLandscape !== null;
+
+  if (mobileDevice && document.visibilityState !== 'hidden' && !(wasLandscapeBeforeHide && currentPortraitBlocked)) {
+    writeLandscapeSession(!currentPortraitBlocked);
+  }
 
   const applyKey = `${raw.width}x${raw.height}|${layout.appWidth}x${layout.appHeight}|${currentScale}|${currentPortraitBlocked}|${currentCompactLandscape}|${currentTallWindow}|${currentTouchUi}|${currentVirtualLandscape}`;
   if (applyKey !== lastAppliedKey) {
@@ -521,11 +624,20 @@ function handleDeviceOrientation(event: DeviceOrientationEvent): void {
   // 選んだことがある人は、回転ロックで縦に固定されたまま横持ちしている(=OSが回らない)と分かるまで
   // AUTO_VIRTUAL_DELAY_MS 待ってから自動で仮想横画面に戻す。縦持ちに戻したら自動で解除する。
   const raw = getViewportSize();
-  if (!virtualOptedIn || !isPortraitBlocked(raw.width, raw.height, detectMobilePortraitDevice())) {
+  const mobileDevice = detectMobilePortraitDevice();
+  const tilt = { gamma: event.gamma, beta: event.beta };
+  if (!isPortraitBlocked(raw.width, raw.height, mobileDevice)) {
+    // ネイティブ横画面中の傾きを控えておき、blur が発火しないクイック設定等で回転ロックがONになって縦寸法へ戻されたときに備える
+    if (mobileDevice && typeof tilt.gamma === 'number' && typeof tilt.beta === 'number') {
+      lastNativeLandscapeTilt = { gamma: tilt.gamma, beta: tilt.beta, at: Date.now() };
+    }
     resetTiltPending();
     return;
   }
-  const tilt = { gamma: event.gamma, beta: event.beta };
+  if (!virtualOptedIn && manualVirtualLandscape === null) {
+    resetTiltPending();
+    return;
+  }
   const detected = detectVirtualLandscapeFromTilt(tilt);
   const now = Date.now();
 
@@ -611,8 +723,45 @@ function scheduleApplyUiScale(): void {
   }
 }
 
+function snapshotLandscapeBeforeLeave(): void {
+  resetTiltPending();
+  if (!detectMobilePortraitDevice()) return;
+  const recentlyLandscape = lastLandscapeAt > 0 && Date.now() - lastLandscapeAt <= RECENT_LANDSCAPE_MS;
+  if (!currentPortraitBlocked || recentlyLandscape) {
+    wasLandscapeBeforeHide = true;
+    writeLandscapeSession(true);
+  }
+}
+
+function handleResumeFromBackground(): void {
+  resetTiltPending();
+  if (wasLandscapeBeforeHide) {
+    wasLandscapeBeforeHide = false;
+    resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
+  }
+  scheduleApplyUiScale();
+}
+
+function handleFullscreenChange(): void {
+  const active = isFullscreenActive();
+  const exited = wasFullscreenActive && !active;
+  wasFullscreenActive = active;
+  if (
+    exited &&
+    detectMobilePortraitDevice() &&
+    (!currentPortraitBlocked || (lastLandscapeAt > 0 && Date.now() - lastLandscapeAt <= RECENT_LANDSCAPE_MS))
+  ) {
+    resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
+  }
+  scheduleApplyUiScale();
+}
+
 function handleVisibilityChange(): void {
-  if (document.visibilityState === 'visible') scheduleApplyUiScale();
+  if (document.visibilityState === 'hidden') {
+    snapshotLandscapeBeforeLeave();
+  } else if (document.visibilityState === 'visible') {
+    handleResumeFromBackground();
+  }
 }
 
 /**
@@ -663,6 +812,17 @@ export function startUiScaling(): void {
     return;
   }
   scalingStarted = true;
+  wasFullscreenActive = isFullscreenActive();
+  if (detectMobilePortraitDevice()) {
+    const saved = readLandscapeSession();
+    if (saved) {
+      lastLandscapeDirection = saved.direction;
+      if (saved.optedIn) virtualOptedIn = true;
+      if (saved.active) {
+        resumeLandscapeUntil = Date.now() + RESUME_LANDSCAPE_GUARD_MS;
+      }
+    }
+  }
   applyUiScale();
   window.addEventListener('resize', scheduleApplyUiScale);
   window.addEventListener('orientationchange', scheduleApplyUiScale);
@@ -671,13 +831,15 @@ export function startUiScaling(): void {
   window.visualViewport?.addEventListener?.('scroll', requestApplyUiScale);
   window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
 
-  // バックグラウンドからの復帰、コントロールセンター／クイック設定で回転ロックを解除して戻った直後にも再計測する
+  // バックグラウンドからの復帰、画面ロック解除、全画面解除の前後で横画面状態を保持・再計測する
   document.addEventListener('visibilitychange', handleVisibilityChange);
-  window.addEventListener('pageshow', scheduleApplyUiScale);
-  window.addEventListener('focus', scheduleApplyUiScale);
+  window.addEventListener('pagehide', snapshotLandscapeBeforeLeave);
+  window.addEventListener('pageshow', handleResumeFromBackground);
+  window.addEventListener('blur', snapshotLandscapeBeforeLeave);
+  window.addEventListener('focus', handleResumeFromBackground);
   // 全画面の切り替え(Android Chrome の全画面ボタン、iOS の webkit 版)
-  document.addEventListener('fullscreenchange', scheduleApplyUiScale);
-  document.addEventListener('webkitfullscreenchange', scheduleApplyUiScale);
+  document.addEventListener('fullscreenchange', handleFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
   if (typeof window.matchMedia === 'function') {
     const landscapeMql = window.matchMedia('(orientation: landscape)');
